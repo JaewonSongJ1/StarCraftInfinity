@@ -12,14 +12,33 @@ namespace StarCraftInfinityLauncher
         static void Main()
         {
             string root = AppDomain.CurrentDomain.BaseDirectory.TrimEnd('\\', '/');
-            string primaryExe = Path.Combine(root, "work", "build_tool", "ScxTool.exe");
-            string fallbackExe = Path.Combine(root, "tools", "ScxTool", "bin", "Debug", "net8.0", "ScxTool.exe");
-            string serverExe = File.Exists(primaryExe) ? primaryExe : fallbackExe;
+            string[] candidates = new[]
+            {
+                Path.Combine(root, "work", "build_tool_verify", "ScxTool.exe"),
+                Path.Combine(root, "work", "build_tool", "ScxTool.exe"),
+                Path.Combine(root, "tools", "ScxTool", "bin", "Debug", "net8.0", "ScxTool.exe")
+            };
 
-            if (!File.Exists(serverExe))
+            string serverExe = null;
+            DateTime bestTime = DateTime.MinValue;
+            foreach (string c in candidates)
+            {
+                if (File.Exists(c))
+                {
+                    string dll = Path.Combine(Path.GetDirectoryName(c), "ScxTool.dll");
+                    DateTime t = File.Exists(dll) ? File.GetLastWriteTimeUtc(dll) : File.GetLastWriteTimeUtc(c);
+                    if (serverExe == null || t > bestTime)
+                    {
+                        serverExe = c;
+                        bestTime = t;
+                    }
+                }
+            }
+
+            if (serverExe == null)
             {
                 MessageBox.Show(
-                    "서버 실행 파일을 찾을 수 없습니다:\n" + primaryExe,
+                    "서버 실행 파일을 찾을 수 없습니다:\n" + candidates[1],
                     "StarCraft Infinity",
                     MessageBoxButtons.OK,
                     MessageBoxIcon.Error);

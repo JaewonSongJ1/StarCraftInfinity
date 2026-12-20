@@ -325,6 +325,13 @@ body {
   background: rgba(230, 198, 117, 0.1);
 }
 
+.prev-kind {
+  margin-top: 14px;
+  font-size: 11px;
+  color: var(--muted);
+  opacity: 0.78;
+}
+
 /* 2. MAIN MENU — Balanced Two Big Buttons + Secondary Row */
 #screen-menu {
   align-items: center;

@@ -431,18 +431,11 @@ function renderScenarioSelect() {
   const list = document.getElementById("scenarioList");
   list.innerHTML = window.SCENARIOS.map(sc => {
     const hasProgress = !!progressMap[sc.id];
-    const isFixed = sc.kind === "fixed";
-    const kindBadge = isFixed
-      ? `<span class="si-badge kind-fix">${t("kind_fixed")}</span>`
-      : `<span class="si-badge kind-gen">${t("kind_generative")}</span>`;
     return `
       <button class="scenario-item ${sc.id === activeScenarioId ? "active" : ""}" data-id="${sc.id}">
         <div class="si-top">
           <span>${sc.name}</span>
-          <span class="si-badges">
-            ${kindBadge}
-            <span class="si-badge ${hasProgress ? "" : "draft"}">${hasProgress ? t("badge_in_progress") : t("badge_new")}</span>
-          </span>
+          <span class="si-badge ${hasProgress ? "" : "draft"}">${hasProgress ? t("badge_in_progress") : t("badge_new")}</span>
         </div>
         <div class="si-sub">${sc.subtitle}</div>
       </button>
@@ -465,10 +458,6 @@ function renderScenarioSelect() {
     <p class="prev-desc">${sc.description}</p>
     <div class="prev-meta">
       <div class="prev-chip">
-        <div class="k">${t("meta_kind")}</div>
-        <div class="v" style="color:${isFixed ? "var(--sc-gold)" : "var(--sc-green)"}">${isFixed ? t("kind_fixed_full") : t("kind_generative_full")}</div>
-      </div>
-      <div class="prev-chip">
         <div class="k">${t("meta_factions")}</div>
         <div class="v">${t("meta_factions_val", { n: sc.factions.length })}</div>
       </div>
@@ -481,6 +470,7 @@ function renderScenarioSelect() {
         <div class="v" style="color:${hasProgress ? "var(--sc-green)" : "var(--muted)"}">${hasProgress ? t("meta_saved") : t("meta_unstarted")}</div>
       </div>
     </div>
+    <div class="prev-kind">${t("meta_kind")}: ${isFixed ? t("kind_fixed_full") : t("kind_generative_full")}</div>
   `;
 }
 
@@ -980,10 +970,15 @@ document.getElementById("btnIntroStart").addEventListener("click", async () => {
           });
         toast(data.message || t("toast_next_done"));
       } else {
-        toast(data.error || t("toast_server_fail"));
+        showInfo(
+          t("info_title"),
+          `${data.error || t("toast_server_fail")}\n(HTTP ${res.status})`
+        );
+        return;
       }
     } catch {
-      toast(t("toast_server_fail"));
+      showInfo(t("info_title"), t("toast_server_fail"));
+      return;
     } finally {
       btn.disabled = false;
     }
