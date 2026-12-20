@@ -77,12 +77,31 @@
     </div>
   </section>
 
-  <!-- 4. SCENARIO INTRO (Opening) -->
+  <!-- 4. SCENARIO INTRO (Opening + 3-Race Select) -->
   <section id="screen-intro" class="screen">
     <div class="intro-box">
       <div class="intro-kicker" id="introArc">EPISODE</div>
       <h2 class="intro-title" id="introTitle">시나리오 제목</h2>
       <p class="intro-desc" id="introDesc"></p>
+
+      <div class="race-picker-wrap">
+        <div class="race-picker-label" data-i18n="race_select_label">시작 종족 선택</div>
+        <div class="race-picker" id="racePicker">
+          <button type="button" class="race-card" data-race="Terran">
+            <img src="assets/races/terran.png" alt="Terran" />
+            <span class="race-name" data-i18n="race_terran">테란</span>
+          </button>
+          <button type="button" class="race-card" data-race="Zerg">
+            <img src="assets/races/zerg.png" alt="Zerg" />
+            <span class="race-name" data-i18n="race_zerg">저그</span>
+          </button>
+          <button type="button" class="race-card" data-race="Protoss">
+            <img src="assets/races/protoss.png" alt="Protoss" />
+            <span class="race-name" data-i18n="race_protoss">프로토스</span>
+          </button>
+        </div>
+      </div>
+
       <div class="intro-actions">
         <button class="sc-btn primary" id="btnIntroStart" data-i18n="intro_start">작전 개시 ▶</button>
       </div>
@@ -96,6 +115,7 @@
         <div class="sidebar-brand">
           <div class="sb-kicker">SC INFINITY</div>
           <div class="sb-title" id="wrScenarioTitle">타로스-IV 전선</div>
+          <div class="sb-race" id="wrPlayerRace"></div>
         </div>
 
         <nav class="sidebar-nav">
@@ -154,6 +174,18 @@
         <button class="sc-btn primary" id="btnContinueYes" data-i18n="btn_yes">예</button>
         <button class="sc-btn" id="btnContinueNo" data-i18n="btn_no">아니오</button>
         <button class="sc-btn danger-text" id="btnContinueRestart" data-i18n="btn_restart">처음부터</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: Overwrite Confirmation for Restart -->
+  <div class="modal-backdrop" id="modalOverwriteConfirm" hidden>
+    <div class="sc-modal">
+      <div class="modal-title danger-title" data-i18n="overwrite_title">시나리오 덮어쓰기</div>
+      <p class="modal-text" data-i18n="overwrite_text">기존 시나리오를 덮어쓰고 처음부터 시작하시겠습니까?</p>
+      <div class="modal-actions">
+        <button class="sc-btn danger-btn" id="btnOverwriteYes" data-i18n="btn_yes">예</button>
+        <button class="sc-btn" id="btnOverwriteNo" data-i18n="btn_no">아니오</button>
       </div>
     </div>
   </div>

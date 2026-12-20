@@ -50,6 +50,12 @@ const I18N = {
     stat_damage: "공격",
     continue_title: "진행중인 시나리오",
     continue_text: "진행중인 시나리오가 있습니다. 계속 진행하시겠습니까?",
+    overwrite_title: "시나리오 덮어쓰기",
+    overwrite_text: "기존 시나리오를 덮어쓰고 처음부터 시작하시겠습니까?",
+    race_select_label: "시작 종족 선택",
+    race_terran: "테란",
+    race_zerg: "저그",
+    race_protoss: "프로토스",
     btn_yes: "예",
     btn_no: "아니오",
     btn_restart: "처음부터",
@@ -119,6 +125,12 @@ const I18N = {
     stat_damage: "Damage",
     continue_title: "Scenario In Progress",
     continue_text: "You have saved progress for this scenario. Would you like to continue?",
+    overwrite_title: "Overwrite Scenario",
+    overwrite_text: "Overwrite the existing scenario progress and start from the beginning?",
+    race_select_label: "Select Starting Race",
+    race_terran: "Terran",
+    race_zerg: "Zerg",
+    race_protoss: "Protoss",
     btn_yes: "Yes",
     btn_no: "No",
     btn_restart: "Restart",
@@ -188,6 +200,47 @@ function applyLanguage(lang) {
   if (activeScreen === "select") renderScenarioSelect();
   else if (activeScreen === "warroom") renderWarRoom(getScenario());
 }
+
+// Tracks chosen player race per scenario
+const RACE_KEY = "sc_infinity_race_v1";
+
+function loadRaceMap() {
+  try {
+    const raw = localStorage.getItem(RACE_KEY);
+    if (raw) return JSON.parse(raw);
+  } catch {}
+  return {};
+}
+
+function saveRaceMap(map) {
+  try {
+    localStorage.setItem(RACE_KEY, JSON.stringify(map));
+  } catch {}
+}
+
+let raceMap = loadRaceMap();
+
+function getRaceIcon(race) {
+  const r = String(race || "").toLowerCase();
+  if (r.includes("terran")) return "assets/races/terran.png";
+  if (r.includes("protoss")) return "assets/races/protoss.png";
+  return "assets/races/zerg.png";
+}
+
+function getRaceLabel(race) {
+  const r = String(race || "").toLowerCase();
+  if (r.includes("terran")) return t("race_terran");
+  if (r.includes("protoss")) return t("race_protoss");
+  return t("race_zerg");
+}
+
+function getScenarioRace(sc) {
+  if (raceMap[sc.id]) return raceMap[sc.id];
+  const pf = sc.factions.find(f => f.id === sc.playerFactionId) || sc.factions[0];
+  return pf ? pf.race : "Zerg";
+}
+
+let selectedIntroRace = "Zerg";
 
 // Tracks scenarios with existing replay/progress folder (simulated locally via localStorage when offline, synced with /api/state when online)
 const PROGRESS_KEY = "sc_infinity_progress_v1";
@@ -292,6 +345,10 @@ function openScenarioIntro(sc) {
   document.getElementById("introArc").textContent = sc.arc;
   document.getElementById("introTitle").textContent = sc.name;
   document.getElementById("introDesc").textContent = sc.description;
+  selectedIntroRace = getScenarioRace(sc);
+  document.querySelectorAll("#racePicker .race-card").forEach(btn => {
+    btn.classList.toggle("active", btn.dataset.race === selectedIntroRace);
+  });
   showScreen("intro");
 }
 
@@ -300,6 +357,11 @@ function enterWarRoom() {
   const fp = sc.nodes.find(n => n.flashpoint) || sc.nodes[0];
   selectedNodeId = fp ? fp.id : null;
   document.getElementById("wrScenarioTitle").textContent = sc.name;
+  const pRace = getScenarioRace(sc);
+  const raceEl = document.getElementById("wrPlayerRace");
+  if (raceEl) {
+    raceEl.innerHTML = `<img src="${getRaceIcon(pRace)}" alt="${pRace}" /><span>${getRaceLabel(pRace)}</span>`;
+  }
   activeWrTab = "map";
   document.querySelectorAll(".nav-btn").forEach(b => b.classList.toggle("active", b.dataset.wrTab === "map"));
   document.querySelectorAll(".wr-view").forEach(v => v.classList.toggle("active", v.id === "wr-view-map"));
@@ -375,12 +437,15 @@ function renderMap(sc) {
     const p = posMap[n.id];
     const f = getFaction(sc, n.owner);
     const selected = n.id === selectedNodeId;
-    const r = n.flashpoint ? 8.5 : 5.5;
+    const r = n.flashpoint ? 12 : 9;
+    const iconSize = r * 1.35;
+    const iconHref = getRaceIcon(f.race);
     return `
       <g class="map-node" data-id="${n.id}">
         ${n.flashpoint ? `<circle class="flash-ring" cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${r + 5}" fill="none" stroke="${f.color}" stroke-width="2" />` : ""}
         ${selected ? `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${r + 4}" fill="none" stroke="#ffffff" stroke-width="1.6" />` : ""}
-        <circle class="node-core" cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${r}" fill="${f.color}" stroke="#0b0e14" stroke-width="1.5" />
+        <circle class="node-core" cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${r}" fill="rgba(10, 7, 10, 0.92)" stroke="${f.color}" stroke-width="2" />
+        <image href="${iconHref}" x="${(p.x - iconSize / 2).toFixed(1)}" y="${(p.y - iconSize / 2).toFixed(1)}" width="${iconSize.toFixed(1)}" height="${iconSize.toFixed(1)}" pointer-events="none" />
         <text x="${p.x.toFixed(1)}" y="${(p.y + r + 13).toFixed(1)}" fill="${selected ? '#ffffff' : '#e6e2dc'}" font-size="${n.flashpoint ? '11.5' : '10'}" font-weight="${selected || n.flashpoint ? '700' : '500'}" text-anchor="middle" style="paint-order:stroke;stroke:#090b10;stroke-width:3px;stroke-linejoin:round;">${n.name}</text>
       </g>
     `;
@@ -396,7 +461,7 @@ function renderMap(sc) {
   });
 
   document.getElementById("mapLegend").innerHTML = sc.factions.map(f =>
-    `<span class="legend-item"><span class="legend-dot" style="background:${f.color}"></span>${f.name}</span>`
+    `<span class="legend-item"><img class="legend-race-icon" src="${getRaceIcon(f.race)}" alt="${f.race}" /><span class="legend-dot" style="background:${f.color}"></span>${f.name}</span>`
   ).join("");
 
   const fp = sc.nodes.find(n => n.flashpoint) || sc.nodes[0];
@@ -409,7 +474,10 @@ function renderInspector(sc) {
   const f = getFaction(sc, node.owner);
   document.getElementById("mapInspector").innerHTML = `
     <div class="insp-title">${node.name}</div>
-    <div class="insp-sub" style="color:${f.color}">${f.name}</div>
+    <div class="insp-sub-row">
+      <img class="insp-race-icon" src="${getRaceIcon(f.race)}" alt="${f.race}" />
+      <div class="insp-sub" style="color:${f.color}">${f.name}</div>
+    </div>
     <div class="insp-row"><span>${t("insp_status")}</span><span>${node.mission}</span></div>
     <div class="insp-row"><span>${t("insp_threat")}</span><span>${node.strength}</span></div>
     <div class="insp-row"><span>${t("insp_terrain")}</span><span>${node.tileset}</span></div>
@@ -424,7 +492,7 @@ function renderHeroes(sc) {
     return `
       <div class="hero-card ${isKia ? "kia" : ""}">
         <div class="hero-top">
-          <div class="hero-avatar">${h.avatar}</div>
+          <div class="hero-avatar"><img class="hero-race-icon" src="${getRaceIcon(h.race)}" alt="${h.race}" /></div>
           <div>
             <div class="hero-name">${h.name}</div>
             <div class="hero-role">${h.title}</div>
@@ -616,12 +684,32 @@ document.getElementById("btnContinueNo").addEventListener("click", () => {
 });
 document.getElementById("btnContinueRestart").addEventListener("click", () => {
   document.getElementById("modalContinue").hidden = true;
+  document.getElementById("modalOverwriteConfirm").hidden = false;
+});
+document.getElementById("btnOverwriteNo").addEventListener("click", () => {
+  document.getElementById("modalOverwriteConfirm").hidden = true;
+});
+document.getElementById("btnOverwriteYes").addEventListener("click", () => {
+  document.getElementById("modalOverwriteConfirm").hidden = true;
   delete progressMap[activeScenarioId];
   saveProgressMap(progressMap);
+  delete raceMap[activeScenarioId];
+  saveRaceMap(raceMap);
   openScenarioIntro(getScenario());
 });
 
+document.querySelectorAll("#racePicker .race-card").forEach(btn => {
+  btn.addEventListener("click", () => {
+    selectedIntroRace = btn.dataset.race;
+    document.querySelectorAll("#racePicker .race-card").forEach(b => {
+      b.classList.toggle("active", b === btn);
+    });
+  });
+});
+
 document.getElementById("btnIntroStart").addEventListener("click", () => {
+  raceMap[activeScenarioId] = selectedIntroRace;
+  saveRaceMap(raceMap);
   progressMap[activeScenarioId] = true;
   saveProgressMap(progressMap);
   enterWarRoom();

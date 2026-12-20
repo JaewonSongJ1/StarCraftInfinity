@@ -145,6 +145,122 @@ body {
   background: rgba(109, 255, 92, 0.14);
 }
 
+/* Race Picker (New Scenario Intro) */
+.race-picker-wrap {
+  margin: 22px 0 6px;
+}
+
+.race-picker-label {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 1.5px;
+  color: var(--sc-gold);
+  margin-bottom: 10px;
+  text-transform: uppercase;
+}
+
+.race-picker {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.race-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 14px 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: rgba(16, 8, 10, 0.8);
+  color: var(--muted);
+  cursor: pointer;
+  transition: transform 0.14s, border-color 0.14s, background 0.14s, color 0.14s;
+}
+
+.race-card img {
+  width: 44px;
+  height: 44px;
+  object-fit: contain;
+  opacity: 0.72;
+  transition: opacity 0.14s, filter 0.14s;
+}
+
+.race-card .race-name {
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+}
+
+.race-card:hover {
+  border-color: var(--border-bright);
+  color: var(--text);
+  transform: translateY(-2px);
+}
+
+.race-card:hover img {
+  opacity: 1;
+}
+
+.race-card.active {
+  border-color: var(--sc-green);
+  background: rgba(109, 255, 92, 0.1);
+  color: #f3ede4;
+  box-shadow: 0 0 18px rgba(109, 255, 92, 0.18);
+}
+
+.race-card.active img {
+  opacity: 1;
+  filter: drop-shadow(0 0 8px rgba(255, 255, 255, 0.25));
+}
+
+/* Race Icons in Sidebar, Legend, Inspector & Hero Cards */
+.sb-race {
+  margin-top: 8px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--muted);
+}
+
+.sb-race img,
+.legend-race-icon,
+.insp-race-icon,
+.hero-race-icon {
+  width: 16px;
+  height: 16px;
+  object-fit: contain;
+  flex-shrink: 0;
+}
+
+.insp-sub-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 6px;
+}
+
+.insp-sub-row .insp-sub {
+  margin-bottom: 0;
+}
+
+.modal-title.danger-title {
+  color: var(--danger);
+}
+
+.sc-btn.danger-btn {
+  border-color: var(--danger);
+  color: #fff;
+  background: rgba(255, 77, 79, 0.26);
+}
+
+.sc-btn.danger-btn:hover {
+  background: rgba(255, 77, 79, 0.42);
+}
+
 /* 2. MAIN MENU — Balanced Two Big Buttons + Secondary Row */
 #screen-menu {
   align-items: center;
