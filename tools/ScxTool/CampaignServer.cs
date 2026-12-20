@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Net;
@@ -184,6 +185,72 @@ public static class CampaignServer
             return;
         }
 
+        if (method == "POST" && path == "/api/reset-campaign")
+        {
+            int deleted = 0;
+            void DeletePattern(string dir, string pattern)
+            {
+                if (!Directory.Exists(dir)) return;
+                foreach (var f in Directory.GetFiles(dir, pattern))
+                {
+                    try { File.Delete(f); deleted++; } catch { }
+                }
+            }
+
+            DeletePattern(deployDir, "*.scx");
+            DeletePattern(replaysDir, "*.rep");
+            DeletePattern(replaysDir, "*.analysis.json");
+            DeletePattern(Path.Combine(workspaceRoot, "campaign", "generated_specs"), "*.json");
+            DeletePattern(Path.Combine(workspaceRoot, "output"), "*.scx");
+
+            var state = File.Exists(statePath)
+                ? JsonNode.Parse(File.ReadAllText(statePath, Encoding.UTF8))!.AsObject()
+                : new JsonObject();
+            state["history"] = new JsonArray();
+            state["usedMaps"] = new JsonArray();
+            state["campaignProgress"] = new JsonObject
+            {
+                ["completed"] = 0,
+                ["limit"] = "10",
+                ["endingReached"] = false,
+                ["lastTerritoryEvent"] = "reset"
+            };
+            state.Remove("currentMission");
+            File.WriteAllText(statePath, state.ToJsonString(PrettyJson), Encoding.UTF8);
+
+            WriteJson(ctx.Response, 200, new
+            {
+                ok = true,
+                deletedCount = deleted,
+                message = $"기존 세이브/미션 파일 {deleted}개를 삭제했습니다."
+            });
+            return;
+        }
+
+        if (method == "POST" && path == "/api/scenario-settings")
+        {
+            using var reader = new StreamReader(ctx.Request.InputStream, Encoding.UTF8);
+            string body = reader.ReadToEnd();
+            var req = string.IsNullOrWhiteSpace(body)
+                ? new JsonObject()
+                : (JsonNode.Parse(body)?.AsObject() ?? new JsonObject());
+
+            bool enableVoice = req["enableVoice"]?.GetValue<bool>() ?? false;
+            var state = File.Exists(statePath)
+                ? JsonNode.Parse(File.ReadAllText(statePath, Encoding.UTF8))!.AsObject()
+                : new JsonObject();
+            state["enableVoice"] = enableVoice;
+            File.WriteAllText(statePath, state.ToJsonString(PrettyJson), Encoding.UTF8);
+
+            WriteJson(ctx.Response, 200, new
+            {
+                ok = true,
+                enableVoice,
+                message = enableVoice ? "미션 브리핑 음성 생성이 켜졌습니다." : "미션 브리핑 음성 생성이 꺼졌습니다."
+            });
+            return;
+        }
+
         if (method == "POST" && path == "/api/start-campaign")
         {
             using var reader = new StreamReader(ctx.Request.InputStream, Encoding.UTF8);
@@ -197,6 +264,7 @@ public static class CampaignServer
             string playerRace = NormalizeRace(rawRace);
             string missionLimitRaw = req["missionLimit"]?.ToString() ?? "10";
             int? missionLimit = int.TryParse(missionLimitRaw, out int ml) && ml > 0 ? ml : null;
+            bool enableVoice = req["enableVoice"]?.GetValue<bool>() ?? false;
 
             string baseMapsDir = Path.Combine(workspaceRoot, "work", "base_maps");
             var allBaseMaps = Directory.Exists(baseMapsDir)
@@ -316,12 +384,21 @@ public static class CampaignServer
             string genSpecPath = Path.Combine(genSpecDir, $"{missionId}_{playerRace}.json");
             File.WriteAllText(genSpecPath, JsonSerializer.Serialize(spec, PrettyJson), Encoding.UTF8);
 
+            string? wavDir = null;
+            string voiceNote = "";
+            if (enableVoice)
+            {
+                var (okVoice, vDir, vMsg) = TryGenerateBriefingVoices(workspaceRoot, missionId, playerRace, spec, e1Name, e2Name, heroName);
+                if (okVoice) wavDir = vDir;
+                else voiceNote = $" ({vMsg})";
+            }
+
             Directory.CreateDirectory(deployDir);
             var (_, assignedCorners) = MissionSpecBuilder.BuildFromSpec(
                 spec,
                 baseMapsDir,
                 Path.Combine(workspaceRoot, "output"),
-                wavDir: null,
+                wavDir: wavDir,
                 deployDir: deployDir,
                 randomizeCorners: true);
 
@@ -336,6 +413,7 @@ public static class CampaignServer
 
             state["scenarioId"] = scenarioId;
             state["playerRace"] = playerRace;
+            state["enableVoice"] = enableVoice;
             state["campaignProgress"] = new JsonObject
             {
                 ["completed"] = 0,
@@ -372,8 +450,9 @@ public static class CampaignServer
                 deployPath = Path.Combine(deployDir, fileName),
                 startClock = p1Clock,
                 race = playerRace,
+                enableVoice,
                 missionLimit = missionLimitRaw,
-                message = $"{playerRace} 미션 생성 완료: {fileName} (시작: {p1Clock})",
+                message = $"{playerRace} 미션 생성 완료: {fileName} (시작: {p1Clock}){voiceNote}",
                 state
             });
             return;
@@ -384,6 +463,7 @@ public static class CampaignServer
             string outcome = ctx.Request.QueryString["outcome"] ?? "victory";
             string missionLimitRaw = ctx.Request.QueryString["missionLimit"] ?? "infinite";
             int? missionLimit = int.TryParse(missionLimitRaw, out int ml) && ml > 0 ? ml : null;
+            string? enableVoiceQs = ctx.Request.QueryString["enableVoice"];
             if (!File.Exists(lastReplayPath))
             {
                 WriteJson(ctx.Response, 404, new
@@ -581,12 +661,26 @@ public static class CampaignServer
             string genSpecPath = Path.Combine(genSpecDir, $"{nextId}.json");
             File.WriteAllText(genSpecPath, JsonSerializer.Serialize(spec, PrettyJson), Encoding.UTF8);
 
+            bool enableVoice = enableVoiceQs != null
+                ? string.Equals(enableVoiceQs, "true", StringComparison.OrdinalIgnoreCase)
+                : (state["enableVoice"]?.GetValue<bool>() ?? false);
+            state["enableVoice"] = enableVoice;
+
+            string? wavDir = null;
+            string voiceNote = "";
+            if (enableVoice)
+            {
+                var (okVoice, vDir, vMsg) = TryGenerateBriefingVoices(workspaceRoot, nextId, playerRace, spec, enemyName, enemyName, scaledHeroName);
+                if (okVoice) wavDir = vDir;
+                else voiceNote = $" ({vMsg})";
+            }
+
             Directory.CreateDirectory(deployDir);
             var (_, assignedCorners) = MissionSpecBuilder.BuildFromSpec(
                 spec,
                 baseMapsDir,
                 Path.Combine(workspaceRoot, "output"),
-                wavDir: null,
+                wavDir: wavDir,
                 deployDir: deployDir,
                 randomizeCorners: true);
 
@@ -669,7 +763,7 @@ public static class CampaignServer
                 duration = rep.DurationFormatted,
                 apm,
                 enemyOrders,
-                message = $"다음 미션 생성 완료: {newFile} (시작: {p1Clock}, 보라크 +{gainedXp} XP{(leveledUp ? $" → Lv.{heroLevel} 승급!" : "")})",
+                message = $"다음 미션 생성 완료: {newFile} (시작: {p1Clock}, 보라크 +{gainedXp} XP{(leveledUp ? $" → Lv.{heroLevel} 승급!" : "")}){voiceNote}",
                 state
             });
             return;
@@ -809,6 +903,113 @@ public static class CampaignServer
             new() { UnitId = 42, Count = 1, Dx = 80, Dy = 128 }
         }
     };
+
+    private static (bool Ok, string? WavDir, string Message) TryGenerateBriefingVoices(
+        string workspaceRoot,
+        string missionId,
+        string playerRace,
+        MissionSpecBuilder.MissionSpec spec,
+        string enemy1Name,
+        string enemy2Name,
+        string heroName)
+    {
+        try
+        {
+            string scriptPy = Path.Combine(workspaceRoot, "tools", "voice", "generate_voice.py");
+            if (!File.Exists(scriptPy))
+                return (false, null, "음성 스크립트 없음");
+
+            string pythonExe = @"C:\Users\ds185\miniconda3\python.exe";
+            if (!File.Exists(pythonExe)) pythonExe = "python";
+
+            string wavDir = Path.Combine(workspaceRoot, "work", "wav", missionId);
+            Directory.CreateDirectory(wavDir);
+
+            string cmdrPreset = playerRace switch
+            {
+                "Terran" => "terran_adjutant",
+                "Protoss" => "protoss_psi",
+                _ => "zerg_queen"
+            };
+            string heroPreset = playerRace switch
+            {
+                "Terran" => "terran_radio",
+                "Protoss" => "protoss_hero",
+                _ => "zerg_brute"
+            };
+
+            var speakSteps = spec.Briefing.Steps.Where(s => s.Action == "speak").ToList();
+            if (speakSteps.Count == 0)
+                return (false, null, "음성 대사 없음");
+
+            var lines = new List<string>
+            {
+                $"Command online. {playerRace} vanguard has arrived on the Taros Four front.",
+                "Enemy forces detected ahead. Ready to breach their perimeter and claim this sector.",
+                "Orders confirmed. Move out and secure victory."
+            };
+
+            var batch = new JsonArray();
+            for (int i = 0; i < speakSteps.Count; i++)
+            {
+                string fileName = $"{missionId.ToLowerInvariant()}_b{i + 1}.wav";
+                string preset = speakSteps[i].Slot == 0 ? cmdrPreset : heroPreset;
+                string text = i < lines.Count ? lines[i] : "Advance and eliminate all hostile structures.";
+                speakSteps[i].WavFile = fileName;
+                batch.Add(new JsonObject
+                {
+                    ["file"] = fileName,
+                    ["preset"] = preset,
+                    ["text"] = text
+                });
+            }
+
+            string batchPath = Path.Combine(wavDir, "script.json");
+            File.WriteAllText(batchPath, batch.ToJsonString(PrettyJson), Encoding.UTF8);
+
+            var psi = new ProcessStartInfo
+            {
+                FileName = pythonExe,
+                Arguments = $"\"{scriptPy}\" --batch \"{batchPath}\" --out-dir \"{wavDir}\"",
+                WorkingDirectory = workspaceRoot,
+                UseShellExecute = false,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+                CreateNoWindow = true
+            };
+
+            using var proc = Process.Start(psi);
+            if (proc == null) return (false, null, "음성 프로세스 시작 실패");
+            if (!proc.WaitForExit(90000))
+            {
+                try { proc.Kill(); } catch { }
+                return (false, null, "음성 생성 시간 초과");
+            }
+            if (proc.ExitCode != 0)
+                return (false, null, "음성 생성 실패 - 텍스트만 적용");
+
+            string durPath = Path.Combine(wavDir, "durations.json");
+            if (File.Exists(durPath))
+            {
+                var durs = JsonNode.Parse(File.ReadAllText(durPath, Encoding.UTF8))?.AsArray();
+                if (durs != null)
+                {
+                    foreach (var d in durs)
+                    {
+                        string? f = d?["file"]?.GetValue<string>();
+                        uint ms = (uint)(d?["durationMs"]?.GetValue<int>() ?? 4000);
+                        var match = speakSteps.FirstOrDefault(s => s.WavFile == f);
+                        if (match != null) match.DurationMs = ms;
+                    }
+                }
+            }
+            return (true, wavDir, "OK");
+        }
+        catch
+        {
+            return (false, null, "음성 생성 생략 - 텍스트만 적용");
+        }
+    }
 
     private static void WriteJson(HttpListenerResponse res, int statusCode, object payload)
     {

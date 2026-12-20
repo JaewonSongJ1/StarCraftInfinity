@@ -39,6 +39,11 @@ const I18N = {
     intro_start: "작전 개시 ▶",
     wr_tab_map: "시나리오 지도",
     wr_tab_heroes: "영웅",
+    wr_tab_settings: "시나리오 설정",
+    wr_settings_title: "시나리오 설정",
+    voice_opt_label: "미션 브리핑 음성 생성하기",
+    voice_opt_tooltip: "인게임 미션 브리핑 창에서 텍스트와 함께 음성을 생성할지 결정하는 옵션입니다. 음성 생성하기를 선택하면 미션 생성 시간이 좀더 걸립니다.",
+    toast_reset_done: "기존 세이브/미션 파일을 삭제하고 처음부터 시작합니다.",
     wr_back: "← 시나리오 목록",
     flashpoint_label: "격전지",
     insp_status: "상태",
@@ -132,6 +137,11 @@ const I18N = {
     intro_start: "Launch Operation ▶",
     wr_tab_map: "Scenario Map",
     wr_tab_heroes: "Heroes",
+    wr_tab_settings: "Scenario Settings",
+    wr_settings_title: "Scenario Settings",
+    voice_opt_label: "Generate mission briefing voice",
+    voice_opt_tooltip: "Controls whether voice audio is generated alongside in-game briefing text. Enabling this increases mission generation time.",
+    toast_reset_done: "Previous save/mission files deleted. Starting fresh.",
     wr_back: "← Scenarios",
     flashpoint_label: "Flashpoint",
     insp_status: "Status",
@@ -260,8 +270,8 @@ let campaignCfgMap = loadCampaignCfgMap();
 function getScenarioCfg(sc) {
   const opts = sc.missionCountOptions || [10, 20, "infinite"];
   const cur = campaignCfgMap[sc.id];
-  if (cur) return cur;
-  return { limit: String(opts[0]), completed: 0 };
+  if (cur) return { limit: String(cur.limit || opts[0]), completed: cur.completed || 0, enableVoice: !!cur.enableVoice };
+  return { limit: String(opts[0]), completed: 0, enableVoice: false };
 }
 
 function formatMissionOption(val) {
@@ -498,6 +508,8 @@ function openScenarioIntro(sc) {
       btn.classList.toggle("active", btn.dataset.race === selectedIntroRace);
     });
     renderMissionCountSelect(sc);
+    const iv = document.getElementById("chkIntroVoice");
+    if (iv) iv.checked = !!getScenarioCfg(sc).enableVoice;
   }
   showScreen("intro");
 }
@@ -666,6 +678,8 @@ function renderWarRoom(sc) {
   renderInspector(sc);
   renderHeroes(sc);
   renderMissionProgress(sc);
+  const sv = document.getElementById("chkScenarioVoice");
+  if (sv) sv.checked = !!getScenarioCfg(sc).enableVoice;
 }
 
 // --- LIVE API ---
@@ -740,7 +754,11 @@ async function onNextMission() {
   btn.disabled = true;
   toast(t("toast_analyzing"));
   try {
-    const qs = new URLSearchParams({ outcome: "victory", missionLimit: cfg.limit });
+    const qs = new URLSearchParams({
+      outcome: "victory",
+      missionLimit: cfg.limit,
+      enableVoice: String(!!cfg.enableVoice)
+    });
     const res = await fetch(`/api/complete-mission?${qs.toString()}`, { method: "POST" });
     const data = await res.json();
     if (!res.ok || !data.ok) {
@@ -892,8 +910,17 @@ document.getElementById("btnContinueRestart").addEventListener("click", () => {
 document.getElementById("btnOverwriteNo").addEventListener("click", () => {
   document.getElementById("modalOverwriteConfirm").hidden = true;
 });
-document.getElementById("btnOverwriteYes").addEventListener("click", () => {
+document.getElementById("btnOverwriteYes").addEventListener("click", async () => {
   document.getElementById("modalOverwriteConfirm").hidden = true;
+  if (location.protocol !== "file:") {
+    try {
+      const res = await fetch("/api/reset-campaign", { method: "POST" });
+      const data = await res.json();
+      if (res.ok && data.ok) {
+        toast(data.message || t("toast_reset_done"));
+      }
+    } catch {}
+  }
   delete progressMap[activeScenarioId];
   saveProgressMap(progressMap);
   delete raceMap[activeScenarioId];
@@ -901,6 +928,25 @@ document.getElementById("btnOverwriteYes").addEventListener("click", () => {
   delete campaignCfgMap[activeScenarioId];
   saveCampaignCfgMap(campaignCfgMap);
   openScenarioIntro(getScenario());
+});
+
+document.getElementById("chkScenarioVoice").addEventListener("change", async e => {
+  const sc = getScenario();
+  const cfg = getScenarioCfg(sc);
+  cfg.enableVoice = !!e.target.checked;
+  campaignCfgMap[sc.id] = cfg;
+  saveCampaignCfgMap(campaignCfgMap);
+  if (location.protocol !== "file:") {
+    try {
+      const res = await fetch("/api/scenario-settings", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ enableVoice: cfg.enableVoice })
+      });
+      const data = await res.json();
+      if (res.ok && data.ok) toast(data.message);
+    } catch {}
+  }
 });
 
 document.getElementById("missionCountSelect").addEventListener("change", e => {
@@ -940,10 +986,12 @@ document.getElementById("btnIntroStart").addEventListener("click", async () => {
   }
 
   const limitVal = sel ? sel.value : "10";
+  const chkVoice = document.getElementById("chkIntroVoice");
+  const enableVoice = !!(chkVoice && chkVoice.checked);
 
   raceMap[activeScenarioId] = selectedIntroRace;
   saveRaceMap(raceMap);
-  campaignCfgMap[activeScenarioId] = { limit: limitVal, completed: 0 };
+  campaignCfgMap[activeScenarioId] = { limit: limitVal, completed: 0, enableVoice };
   saveCampaignCfgMap(campaignCfgMap);
   progressMap[activeScenarioId] = true;
   saveProgressMap(progressMap);
@@ -958,7 +1006,8 @@ document.getElementById("btnIntroStart").addEventListener("click", async () => {
         body: JSON.stringify({
           scenarioId: activeScenarioId,
           race: selectedIntroRace,
-          missionLimit: limitVal
+          missionLimit: limitVal,
+          enableVoice
         })
       });
       const data = await res.json();

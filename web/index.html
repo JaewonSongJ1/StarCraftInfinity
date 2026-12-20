@@ -106,6 +106,14 @@
         <label class="race-picker-label" for="missionCountSelect" data-i18n="mission_count_label">미션 개수를 선택해 주세요.</label>
         <select id="missionCountSelect" class="sc-select"></select>
         <div class="mission-count-hint" id="missionCountHint"></div>
+
+        <div class="voice-opt-row">
+          <label class="voice-check">
+            <input type="checkbox" id="chkIntroVoice" />
+            <span data-i18n="voice_opt_label">미션 브리핑 음성 생성하기</span>
+          </label>
+          <span class="help-tip" tabindex="0" aria-label="Help">?<span class="help-tip-box" data-i18n="voice_opt_tooltip">인게임 미션 브리핑 창에서 텍스트와 함께 음성을 생성할지 결정하는 옵션입니다. 음성 생성하기를 선택하면 미션 생성 시간이 좀더 걸립니다.</span></span>
+        </div>
       </div>
 
       <div class="intro-actions">
@@ -128,6 +136,7 @@
         <nav class="sidebar-nav">
           <button class="nav-btn active" data-wr-tab="map" data-i18n="wr_tab_map">시나리오 지도</button>
           <button class="nav-btn" data-wr-tab="heroes" data-i18n="wr_tab_heroes">영웅</button>
+          <button class="nav-btn" data-wr-tab="settings" data-i18n="wr_tab_settings">시나리오 설정</button>
         </nav>
 
         <div class="sidebar-foot">
@@ -167,6 +176,22 @@
             <span class="muted" id="heroCount"></span>
           </div>
           <div class="hero-grid" id="heroList"></div>
+        </div>
+
+        <!-- SCENARIO SETTINGS TAB -->
+        <div class="wr-view" id="wr-view-settings">
+          <div class="wr-head">
+            <h2 data-i18n="wr_settings_title">시나리오 설정</h2>
+          </div>
+          <div class="scenario-settings-card">
+            <div class="voice-opt-row left">
+              <label class="voice-check">
+                <input type="checkbox" id="chkScenarioVoice" />
+                <span data-i18n="voice_opt_label">미션 브리핑 음성 생성하기</span>
+              </label>
+              <span class="help-tip" tabindex="0" aria-label="Help">?<span class="help-tip-box" data-i18n="voice_opt_tooltip">인게임 미션 브리핑 창에서 텍스트와 함께 음성을 생성할지 결정하는 옵션입니다. 음성 생성하기를 선택하면 미션 생성 시간이 좀더 걸립니다.</span></span>
+            </div>
+          </div>
         </div>
       </main>
     </div>
