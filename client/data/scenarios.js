@@ -195,15 +195,30 @@ window.SCENARIOS = [
         ]
       }
     ],
-    // Multi-warlord initial China province ownership (compresses into Wei/Shu/Wu over timeline)
+    // Later Han 42 Commanderies (군) -> initial multi-warlord ownership (matches reference/images/china.webp)
     territoryMap: {
-      "110000": "gongsun_zan", "120000": "gongsun_zan", "210000": "gongsun_zan", "220000": "gongsun_zan", "230000": "gongsun_zan",
-      "130000": "yuan_shao", "140000": "yuan_shao", "150000": "yuan_shao", "370000": "yuan_shao",
-      "410000": "wei", "610000": "dong_zhuo", "620000": "ma_teng", "640000": "ma_teng", "630000": "ma_teng",
-      "340000": "yuan_shu", "320000": "lu_bu",
-      "510000": "liu_zhang", "500000": "liu_zhang", "520000": "liu_zhang", "530000": "liu_zhang",
-      "420000": "liu_biao", "430000": "shu",
-      "310000": "wu", "330000": "wu", "350000": "wu", "360000": "wu", "440000": "wu", "450000": "wu", "460000": "wu"
+      // 유주 (공손찬)
+      "guangyang": "gongsun_zan", "liaoxi": "gongsun_zan", "liaodong": "gongsun_zan",
+      // 기주·청주·병주 (원소)
+      "bohai": "yuan_shao", "julu": "yuan_shao", "wei_cmd": "yuan_shao",
+      "pingyuan": "yuan_shao", "beihai": "yuan_shao",
+      "shuofang": "yuan_shao", "taiyuan": "yuan_shao", "shangdang": "yuan_shao",
+      // 사례 (동탁)
+      "jingzhao": "dong_zhuo", "hedong": "dong_zhuo", "henan": "dong_zhuo",
+      // 량주 (마등)
+      "dunhuang": "ma_teng", "wuwei": "ma_teng", "hanyang": "ma_teng", "wudu": "ma_teng",
+      // 연주·예주 (조조 & 황건적)
+      "dongjun": "wei", "chenliu": "wei", "taishan": "wei", "yingchuan": "wei", "runan": "yellow_turbans",
+      // 서주 (여포)
+      "langya": "lu_bu", "pengcheng": "lu_bu",
+      // 형주 (유표·황건적·유비·손견)
+      "nanyang": "yellow_turbans", "nanjun": "liu_biao", "jiangxia": "wu", "wuling": "shu", "changsha": "shu",
+      // 양주 (원술·손견/손권)
+      "jiujiang": "yuan_shu", "danyang": "wu", "wu_cmd": "wu", "kuaiji": "wu", "yuzhang": "wu",
+      // 익주 (유장)
+      "hanzhong": "liu_zhang", "shu_cmd": "liu_zhang", "ba_cmd": "liu_zhang", "yizhou_cmd": "liu_zhang",
+      // 교주 (오/남부)
+      "cangwu": "wu", "nanhai": "wu", "jiaozhi": "wu"
     },
     heroes: [
       { id: "caocao", name: "조조", title: "위(魏) 군주", race: "Terran", status: "Alive", level: 1, xp: 0, nextXp: 60, hp: 200, armor: 2, damage: 18, kills: 0 },
@@ -238,50 +253,50 @@ window.SCENARIOS = [
       ["wuling", "nanzhong"], ["wuling", "guilin"],
       ["chaisang", "fuzhou"], ["fuzhou", "nanhai"], ["guilin", "nanhai"]
     ],
-    // 35 historical Three Kingdoms cities (initial multi-warlord distribution -> compresses into Wei/Shu/Wu)
+    // 35 historical Three Kingdoms cities placed at exact Later Han Commandery coordinates (han_china)
     nodes: [
-      { id: "liaodong", regionId: "210000", name: "요동", lon: 123.0, lat: 41.2, owner: "gongsun_zan", tileset: "Badlands", mission: "동북 변방", strength: "보통", brief: "유주 동북쪽 끝의 요동 거점입니다." },
-      { id: "beiping", regionId: "110000", name: "북평", lon: 116.4, lat: 39.9, owner: "gongsun_zan", tileset: "Badlands", mission: "북방 요충", strength: "보통", brief: "유주 일대를 통제하는 공손찬의 본거지입니다." },
-      { id: "nanpi", regionId: "130000", name: "남피", lon: 116.8, lat: 38.0, owner: "yuan_shao", tileset: "Badlands", mission: "하북 요충", strength: "보통", brief: "기주 발해군의 핵심 보급 거점입니다." },
-      { id: "jinyang", regionId: "140000", name: "진양", lon: 112.5, lat: 37.8, owner: "yuan_shao", tileset: "Badlands", mission: "병주 거점", strength: "보통", brief: "병주 태원군에 자리한 서북방 요새입니다." },
-      { id: "ye", regionId: "130000", name: "업", lon: 114.4, lat: 36.6, owner: "yuan_shao", tileset: "Badlands", mission: "하북 본거지", strength: "높음", brief: "기주 위군의 중심이자 하북 패권의 상징입니다." },
-      { id: "beihai", regionId: "370000", name: "북해", lon: 119.1, lat: 36.7, owner: "yuan_shao", tileset: "Badlands", mission: "청주 거점", strength: "보통", brief: "청주와 중원을 잇는 동부 물자 집산지입니다." },
-      { id: "puyang", regionId: "410000", name: "복양", lon: 115.0, lat: 35.7, owner: "wei", tileset: "Badlands", mission: "연주 거점", strength: "보통", brief: "연주 동군의 핵심 교통 요지입니다." },
-      { id: "guandu", regionId: "410000", name: "관도", lon: 114.1, lat: 34.7, owner: "wei", tileset: "Badlands", mission: "회전 후보", strength: "보통", brief: "연주 진류군 방면, 중원의 운명을 가를 결전지입니다." },
-      { id: "luoyang", regionId: "410000", name: "낙양", lon: 112.4, lat: 34.6, owner: "dong_zhuo", tileset: "Badlands", mission: "구 수도", strength: "높음", brief: "사례 하남윤, 천하의 중심이라 불리는 후한의 수도입니다." },
-      { id: "changan", regionId: "610000", name: "장안", lon: 108.9, lat: 34.3, owner: "dong_zhuo", tileset: "Badlands", mission: "서부 관문", strength: "높음", brief: "사례 경조윤, 관중 평야를 지키는 천혜의 요새 도시입니다." },
-      { id: "tianshui", regionId: "620000", name: "천수", lon: 105.7, lat: 34.6, owner: "ma_teng", tileset: "Badlands", mission: "량주 전선", strength: "보통", brief: "량주 한양군, 서량 기병과 관중의 분기점입니다." },
-      { id: "wudu", regionId: "620000", name: "무도", lon: 104.9, lat: 33.4, owner: "ma_teng", tileset: "Badlands", mission: "산악 관문", strength: "보통", brief: "량주 남단, 한중과 관중을 잇는 험준한 협곡 거점입니다." },
-      { id: "xuchang", regionId: "410000", name: "허창", lon: 113.8, lat: 34.0, owner: "wei", tileset: "Badlands", mission: "예주 중심", strength: "강함", brief: "예주 영천군의 중심이자 조조의 핵심 행정·군사 거점입니다." },
-      { id: "wan", regionId: "410000", name: "완", lon: 112.5, lat: 33.0, owner: "yellow_turbans", tileset: "Badlands", mission: "남양 요충", strength: "보통", brief: "형주 남양군, 중원에서 형주로 내려가는 관문 도시입니다." },
-      { id: "runan", regionId: "410000", name: "여남", lon: 114.4, lat: 33.0, owner: "yellow_turbans", tileset: "Jungle", mission: "황건 봉기지", strength: "보통", brief: "예주 여남군, 황건적 잔당과 군웅이 맞부딪히는 보급지입니다." },
-      { id: "xuzhou", regionId: "320000", name: "서주", lon: 117.2, lat: 34.2, owner: "lu_bu", tileset: "Badlands", mission: "서주 본거지", strength: "보통", brief: "서주 팽성·하비 일대, 강동과 중원 사이의 동부 전선입니다." },
-      { id: "shouchun", regionId: "340000", name: "수춘", lon: 116.8, lat: 32.6, owner: "yuan_shu", tileset: "Jungle", mission: "회남 중심", strength: "높음", brief: "양주 구강군, 장강 북안을 겨누는 원술의 대군 집결지입니다." },
-      { id: "hefei", regionId: "340000", name: "합비", lon: 117.2, lat: 31.8, owner: "yuan_shu", tileset: "Jungle", mission: "강동 관문", strength: "높음", brief: "양주 북부, 강동과 중원 사이의 철벽 방어선입니다." },
-      { id: "xiangyang", regionId: "420000", name: "양양", lon: 112.1, lat: 32.0, owner: "liu_biao", tileset: "Twilight", mission: "형주 치소", strength: "높음", brief: "형주 남군 북단, 형주 9군을 통괄하는 전략 요충입니다." },
+      { id: "liaodong", regionId: "liaodong", name: "요동", lon: 87.1, lat: 89.5, owner: "gongsun_zan", tileset: "Badlands", mission: "유주 동북", strength: "보통", brief: "유주 요동군, 동북쪽 끝의 방어 거점입니다." },
+      { id: "beiping", regionId: "guangyang", name: "북평", lon: 65.3, lat: 86.6, owner: "gongsun_zan", tileset: "Badlands", mission: "유주 중심", strength: "보통", brief: "유주 광양·우북평, 공손찬의 백마의종 본거지입니다." },
+      { id: "nanpi", regionId: "bohai", name: "남피", lon: 66.7, lat: 78.0, owner: "yuan_shao", tileset: "Badlands", mission: "기주 발해", strength: "보통", brief: "기주 발해군의 핵심 보급 거점입니다." },
+      { id: "jinyang", regionId: "taiyuan", name: "진양", lon: 55.5, lat: 81.0, owner: "yuan_shao", tileset: "Badlands", mission: "병주 태원", strength: "보통", brief: "병주 태원군에 자리한 서북방 요새입니다." },
+      { id: "ye", regionId: "wei_cmd", name: "업", lon: 62.3, lat: 73.9, owner: "yuan_shao", tileset: "Badlands", mission: "기주 위군", strength: "높음", brief: "기주 위군의 중심이자 하북 패권의 상징입니다." },
+      { id: "beihai", regionId: "beihai", name: "북해", lon: 77.2, lat: 77.5, owner: "yuan_shao", tileset: "Badlands", mission: "청주 북해", strength: "보통", brief: "청주와 중원을 잇는 동부 물자 집산지입니다." },
+      { id: "puyang", regionId: "dongjun", name: "복양", lon: 65.5, lat: 69.3, owner: "wei", tileset: "Badlands", mission: "연주 동군", strength: "보통", brief: "연주 동군의 핵심 교통 요지입니다." },
+      { id: "guandu", regionId: "chenliu", name: "관도", lon: 62.8, lat: 68.6, owner: "wei", tileset: "Badlands", mission: "연주 진류", strength: "보통", brief: "연주 진류군 방면, 중원의 운명을 가를 결전지입니다." },
+      { id: "luoyang", regionId: "henan", name: "낙양", lon: 55.5, lat: 66.4, owner: "dong_zhuo", tileset: "Badlands", mission: "사례 하남윤", strength: "높음", brief: "사례 하남윤, 천하의 중심이라 불리는 후한의 수도입니다." },
+      { id: "changan", regionId: "jingzhao", name: "장안", lon: 46.9, lat: 67.4, owner: "dong_zhuo", tileset: "Badlands", mission: "사례 경조윤", strength: "높음", brief: "사례 경조윤, 관중 평야를 지키는 천혜의 요새 도시입니다." },
+      { id: "tianshui", regionId: "hanyang", name: "천수", lon: 35.3, lat: 71.8, owner: "ma_teng", tileset: "Badlands", mission: "량주 한양", strength: "보통", brief: "량주 한양군, 서량 기병과 관중의 분기점입니다." },
+      { id: "wudu", regionId: "wudu", name: "무도", lon: 33.9, lat: 66.0, owner: "ma_teng", tileset: "Badlands", mission: "량주 무도", strength: "보통", brief: "량주 남단, 한중과 관중을 잇는 험준한 협곡 거점입니다." },
+      { id: "xuchang", regionId: "yingchuan", name: "허창", lon: 62.3, lat: 64.0, owner: "wei", tileset: "Badlands", mission: "예주 영천", strength: "강함", brief: "예주 영천군의 중심이자 조조의 핵심 행정·군사 거점입니다." },
+      { id: "wan", regionId: "nanyang", name: "완", lon: 54.2, lat: 60.5, owner: "yellow_turbans", tileset: "Badlands", mission: "형주 남양", strength: "보통", brief: "형주 남양군, 중원에서 형주로 내려가는 관문 도시입니다." },
+      { id: "runan", regionId: "runan", name: "여남", lon: 67.6, lat: 62.6, owner: "yellow_turbans", tileset: "Jungle", mission: "예주 여남", strength: "보통", brief: "예주 여남군, 황건적 잔당과 군웅이 맞부딪히는 보급지입니다." },
+      { id: "xuzhou", regionId: "pengcheng", name: "서주", lon: 73.7, lat: 65.3, owner: "lu_bu", tileset: "Badlands", mission: "서주 팽성·하비", strength: "보통", brief: "서주 팽성·하비 일대, 강동과 중원 사이의 동부 전선입니다." },
+      { id: "shouchun", regionId: "jiujiang", name: "수춘", lon: 69.5, lat: 57.6, owner: "yuan_shu", tileset: "Jungle", mission: "양주 구강", strength: "높음", brief: "양주 구강군, 장강 북안을 겨누는 원술의 대군 집결지입니다." },
+      { id: "hefei", regionId: "jiujiang", name: "합비", lon: 71.8, lat: 55.8, owner: "yuan_shu", tileset: "Jungle", mission: "양주 구강", strength: "높음", brief: "양주 북부, 강동과 중원 사이의 철벽 방어선입니다." },
+      { id: "xiangyang", regionId: "nanjun", name: "양양", lon: 51.4, lat: 55.2, owner: "liu_biao", tileset: "Twilight", mission: "형주 남군", strength: "높음", brief: "형주 남군 북단, 형주 9군을 통괄하는 전략 요충입니다." },
 
-      { id: "hanzhong", regionId: "610000", name: "한중", lon: 107.0, lat: 33.1, owner: "liu_zhang", tileset: "Jungle", mission: "익주 북관문", strength: "보통", brief: "익주 한중군, 파촉의 문을 지키며 북벌의 출발점이 되는 도시입니다." },
-      { id: "chengdu", regionId: "510000", name: "성도", lon: 104.1, lat: 30.7, owner: "liu_zhang", tileset: "Jungle", mission: "익주 수도", strength: "강함", brief: "익주 촉군, 천부의 땅이라 불리는 파촉의 중심입니다." },
-      { id: "jiangzhou", regionId: "500000", name: "강주", lon: 106.5, lat: 29.6, owner: "liu_zhang", tileset: "Jungle", mission: "파군 거점", strength: "보통", brief: "익주 파군, 파촉과 삼협을 연결하는 수군 요충입니다." },
-      { id: "yongan", regionId: "500000", name: "영안", lon: 109.5, lat: 31.0, owner: "liu_zhang", tileset: "Jungle", mission: "삼협 관문", strength: "높음", brief: "형주와 익주 사이를 가르는 협곡 관문입니다." },
-      { id: "nanzhong", regionId: "530000", name: "남중", lon: 102.7, lat: 25.0, owner: "liu_zhang", tileset: "Jungle", mission: "남방 거점", strength: "보통", brief: "익주군·건위 방면의 험준한 산지 후방 요충입니다." },
-      { id: "jiangling", regionId: "420000", name: "강릉(형주)", lon: 112.2, lat: 30.3, owner: "liu_biao", tileset: "Twilight", mission: "핵심 요충", strength: "치열", brief: "형주 남군, 위·촉·오 세 세력이 맞물리는 천하 제일의 분쟁지입니다." },
-      { id: "wuling", regionId: "430000", name: "무릉", lon: 111.7, lat: 29.0, owner: "shu", tileset: "Jungle", mission: "형남 거점", strength: "보통", brief: "형주 무릉군, 형남 서부를 방어하는 요충지입니다." },
-      { id: "changsha", regionId: "430000", name: "장사", lon: 113.0, lat: 28.2, owner: "shu", tileset: "Jungle", mission: "형남 중심", strength: "보통", brief: "형주 장사군, 형남 4군의 중심이자 남방 보급 기지입니다." },
+      { id: "hanzhong", regionId: "hanzhong", name: "한중", lon: 41.0, lat: 61.0, owner: "liu_zhang", tileset: "Jungle", mission: "익주 한중", strength: "보통", brief: "익주 한중군, 파촉의 문을 지키며 북벌의 출발점이 되는 도시입니다." },
+      { id: "chengdu", regionId: "shu_cmd", name: "성도", lon: 25.4, lat: 54.9, owner: "liu_zhang", tileset: "Jungle", mission: "익주 촉군", strength: "강함", brief: "익주 촉군, 천부의 땅이라 불리는 파촉의 중심입니다." },
+      { id: "jiangzhou", regionId: "ba_cmd", name: "강주", lon: 38.6, lat: 46.8, owner: "liu_zhang", tileset: "Jungle", mission: "익주 파군", strength: "보통", brief: "익주 파군, 파촉과 삼협을 연결하는 수군 요충입니다." },
+      { id: "yongan", regionId: "ba_cmd", name: "영안", lon: 42.2, lat: 49.0, owner: "liu_zhang", tileset: "Jungle", mission: "익주 파군", strength: "높음", brief: "형주와 익주 사이를 가르는 삼협 협곡 관문입니다." },
+      { id: "nanzhong", regionId: "yizhou_cmd", name: "남중", lon: 24.8, lat: 36.1, owner: "liu_zhang", tileset: "Jungle", mission: "익주군", strength: "보통", brief: "익주군·건위 방면의 험준한 산지 후방 요충입니다." },
+      { id: "jiangling", regionId: "nanjun", name: "강릉(형주)", lon: 50.4, lat: 51.6, owner: "liu_biao", tileset: "Twilight", mission: "형주 남군", strength: "치열", brief: "형주 남군, 위·촉·오 세 세력이 맞물리는 천하 제일의 분쟁지입니다." },
+      { id: "wuling", regionId: "wuling", name: "무릉", lon: 48.2, lat: 41.2, owner: "shu", tileset: "Jungle", mission: "형주 무릉", strength: "보통", brief: "형주 무릉군, 형남 서부를 방어하는 요충지입니다." },
+      { id: "changsha", regionId: "changsha", name: "장사", lon: 56.9, lat: 42.6, owner: "shu", tileset: "Jungle", mission: "형주 장사", strength: "보통", brief: "형주 장사군, 형남 4군의 중심이자 남방 보급 기지입니다." },
 
-      { id: "chibi", regionId: "420000", name: "적벽", lon: 113.9, lat: 29.7, owner: "wu", flashpoint: true, tileset: "Space Platform", mission: "적벽대전", strength: "최우선 결전", brief: "형주 강하군, 장강의 거대한 물결 위에서 천하의 향방이 갈리는 결전지입니다." },
-      { id: "chaisang", regionId: "360000", name: "시상", lon: 116.0, lat: 29.7, owner: "wu", tileset: "Jungle", mission: "수군 기지", strength: "높음", brief: "양주 예장군, 강동 수군이 집결하는 중부 전선 거점입니다." },
-      { id: "jianye", regionId: "320000", name: "건업", lon: 118.8, lat: 32.1, owner: "wu", tileset: "Jungle", mission: "오(吳) 수도", strength: "강함", brief: "양주 단양군, 호랑이가 웅크린 형세라 불리는 강동의 수도입니다." },
-      { id: "wujun", regionId: "320000", name: "오군", lon: 120.6, lat: 31.3, owner: "wu", tileset: "Jungle", mission: "강동 거점", strength: "보통", brief: "양주 오군, 강동의 발상지이자 풍요로운 경제 거점입니다." },
-      { id: "kuaiji", regionId: "330000", name: "회계", lon: 120.6, lat: 30.0, owner: "wu", tileset: "Jungle", mission: "동남 거점", strength: "보통", brief: "양주 회계군, 동남 해안과 산악을 지키는 후방 요지입니다." },
-      { id: "fuzhou", regionId: "350000", name: "복주", lon: 119.3, lat: 26.1, owner: "wu", tileset: "Jungle", mission: "남해 거점", strength: "보통", brief: "양주 남부 해안 보급선과 연결된 도시입니다." },
-      { id: "guilin", regionId: "450000", name: "계림", lon: 110.3, lat: 25.3, owner: "wu", tileset: "Jungle", mission: "교주 관문", strength: "보통", brief: "교주 창오·울림 방면으로 이어지는 기암절벽의 요충입니다." },
-      { id: "nanhai", regionId: "440000", name: "남해", lon: 113.3, lat: 23.1, owner: "wu", tileset: "Jungle", mission: "교주 중심", strength: "보통", brief: "교주 남해군, 남방 무역항을 끼고 있는 번영의 도시입니다." }
+      { id: "chibi", regionId: "jiangxia", name: "적벽", lon: 60.5, lat: 53.3, owner: "wu", flashpoint: true, tileset: "Space Platform", mission: "형주 강하", strength: "최우선 결전", brief: "형주 강하군, 장강의 거대한 물결 위에서 천하의 향방이 갈리는 결전지입니다." },
+      { id: "chaisang", regionId: "yuzhang", name: "시상", lon: 64.4, lat: 43.0, owner: "wu", tileset: "Jungle", mission: "양주 예장", strength: "높음", brief: "양주 예장군, 강동 수군이 집결하는 중부 전선 거점입니다." },
+      { id: "jianye", regionId: "danyang", name: "건업", lon: 73.7, lat: 51.2, owner: "wu", tileset: "Jungle", mission: "양주 단양", strength: "강함", brief: "양주 단양군, 호랑이가 웅크린 형세라 불리는 강동의 수도입니다." },
+      { id: "wujun", regionId: "wu_cmd", name: "오군", lon: 79.8, lat: 54.2, owner: "wu", tileset: "Jungle", mission: "양주 오군", strength: "보통", brief: "양주 오군, 강동의 발상지이자 풍요로운 경제 거점입니다." },
+      { id: "kuaiji", regionId: "kuaiji", name: "회계", lon: 75.8, lat: 43.2, owner: "wu", tileset: "Jungle", mission: "양주 회계", strength: "보통", brief: "양주 회계군, 동남 해안과 산악을 지키는 후방 요지입니다." },
+      { id: "fuzhou", regionId: "kuaiji", name: "복주", lon: 74.0, lat: 37.8, owner: "wu", tileset: "Jungle", mission: "양주 남부", strength: "보통", brief: "양주 남부 해안 보급선과 연결된 도시입니다." },
+      { id: "guilin", regionId: "cangwu", name: "계림", lon: 46.8, lat: 29.6, owner: "wu", tileset: "Jungle", mission: "교주 창오·울림", strength: "보통", brief: "교주 창오·울림 방면으로 이어지는 기암절벽의 요충입니다." },
+      { id: "nanhai", regionId: "nanhai", name: "남해", lon: 60.3, lat: 29.6, owner: "wu", tileset: "Jungle", mission: "교주 남해", strength: "보통", brief: "교주 남해군, 남방 무역항을 끼고 있는 번영의 도시입니다." }
     ],
     mapBackdrop: {
       type: "geojson",
-      geoKey: "china",
-      bounds: { minLon: 95, maxLon: 125, minLat: 20, maxLat: 43 } // Focused on Three Kingdoms heartland!
+      geoKey: "han_china",
+      bounds: { minLon: 2, maxLon: 98, minLat: 5, maxLat: 98 }
     },
     history: []
   },

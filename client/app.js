@@ -904,6 +904,17 @@ function renderMap(sc) {
       const strokeOp = isInternal ? "0.28" : (f ? "0.72" : "0.9");
       return `<path d="${geomToPath(feat.geometry, project)}" fill="${fill}" fill-opacity="${fillOp}" stroke="${stroke}" stroke-opacity="${strokeOp}" stroke-width="${strokeW}"><title>${feat.name}${f ? " · " + f.name : ""}</title></path>`;
     }).join("");
+
+    // Render bold major province/country overlay borders & subtle region labels (e.g. Later Han 13 Provinces)
+    const provBorders = window.MAP_PROVINCE_BORDERS && window.MAP_PROVINCE_BORDERS[sc.mapBackdrop.geoKey];
+    if (Array.isArray(provBorders)) {
+      backdrop += provBorders.map(pb => {
+        const d = ringToPath(pb.ring, project);
+        const [lx, ly] = project(pb.cx, pb.cy);
+        return `<path d="${d}" fill="none" stroke="rgba(230,226,220,0.62)" stroke-width="1.8" pointer-events="none" />` +
+               `<text x="${lx.toFixed(1)}" y="${ly.toFixed(1)}" fill="rgba(230,226,220,0.34)" font-size="11" font-weight="800" text-anchor="middle" pointer-events="none">${pb.name}</text>`;
+      }).join("");
+    }
   }
 
   const posMap = {};
