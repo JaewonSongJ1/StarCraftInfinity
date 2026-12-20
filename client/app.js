@@ -52,7 +52,15 @@ const I18N = {
     mission_banner_default: "미션이 생성되었습니다. 싱글 플레이 > 사용자 지정 플레이 에 들어가 TarosIV_Campaign 에서 미션 파일을 선택하세요.\n게임에서 승리한 뒤 아래 '다음 미션 생성' 버튼을 눌러주세요.",
     mission_banner_created: "미션이 생성되었습니다. 싱글 플레이 > 사용자 지정 플레이 에 들어가 {folder} 에서 {file} 를 선택하세요.\n게임에서 승리한 뒤 아래 '다음 미션 생성' 버튼을 눌러주세요.",
     clock_prefix: " · 시작: {clock}",
+    btn_update_battlefield: "전장 상황 업데이트",
     btn_next_mission: "다음 미션 생성",
+    stat_kills: "누적 킬수",
+    hero_kia_label: "영웅 사망",
+    insp_battlefront: "전선 유형",
+    bf_interior_cleanup: "세력권 내부 잔당 소탕",
+    bf_border_clash: "접경 지역 공방전",
+    bf_three_way: "3종족 교차 결전",
+    toast_battlefield_updated: "전장 상황 업데이트 완료! 이제 '다음 미션 생성'을 누르세요.",
     toast_generating: "{race} 미션 생성 중...",
     heroes_title: "영웅 현황",
     heroes_count: "{n}명",
@@ -156,7 +164,15 @@ const I18N = {
     mission_banner_default: "Mission generated. Go to Single Player > Custom Game, open TarosIV_Campaign, and select the mission file.\nAfter winning, click 'Generate Next Mission' below.",
     mission_banner_created: "Mission generated. Go to Single Player > Custom Game, open {folder}, and select {file}.\nAfter winning, click 'Generate Next Mission' below.",
     clock_prefix: " · Start: {clock}",
+    btn_update_battlefield: "Update Battlefield",
     btn_next_mission: "Generate Next Mission",
+    stat_kills: "Total Kills",
+    hero_kia_label: "KIA",
+    insp_battlefront: "Battlefront",
+    bf_interior_cleanup: "Interior Remnant Cleanup",
+    bf_border_clash: "Border Clash",
+    bf_three_way: "3-Way Junction",
+    toast_battlefield_updated: "Battlefield updated! Click 'Generate Next Mission'.",
     toast_generating: "Generating {race} mission...",
     heroes_title: "Heroes",
     heroes_count: "{n}",
@@ -811,47 +827,133 @@ function renderMap(sc) {
   document.getElementById("nextLabel").innerHTML = fp ? `${t("flashpoint_label")}: <strong>${fp.name}</strong>` : "";
 }
 
+function getNodeBattleContext(sc, node) {
+  const playerRace = getScenarioCfg(sc).race || "Terran";
+  const playerFaction = (sc.factions || []).find(f => String(f.race).toLowerCase() === playerRace.toLowerCase())
+    || getFaction(sc, sc.playerFactionId);
+  const playerFacId = playerFaction ? playerFaction.id : sc.playerFactionId;
+
+  const adjIds = new Set();
+  (sc.routes || []).forEach(([a, b]) => {
+    if (a === node.id) adjIds.add(b);
+    else if (b === node.id) adjIds.add(a);
+  });
+
+  const enemyFacIds = new Set();
+  if (node.owner && node.owner !== playerFacId) enemyFacIds.add(node.owner);
+  adjIds.forEach(aid => {
+    const an = (sc.nodes || []).find(x => x.id === aid);
+    if (an && an.owner && an.owner !== playerFacId) enemyFacIds.add(an.owner);
+  });
+
+  const enemyRaces = Array.from(enemyFacIds)
+    .map(fid => getFaction(sc, fid))
+    .filter(Boolean)
+    .map(f => f.race);
+  const uniqueEnemyRaces = Array.from(new Set(enemyRaces));
+
+  let battleType = "border_clash";
+  let labelKey = "bf_border_clash";
+  if (node.owner === playerFacId && uniqueEnemyRaces.length === 0) {
+    battleType = "interior_cleanup";
+    labelKey = "bf_interior_cleanup";
+  } else if (uniqueEnemyRaces.length >= 2) {
+    battleType = "three_way_junction";
+    labelKey = "bf_three_way";
+  }
+  return {
+    battleType,
+    label: t(labelKey),
+    enemyRace1: uniqueEnemyRaces[0] || "",
+    enemyRace2: uniqueEnemyRaces[1] || ""
+  };
+}
+
 function renderInspector(sc) {
   const node = sc.nodes.find(n => n.id === selectedNodeId) || sc.nodes.find(n => n.flashpoint) || sc.nodes[0];
   if (!node) return;
   const f = getFaction(sc, node.owner);
+  const ctx = getNodeBattleContext(sc, node);
   document.getElementById("mapInspector").innerHTML = `
     <div class="insp-title">${node.name}</div>
     <div class="insp-sub-row">
       <img class="insp-race-icon" src="${getRaceIcon(f.race)}" alt="${f.race}" />
       <div class="insp-sub" style="color:${f.color}">${f.name}</div>
     </div>
+    <div class="insp-row"><span>${t("insp_battlefront")}</span><span>${ctx.label}</span></div>
     <div class="insp-row"><span>${t("insp_status")}</span><span>${node.mission}</span></div>
     <div class="insp-row"><span>${t("insp_threat")}</span><span>${node.strength}</span></div>
     <div class="insp-row"><span>${t("insp_terrain")}</span><span>${node.tileset}</span></div>
   `;
 }
 
+let liveActiveHero = null;
+let liveFallenHeroes = [];
+let liveCampaignPhase = "ready_to_play"; // ready_to_play | needs_next_mission | ending
+
+function getDefaultRaceHero(race) {
+  if (race === "Terran") return { id: "terran_hero", name: "사령관 마르쿠스 반", title: "선봉 지휘관", race: "Terran", status: "Alive", level: 1, xp: 0, nextXp: 60, hp: 280, armor: 3, damage: 28, kills: 0 };
+  if (race === "Protoss") return { id: "protoss_hero", name: "집행관 세라엘", title: "전선 집행관", race: "Protoss", status: "Alive", level: 1, xp: 0, nextXp: 60, hp: 360, armor: 4, damage: 34, kills: 0 };
+  return { id: "zerg_hero", name: "파쇄자 보라크", title: "선봉 돌격대장", race: "Zerg", status: "Alive", level: 1, xp: 0, nextXp: 60, hp: 800, armor: 4, damage: 50, kills: 0 };
+}
+
 function renderHeroes(sc) {
-  document.getElementById("heroCount").textContent = t("heroes_count", { n: sc.heroes.length });
-  document.getElementById("heroList").innerHTML = sc.heroes.map(h => {
+  const playerRace = getScenarioCfg(sc).race || "Terran";
+  let active = liveActiveHero && String(liveActiveHero.race).toLowerCase() === playerRace.toLowerCase()
+    ? liveActiveHero
+    : getDefaultRaceHero(playerRace);
+
+  // Show only 1 active hero; show fallen/other heroes only if a hero has died.
+  const cards = [active];
+  if (active.status !== "Alive" || (liveFallenHeroes && liveFallenHeroes.length > 0)) {
+    (liveFallenHeroes || []).forEach(fh => {
+      if (!cards.some(c => c.id === fh.id)) cards.push(fh);
+    });
+  }
+
+  document.getElementById("heroCount").textContent = t("heroes_count", { n: cards.length });
+  document.getElementById("heroList").innerHTML = cards.map(h => {
     const isKia = h.status !== "Alive";
-    const pct = h.nextXp > 0 ? Math.min(100, Math.round((h.xp / h.nextXp) * 100)) : 0;
+    const nextXp = h.nextXp || 60;
+    const xp = h.xp || 0;
+    const pct = nextXp > 0 ? Math.min(100, Math.round((xp / nextXp) * 100)) : 0;
     return `
       <div class="hero-card ${isKia ? "kia" : ""}">
         <div class="hero-top">
           <div class="hero-avatar"><img class="hero-race-icon" src="${getRaceIcon(h.race)}" alt="${h.race}" /></div>
           <div>
             <div class="hero-name">${h.name}</div>
-            <div class="hero-role">${h.title}</div>
+            <div class="hero-role">${h.title || h.race}</div>
           </div>
-          <span class="tag ${isKia ? "kia" : ""}">${isKia ? "KIA" : "Lv." + h.level}</span>
+          <span class="tag ${isKia ? "kia" : ""}">${isKia ? t("hero_kia_label") : "Lv." + (h.level || 1)}</span>
         </div>
         <div class="stats">
           <div class="stat"><div class="k">${t("stat_hp")}</div><div class="v">${h.hp}</div></div>
+          <div class="stat"><div class="k">${t("stat_damage")}</div><div class="v">${h.damage || 0}</div></div>
           <div class="stat"><div class="k">${t("stat_armor")}</div><div class="v">${h.armor}</div></div>
-          <div class="stat"><div class="k">${t("stat_damage")}</div><div class="v">${h.damage || "-"}</div></div>
+          <div class="stat"><div class="k">${t("stat_kills")}</div><div class="v">${h.kills || 0}</div></div>
         </div>
-        <div class="xp-meta"><span>XP</span><span>${h.xp} / ${h.nextXp}</span></div>
+        <div class="xp-meta"><span>XP</span><span>${xp} / ${nextXp}</span></div>
         <div class="bar"><div style="width:${pct}%"></div></div>
       </div>
     `;
   }).join("");
+}
+
+function updateActionButtonsUi() {
+  const btnUpd = document.getElementById("btnUpdateBattlefield");
+  const btnNext = document.getElementById("btnNextMission");
+  if (!btnUpd || !btnNext) return;
+  if (liveCampaignPhase === "needs_next_mission") {
+    btnUpd.hidden = true;
+    btnNext.hidden = false;
+  } else if (liveCampaignPhase === "ending") {
+    btnUpd.hidden = true;
+    btnNext.hidden = true;
+  } else {
+    btnUpd.hidden = false;
+    btnNext.hidden = true;
+  }
 }
 
 function renderWarRoom(sc) {
@@ -859,6 +961,7 @@ function renderWarRoom(sc) {
   renderInspector(sc);
   renderHeroes(sc);
   renderMissionProgress(sc);
+  updateActionButtonsUi();
   const sv = document.getElementById("chkScenarioVoice");
   if (sv) sv.checked = !!getScenarioCfg(sc).enableVoice;
 }
@@ -880,6 +983,9 @@ async function syncState() {
         try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(merged)); } catch {}
       }
       if (data.state) {
+        if (data.state.activeHero) liveActiveHero = data.state.activeHero;
+        if (Array.isArray(data.state.fallenHeroes)) liveFallenHeroes = data.state.fallenHeroes;
+        if (data.state.campaignPhase) liveCampaignPhase = data.state.campaignPhase;
         const taros = window.SCENARIOS.find(s => s.id === "taros_iv");
         if (taros && data.state.currentMission?.file) {
           const fp = taros.nodes.find(n => n.flashpoint);
@@ -894,49 +1000,27 @@ async function syncState() {
   } catch {}
 }
 
-async function onNextMission() {
+async function onUpdateBattlefield() {
   const sc = getScenario();
   const cfg = getScenarioCfg(sc);
 
-  // Fixed scenario: step through pre-made missions list without calling generator API
   if (sc.kind === "fixed") {
-    const missions = sc.missions || [];
-    const nextIdx = (cfg.completed || 0) + 1;
-    const total = missions.length || Number(cfg.limit) || 1;
-    const nextCfg = { limit: String(total), completed: nextIdx };
-    campaignCfgMap[activeScenarioId] = nextCfg;
-    saveCampaignCfgMap(campaignCfgMap);
-    progressMap[activeScenarioId] = true;
-    saveProgressMap(progressMap);
-
-    if (nextIdx >= total) {
-      const endMsg = t("event_ending", { target: total });
-      document.getElementById("missionBannerText").textContent = endMsg;
-      showInfo(sc.name, endMsg);
-      toast(endMsg);
-    } else {
-      const nextMission = missions[nextIdx];
-      document.getElementById("missionBannerText").textContent =
-        t("mission_banner_created", {
-          folder: sc.deployFolder || sc.id,
-          file: (nextMission && nextMission.file) || `M${nextIdx + 1}.scx`
-        });
-      toast(t("toast_next_done"));
-    }
+    liveCampaignPhase = "needs_next_mission";
+    toast(t("toast_battlefield_updated"));
     renderWarRoom(sc);
     return;
   }
-
   if (location.protocol === "file:") {
     toast(t("toast_need_exe"));
     return;
   }
-  const btn = document.getElementById("btnNextMission");
+  const btn = document.getElementById("btnUpdateBattlefield");
   btn.disabled = true;
   toast(t("toast_analyzing"));
   try {
     const qs = new URLSearchParams({
       outcome: "victory",
+      mode: "analyze",
       missionLimit: cfg.limit,
       enableVoice: String(!!cfg.enableVoice)
     });
@@ -949,28 +1033,89 @@ async function onNextMission() {
     progressMap[activeScenarioId] = true;
     saveProgressMap(progressMap);
 
-    // Update completed mission count & push-pull territory event
+    if (data.state?.activeHero) liveActiveHero = data.state.activeHero;
+    if (Array.isArray(data.state?.fallenHeroes)) liveFallenHeroes = data.state.fallenHeroes;
+
     const nextCfg = { ...cfg, completed: (cfg.completed || 0) + 1 };
     campaignCfgMap[activeScenarioId] = nextCfg;
     saveCampaignCfgMap(campaignCfgMap);
 
     const shiftMsg = applyTerritoryShift(sc, data.territoryEvent);
-    const clockInfo = data.startClock ? t("clock_prefix", { clock: data.startClock }) : "";
     const isEnding = nextCfg.limit !== "infinite" && nextCfg.completed >= Number(nextCfg.limit);
 
     if (isEnding) {
+      liveCampaignPhase = "ending";
       const endMsg = t("event_ending", { target: nextCfg.limit });
       document.getElementById("missionBannerText").textContent = endMsg;
       showInfo(sc.name, `${endMsg}\n${shiftMsg || ""}`);
       toast(endMsg);
     } else {
+      liveCampaignPhase = "needs_next_mission";
       document.getElementById("missionBannerText").textContent =
-        t("mission_banner_created", {
-          folder: data.deployFolder || "TarosIV_Campaign",
-          file: data.fileName || "OK"
-        });
-      toast(shiftMsg || data.message || t("toast_next_done"));
+        `${data.message || t("toast_battlefield_updated")}\n${shiftMsg || ""}`.trim();
+      toast(shiftMsg || data.message || t("toast_battlefield_updated"));
     }
+    renderWarRoom(sc);
+  } catch {
+    toast(t("toast_server_fail"));
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+async function onNextMission() {
+  const sc = getScenario();
+  const cfg = getScenarioCfg(sc);
+
+  if (sc.kind === "fixed") {
+    const missions = sc.missions || [];
+    const nextIdx = (cfg.completed || 0) + 1;
+    const total = missions.length || Number(cfg.limit) || 1;
+    campaignCfgMap[activeScenarioId] = { limit: String(total), completed: nextIdx };
+    saveCampaignCfgMap(campaignCfgMap);
+    liveCampaignPhase = "ready_to_play";
+    const nextMission = missions[nextIdx];
+    document.getElementById("missionBannerText").textContent =
+      t("mission_banner_created", {
+        folder: sc.deployFolder || sc.id,
+        file: (nextMission && nextMission.file) || `M${nextIdx + 1}.scx`
+      });
+    toast(t("toast_next_done"));
+    renderWarRoom(sc);
+    return;
+  }
+
+  if (location.protocol === "file:") {
+    toast(t("toast_need_exe"));
+    return;
+  }
+  const btn = document.getElementById("btnNextMission");
+  btn.disabled = true;
+  toast(t("toast_generating", { race: cfg.race || "Terran" }));
+  try {
+    const node = sc.nodes.find(n => n.id === selectedNodeId) || sc.nodes.find(n => n.flashpoint) || sc.nodes[0];
+    const bCtx = node ? getNodeBattleContext(sc, node) : { battleType: "border_clash", enemyRace1: "", enemyRace2: "" };
+    const qs = new URLSearchParams({
+      missionLimit: cfg.limit,
+      enableVoice: String(!!cfg.enableVoice),
+      nodeName: node ? node.name : "전선 지역",
+      battleType: bCtx.battleType,
+      enemyRace1: bCtx.enemyRace1,
+      enemyRace2: bCtx.enemyRace2
+    });
+    const res = await fetch(`/api/generate-next-mission?${qs.toString()}`, { method: "POST" });
+    const data = await res.json();
+    if (!res.ok || !data.ok) {
+      toast(data.error || t("toast_analyze_fail"));
+      return;
+    }
+    liveCampaignPhase = "ready_to_play";
+    document.getElementById("missionBannerText").textContent =
+      t("mission_banner_created", {
+        folder: data.deployFolder || "TarosIV_Campaign",
+        file: data.fileName || "OK"
+      });
+    toast(data.message || t("toast_next_done"));
     renderWarRoom(sc);
   } catch {
     toast(t("toast_server_fail"));
@@ -1254,6 +1399,7 @@ document.querySelectorAll(".nav-btn").forEach(btn => {
   });
 });
 
+document.getElementById("btnUpdateBattlefield").addEventListener("click", onUpdateBattlefield);
 document.getElementById("btnNextMission").addEventListener("click", onNextMission);
 document.getElementById("btnInfoClose").addEventListener("click", () => {
   document.getElementById("modalInfo").hidden = true;
