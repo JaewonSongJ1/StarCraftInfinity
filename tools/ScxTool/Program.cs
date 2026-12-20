@@ -14,7 +14,12 @@ class Program
         {
             string root = args.Length >= 2 ? args[1] : Directory.GetCurrentDirectory();
             int port = args.Length >= 3 && int.TryParse(args[2], out int p) ? p : 5050;
-            CampaignServer.Run(root, port);
+            bool debugMode = args.Any(a =>
+                string.Equals(a, "-debug", StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(a, "--debug", StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(a, "-debug=true", StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(a, "--debug=true", StringComparison.OrdinalIgnoreCase));
+            CampaignServer.Run(root, port, debugMode);
             return 0;
         }
 

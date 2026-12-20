@@ -368,49 +368,58 @@ function playUiHover() {
   });
 }
 
+function triggerClickTransient(ctx, startTime, freq, q, noiseGainAmt, toneStart, toneEnd, dur, toneGainAmt) {
+  // Short filtered noise snap (mechanical switch contact)
+  const bufSize = Math.max(1, Math.floor(ctx.sampleRate * dur));
+  const noiseBuf = ctx.createBuffer(1, bufSize, ctx.sampleRate);
+  const data = noiseBuf.getChannelData(0);
+  for (let i = 0; i < bufSize; i++) {
+    data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / bufSize, 2.2);
+  }
+  const noise = ctx.createBufferSource();
+  noise.buffer = noiseBuf;
+
+  const bp = ctx.createBiquadFilter();
+  bp.type = "bandpass";
+  bp.frequency.setValueAtTime(freq, startTime);
+  bp.Q.setValueAtTime(q, startTime);
+
+  const ng = ctx.createGain();
+  ng.gain.setValueAtTime(noiseGainAmt, startTime);
+  ng.gain.exponentialRampToValueAtTime(0.001, startTime + dur);
+
+  noise.connect(bp);
+  bp.connect(ng);
+  ng.connect(ctx.destination);
+  noise.start(startTime);
+  noise.stop(startTime + dur + 0.004);
+
+  // Tight crisp resonant body tick
+  const osc = ctx.createOscillator();
+  const og = ctx.createGain();
+  osc.type = "square";
+  const lp = ctx.createBiquadFilter();
+  lp.type = "lowpass";
+  lp.frequency.setValueAtTime(freq * 0.85, startTime);
+  osc.frequency.setValueAtTime(toneStart, startTime);
+  osc.frequency.exponentialRampToValueAtTime(toneEnd, startTime + dur * 1.1);
+  og.gain.setValueAtTime(toneGainAmt, startTime);
+  og.gain.exponentialRampToValueAtTime(0.001, startTime + dur * 1.15);
+  osc.connect(lp);
+  lp.connect(og);
+  og.connect(ctx.destination);
+  osc.start(startTime);
+  osc.stop(startTime + dur * 1.2 + 0.004);
+}
+
 function playUiClick(isPrimary = false) {
   if (!sfxEnabled) return;
   runWithAudioCtx(ctx => {
     const now = ctx.currentTime;
-
-    // 1) Crisp weighty mechanical snap ("딸")
-    const clickDur = isPrimary ? 0.026 : 0.02;
-    const bufSize = Math.floor(ctx.sampleRate * clickDur);
-    const noiseBuf = ctx.createBuffer(1, bufSize, ctx.sampleRate);
-    const data = noiseBuf.getChannelData(0);
-    for (let i = 0; i < bufSize; i++) {
-      data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (bufSize * 0.24));
-    }
-    const noise = ctx.createBufferSource();
-    noise.buffer = noiseBuf;
-
-    const lp = ctx.createBiquadFilter();
-    lp.type = "lowpass";
-    lp.frequency.setValueAtTime(isPrimary ? 2400 : 1900, now);
-    lp.frequency.exponentialRampToValueAtTime(650, now + clickDur);
-
-    const noiseGain = ctx.createGain();
-    noiseGain.gain.setValueAtTime(isPrimary ? 0.45 : 0.34, now);
-    noiseGain.gain.exponentialRampToValueAtTime(0.001, now + clickDur);
-
-    noise.connect(lp);
-    lp.connect(noiseGain);
-    noiseGain.connect(ctx.destination);
-    noise.start(now);
-    noise.stop(now + clickDur + 0.005);
-
-    // 2) Heavy tactile mechanical body thump ("깍")
-    const thump = ctx.createOscillator();
-    const thumpGain = ctx.createGain();
-    thump.type = "triangle";
-    thump.frequency.setValueAtTime(isPrimary ? 240 : 195, now);
-    thump.frequency.exponentialRampToValueAtTime(52, now + 0.045);
-    thumpGain.gain.setValueAtTime(isPrimary ? 0.42 : 0.32, now);
-    thumpGain.gain.exponentialRampToValueAtTime(0.001, now + 0.05);
-    thump.connect(thumpGain);
-    thumpGain.connect(ctx.destination);
-    thump.start(now);
-    thump.stop(now + 0.055);
+    const scale = isPrimary ? 1.12 : 0.92;
+    // Double-transient mechanical switch click: "딸" (0ms) + "깍" (20ms)
+    triggerClickTransient(ctx, now, 3400, 1.8, 0.52 * scale, 1650, 740, 0.009, 0.18 * scale);
+    triggerClickTransient(ctx, now + 0.02, 2050, 1.5, 0.44 * scale, 780, 310, 0.013, 0.2 * scale);
   });
 }
 

@@ -9,11 +9,13 @@ namespace StarCraftInfinityLauncher
     static class Program
     {
         [STAThread]
-        static void Main()
+        static void Main(string[] args)
         {
+            bool debugMode = ParseDebugFlag(args);
             string root = AppDomain.CurrentDomain.BaseDirectory.TrimEnd('\\', '/');
             string[] candidates = new[]
             {
+                Path.Combine(root, "work", "build_tool_v13", "ScxTool.exe"),
                 Path.Combine(root, "work", "build_tool_v12", "ScxTool.exe"),
                 Path.Combine(root, "work", "build_tool_v11", "ScxTool.exe"),
                 Path.Combine(root, "work", "build_tool_v10", "ScxTool.exe"),
@@ -62,9 +64,11 @@ namespace StarCraftInfinityLauncher
                 var psi = new ProcessStartInfo
                 {
                     FileName = serverExe,
-                    Arguments = "serve \"" + root + "\" 5050",
+                    Arguments = "serve \"" + root + "\" 5050" + (debugMode ? " -debug=true" : ""),
                     WorkingDirectory = root,
-                    UseShellExecute = true
+                    UseShellExecute = debugMode,
+                    CreateNoWindow = !debugMode,
+                    WindowStyle = debugMode ? ProcessWindowStyle.Normal : ProcessWindowStyle.Hidden
                 };
                 Process.Start(psi);
 
@@ -83,6 +87,35 @@ namespace StarCraftInfinityLauncher
                     MessageBoxButtons.OK,
                     MessageBoxIcon.Error);
             }
+        }
+
+        private static bool ParseDebugFlag(string[] args)
+        {
+            if (args == null || args.Length == 0) return false;
+            for (int i = 0; i < args.Length; i++)
+            {
+                string a = (args[i] ?? "").Trim();
+                if (string.Equals(a, "-debug", StringComparison.OrdinalIgnoreCase) ||
+                    string.Equals(a, "--debug", StringComparison.OrdinalIgnoreCase))
+                {
+                    if (i + 1 < args.Length)
+                    {
+                        string next = (args[i + 1] ?? "").Trim();
+                        if (string.Equals(next, "false", StringComparison.OrdinalIgnoreCase) || next == "0")
+                            return false;
+                        if (string.Equals(next, "true", StringComparison.OrdinalIgnoreCase) || next == "1")
+                            return true;
+                    }
+                    return true;
+                }
+                if (a.StartsWith("-debug=", StringComparison.OrdinalIgnoreCase) ||
+                    a.StartsWith("--debug=", StringComparison.OrdinalIgnoreCase))
+                {
+                    string val = a.Substring(a.IndexOf('=') + 1).Trim();
+                    return string.Equals(val, "true", StringComparison.OrdinalIgnoreCase) || val == "1";
+                }
+            }
+            return false;
         }
     }
 }

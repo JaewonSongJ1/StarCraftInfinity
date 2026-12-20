@@ -70,8 +70,17 @@ public static class CampaignServer
     private static string GetDeployDir(ServerSettings s) =>
         Path.Combine(s.MapsDir, string.IsNullOrWhiteSpace(s.DeployFolderName) ? "TarosIV_Campaign" : s.DeployFolderName);
 
-    public static void Run(string workspaceRoot, int port = 5050)
+    private static bool _debugMode;
+
+    private static void DebugLog(string message)
     {
+        if (_debugMode)
+            Console.WriteLine($"[DEBUG {DateTime.Now:HH:mm:ss}] {message}");
+    }
+
+    public static void Run(string workspaceRoot, int port = 5050, bool debugMode = false)
+    {
+        _debugMode = debugMode;
         string webRoot = Path.Combine(workspaceRoot, "client");
         string statePath = Path.Combine(workspaceRoot, "campaign", "campaign_state.json");
         string settingsPath = Path.Combine(workspaceRoot, "campaign", "settings.json");
@@ -85,7 +94,7 @@ public static class CampaignServer
         listener.Prefixes.Add(url);
         listener.Start();
 
-        Console.WriteLine($"StarCraft Infinity Server running at {url}");
+        Console.WriteLine($"StarCraft Infinity Server running at {url} (debug={_debugMode})");
         Console.WriteLine($"  Workspace: {workspaceRoot}");
         Console.WriteLine($"  Settings: {settingsPath}");
         Console.WriteLine($"  Replay watch: {GetLastReplayPath(settings)}");
@@ -471,9 +480,11 @@ public static class CampaignServer
             state["usedMaps"] = new JsonArray { pickedBaseMap };
             File.WriteAllText(statePath, state.ToJsonString(PrettyJson), Encoding.UTF8);
 
+            DebugLog($"Mission started: {missionId} | file={fileName} | start={p1Clock} | race={playerRace} | diff=Tier{diff.Tier}({diff.Label}) | enemies={diff.EnemyCount} | voice={enableVoice}{voiceNote}");
             WriteJson(ctx.Response, 200, new
             {
                 ok = true,
+                debug = _debugMode,
                 missionId,
                 fileName,
                 deployFolder,
@@ -482,7 +493,7 @@ public static class CampaignServer
                 race = playerRace,
                 enableVoice,
                 missionLimit = missionLimitRaw,
-                message = $"{playerRace} 미션 생성 완료: {fileName} (시작: {p1Clock}){voiceNote}",
+                message = "미션이 생성되었습니다.",
                 state
             });
             return;
@@ -1125,15 +1136,17 @@ public static class CampaignServer
             state["version"] = (state["version"]?.GetValue<int>() ?? 4) + 1;
             File.WriteAllText(statePath, state.ToJsonString(PrettyJson), Encoding.UTF8);
 
+            DebugLog($"Next mission generated: {nextId} | file={newFile} | node={nodeName} | battle={battleType}({battleLabel}) | start={p1Clock} | diff=Tier{diff.Tier}{voiceNote}");
             WriteJson(ctx.Response, 200, new
             {
                 ok = true,
+                debug = _debugMode,
                 action = "next_created",
                 fileName = newFile,
                 deployFolder = string.IsNullOrWhiteSpace(settings.DeployFolderName) ? "TarosIV_Campaign" : settings.DeployFolderName,
                 startClock = p1Clock,
                 battleLabel,
-                message = $"다음 미션 생성 완료: {newFile} ({nodeName} · {battleLabel}){voiceNote}",
+                message = "미션이 생성되었습니다.",
                 state
             });
             return;
