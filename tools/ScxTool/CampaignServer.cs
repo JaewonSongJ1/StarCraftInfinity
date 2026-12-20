@@ -965,7 +965,7 @@ public static class CampaignServer
             }
 
             string batchPath = Path.Combine(wavDir, "script.json");
-            File.WriteAllText(batchPath, batch.ToJsonString(PrettyJson), Encoding.UTF8);
+            File.WriteAllText(batchPath, batch.ToJsonString(PrettyJson), new UTF8Encoding(false));
 
             var psi = new ProcessStartInfo
             {
@@ -980,13 +980,17 @@ public static class CampaignServer
 
             using var proc = Process.Start(psi);
             if (proc == null) return (false, null, "음성 프로세스 시작 실패");
+            string stderr = proc.StandardError.ReadToEnd();
             if (!proc.WaitForExit(90000))
             {
                 try { proc.Kill(); } catch { }
                 return (false, null, "음성 생성 시간 초과");
             }
             if (proc.ExitCode != 0)
+            {
+                Console.WriteLine($"[VOICE ERR] ExitCode={proc.ExitCode}\n{stderr}");
                 return (false, null, "음성 생성 실패 - 텍스트만 적용");
+            }
 
             string durPath = Path.Combine(wavDir, "durations.json");
             if (File.Exists(durPath))

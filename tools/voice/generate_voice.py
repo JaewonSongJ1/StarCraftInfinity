@@ -203,7 +203,7 @@ async def synthesize_one(preset_name: str, text: str, out_wav: str, fallback_voi
 
 
 async def run_batch(script_path: str, out_dir: str):
-    with open(script_path, "r", encoding="utf-8") as f:
+    with open(script_path, "r", encoding="utf-8-sig") as f:
         items = json.load(f)
 
     results = []
