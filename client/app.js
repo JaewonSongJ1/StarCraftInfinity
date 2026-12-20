@@ -858,13 +858,14 @@ function enterWarRoom() {
 
 // --- GEOJSON MAP RENDERER ---
 function makeProjector(bounds, width = 860, height = 500, pad = 22) {
-  const { minLon, maxLon, minLat, maxLat } = bounds;
-  const lonSpan = maxLon - minLon;
+  const { minLon, maxLon, minLat, maxLat, cosLat } = bounds;
+  const xScale = cosLat ? Math.cos(((minLat + maxLat) / 2) * Math.PI / 180) : 1;
+  const lonSpan = (maxLon - minLon) * xScale;
   const latSpan = maxLat - minLat;
   const scale = Math.min((width - pad * 2) / lonSpan, (height - pad * 2) / latSpan);
   const offX = (width - lonSpan * scale) / 2;
   const offY = (height - latSpan * scale) / 2;
-  return (lon, lat) => [offX + (lon - minLon) * scale, offY + (maxLat - lat) * scale];
+  return (lon, lat) => [offX + (lon - minLon) * xScale * scale, offY + (maxLat - lat) * scale];
 }
 
 function ringToPath(ring, project) {
@@ -891,7 +892,8 @@ function renderMap(sc) {
 
   let backdrop = "";
   if (isGeo) {
-    const feats = window.MAP_GEOJSON[sc.mapBackdrop.geoKey];
+    const excludeSet = Array.isArray(sc.mapBackdrop.excludeIds) ? new Set(sc.mapBackdrop.excludeIds) : null;
+    const feats = window.MAP_GEOJSON[sc.mapBackdrop.geoKey].filter(feat => !excludeSet || !excludeSet.has(feat.id));
     const tMap = sc.territoryMap || {};
     backdrop = feats.map(feat => {
       const ownerId = tMap[feat.id];

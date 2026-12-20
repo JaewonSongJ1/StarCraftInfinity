@@ -195,13 +195,13 @@ window.SCENARIOS = [
         ]
       }
     ],
-    // High-resolution China provinces -> initial multi-warlord ownership (compresses into Wei/Shu/Wu over timeline)
+    // High-resolution China provinces (Later Han / Three Kingdoms core — excludes modern Xinjiang, Tibet, Qinghai, Inner Mongolia, Jilin, Heilongjiang)
     territoryMap: {
-      "110000": "gongsun_zan", "120000": "gongsun_zan", "210000": "gongsun_zan", "220000": "gongsun_zan", "230000": "gongsun_zan",
-      "130000": "yuan_shao", "140000": "yuan_shao", "150000": "yuan_shao", "370000": "yuan_shao",
-      "410000": "wei", "610000": "dong_zhuo", "620000": "ma_teng", "630000": "ma_teng", "640000": "ma_teng", "650000": "ma_teng",
+      "110000": "gongsun_zan", "120000": "gongsun_zan", "210000": "gongsun_zan",
+      "130000": "yuan_shao", "140000": "yuan_shao", "370000": "yuan_shao",
+      "410000": "wei", "610000": "dong_zhuo", "620000": "ma_teng", "640000": "ma_teng",
       "340000": "yuan_shu", "320000": "lu_bu",
-      "510000": "liu_zhang", "500000": "liu_zhang", "520000": "liu_zhang", "530000": "liu_zhang", "540000": "liu_zhang",
+      "510000": "liu_zhang", "500000": "liu_zhang", "520000": "liu_zhang", "530000": "liu_zhang",
       "420000": "liu_biao", "430000": "shu",
       "310000": "wu", "330000": "wu", "350000": "wu", "360000": "wu", "440000": "wu", "450000": "wu", "460000": "wu", "710000": "wu"
     },
@@ -299,7 +299,8 @@ window.SCENARIOS = [
     mapBackdrop: {
       type: "geojson",
       geoKey: "china",
-      bounds: { minLon: 98, maxLon: 125.5, minLat: 19.5, maxLat: 42.8 }
+      excludeIds: ["150000", "220000", "230000", "540000", "630000", "650000", "810000", "820000"],
+      bounds: { minLon: 92.2, maxLon: 126.2, minLat: 18.2, maxLat: 43.8, cosLat: true }
     },
     history: []
   },
