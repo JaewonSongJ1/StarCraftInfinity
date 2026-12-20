@@ -572,6 +572,32 @@ function renderMissionProgress(sc) {
   }
 }
 
+// Snapshot initial scenario maps so "처음부터" resets territory & nodes completely
+const INITIAL_SCENARIO_SNAPSHOTS = {};
+(window.SCENARIOS || []).forEach(sc => {
+  INITIAL_SCENARIO_SNAPSHOTS[sc.id] = {
+    territoryMap: sc.territoryMap ? JSON.parse(JSON.stringify(sc.territoryMap)) : null,
+    nodes: (sc.nodes || []).map(n => ({ id: n.id, owner: n.owner, flashpoint: !!n.flashpoint }))
+  };
+});
+
+function resetScenarioMapData(sc) {
+  const snap = INITIAL_SCENARIO_SNAPSHOTS[sc.id];
+  if (!snap) return;
+  if (snap.territoryMap) sc.territoryMap = JSON.parse(JSON.stringify(snap.territoryMap));
+  (sc.nodes || []).forEach(n => {
+    const sn = snap.nodes.find(x => x.id === n.id);
+    if (sn) {
+      n.owner = sn.owner;
+      n.flashpoint = sn.flashpoint;
+    }
+  });
+  liveActiveHero = null;
+  liveFallenHeroes = [];
+  liveCampaignPhase = "ready_to_play";
+  selectedNodeId = null;
+}
+
 function getPlayerFactionId(sc) {
   const race = getScenarioCfg(sc).race || raceMap[sc.id] || "Terran";
   const matched = (sc.factions || []).find(f => String(f.race).toLowerCase() === String(race).toLowerCase());
@@ -605,10 +631,11 @@ function getSelectableNodeIds(sc) {
     ? borderCandidates
     : (sc.nodes || []).filter(n => n.owner !== playerFaction);
 
-  // Mission 1: no choice (single fixed front); Mission 2+: up to 2 selectable frontier nodes
-  const maxChoices = completed <= 0 ? 1 : 2;
-  const preferred = pool.filter(n => n.flashpoint);
-  const others = pool.filter(n => !n.flashpoint);
+  // During gameplay ("ready_to_play"), lock selection to the single active mission node!
+  // Only expose up to 2 selectable frontier nodes right after "전장 상황 업데이트" ("needs_next_mission").
+  const maxChoices = (liveCampaignPhase === "needs_next_mission" && completed >= 1) ? 2 : 1;
+  const preferred = pool.filter(n => n.id === selectedNodeId || n.flashpoint);
+  const others = pool.filter(n => n.id !== selectedNodeId && !n.flashpoint);
   const ordered = [...preferred, ...others];
   return new Set(ordered.slice(0, maxChoices).map(n => n.id));
 }
@@ -667,7 +694,7 @@ function applyTerritoryShift(sc, serverEvent) {
     }
   }
 
-  // Re-assign next flashpoint to a true frontier node adjacent to player territory
+  // Update next flashpoint to a true frontier node adjacent to player territory (quietly, no noisy loss/rebellion text)
   sc.nodes.forEach(n => { n.flashpoint = false; });
   const nextSet = getSelectableNodeIds(sc);
   const nextFirst = sc.nodes.find(n => nextSet.has(n.id));
@@ -675,7 +702,7 @@ function applyTerritoryShift(sc, serverEvent) {
     nextFirst.flashpoint = true;
     selectedNodeId = nextFirst.id;
   }
-  return msg;
+  return "전장 상황이 업데이트되었습니다. 다음 전장을 선택한 뒤 '다음 미션 생성' 버튼을 눌러주세요.";
 }
 
 // Tracks chosen player race per scenario
@@ -1011,16 +1038,14 @@ function renderInspector(sc) {
   if (!node) return;
   const f = getFaction(sc, node.owner);
   const ctx = getNodeBattleContext(sc, node);
+  const briefText = node.brief || `${node.name}에서 ${ctx.label} 작전이 예정되어 있습니다.`;
   document.getElementById("mapInspector").innerHTML = `
     <div class="insp-title">${node.name}</div>
     <div class="insp-sub-row">
       <img class="insp-race-icon" src="${getRaceIcon(f.race)}" alt="${f.race}" />
       <div class="insp-sub" style="color:${f.color}">${f.name}</div>
     </div>
-    <div class="insp-row"><span>${t("insp_battlefront")}</span><span>${ctx.label}</span></div>
-    <div class="insp-row"><span>${t("insp_status")}</span><span>${node.mission}</span></div>
-    <div class="insp-row"><span>${t("insp_threat")}</span><span>${node.strength}</span></div>
-    <div class="insp-row"><span>${t("insp_terrain")}</span><span>${node.tileset}</span></div>
+    <div class="insp-brief">${briefText}</div>
   `;
 }
 
@@ -1080,20 +1105,26 @@ function updateActionButtonsUi() {
   const dbgBadge = document.getElementById("debugModeBadge");
   if (dbgBadge) dbgBadge.hidden = !isDebugMode;
   if (!btnUpd || !btnNext) return;
+
+  // Always keep both "전장 상황 업데이트" and "다음 미션 생성" visible; toggle disabled state.
+  btnUpd.hidden = false;
+  btnNext.hidden = false;
+  if (btnDbgWin) btnDbgWin.hidden = !isDebugMode;
+
   if (liveCampaignPhase === "needs_next_mission") {
-    btnUpd.hidden = true;
-    if (btnDbgWin) btnDbgWin.hidden = true;
-    btnNext.hidden = false;
+    btnUpd.disabled = true;
+    btnNext.disabled = false;
+    if (btnDbgWin) btnDbgWin.disabled = true;
     if (ctaHead) ctaHead.style.display = "none";
   } else if (liveCampaignPhase === "ending") {
-    btnUpd.hidden = true;
-    if (btnDbgWin) btnDbgWin.hidden = true;
-    btnNext.hidden = true;
+    btnUpd.disabled = true;
+    btnNext.disabled = true;
+    if (btnDbgWin) btnDbgWin.disabled = true;
     if (ctaHead) ctaHead.style.display = "none";
   } else {
-    btnUpd.hidden = false;
-    if (btnDbgWin) btnDbgWin.hidden = !isDebugMode;
-    btnNext.hidden = true;
+    btnUpd.disabled = false;
+    btnNext.disabled = true;
+    if (btnDbgWin) btnDbgWin.disabled = false;
     if (ctaHead) ctaHead.style.display = "";
   }
 }
@@ -1148,13 +1179,35 @@ async function syncState() {
   } catch {}
 }
 
-async function onUpdateBattlefield(debugWin = false) {
+async function onDebugWin() {
+  if (location.protocol === "file:") {
+    toast(t("toast_need_exe"));
+    return;
+  }
+  const btn = document.getElementById("btnDebugWin");
+  if (btn) btn.disabled = true;
+  try {
+    const res = await fetch("/api/debug-simulate-win", { method: "POST" });
+    const data = await res.json();
+    if (!res.ok || !data.ok) {
+      toast(data.error || t("toast_server_fail"));
+      return;
+    }
+    toast(data.message || "승리 결과가 기록되었습니다. '전장 상황 업데이트'를 눌러주세요.");
+  } catch {
+    toast(t("toast_server_fail"));
+  } finally {
+    if (btn) btn.disabled = liveCampaignPhase !== "ready_to_play";
+  }
+}
+
+async function onUpdateBattlefield() {
   const sc = getScenario();
   const cfg = getScenarioCfg(sc);
 
   if (sc.kind === "fixed") {
     liveCampaignPhase = "needs_next_mission";
-    toast(t("toast_battlefield_updated"));
+    toast("전장 상황이 업데이트되었습니다.");
     renderWarRoom(sc);
     return;
   }
@@ -1162,16 +1215,15 @@ async function onUpdateBattlefield(debugWin = false) {
     toast(t("toast_need_exe"));
     return;
   }
-  const btn = document.getElementById(debugWin ? "btnDebugWin" : "btnUpdateBattlefield");
+  const btn = document.getElementById("btnUpdateBattlefield");
   if (btn) btn.disabled = true;
-  if (!debugWin) toast(t("toast_analyzing"));
+  toast(t("toast_analyzing"));
   try {
     const qs = new URLSearchParams({
       outcome: "victory",
       mode: "analyze",
       missionLimit: cfg.limit,
-      enableVoice: String(!!cfg.enableVoice),
-      ...(debugWin ? { debugWin: "true" } : {})
+      enableVoice: String(!!cfg.enableVoice)
     });
     const res = await fetch(`/api/complete-mission?${qs.toString()}`, { method: "POST" });
     const data = await res.json();
@@ -1189,26 +1241,27 @@ async function onUpdateBattlefield(debugWin = false) {
     campaignCfgMap[activeScenarioId] = nextCfg;
     saveCampaignCfgMap(campaignCfgMap);
 
-    const shiftMsg = applyTerritoryShift(sc, data.territoryEvent);
     const isEnding = nextCfg.limit !== "infinite" && nextCfg.completed >= Number(nextCfg.limit);
 
     if (isEnding) {
       liveCampaignPhase = "ending";
+      applyTerritoryShift(sc, data.territoryEvent);
       const endMsg = t("event_ending", { target: nextCfg.limit });
       document.getElementById("missionBannerText").textContent = endMsg;
-      showInfo(sc.name, `${endMsg}\n${shiftMsg || ""}`);
+      showInfo(sc.name, endMsg);
       toast(endMsg);
     } else {
       liveCampaignPhase = "needs_next_mission";
-      document.getElementById("missionBannerText").textContent =
-        `${data.message || t("toast_battlefield_updated")}\n${shiftMsg || ""}`.trim();
-      toast(shiftMsg || data.message || t("toast_battlefield_updated"));
+      const cleanMsg = applyTerritoryShift(sc, data.territoryEvent)
+        || "전장 상황이 업데이트되었습니다. 다음 전장을 선택한 뒤 '다음 미션 생성' 버튼을 눌러주세요.";
+      document.getElementById("missionBannerText").textContent = cleanMsg;
+      toast("전장 상황이 업데이트되었습니다.");
     }
     renderWarRoom(sc);
   } catch {
     toast(t("toast_server_fail"));
   } finally {
-    btn.disabled = false;
+    updateActionButtonsUi();
   }
 }
 
@@ -1259,9 +1312,11 @@ async function onNextMission() {
       return;
     }
     liveCampaignPhase = "ready_to_play";
+    sc.nodes.forEach(n => { n.flashpoint = (n.id === (node ? node.id : "")); });
+    if (node) selectedNodeId = node.id;
     updateHowToPlayTooltip(data.deployFolder || "TarosIV_Campaign", data.fileName || "OK");
     document.getElementById("missionBannerText").textContent = t("mission_banner_created");
-    toast(data.message || t("toast_next_done"));
+    toast("미션이 생성되었습니다.");
     renderWarRoom(sc);
   } catch {
     toast(t("toast_server_fail"));
@@ -1435,6 +1490,7 @@ document.getElementById("btnOverwriteYes").addEventListener("click", async () =>
   saveRaceMap(raceMap);
   delete campaignCfgMap[activeScenarioId];
   saveCampaignCfgMap(campaignCfgMap);
+  resetScenarioMapData(getScenario());
   openScenarioIntro(getScenario());
 });
 
@@ -1555,8 +1611,8 @@ document.querySelectorAll(".nav-btn").forEach(btn => {
   });
 });
 
-document.getElementById("btnUpdateBattlefield").addEventListener("click", () => onUpdateBattlefield(false));
-document.getElementById("btnDebugWin").addEventListener("click", () => onUpdateBattlefield(true));
+document.getElementById("btnUpdateBattlefield").addEventListener("click", onUpdateBattlefield);
+document.getElementById("btnDebugWin").addEventListener("click", onDebugWin);
 document.getElementById("btnNextMission").addEventListener("click", onNextMission);
 document.getElementById("btnInfoClose").addEventListener("click", () => {
   document.getElementById("modalInfo").hidden = true;

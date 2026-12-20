@@ -502,6 +502,50 @@ public static class CampaignServer
             return;
         }
 
+        if (method == "POST" && path == "/api/debug-simulate-win")
+        {
+            if (!_debugMode)
+            {
+                WriteJson(ctx.Response, 403, new { ok = false, error = "디버깅 모드(-debug=True)에서만 사용할 수 있습니다." });
+                return;
+            }
+            var state = File.Exists(statePath)
+                ? JsonNode.Parse(File.ReadAllText(statePath, Encoding.UTF8))!.AsObject()
+                : new JsonObject();
+            var curMission = state["currentMission"]?.AsObject() ?? new JsonObject();
+            string curId = curMission["id"]?.GetValue<string>() ?? "EP01_M01";
+            string curTitle = curMission["title"]?.GetValue<string>() ?? curId;
+
+            int enemyOrders = Random.Shared.Next(80, 185);
+            double apm = Math.Round(115 + Random.Shared.NextDouble() * 55, 1);
+            string durationFormatted = $"{Random.Shared.Next(7, 15):D2}:{Random.Shared.Next(0, 60):D2}";
+
+            string liveBfPathDbg = Path.Combine(workspaceRoot, "campaign", "live_battlefield.json");
+            var liveSnapshotDbg = new JsonObject
+            {
+                ["updatedAtUtc"] = DateTime.UtcNow.ToString("o"),
+                ["pendingUpdate"] = true,
+                ["source"] = "debug_simulated",
+                ["missionId"] = curId,
+                ["missionTitle"] = curTitle,
+                ["outcome"] = "victory",
+                ["duration"] = durationFormatted,
+                ["apm"] = apm,
+                ["enemyOrders"] = enemyOrders,
+                ["replayFile"] = "(debug simulated)"
+            };
+            File.WriteAllText(liveBfPathDbg, liveSnapshotDbg.ToJsonString(PrettyJson), Encoding.UTF8);
+            DebugLog($"[DEBUG WIN] Wrote pending live_battlefield.json for {curId} (duration={durationFormatted}, apm={apm}, orders={enemyOrders})");
+
+            WriteJson(ctx.Response, 200, new
+            {
+                ok = true,
+                debug = true,
+                message = "승리 결과가 기록되었습니다. 이제 '전장 상황 업데이트' 버튼을 눌러주세요."
+            });
+            return;
+        }
+
         if (method == "POST" && path == "/api/complete-mission")
         {
             string outcome = ctx.Request.QueryString["outcome"] ?? "victory";
@@ -530,6 +574,35 @@ public static class CampaignServer
             string replaySourceLabel;
             string savedRepRel;
 
+            string liveBfPath = Path.Combine(workspaceRoot, "campaign", "live_battlefield.json");
+            bool usedPendingDebugSnapshot = false;
+            if (!debugWin && _debugMode && File.Exists(liveBfPath))
+            {
+                try
+                {
+                    var pendingSnap = JsonNode.Parse(File.ReadAllText(liveBfPath, Encoding.UTF8))?.AsObject();
+                    if (pendingSnap?["pendingUpdate"]?.GetValue<bool>() == true)
+                    {
+                        enemyOrders = pendingSnap["enemyOrders"]?.GetValue<int>() ?? 120;
+                        apm = pendingSnap["apm"]?.GetValue<double>() ?? 135;
+                        durationFormatted = pendingSnap["duration"]?.GetValue<string>() ?? "10:00";
+                        replaySourceLabel = "debug_simulated";
+                        savedRepRel = "(debug simulated)";
+                        usedPendingDebugSnapshot = true;
+                        DebugLog($"Consumed pending debug live_battlefield.json for {curId}");
+                    }
+                    else
+                    {
+                        enemyOrders = 0; apm = 0; durationFormatted = "00:00"; replaySourceLabel = "replay"; savedRepRel = "";
+                    }
+                }
+                catch { enemyOrders = 0; apm = 0; durationFormatted = "00:00"; replaySourceLabel = "replay"; savedRepRel = ""; }
+            }
+            else
+            {
+                enemyOrders = 0; apm = 0; durationFormatted = "00:00"; replaySourceLabel = "replay"; savedRepRel = "";
+            }
+
             if (debugWin)
             {
                 // Debug simulated win: bypass LastReplay.rep check & timestamp guard
@@ -540,7 +613,7 @@ public static class CampaignServer
                 savedRepRel = "(debug simulated)";
                 DebugLog($"Simulated win applied for {curId}: duration={durationFormatted}, apm={apm}, orders={enemyOrders}");
             }
-            else
+            else if (!usedPendingDebugSnapshot)
             {
                 if (!File.Exists(lastReplayPath))
                 {
@@ -599,10 +672,10 @@ public static class CampaignServer
             }
 
             // Write real-time battlefield snapshot (unified bridge for both real replays and debug simulations)
-            string liveBfPath = Path.Combine(workspaceRoot, "campaign", "live_battlefield.json");
             var liveSnapshot = new JsonObject
             {
                 ["updatedAtUtc"] = DateTime.UtcNow.ToString("o"),
+                ["pendingUpdate"] = false,
                 ["source"] = replaySourceLabel,
                 ["missionId"] = curId,
                 ["missionTitle"] = curTitle,
@@ -746,7 +819,7 @@ public static class CampaignServer
                     duration = durationFormatted,
                     apm,
                     source = replaySourceLabel,
-                    message = $"전장 상황 업데이트 완료 ({durationFormatted}, {apm} APM) · {heroBaseName} +{gainedXp} XP{(leveledUp ? $" (Lv.{heroLevel} 승급!)" : "")}",
+                    message = "전장 상황이 업데이트되었습니다. 다음 전장을 선택한 뒤 '다음 미션 생성' 버튼을 눌러주세요.",
                     state
                 });
                 return;

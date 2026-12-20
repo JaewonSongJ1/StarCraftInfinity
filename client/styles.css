@@ -1127,6 +1127,13 @@ body {
   box-shadow: 0 0 24px rgba(109, 255, 92, 0.08);
 }
 
+.insp-brief {
+  margin-top: 8px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: #e6e2dc;
+}
+
 .map-node.locked {
   opacity: 0.36;
   cursor: default;
