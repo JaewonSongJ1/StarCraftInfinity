@@ -1330,20 +1330,26 @@ public static class CampaignServer
 
     private static DifficultyProfile ComputeDifficultyProfile(int missionNum, int? missionLimit)
     {
-        // Always give only Mission 1 as a warmup ("입문"), regardless of 10 / 20 / infinite.
+        // General campaign difficulty curve (applied to all scenarios unless overridden):
+        // - M1: 입문 (손풀기)
+        // - 초반 (p < 0.35): 보통 (팽팽한 균형)
+        // - 중반 (0.35 <= p < 0.58): 어려움 (균열 시작)
+        // - 클라이맥스 (0.58 <= p < 0.80, e.g. M7-M8 of 10): 극한 (최고 난이도 결전!)
+        // - 마무리 (p >= 0.80, e.g. M9-M10 of 10): 보통 (대세 확정 후 잔당 소탕)
         if (missionNum <= 1)
             return new DifficultyProfile(1, "입문 (손풀기)", 0.0, 1, 1, 1, 300, 150, 500, 200);
 
-        // Missions 2..limit are split evenly into 3 tiers: 보통 / 어려움 / 극한.
         double p = missionLimit.HasValue
             ? (missionLimit.Value <= 2 ? 1.0 : Math.Clamp((double)(missionNum - 2) / (missionLimit.Value - 2), 0.0, 1.0))
             : Math.Clamp((double)(missionNum - 2) / 11.0, 0.0, 1.0);
 
-        if (p < 1.0 / 3.0)
-            return new DifficultyProfile(2, "보통", p, 1, 2, 1, (uint)(500 + p * 450), (uint)(250 + p * 225), 550, 250);
-        if (p < 2.0 / 3.0)
-            return new DifficultyProfile(3, "어려움", p, 2, 2, 2, (uint)(550 + p * 450), (uint)(275 + p * 225), 650, 300);
-        return new DifficultyProfile(4, "극한", p, 2, 3, 3, (uint)(650 + p * 600), (uint)(325 + p * 325), 750, 350);
+        if (p < 0.35)
+            return new DifficultyProfile(2, "보통 (초반 균형)", p, 1, 2, 1, (uint)(500 + p * 350), (uint)(250 + p * 175), 550, 250);
+        if (p < 0.58)
+            return new DifficultyProfile(3, "어려움 (전선 격화)", p, 2, 2, 2, (uint)(600 + p * 350), (uint)(300 + p * 175), 650, 300);
+        if (p < 0.80)
+            return new DifficultyProfile(4, "극한 (결전)", p, 2, 3, 3, (uint)(950 + (p - 0.58) * 900), (uint)(480 + (p - 0.58) * 450), 750, 350);
+        return new DifficultyProfile(2, "보통 (잔당 소탕)", p, 1, 2, 3, 550, 275, 800, 400);
     }
 
     private static string GetAiScript(string race) => race switch

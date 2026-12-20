@@ -790,31 +790,58 @@ function applyTerritoryShift(sc, serverEvent, isEnding = false, completedCount =
     }
   }
 
-  // Unified Proportional Frontier Pacing Rule:
-  // Automatically distributes captures across the chosen mission count (5 / 10 / 15 / 20 / infinite sector of 20)
-  // along the actual advancing frontier, while ALWAYS keeping >= 1 enemy city until the final mission!
+  // General Bell-Curve War Momentum Expansion Rule:
+  // - M1 & 초반 (p < 0.35): slow, 1 city/region per win (balanced deadlock)
+  // - 중반 (0.35 <= p < 0.58): weight 2 (cracks appear, neighboring area starts flipping)
+  // - 클라이맥스 결전 (0.58 <= p < 0.80, e.g. M7-M8 of 10): weight 4 (winning the hardest battle sweeps a huge swath!)
+  // - 마무리 잔당 소탕 (p >= 0.80, e.g. M9-M10 of 10): weight 1 (clean up remaining pockets)
+  // HARD INVARIANT: while !isEnding, NEVER let remaining enemy cities drop below 1!
   if (typeof targetLimit === "number" && targetLimit > 0 && typeof completedCount === "number") {
     const remainingMissions = Math.max(0, targetLimit - completedCount);
-    const enemyNow = sc.nodes.filter(n => n.owner !== playerFaction);
-    const targetRemaining = remainingMissions <= 0
-      ? 0
-      : Math.max(1, Math.round(enemyNow.length * remainingMissions / (remainingMissions + 1)));
-    let extraToCapture = Math.max(0, enemyNow.length - targetRemaining);
+    const getWeight = (m) => {
+      if (m <= 1) return 1;
+      const p = targetLimit <= 2 ? 1.0 : Math.min(1, Math.max(0, (m - 2) / (targetLimit - 2)));
+      if (p < 0.35) return 1;
+      if (p < 0.58) return 2;
+      if (p < 0.80) return 4;
+      return 1;
+    };
 
-    while (extraToCapture > 0) {
-      const remainingEnemies = sc.nodes.filter(n => n.owner !== playerFaction);
-      if (remainingEnemies.length <= 1) break;
-      const borderPool = getBorderCityPool(sc, playerFaction);
-      borderPool.sort((a, b) =>
-        Math.hypot((a.lon || 0) - (fp.lon || 0), (a.lat || 0) - (fp.lat || 0)) -
-        Math.hypot((b.lon || 0) - (fp.lon || 0), (b.lat || 0) - (fp.lat || 0))
-      );
-      const extra = borderPool[0];
-      if (!extra) break;
-      extra.owner = playerFaction;
-      extra.flashpoint = false;
-      delete extra.lossReason;
-      extraToCapture--;
+    const myWeight = getWeight(completedCount);
+    let futureWeightSum = 0;
+    for (let m = completedCount + 1; m <= targetLimit; m++) futureWeightSum += getWeight(m);
+    const enemyNow = sc.nodes.filter(n => n.owner !== playerFaction);
+
+    if (remainingMissions >= 1 && enemyNow.length > 1) {
+      // Total desired captures this turn = floor(enemyBeforeThisWin * myWeight / (myWeight + futureWeightSum))
+      // Since fp was ALREADY captured (or attempted), calculate extra cities to flip.
+      const totalDenom = Math.max(1, myWeight + futureWeightSum);
+      const desiredTotal = Math.max(1, Math.round((enemyNow.length + 1) * (myWeight / totalDenom)));
+      let extraToCapture = Math.max(0, desiredTotal - 1);
+
+      // Early game (weight 1 & p < 0.35): strictly 0 extra captures (1 city = 1 region) unless we have huge surplus
+      if (myWeight === 1 && completedCount <= Math.ceil(targetLimit * 0.4)) {
+        extraToCapture = 0;
+      }
+
+      // Hard clamp: leave at least 1 enemy city alive until the final mission (and at most enemyNow.length - 1)!
+      extraToCapture = Math.min(extraToCapture, Math.max(0, enemyNow.length - 1));
+
+      while (extraToCapture > 0) {
+        const remainingEnemies = sc.nodes.filter(n => n.owner !== playerFaction);
+        if (remainingEnemies.length <= 1) break;
+        const borderPool = getBorderCityPool(sc, playerFaction);
+        borderPool.sort((a, b) =>
+          Math.hypot((a.lon || 0) - (fp.lon || 0), (a.lat || 0) - (fp.lat || 0)) -
+          Math.hypot((b.lon || 0) - (fp.lon || 0), (b.lat || 0) - (fp.lat || 0))
+        );
+        const extra = borderPool[0];
+        if (!extra) break;
+        extra.owner = playerFaction;
+        extra.flashpoint = false;
+        delete extra.lossReason;
+        extraToCapture--;
+      }
     }
   }
 
