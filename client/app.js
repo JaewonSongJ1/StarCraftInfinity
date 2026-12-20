@@ -590,6 +590,7 @@ function resetScenarioMapData(sc) {
     if (sn) {
       n.owner = sn.owner;
       n.flashpoint = sn.flashpoint;
+      delete n.lossReason;
     }
   });
   liveActiveHero = null;
@@ -651,6 +652,7 @@ function applyTerritoryShift(sc, serverEvent) {
   const gainName = fp.name;
   fp.owner = playerFaction;
   fp.flashpoint = false;
+  delete fp.lossReason;
   if (sc.territoryMap) {
     // Strict stronghold-ownership rule:
     // 1) A polygon containing a city/stronghold node ALWAYS matches that node's owner
@@ -693,11 +695,11 @@ function applyTerritoryShift(sc, serverEvent) {
     }
   }
 
-  // Push-pull event: only lose a REAL player-owned node (never flip an enemy's node!)
+  // Push-pull event: low probability (~10% counterattack, ~7% rebellion, ~83% clean expansion)
   const eventType = serverEvent || (() => {
     const r = Math.random();
-    if (r < 0.28) return "counterattack";
-    if (r < 0.45) return "rebellion";
+    if (r < 0.10) return "counterattack";
+    if (r < 0.17) return "rebellion";
     return "expansion";
   })();
 
@@ -708,6 +710,9 @@ function applyTerritoryShift(sc, serverEvent) {
       const lost = playerNodes[Math.floor(Math.random() * playerNodes.length)];
       const rival = rivalFactions[Math.floor(Math.random() * rivalFactions.length)];
       lost.owner = rival.id;
+      lost.lossReason = eventType === "rebellion"
+        ? `${rival.name}의 반란이 일어나 상실했습니다. 다시 제압해야 합니다.`
+        : `${rival.name}의 기습으로 빼앗겼습니다. 다시 탈환해야 합니다.`;
       if (sc.territoryMap && sc.territoryMap[lost.id] !== undefined) {
         sc.territoryMap[lost.id] = rival.id;
       }
@@ -1062,12 +1067,14 @@ function renderInspector(sc) {
   const f = getFaction(sc, node.owner);
   const ctx = getNodeBattleContext(sc, node);
   const briefText = node.brief || `${node.name}에서 ${ctx.label} 작전이 예정되어 있습니다.`;
+  const lossHtml = node.lossReason ? `<div class="insp-loss-reason">${node.lossReason}</div>` : "";
   document.getElementById("mapInspector").innerHTML = `
     <div class="insp-title">${node.name}</div>
     <div class="insp-sub-row">
       <img class="insp-race-icon" src="${getRaceIcon(f.race)}" alt="${f.race}" />
       <div class="insp-sub" style="color:${f.color}">${f.name}</div>
     </div>
+    ${lossHtml}
     <div class="insp-brief">${briefText}</div>
   `;
 }
@@ -1344,7 +1351,7 @@ async function onNextMission() {
   } catch {
     toast(t("toast_server_fail"));
   } finally {
-    btn.disabled = false;
+    updateActionButtonsUi();
   }
 }
 

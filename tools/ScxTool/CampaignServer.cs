@@ -790,7 +790,7 @@ public static class CampaignServer
                 });
 
                 double rollA = Random.Shared.NextDouble();
-                string territoryEventA = rollA < 0.28 ? "counterattack" : rollA < 0.45 ? "rebellion" : "expansion";
+                string territoryEventA = rollA < 0.10 ? "counterattack" : rollA < 0.17 ? "rebellion" : "expansion";
 
                 var prevProgA = state["campaignProgress"]?.AsObject();
                 int completedA = (prevProgA?["completed"]?.GetValue<int>() ?? 0) + 1;
@@ -995,7 +995,7 @@ public static class CampaignServer
 
             // Roll dynamic push-pull territory event (winning doesn't always purely expand!)
             double roll = Random.Shared.NextDouble();
-            string territoryEvent = roll < 0.28 ? "counterattack" : roll < 0.45 ? "rebellion" : "expansion";
+            string territoryEvent = roll < 0.10 ? "counterattack" : roll < 0.17 ? "rebellion" : "expansion";
 
             // Track campaign progress vs selected mission limit (10 / 20 / infinite)
             var prevProg = state["campaignProgress"]?.AsObject();
