@@ -1,4 +1,7 @@
-// StarCraft Infinite Campaign — 3-Scenario Data (v0.1 Architecture)
+// StarCraft Infinity — 3-Scenario Data (v0.1 Architecture)
+// Scenario kinds:
+//   - "generative" (생성형): dynamically generates each next .scx mission from player race, replays & choices
+//   - "fixed"      (고정형): steps through an author's pre-made missions list and updates progress only
 // - taros_iv: Live custom planet scenario
 // - three_kingdoms: Real China province GeoJSON (adcode territory map) + 15 iconic cities (lon/lat)
 // - earth_invasion: Real World country GeoJSON (ISO-3 territory map) + 12 global cities (lon/lat)
@@ -6,6 +9,7 @@
 window.SCENARIOS = [
   {
     id: "taros_iv",
+    kind: "generative",
     name: "타로스-IV 전선",
     subtitle: "오리지널 변경 행성 · LIVE",
     badge: "LIVE · EP01 M01",
@@ -79,6 +83,7 @@ window.SCENARIOS = [
 
   {
     id: "three_kingdoms",
+    kind: "generative",
     name: "삼국지: 중원쟁패",
     subtitle: "중국 성(省) 지도 기반 · DRAFT",
     badge: "DRAFT · 기획",
@@ -153,6 +158,7 @@ window.SCENARIOS = [
 
   {
     id: "earth_invasion",
+    kind: "generative",
     name: "지구 침공 전선",
     subtitle: "실제 세계 지도 기반 · DRAFT",
     badge: "DRAFT · 기획",

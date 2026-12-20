@@ -24,6 +24,11 @@ const I18N = {
     select_play: "플레이 [Enter]",
     badge_in_progress: "진행 중",
     badge_new: "신규",
+    kind_generative: "생성형",
+    kind_fixed: "고정형",
+    kind_generative_full: "생성형 시나리오",
+    kind_fixed_full: "고정 시나리오",
+    meta_kind: "유형",
     meta_factions: "세력 수",
     meta_factions_val: "{n}개 세력",
     meta_heroes: "영웅 수",
@@ -112,6 +117,11 @@ const I18N = {
     select_play: "Play [Enter]",
     badge_in_progress: "In Progress",
     badge_new: "New",
+    kind_generative: "Generative",
+    kind_fixed: "Fixed",
+    kind_generative_full: "Generative Scenario",
+    kind_fixed_full: "Fixed Scenario",
+    meta_kind: "Type",
     meta_factions: "Factions",
     meta_factions_val: "{n}",
     meta_heroes: "Heroes",
@@ -421,11 +431,18 @@ function renderScenarioSelect() {
   const list = document.getElementById("scenarioList");
   list.innerHTML = window.SCENARIOS.map(sc => {
     const hasProgress = !!progressMap[sc.id];
+    const isFixed = sc.kind === "fixed";
+    const kindBadge = isFixed
+      ? `<span class="si-badge kind-fix">${t("kind_fixed")}</span>`
+      : `<span class="si-badge kind-gen">${t("kind_generative")}</span>`;
     return `
       <button class="scenario-item ${sc.id === activeScenarioId ? "active" : ""}" data-id="${sc.id}">
         <div class="si-top">
           <span>${sc.name}</span>
-          <span class="si-badge ${hasProgress ? "" : "draft"}">${hasProgress ? t("badge_in_progress") : t("badge_new")}</span>
+          <span class="si-badges">
+            ${kindBadge}
+            <span class="si-badge ${hasProgress ? "" : "draft"}">${hasProgress ? t("badge_in_progress") : t("badge_new")}</span>
+          </span>
         </div>
         <div class="si-sub">${sc.subtitle}</div>
       </button>
@@ -441,11 +458,16 @@ function renderScenarioSelect() {
 
   const sc = getScenario();
   const hasProgress = !!progressMap[sc.id];
+  const isFixed = sc.kind === "fixed";
   document.getElementById("scenarioPreview").innerHTML = `
     <div class="prev-arc">${sc.arc}</div>
     <div class="prev-title">${sc.name}</div>
     <p class="prev-desc">${sc.description}</p>
     <div class="prev-meta">
+      <div class="prev-chip">
+        <div class="k">${t("meta_kind")}</div>
+        <div class="v" style="color:${isFixed ? "var(--sc-gold)" : "var(--sc-green)"}">${isFixed ? t("kind_fixed_full") : t("kind_generative_full")}</div>
+      </div>
       <div class="prev-chip">
         <div class="k">${t("meta_factions")}</div>
         <div class="v">${t("meta_factions_val", { n: sc.factions.length })}</div>
@@ -475,11 +497,18 @@ function openScenarioIntro(sc) {
   document.getElementById("introArc").textContent = sc.arc;
   document.getElementById("introTitle").textContent = sc.name;
   document.getElementById("introDesc").textContent = sc.description;
-  selectedIntroRace = getScenarioRace(sc);
-  document.querySelectorAll("#racePicker .race-card").forEach(btn => {
-    btn.classList.toggle("active", btn.dataset.race === selectedIntroRace);
-  });
-  renderMissionCountSelect(sc);
+  const isFixed = sc.kind === "fixed";
+  const raceWrap = document.querySelector(".race-picker-wrap");
+  const mcWrap = document.querySelector(".mission-count-wrap");
+  if (raceWrap) raceWrap.hidden = isFixed;
+  if (mcWrap) mcWrap.hidden = isFixed;
+  if (!isFixed) {
+    selectedIntroRace = getScenarioRace(sc);
+    document.querySelectorAll("#racePicker .race-card").forEach(btn => {
+      btn.classList.toggle("active", btn.dataset.race === selectedIntroRace);
+    });
+    renderMissionCountSelect(sc);
+  }
   showScreen("intro");
 }
 
@@ -681,12 +710,42 @@ async function syncState() {
 }
 
 async function onNextMission() {
+  const sc = getScenario();
+  const cfg = getScenarioCfg(sc);
+
+  // Fixed scenario: step through pre-made missions list without calling generator API
+  if (sc.kind === "fixed") {
+    const missions = sc.missions || [];
+    const nextIdx = (cfg.completed || 0) + 1;
+    const total = missions.length || Number(cfg.limit) || 1;
+    const nextCfg = { limit: String(total), completed: nextIdx };
+    campaignCfgMap[activeScenarioId] = nextCfg;
+    saveCampaignCfgMap(campaignCfgMap);
+    progressMap[activeScenarioId] = true;
+    saveProgressMap(progressMap);
+
+    if (nextIdx >= total) {
+      const endMsg = t("event_ending", { target: total });
+      document.getElementById("missionBannerText").textContent = endMsg;
+      showInfo(sc.name, endMsg);
+      toast(endMsg);
+    } else {
+      const nextMission = missions[nextIdx];
+      document.getElementById("missionBannerText").textContent =
+        t("mission_banner_created", {
+          folder: sc.deployFolder || sc.id,
+          file: (nextMission && nextMission.file) || `M${nextIdx + 1}.scx`
+        });
+      toast(t("toast_next_done"));
+    }
+    renderWarRoom(sc);
+    return;
+  }
+
   if (location.protocol === "file:") {
     toast(t("toast_need_exe"));
     return;
   }
-  const sc = getScenario();
-  const cfg = getScenarioCfg(sc);
   const btn = document.getElementById("btnNextMission");
   btn.disabled = true;
   toast(t("toast_analyzing"));
@@ -868,8 +927,28 @@ document.querySelectorAll("#racePicker .race-card").forEach(btn => {
 });
 
 document.getElementById("btnIntroStart").addEventListener("click", async () => {
+  const sc = getScenario();
   const btn = document.getElementById("btnIntroStart");
   const sel = document.getElementById("missionCountSelect");
+  const isFixed = sc.kind === "fixed";
+
+  if (isFixed) {
+    const missions = sc.missions || [];
+    campaignCfgMap[activeScenarioId] = { limit: String(missions.length || 1), completed: 0 };
+    saveCampaignCfgMap(campaignCfgMap);
+    progressMap[activeScenarioId] = true;
+    saveProgressMap(progressMap);
+    if (missions[0]?.file) {
+      document.getElementById("missionBannerText").textContent =
+        t("mission_banner_created", {
+          folder: sc.deployFolder || sc.id,
+          file: missions[0].file
+        });
+    }
+    enterWarRoom();
+    return;
+  }
+
   const limitVal = sel ? sel.value : "10";
 
   raceMap[activeScenarioId] = selectedIntroRace;

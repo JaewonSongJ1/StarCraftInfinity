@@ -307,6 +307,24 @@ body {
   letter-spacing: 0.3px;
 }
 
+.si-badges {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.si-badge.kind-gen {
+  color: var(--sc-green);
+  border-color: rgba(109, 255, 92, 0.45);
+  background: rgba(109, 255, 92, 0.1);
+}
+
+.si-badge.kind-fix {
+  color: var(--sc-gold);
+  border-color: rgba(230, 198, 117, 0.45);
+  background: rgba(230, 198, 117, 0.1);
+}
+
 /* 2. MAIN MENU — Balanced Two Big Buttons + Secondary Row */
 #screen-menu {
   align-items: center;
