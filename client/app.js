@@ -605,35 +605,45 @@ function getPlayerFactionId(sc) {
   return matched ? matched.id : sc.playerFactionId;
 }
 
-function getSelectableNodeIds(sc) {
-  const playerFaction = getPlayerFactionId(sc);
-  const cfg = getScenarioCfg(sc);
-  const completed = cfg.completed || 0;
-
-  // Build adjacency map from routes
+function getBorderCityPool(sc, factionId) {
   const adj = {};
   (sc.nodes || []).forEach(n => { adj[n.id] = new Set(); });
   (sc.routes || []).forEach(([a, b]) => {
     if (adj[a]) adj[a].add(b);
     if (adj[b]) adj[b].add(a);
   });
-
-  // Enemy/non-player nodes bordering the player's own territory
   const borderCandidates = (sc.nodes || []).filter(n => {
-    if (n.owner === playerFaction) return false;
+    if (n.owner === factionId) return false;
     const neighbors = adj[n.id] ? Array.from(adj[n.id]) : [];
     return neighbors.some(nid => {
       const nb = sc.nodes.find(x => x.id === nid);
-      return nb && nb.owner === playerFaction;
+      return nb && nb.owner === factionId;
     });
   });
-
-  const pool = borderCandidates.length > 0
+  return borderCandidates.length > 0
     ? borderCandidates
-    : (sc.nodes || []).filter(n => n.owner !== playerFaction);
+    : (sc.nodes || []).filter(n => n.owner !== factionId);
+}
 
-  // During gameplay ("ready_to_play"), lock selection to the single active mission node!
-  // Only expose up to 2 selectable frontier nodes right after "전장 상황 업데이트" ("needs_next_mission").
+function pickRandomBorderCity(sc) {
+  const playerFaction = getPlayerFactionId(sc);
+  const pool = getBorderCityPool(sc, playerFaction);
+  sc.nodes.forEach(n => { n.flashpoint = false; });
+  if (pool.length === 0) return null;
+  const chosen = pool[Math.floor(Math.random() * pool.length)];
+  chosen.flashpoint = true;
+  selectedNodeId = chosen.id;
+  return chosen;
+}
+
+function getSelectableNodeIds(sc) {
+  const playerFaction = getPlayerFactionId(sc);
+  const cfg = getScenarioCfg(sc);
+  const completed = cfg.completed || 0;
+  const pool = getBorderCityPool(sc, playerFaction);
+
+  // During gameplay ("ready_to_play"), lock selection to the single active mission city!
+  // Only expose up to 2 selectable frontier cities right after "전장 상황 업데이트" ("needs_next_mission").
   const maxChoices = (liveCampaignPhase === "needs_next_mission" && completed >= 1) ? 2 : 1;
   const preferred = pool.filter(n => n.id === selectedNodeId || n.flashpoint);
   const others = pool.filter(n => n.id !== selectedNodeId && !n.flashpoint);
@@ -739,12 +749,37 @@ function applyTerritoryShift(sc, serverEvent, isEnding = false, completedCount =
     }
   }
 
+  // Independent AI-vs-AI war (~10% chance): two rival factions fight each other and swap a border city!
+  if (rivalFactions.length >= 2 && Math.random() < 0.10) {
+    const rivalPairs = [];
+    (sc.routes || []).forEach(([a, b]) => {
+      const na = sc.nodes.find(x => x.id === a);
+      const nb = sc.nodes.find(x => x.id === b);
+      if (!na || !nb) return;
+      if (na.owner !== playerFaction && nb.owner !== playerFaction && na.owner !== nb.owner) {
+        rivalPairs.push([na, nb]);
+      }
+    });
+    if (rivalPairs.length > 0) {
+      const [cA, cB] = rivalPairs[Math.floor(Math.random() * rivalPairs.length)];
+      const [winner, loser] = Math.random() < 0.5 ? [cA, cB] : [cB, cA];
+      const winFac = getFaction(sc, winner.owner);
+      const loseFac = getFaction(sc, loser.owner);
+      loser.owner = winner.owner;
+      loser.lossReason = `최근 ${winFac.name}이(가) ${loseFac.name}으로부터 점령했습니다.`;
+    }
+  }
+
   rebuildPolygons();
 
-  // Update next flashpoint to a true frontier node adjacent to player territory
+  // Update next selectable frontier cities (randomized choice pool of up to 2)
   sc.nodes.forEach(n => { n.flashpoint = false; });
-  const nextSet = getSelectableNodeIds(sc);
-  const nextFirst = sc.nodes.find(n => nextSet.has(n.id));
+  const pool = getBorderCityPool(sc, playerFaction);
+  for (let i = pool.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [pool[i], pool[j]] = [pool[j], pool[i]];
+  }
+  const nextFirst = pool[0];
   if (nextFirst) {
     nextFirst.flashpoint = true;
     selectedNodeId = nextFirst.id;
@@ -1080,12 +1115,25 @@ function getNodeBattleContext(sc, node) {
   };
 }
 
+function getCityOwnerBrief(sc, node, faction) {
+  const r = String(faction?.race || "").toLowerCase();
+  const facName = faction?.name || "적 세력";
+  let ownerPrefix = "";
+  if (r.includes("terran")) {
+    ownerPrefix = `현재 ${facName}의 핵심 자원 거점이자 방어선입니다.`;
+  } else if (r.includes("zerg")) {
+    ownerPrefix = `현재 ${facName}의 중요한 번식지이자 전선 교두보입니다.`;
+  } else {
+    ownerPrefix = `현재 ${facName}의 수정 방어 거점이자 전략 요충지입니다.`;
+  }
+  return node.brief ? `${ownerPrefix} ${node.brief}` : ownerPrefix;
+}
+
 function renderInspector(sc) {
   const node = sc.nodes.find(n => n.id === selectedNodeId) || sc.nodes.find(n => n.flashpoint) || sc.nodes[0];
   if (!node) return;
   const f = getFaction(sc, node.owner);
-  const ctx = getNodeBattleContext(sc, node);
-  const briefText = node.brief || `${node.name}에서 ${ctx.label} 작전이 예정되어 있습니다.`;
+  const briefText = getCityOwnerBrief(sc, node, f);
   const lossHtml = node.lossReason ? `<div class="insp-loss-reason">${node.lossReason}</div>` : "";
   document.getElementById("mapInspector").innerHTML = `
     <div class="insp-title">${node.name}</div>
@@ -1609,6 +1657,9 @@ document.getElementById("btnIntroStart").addEventListener("click", async () => {
   saveCampaignCfgMap(campaignCfgMap);
   progressMap[activeScenarioId] = true;
   saveProgressMap(progressMap);
+  // Pick a random border city adjacent to the chosen race's territory for Mission 1!
+  resetScenarioMapData(sc);
+  pickRandomBorderCity(sc);
 
   if (location.protocol !== "file:") {
     btn.disabled = true;
