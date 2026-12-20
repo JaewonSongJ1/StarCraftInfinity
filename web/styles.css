@@ -261,6 +261,52 @@ body {
   background: rgba(255, 77, 79, 0.42);
 }
 
+/* Mission Count Selector */
+.mission-count-wrap {
+  margin: 18px 0 8px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.sc-select {
+  width: 240px;
+  padding: 9px 12px;
+  border: 1px solid var(--border-bright);
+  border-radius: 4px;
+  background: rgba(16, 8, 10, 0.94);
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  outline: none;
+  text-align: center;
+}
+
+.sc-select:focus {
+  border-color: var(--sc-green);
+  box-shadow: 0 0 12px rgba(109, 255, 92, 0.2);
+}
+
+.mission-count-hint {
+  font-size: 12px;
+  color: var(--muted);
+  min-height: 18px;
+}
+
+.sb-progress {
+  margin-top: 8px;
+  padding: 4px 8px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: rgba(12, 6, 8, 0.72);
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--sc-gold);
+  letter-spacing: 0.3px;
+}
+
 /* 2. MAIN MENU — Balanced Two Big Buttons + Secondary Row */
 #screen-menu {
   align-items: center;

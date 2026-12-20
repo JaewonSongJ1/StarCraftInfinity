@@ -174,6 +174,8 @@ public static class CampaignServer
         if (method == "POST" && path == "/api/complete-mission")
         {
             string outcome = ctx.Request.QueryString["outcome"] ?? "victory";
+            string missionLimitRaw = ctx.Request.QueryString["missionLimit"] ?? "infinite";
+            int? missionLimit = int.TryParse(missionLimitRaw, out int ml) && ml > 0 ? ml : null;
             if (!File.Exists(lastReplayPath))
             {
                 WriteJson(ctx.Response, 404, new
@@ -425,8 +427,25 @@ public static class CampaignServer
                 ["outcome"] = $"승리! 공격 명령 {enemyOrders}회 · 보라크 +{gainedXp} XP{(leveledUp ? $" (Lv.{heroLevel} 승급!)" : "")}"
             });
 
+            // Roll dynamic push-pull territory event (winning doesn't always purely expand!)
+            double roll = Random.Shared.NextDouble();
+            string territoryEvent = roll < 0.28 ? "counterattack" : roll < 0.45 ? "rebellion" : "expansion";
+
+            // Track campaign progress vs selected mission limit (10 / 20 / infinite)
+            var prevProg = state["campaignProgress"]?.AsObject();
+            int completedMissions = (prevProg?["completed"]?.GetValue<int>() ?? 0) + 1;
+            bool endingReached = missionLimit.HasValue && completedMissions >= missionLimit.Value;
+            state["campaignProgress"] = new JsonObject
+            {
+                ["completed"] = completedMissions,
+                ["limit"] = missionLimit.HasValue ? JsonValue.Create(missionLimit.Value) : JsonValue.Create("infinite"),
+                ["endingReached"] = endingReached,
+                ["lastTerritoryEvent"] = territoryEvent
+            };
+
             // Update power & current mission
-            int kalaxPower = Math.Min(100, (state["factions"]!["kalax_brood"]!["power"]?.GetValue<int>() ?? 65) + 5);
+            int powerDelta = territoryEvent == "expansion" ? 5 : 1;
+            int kalaxPower = Math.Min(100, (state["factions"]!["kalax_brood"]!["power"]?.GetValue<int>() ?? 65) + powerDelta);
             state["factions"]!["kalax_brood"]!["power"] = kalaxPower;
 
             state["currentMission"] = new JsonObject
@@ -454,11 +473,15 @@ public static class CampaignServer
             WriteJson(ctx.Response, 200, new
             {
                 ok = true,
-                action = "next_created",
+                action = endingReached ? "conquest_complete" : "next_created",
                 fileName = newFile,
                 specFile = genSpecPath,
                 deployPath = Path.Combine(deployDir, newFile),
                 startClock = p1Clock,
+                territoryEvent,
+                completedMissions,
+                missionLimit = missionLimitRaw,
+                endingReached,
                 heroLevel,
                 gainedXp,
                 leveledUp,

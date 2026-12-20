@@ -11,6 +11,7 @@ window.SCENARIOS = [
     badge: "LIVE · EP01 M01",
     status: "active",
     arc: "제1장: 균열의 상륙",
+    missionCountOptions: [10, 20, "infinite"],
     description: "황혼빛 대기와 불안정한 베스핀-케이다린 광맥으로 뒤덮인 변경 행성. 칼락스 군체(저그), 헬리온 개척단(테란), 오린 수호회(프로토스)가 격돌 중이다.",
     playerFactionId: "kalax_brood",
     factions: [
@@ -83,6 +84,7 @@ window.SCENARIOS = [
     badge: "DRAFT · 기획",
     status: "draft",
     arc: "천하삼분지계 (208년 적벽 직전)",
+    missionCountOptions: [10, 20, "infinite"],
     description: "실제 중국 행정구역(성) 경계 위에서 위(테란)·촉(프로토스)·오(저그) 세 제국이 15개 주요 도시와 주(州)의 지배권을 두고 격돌한다.",
     playerFactionId: "wei",
     factions: [
@@ -156,6 +158,7 @@ window.SCENARIOS = [
     badge: "DRAFT · 기획",
     status: "draft",
     arc: "작전명: 블루 마블 수호",
+    missionCountOptions: [10, 20, "infinite"],
     description: "25세기 지구 전역에 저그 군체와 프로토스 원정 함대가 동시 강하했다. 실제 세계 지도 위에서 인류 연합(테란)이 주요 거점 도시를 수복하며 반격한다.",
     playerFactionId: "earth_un",
     factions: [

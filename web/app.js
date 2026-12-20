@@ -56,6 +56,18 @@ const I18N = {
     race_terran: "테란",
     race_zerg: "저그",
     race_protoss: "프로토스",
+    mission_count_label: "미션 개수를 선택해 주세요.",
+    mc_option_n: "{n}개",
+    mc_option_inf: "무한",
+    mc_hint_n: "{n}개 미션을 모두 달성하면 해당 지역을 정복합니다.",
+    mc_hint_inf: "끝없는 치열한 공방전 — 영토 상실 및 반란이 계속 발생합니다.",
+    progress_n: "진행도: {done} / {target}",
+    progress_inf: "전투: {done}회 · 무한",
+    progress_conquered: "정복 완료 ({done} / {target})",
+    event_expansion: "영토 확장: [{node}] 확보!",
+    event_counterattack: "기습 상실: [{gain}] 확보, 하지만 [{loss}]을(를) 적에게 빼앗겼습니다!",
+    event_rebellion: "내부 반란: [{gain}] 확보, 그러나 [{loss}]에서 반란이 일어나 상실했습니다!",
+    event_ending: "지역 정복 완료! ({target}개 미션 달성)",
     btn_yes: "예",
     btn_no: "아니오",
     btn_restart: "처음부터",
@@ -131,6 +143,18 @@ const I18N = {
     race_terran: "Terran",
     race_zerg: "Zerg",
     race_protoss: "Protoss",
+    mission_count_label: "Select number of missions.",
+    mc_option_n: "{n} Missions",
+    mc_option_inf: "Infinite",
+    mc_hint_n: "Complete all {n} missions to conquer this region.",
+    mc_hint_inf: "Endless fierce war — territories can be lost to attacks or rebellions.",
+    progress_n: "Progress: {done} / {target}",
+    progress_inf: "Battles: {done} · Infinite",
+    progress_conquered: "Conquered ({done} / {target})",
+    event_expansion: "Expanded: Captured [{node}]!",
+    event_counterattack: "Counterattack: Captured [{gain}], but lost [{loss}] to rivals!",
+    event_rebellion: "Rebellion: Captured [{gain}], but [{loss}] rebelled and was lost!",
+    event_ending: "Region Conquered! ({target} missions completed)",
     btn_yes: "Yes",
     btn_no: "No",
     btn_restart: "Restart",
@@ -198,7 +222,111 @@ function applyLanguage(lang) {
   if (ver) ver.textContent = `v0.1 · StarCraft Infinity | ${t("locale_tag")}`;
 
   if (activeScreen === "select") renderScenarioSelect();
+  else if (activeScreen === "intro") renderMissionCountSelect(getScenario());
   else if (activeScreen === "warroom") renderWarRoom(getScenario());
+}
+
+// Tracks campaign mission target & completed count per scenario
+const CAMPAIGN_CFG_KEY = "sc_infinity_campaign_cfg_v1";
+
+function loadCampaignCfgMap() {
+  try {
+    const raw = localStorage.getItem(CAMPAIGN_CFG_KEY);
+    if (raw) return JSON.parse(raw);
+  } catch {}
+  return {};
+}
+
+function saveCampaignCfgMap(map) {
+  try {
+    localStorage.setItem(CAMPAIGN_CFG_KEY, JSON.stringify(map));
+  } catch {}
+}
+
+let campaignCfgMap = loadCampaignCfgMap();
+
+function getScenarioCfg(sc) {
+  const opts = sc.missionCountOptions || [10, 20, "infinite"];
+  const cur = campaignCfgMap[sc.id];
+  if (cur) return cur;
+  return { limit: String(opts[0]), completed: 0 };
+}
+
+function formatMissionOption(val) {
+  return val === "infinite" ? t("mc_option_inf") : t("mc_option_n", { n: val });
+}
+
+function updateMissionCountHint(val) {
+  const el = document.getElementById("missionCountHint");
+  if (!el) return;
+  el.textContent = val === "infinite"
+    ? t("mc_hint_inf")
+    : t("mc_hint_n", { n: val });
+}
+
+function renderMissionCountSelect(sc) {
+  const sel = document.getElementById("missionCountSelect");
+  if (!sel) return;
+  const opts = sc.missionCountOptions || [10, 20, "infinite"];
+  const cur = getScenarioCfg(sc).limit;
+  sel.innerHTML = opts.map(v => {
+    const sv = String(v);
+    return `<option value="${sv}" ${sv === String(cur) ? "selected" : ""}>${formatMissionOption(v)}</option>`;
+  }).join("");
+  updateMissionCountHint(sel.value);
+}
+
+function renderMissionProgress(sc) {
+  const el = document.getElementById("wrMissionProgress");
+  if (!el) return;
+  const cfg = getScenarioCfg(sc);
+  if (cfg.limit === "infinite") {
+    el.textContent = t("progress_inf", { done: cfg.completed });
+  } else {
+    const target = Number(cfg.limit) || 10;
+    el.textContent = cfg.completed >= target
+      ? t("progress_conquered", { done: cfg.completed, target })
+      : t("progress_n", { done: cfg.completed, target });
+  }
+}
+
+function applyTerritoryShift(sc, serverEvent) {
+  const playerFaction = sc.playerFactionId;
+  const rivalFactions = sc.factions.filter(f => f.id !== playerFaction);
+  const fp = sc.nodes.find(n => n.flashpoint) || sc.nodes.find(n => n.owner !== playerFaction);
+  if (!fp) return null;
+
+  const gainName = fp.name;
+  fp.owner = playerFaction;
+  fp.flashpoint = false;
+
+  // Determine push-pull event: expansion / counterattack / rebellion
+  const eventType = serverEvent || (() => {
+    const r = Math.random();
+    if (r < 0.28) return "counterattack";
+    if (r < 0.45) return "rebellion";
+    return "expansion";
+  })();
+
+  let msg = t("event_expansion", { node: gainName });
+  if ((eventType === "counterattack" || eventType === "rebellion") && rivalFactions.length > 0) {
+    const playerNodes = sc.nodes.filter(n => n.owner === playerFaction && n.id !== fp.id);
+    if (playerNodes.length > 1) {
+      const lost = playerNodes[Math.floor(Math.random() * playerNodes.length)];
+      const rival = rivalFactions[Math.floor(Math.random() * rivalFactions.length)];
+      lost.owner = rival.id;
+      msg = eventType === "rebellion"
+        ? t("event_rebellion", { gain: gainName, loss: lost.name })
+        : t("event_counterattack", { gain: gainName, loss: lost.name });
+    }
+  }
+
+  // Pick next flashpoint from remaining rival nodes
+  const nextRivals = sc.nodes.filter(n => n.owner !== playerFaction);
+  if (nextRivals.length > 0) {
+    nextRivals[Math.floor(Math.random() * nextRivals.length)].flashpoint = true;
+  }
+  return msg;
 }
 
 // Tracks chosen player race per scenario
@@ -349,6 +477,7 @@ function openScenarioIntro(sc) {
   document.querySelectorAll("#racePicker .race-card").forEach(btn => {
     btn.classList.toggle("active", btn.dataset.race === selectedIntroRace);
   });
+  renderMissionCountSelect(sc);
   showScreen("intro");
 }
 
@@ -515,6 +644,7 @@ function renderWarRoom(sc) {
   renderMap(sc);
   renderInspector(sc);
   renderHeroes(sc);
+  renderMissionProgress(sc);
 }
 
 // --- LIVE API ---
@@ -553,11 +683,14 @@ async function onNextMission() {
     toast(t("toast_need_exe"));
     return;
   }
+  const sc = getScenario();
+  const cfg = getScenarioCfg(sc);
   const btn = document.getElementById("btnNextMission");
   btn.disabled = true;
   toast(t("toast_analyzing"));
   try {
-    const res = await fetch("/api/complete-mission?outcome=victory", { method: "POST" });
+    const qs = new URLSearchParams({ outcome: "victory", missionLimit: cfg.limit });
+    const res = await fetch(`/api/complete-mission?${qs.toString()}`, { method: "POST" });
     const data = await res.json();
     if (!res.ok || !data.ok) {
       toast(data.error || t("toast_analyze_fail"));
@@ -565,11 +698,27 @@ async function onNextMission() {
     }
     progressMap[activeScenarioId] = true;
     saveProgressMap(progressMap);
+
+    // Update completed mission count & push-pull territory event
+    const nextCfg = { ...cfg, completed: (cfg.completed || 0) + 1 };
+    campaignCfgMap[activeScenarioId] = nextCfg;
+    saveCampaignCfgMap(campaignCfgMap);
+
+    const shiftMsg = applyTerritoryShift(sc, data.territoryEvent);
     const clockInfo = data.startClock ? t("clock_prefix", { clock: data.startClock }) : "";
-    document.getElementById("missionBannerText").textContent =
-      t("mission_banner_created", { file: data.fileName || "OK", clock: clockInfo });
-    toast(data.message || t("toast_next_done"));
-    renderWarRoom(getScenario());
+    const isEnding = nextCfg.limit !== "infinite" && nextCfg.completed >= Number(nextCfg.limit);
+
+    if (isEnding) {
+      const endMsg = t("event_ending", { target: nextCfg.limit });
+      document.getElementById("missionBannerText").textContent = endMsg;
+      showInfo(sc.name, `${endMsg}\n${shiftMsg || ""}`);
+      toast(endMsg);
+    } else {
+      document.getElementById("missionBannerText").textContent =
+        t("mission_banner_created", { file: data.fileName || "OK", clock: clockInfo });
+      toast(shiftMsg || data.message || t("toast_next_done"));
+    }
+    renderWarRoom(sc);
   } catch {
     toast(t("toast_server_fail"));
   } finally {
@@ -695,7 +844,13 @@ document.getElementById("btnOverwriteYes").addEventListener("click", () => {
   saveProgressMap(progressMap);
   delete raceMap[activeScenarioId];
   saveRaceMap(raceMap);
+  delete campaignCfgMap[activeScenarioId];
+  saveCampaignCfgMap(campaignCfgMap);
   openScenarioIntro(getScenario());
+});
+
+document.getElementById("missionCountSelect").addEventListener("change", e => {
+  updateMissionCountHint(e.target.value);
 });
 
 document.querySelectorAll("#racePicker .race-card").forEach(btn => {
@@ -710,6 +865,12 @@ document.querySelectorAll("#racePicker .race-card").forEach(btn => {
 document.getElementById("btnIntroStart").addEventListener("click", () => {
   raceMap[activeScenarioId] = selectedIntroRace;
   saveRaceMap(raceMap);
+  const sel = document.getElementById("missionCountSelect");
+  campaignCfgMap[activeScenarioId] = {
+    limit: sel ? sel.value : "10",
+    completed: 0
+  };
+  saveCampaignCfgMap(campaignCfgMap);
   progressMap[activeScenarioId] = true;
   saveProgressMap(progressMap);
   enterWarRoom();
