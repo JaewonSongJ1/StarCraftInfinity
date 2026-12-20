@@ -641,32 +641,19 @@ function getSelectableNodeIds(sc) {
   return new Set(ordered.slice(0, maxChoices).map(n => n.id));
 }
 
-function applyTerritoryShift(sc, serverEvent) {
+function applyTerritoryShift(sc, serverEvent, isEnding = false, completedCount = null, targetLimit = null) {
   const playerFaction = getPlayerFactionId(sc);
+  const playerFactionObj = getFaction(sc, playerFaction);
+  const playerRace = String(playerFactionObj?.race || "").toLowerCase();
   const rivalFactions = sc.factions.filter(f => f.id !== playerFaction);
-  const fp = sc.nodes.find(n => n.id === selectedNodeId && n.owner !== playerFaction)
-    || sc.nodes.find(n => n.flashpoint && n.owner !== playerFaction)
-    || sc.nodes.find(n => n.owner !== playerFaction);
-  if (!fp) return null;
 
-  const gainName = fp.name;
-  fp.owner = playerFaction;
-  fp.flashpoint = false;
-  delete fp.lossReason;
-  if (sc.territoryMap) {
-    // Strict stronghold-ownership rule:
-    // 1) A polygon containing a city/stronghold node ALWAYS matches that node's owner
-    //    (never flip a region while its stronghold node is still held by an enemy!).
-    // 2) An empty filler polygon with NO node takes the owner of its nearest stronghold node.
+  const rebuildPolygons = () => {
+    if (!sc.territoryMap) return;
     const nodeById = {};
     (sc.nodes || []).forEach(n => { nodeById[n.id] = n; });
-
     Object.keys(sc.territoryMap).forEach(regionId => {
-      if (nodeById[regionId]) {
-        sc.territoryMap[regionId] = nodeById[regionId].owner;
-      }
+      if (nodeById[regionId]) sc.territoryMap[regionId] = nodeById[regionId].owner;
     });
-
     const geoFeats = sc.mapBackdrop?.geoKey && window.MAP_GEOJSON ? window.MAP_GEOJSON[sc.mapBackdrop.geoKey] : null;
     if (geoFeats) {
       geoFeats.forEach(feat => {
@@ -679,50 +666,82 @@ function applyTerritoryShift(sc, serverEvent) {
         let sx = 0, sy = 0;
         ring.forEach(p => { sx += p[0]; sy += p[1]; });
         const cx = sx / ring.length, cy = sy / ring.length;
-
-        let nearest = null;
-        let bestDist = Infinity;
+        let nearest = null, bestDist = Infinity;
         (sc.nodes || []).forEach(n => {
           if (typeof n.lon !== "number" || typeof n.lat !== "number") return;
           const d = Math.hypot(cx - n.lon, cy - n.lat);
-          if (d < bestDist) {
-            bestDist = d;
-            nearest = n;
-          }
+          if (d < bestDist) { bestDist = d; nearest = n; }
         });
         if (nearest) sc.territoryMap[feat.id] = nearest.owner;
       });
     }
+  };
+
+  // Full unification when reaching the final mission of a finite campaign!
+  if (isEnding) {
+    (sc.nodes || []).forEach(n => {
+      n.owner = playerFaction;
+      n.flashpoint = false;
+      delete n.lossReason;
+    });
+    if (sc.territoryMap) {
+      Object.keys(sc.territoryMap).forEach(rid => { sc.territoryMap[rid] = playerFaction; });
+    }
+    return "전 지역을 통일했습니다!";
   }
 
-  // Push-pull event: low probability (~10% counterattack, ~7% rebellion, ~83% clean expansion)
+  const fp = sc.nodes.find(n => n.id === selectedNodeId && n.owner !== playerFaction)
+    || sc.nodes.find(n => n.flashpoint && n.owner !== playerFaction)
+    || sc.nodes.find(n => n.owner !== playerFaction);
+  if (!fp) return null;
+
+  fp.owner = playerFaction;
+  fp.flashpoint = false;
+  delete fp.lossReason;
+
+  // Push-pull event: low probability (~5% total: 3% enemy recapture, 2% same-race rebellion, 95% clean expansion)
   const eventType = serverEvent || (() => {
     const r = Math.random();
-    if (r < 0.10) return "counterattack";
-    if (r < 0.17) return "rebellion";
+    if (r < 0.03) return "counterattack";
+    if (r < 0.05) return "rebellion";
     return "expansion";
   })();
 
-  let msg = t("event_expansion", { node: gainName });
   if ((eventType === "counterattack" || eventType === "rebellion") && rivalFactions.length > 0) {
     const playerNodes = sc.nodes.filter(n => n.owner === playerFaction && n.id !== fp.id);
     if (playerNodes.length > 1) {
       const lost = playerNodes[Math.floor(Math.random() * playerNodes.length)];
       const rival = rivalFactions[Math.floor(Math.random() * rivalFactions.length)];
+      const isSameRace = String(rival.race || "").toLowerCase() === playerRace;
       lost.owner = rival.id;
-      lost.lossReason = eventType === "rebellion"
+      // Same race = "반란", different race = "탈환"
+      lost.lossReason = isSameRace
         ? `${rival.name}의 반란이 일어나 상실했습니다. 다시 제압해야 합니다.`
-        : `${rival.name}의 기습으로 빼앗겼습니다. 다시 탈환해야 합니다.`;
-      if (sc.territoryMap && sc.territoryMap[lost.id] !== undefined) {
-        sc.territoryMap[lost.id] = rival.id;
-      }
-      msg = eventType === "rebellion"
-        ? t("event_rebellion", { gain: gainName, loss: lost.name })
-        : t("event_counterattack", { gain: gainName, loss: lost.name });
+        : `${rival.name}의 기습으로 탈환당했습니다. 다시 확보해야 합니다.`;
     }
   }
 
-  // Update next flashpoint to a true frontier node adjacent to player territory (quietly, no noisy loss/rebellion text)
+  // Pace captures smoothly across finite campaigns (e.g., 10 or 20 missions) so the map unifies at the end!
+  if (typeof targetLimit === "number" && targetLimit > 0 && typeof completedCount === "number") {
+    const remainingMissions = Math.max(0, targetLimit - completedCount);
+    const enemyNodes = sc.nodes.filter(n => n.owner !== playerFaction);
+    while (remainingMissions > 0 && enemyNodes.length > remainingMissions) {
+      // Pick the enemy node closest to the just-captured stronghold
+      enemyNodes.sort((a, b) =>
+        Math.hypot((a.lon || 0) - (fp.lon || 0), (a.lat || 0) - (fp.lat || 0)) -
+        Math.hypot((b.lon || 0) - (fp.lon || 0), (b.lat || 0) - (fp.lat || 0))
+      );
+      const extra = enemyNodes.shift();
+      if (!extra) break;
+      extra.owner = playerFaction;
+      extra.flashpoint = false;
+      delete extra.lossReason;
+    }
+  }
+
+  rebuildPolygons();
+
+  // Update next flashpoint to a true frontier node adjacent to player territory
   sc.nodes.forEach(n => { n.flashpoint = false; });
   const nextSet = getSelectableNodeIds(sc);
   const nextFirst = sc.nodes.find(n => nextSet.has(n.id));
@@ -1272,17 +1291,18 @@ async function onUpdateBattlefield() {
     saveCampaignCfgMap(campaignCfgMap);
 
     const isEnding = nextCfg.limit !== "infinite" && nextCfg.completed >= Number(nextCfg.limit);
+    const numLimit = nextCfg.limit === "infinite" ? null : Number(nextCfg.limit);
 
     if (isEnding) {
       liveCampaignPhase = "ending";
-      applyTerritoryShift(sc, data.territoryEvent);
+      applyTerritoryShift(sc, data.territoryEvent, true, nextCfg.completed, numLimit);
       const endMsg = t("event_ending", { target: nextCfg.limit });
       document.getElementById("missionBannerText").textContent = endMsg;
       showInfo(sc.name, endMsg);
       toast(endMsg);
     } else {
       liveCampaignPhase = "needs_next_mission";
-      const cleanMsg = applyTerritoryShift(sc, data.territoryEvent)
+      const cleanMsg = applyTerritoryShift(sc, data.territoryEvent, false, nextCfg.completed, numLimit)
         || "전장 상황이 업데이트되었습니다. 다음 전장을 선택한 뒤 '다음 미션 생성' 버튼을 눌러주세요.";
       document.getElementById("missionBannerText").textContent = cleanMsg;
       toast("전장 상황이 업데이트되었습니다.");
