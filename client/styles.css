@@ -416,12 +416,18 @@ body {
   background: var(--surface);
 }
 
-/* Global Sound Toggle Button */
-.sound-toggle {
+/* Global Sound Toggle Controls (BGM & SFX) */
+.sound-controls {
   position: fixed;
   top: 16px;
   right: 18px;
   z-index: 60;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.sound-toggle {
   display: inline-flex;
   align-items: center;
   gap: 7px;

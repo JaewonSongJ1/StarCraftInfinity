@@ -70,8 +70,10 @@ const I18N = {
     race_protoss: "프로토스",
     mission_count_label: "미션 개수를 선택해 주세요.",
     mission_count_tooltip: "시나리오의 엔딩을 보기까지 미션 개수를 선택합니다.",
-    sound_on: "SOUND ON",
-    sound_off: "SOUND OFF",
+    bgm_on: "BGM ON",
+    bgm_off: "BGM OFF",
+    sfx_on: "효과음 ON",
+    sfx_off: "효과음 OFF",
     mc_option_n: "{n}개",
     mc_option_inf: "무한",
     mc_hint_n: "{n}개 미션을 모두 달성하면 해당 지역을 정복합니다.",
@@ -172,8 +174,10 @@ const I18N = {
     race_protoss: "Protoss",
     mission_count_label: "Select number of missions.",
     mission_count_tooltip: "Select how many missions to complete before reaching the scenario ending.",
-    sound_on: "SOUND ON",
-    sound_off: "SOUND OFF",
+    bgm_on: "BGM ON",
+    bgm_off: "BGM OFF",
+    sfx_on: "SFX ON",
+    sfx_off: "SFX OFF",
     mc_option_n: "{n} Missions",
     mc_option_inf: "Infinite",
     mc_hint_n: "Complete all {n} missions to conquer this region.",
@@ -250,6 +254,7 @@ function applyLanguage(lang) {
 
   const ver = document.getElementById("menuVersion");
   if (ver) ver.textContent = `v0.1 · StarCraft Infinity | ${t("locale_tag")}`;
+  if (typeof updateSoundToggleUi === "function") updateSoundToggleUi();
 
   if (activeScreen === "select") renderScenarioSelect();
   else if (activeScreen === "intro") {
@@ -271,11 +276,20 @@ function renderRacePicker(sc) {
   });
 }
 
-// --- SOUND ENGINE (Original Web Audio UI SFX + Optional Custom BGM / Synth Drone) ---
-const SOUND_KEY = "sc_infinity_sound_v1";
-let soundEnabled = (() => {
+// --- SOUND ENGINE (Separate BGM & SFX Toggles + Custom menu_bgm.mp3 / Synth Fallback) ---
+const BGM_KEY = "sc_infinity_bgm_v1";
+const SFX_KEY = "sc_infinity_sfx_v1";
+
+let bgmEnabled = (() => {
   try {
-    const v = localStorage.getItem(SOUND_KEY);
+    const v = localStorage.getItem(BGM_KEY);
+    return v === null ? true : v === "true";
+  } catch { return true; }
+})();
+
+let sfxEnabled = (() => {
+  try {
+    const v = localStorage.getItem(SFX_KEY);
     return v === null ? true : v === "true";
   } catch { return true; }
 })();
@@ -297,7 +311,7 @@ function ensureAudioCtx() {
 }
 
 function playUiClick(isPrimary = false) {
-  if (!soundEnabled) return;
+  if (!sfxEnabled) return;
   const ctx = ensureAudioCtx();
   if (!ctx) return;
 
@@ -353,20 +367,19 @@ function stopSynthDrone() {
 }
 
 function ensureBgm() {
-  if (!soundEnabled) {
+  if (!bgmEnabled) {
     if (bgmAudioEl) bgmAudioEl.pause();
     stopSynthDrone();
     return;
   }
   if (!bgmStarted) {
     bgmStarted = true;
-    // Try optional user-provided menu_bgm.mp3 first; fall back silently to synth ambient drone
     bgmAudioEl = new Audio("assets/audio/menu_bgm.mp3");
     bgmAudioEl.loop = true;
     bgmAudioEl.volume = 0.28;
     bgmAudioEl.play().catch(() => {
       bgmAudioEl = null;
-      if (soundEnabled) startSynthDrone();
+      if (bgmEnabled) startSynthDrone();
     });
     return;
   }
@@ -375,10 +388,15 @@ function ensureBgm() {
 }
 
 function updateSoundToggleUi() {
-  const btn = document.getElementById("btnSoundToggle");
-  const lbl = document.getElementById("soundToggleLabel");
-  if (btn) btn.classList.toggle("off", !soundEnabled);
-  if (lbl) lbl.textContent = soundEnabled ? t("sound_on") : t("sound_off");
+  const bBtn = document.getElementById("btnBgmToggle");
+  const bLbl = document.getElementById("bgmToggleLabel");
+  if (bBtn) bBtn.classList.toggle("off", !bgmEnabled);
+  if (bLbl) bLbl.textContent = bgmEnabled ? t("bgm_on") : t("bgm_off");
+
+  const sBtn = document.getElementById("btnSfxToggle");
+  const sLbl = document.getElementById("sfxToggleLabel");
+  if (sBtn) sBtn.classList.toggle("off", !sfxEnabled);
+  if (sLbl) sLbl.textContent = sfxEnabled ? t("sfx_on") : t("sfx_off");
 }
 
 // Tracks campaign mission target & completed count per scenario
@@ -930,24 +948,28 @@ async function onNextMission() {
 }
 
 // --- EVENTS ---
-document.getElementById("btnSoundToggle").addEventListener("click", e => {
+document.getElementById("btnBgmToggle").addEventListener("click", e => {
   e.stopPropagation();
-  soundEnabled = !soundEnabled;
-  try { localStorage.setItem(SOUND_KEY, String(soundEnabled)); } catch {}
+  bgmEnabled = !bgmEnabled;
+  try { localStorage.setItem(BGM_KEY, String(bgmEnabled)); } catch {}
   updateSoundToggleUi();
-  if (soundEnabled) {
-    playUiClick(true);
-    ensureBgm();
-  } else {
-    ensureBgm();
-  }
+  ensureBgm();
+  if (sfxEnabled) playUiClick(true);
+});
+
+document.getElementById("btnSfxToggle").addEventListener("click", e => {
+  e.stopPropagation();
+  sfxEnabled = !sfxEnabled;
+  try { localStorage.setItem(SFX_KEY, String(sfxEnabled)); } catch {}
+  updateSoundToggleUi();
+  if (sfxEnabled) playUiClick(true);
 });
 
 // StarCraft-style UI click SFX & unlock ambient BGM on first gesture
 document.addEventListener("click", e => {
-  if (e.target.closest("#btnSoundToggle")) return;
+  if (e.target.closest(".sound-controls")) return;
   const btn = e.target.closest("button");
-  if (soundEnabled) ensureBgm();
+  if (bgmEnabled) ensureBgm();
   if (btn) playUiClick(btn.classList.contains("primary"));
 });
 
