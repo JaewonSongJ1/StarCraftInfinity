@@ -1020,8 +1020,8 @@ body {
 }
 
 .warroom-main {
-  padding: 22px 26px 32px;
-  max-width: 1320px;
+  padding: 16px 22px 26px;
+  max-width: 100%;
   width: 100%;
   margin: 0 auto;
 }
@@ -1036,7 +1036,7 @@ body {
 
 .map-frame {
   display: grid;
-  grid-template-columns: 1fr 270px;
+  grid-template-columns: 1fr 290px;
   align-items: stretch;
   background: #0a0d13;
   border: 2px solid var(--border);
@@ -1048,6 +1048,7 @@ body {
 #strategicMap {
   width: 100%;
   height: auto;
+  max-height: 76vh;
   display: block;
 }
 

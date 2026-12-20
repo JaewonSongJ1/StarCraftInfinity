@@ -905,7 +905,20 @@ function renderMap(sc) {
       return `<path d="${geomToPath(feat.geometry, project)}" fill="${fill}" fill-opacity="${fillOp}" stroke="${stroke}" stroke-opacity="${strokeOp}" stroke-width="${strokeW}"><title>${feat.name}${f ? " · " + f.name : ""}</title></path>`;
     }).join("");
 
-    // Render bold major province/country overlay borders & subtle region labels (e.g. Later Han 13 Provinces)
+    // Render major rivers (Yellow River / Yangtze River) when configured for this map
+    const rivers = window.MAP_RIVERS && window.MAP_RIVERS[sc.mapBackdrop.geoKey];
+    if (Array.isArray(rivers)) {
+      backdrop += rivers.map(rv => {
+        if (!rv.points || rv.points.length < 2) return "";
+        const d = rv.points.map((pt, idx) => {
+          const [rx, ry] = project(pt[0], pt[1]);
+          return (idx === 0 ? "M" : "L") + rx.toFixed(1) + "," + ry.toFixed(1);
+        }).join(" ");
+        return `<path d="${d}" fill="none" stroke="rgba(56, 189, 248, 0.36)" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" pointer-events="none" />`;
+      }).join("");
+    }
+
+    // Render bold major province/country overlay borders & subtle region labels
     const provBorders = window.MAP_PROVINCE_BORDERS && window.MAP_PROVINCE_BORDERS[sc.mapBackdrop.geoKey];
     if (Array.isArray(provBorders)) {
       backdrop += provBorders.map(pb => {
@@ -913,6 +926,14 @@ function renderMap(sc) {
         const [lx, ly] = project(pb.cx, pb.cy);
         return `<path d="${d}" fill="none" stroke="rgba(230,226,220,0.62)" stroke-width="1.8" pointer-events="none" />` +
                `<text x="${lx.toFixed(1)}" y="${ly.toFixed(1)}" fill="rgba(230,226,220,0.34)" font-size="11" font-weight="800" text-anchor="middle" pointer-events="none">${pb.name}</text>`;
+      }).join("");
+    }
+
+    const provLabels = window.MAP_PROVINCE_LABELS && window.MAP_PROVINCE_LABELS[sc.mapBackdrop.geoKey];
+    if (Array.isArray(provLabels)) {
+      backdrop += provLabels.map(pl => {
+        const [lx, ly] = project(pl.lon, pl.lat);
+        return `<text x="${lx.toFixed(1)}" y="${ly.toFixed(1)}" fill="rgba(253, 230, 138, 0.34)" font-size="13" font-weight="800" letter-spacing="2" text-anchor="middle" pointer-events="none">${pl.name}</text>`;
       }).join("");
     }
   }
