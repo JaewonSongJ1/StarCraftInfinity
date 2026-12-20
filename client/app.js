@@ -636,6 +636,11 @@ function pickRandomBorderCity(sc) {
   return chosen;
 }
 
+function getInteriorEnemyCities(sc, factionId) {
+  const borderIds = new Set(getBorderCityPool(sc, factionId).map(n => n.id));
+  return (sc.nodes || []).filter(n => n.owner !== factionId && !borderIds.has(n.id));
+}
+
 function getSelectableNodeIds(sc) {
   const playerFaction = getPlayerFactionId(sc);
   const cfg = getScenarioCfg(sc);
@@ -643,12 +648,25 @@ function getSelectableNodeIds(sc) {
   const pool = getBorderCityPool(sc, playerFaction);
 
   // During gameplay ("ready_to_play"), lock selection to the single active mission city!
-  // Only expose up to 2 selectable frontier cities right after "전장 상황 업데이트" ("needs_next_mission").
-  const maxChoices = (liveCampaignPhase === "needs_next_mission" && completed >= 1) ? 2 : 1;
+  if (!(liveCampaignPhase === "needs_next_mission" && completed >= 1)) {
+    const active = (sc.nodes || []).find(n => (n.id === selectedNodeId || n.flashpoint) && n.owner !== playerFaction) || pool[0];
+    return active ? new Set([active.id]) : new Set();
+  }
+
+  // Right after "전장 상황 업데이트": up to 2 candidates (include any flagged ~5% deep-strike target!)
+  const deep = (sc.nodes || []).find(n => n.isDeepStrike && n.owner !== playerFaction);
   const preferred = pool.filter(n => n.id === selectedNodeId || n.flashpoint);
   const others = pool.filter(n => n.id !== selectedNodeId && !n.flashpoint);
   const ordered = [...preferred, ...others];
-  return new Set(ordered.slice(0, maxChoices).map(n => n.id));
+
+  const chosen = [];
+  if (ordered[0]) chosen.push(ordered[0].id);
+  if (deep && !chosen.includes(deep.id)) {
+    chosen.push(deep.id);
+  } else if (ordered[1] && !chosen.includes(ordered[1].id)) {
+    chosen.push(ordered[1].id);
+  }
+  return new Set(chosen);
 }
 
 function applyTerritoryShift(sc, serverEvent, isEnding = false, completedCount = null, targetLimit = null) {
@@ -693,6 +711,8 @@ function applyTerritoryShift(sc, serverEvent, isEnding = false, completedCount =
       n.owner = playerFaction;
       n.flashpoint = false;
       delete n.lossReason;
+      delete n.isDeepStrike;
+      delete n.deepStrikeKind;
     });
     if (sc.territoryMap) {
       Object.keys(sc.territoryMap).forEach(rid => { sc.territoryMap[rid] = playerFaction; });
@@ -705,9 +725,29 @@ function applyTerritoryShift(sc, serverEvent, isEnding = false, completedCount =
     || sc.nodes.find(n => n.owner !== playerFaction);
   if (!fp) return null;
 
-  fp.owner = playerFaction;
+  const wasDeepStrike = !!fp.isDeepStrike;
+  // Clear previous deep-strike flags across map
+  (sc.nodes || []).forEach(n => {
+    delete n.isDeepStrike;
+    delete n.deepStrikeKind;
+  });
+
+  // Never unify the entire map BEFORE the final mission of a finite campaign!
+  const currentEnemyCount = sc.nodes.filter(n => n.owner !== playerFaction).length;
+  const isFinite = typeof targetLimit === "number" && targetLimit > 0;
+  const canCaptureFinalCity = !isFinite || currentEnemyCount > 1;
+
+  if (wasDeepStrike) {
+    // Airborne/amphibious raid: only ~30% chance to actually hold & capture the interior city!
+    if (canCaptureFinalCity && Math.random() < 0.30) {
+      fp.owner = playerFaction;
+      delete fp.lossReason;
+    }
+  } else if (canCaptureFinalCity) {
+    fp.owner = playerFaction;
+    delete fp.lossReason;
+  }
   fp.flashpoint = false;
-  delete fp.lossReason;
 
   // Push-pull event: low probability (~5% total: 3% enemy recapture, 2% same-race rebellion, 95% clean expansion)
   const eventType = serverEvent || (() => {
@@ -731,21 +771,22 @@ function applyTerritoryShift(sc, serverEvent, isEnding = false, completedCount =
     }
   }
 
-  // Pace captures smoothly across finite campaigns (e.g., 10 or 20 missions) so the map unifies at the end!
+  // Pace captures smoothly across finite campaigns — at most 1 extra city per win,
+  // and ALWAYS leave at least 1 enemy stronghold standing until the final mission!
   if (typeof targetLimit === "number" && targetLimit > 0 && typeof completedCount === "number") {
     const remainingMissions = Math.max(0, targetLimit - completedCount);
     const enemyNodes = sc.nodes.filter(n => n.owner !== playerFaction);
-    while (remainingMissions > 0 && enemyNodes.length > remainingMissions) {
-      // Pick the enemy node closest to the just-captured stronghold
+    if (remainingMissions > 0 && enemyNodes.length > remainingMissions + 1 && enemyNodes.length > 2) {
       enemyNodes.sort((a, b) =>
         Math.hypot((a.lon || 0) - (fp.lon || 0), (a.lat || 0) - (fp.lat || 0)) -
         Math.hypot((b.lon || 0) - (fp.lon || 0), (b.lat || 0) - (fp.lat || 0))
       );
-      const extra = enemyNodes.shift();
-      if (!extra) break;
-      extra.owner = playerFaction;
-      extra.flashpoint = false;
-      delete extra.lossReason;
+      const extra = enemyNodes[0];
+      if (extra) {
+        extra.owner = playerFaction;
+        extra.flashpoint = false;
+        delete extra.lossReason;
+      }
     }
   }
 
@@ -772,7 +813,7 @@ function applyTerritoryShift(sc, serverEvent, isEnding = false, completedCount =
 
   rebuildPolygons();
 
-  // Update next selectable frontier cities (randomized choice pool of up to 2)
+  // Update next selectable frontier cities (randomized pool of up to 2)
   sc.nodes.forEach(n => { n.flashpoint = false; });
   const pool = getBorderCityPool(sc, playerFaction);
   for (let i = pool.length - 1; i > 0; i--) {
@@ -784,6 +825,15 @@ function applyTerritoryShift(sc, serverEvent, isEnding = false, completedCount =
     nextFirst.flashpoint = true;
     selectedNodeId = nextFirst.id;
   }
+
+  // ~5% chance: offer a deep-strike airborne / amphibious raid into an interior enemy city!
+  const interiorPool = getInteriorEnemyCities(sc, playerFaction);
+  if (interiorPool.length > 0 && Math.random() < 0.05) {
+    const target = interiorPool[Math.floor(Math.random() * interiorPool.length)];
+    target.isDeepStrike = true;
+    target.deepStrikeKind = Math.random() < 0.5 ? "특수 침투 · 암살/파괴" : "공수부대 · 상륙작전";
+  }
+
   return "전장 상황이 업데이트되었습니다. 다음 전장을 선택한 뒤 '다음 미션 생성' 버튼을 눌러주세요.";
 }
 
@@ -1135,12 +1185,16 @@ function renderInspector(sc) {
   const f = getFaction(sc, node.owner);
   const briefText = getCityOwnerBrief(sc, node, f);
   const lossHtml = node.lossReason ? `<div class="insp-loss-reason">${node.lossReason}</div>` : "";
+  const deepHtml = node.isDeepStrike
+    ? `<div class="insp-deep-strike"><strong>${node.deepStrikeKind || "공수부대 · 상륙작전"}</strong><br/>적 한복판에 투입되는 특수 작전입니다. 승리 시 목표 달성으로 끝나거나, 드물게 도시를 직접 장악할 수도 있습니다.</div>`
+    : "";
   document.getElementById("mapInspector").innerHTML = `
     <div class="insp-title">${node.name}</div>
     <div class="insp-sub-row">
       <img class="insp-race-icon" src="${getRaceIcon(f.race)}" alt="${f.race}" />
       <div class="insp-sub" style="color:${f.color}">${f.name}</div>
     </div>
+    ${deepHtml}
     ${lossHtml}
     <div class="insp-brief">${briefText}</div>
   `;
