@@ -6,6 +6,7 @@ using System.Net;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Text.Json.Serialization.Metadata;
 
 namespace ScxTool;
 
@@ -17,6 +18,18 @@ namespace ScxTool;
 /// </summary>
 public static class CampaignServer
 {
+    private static readonly JsonSerializerOptions PrettyJson = new()
+    {
+        WriteIndented = true,
+        TypeInfoResolver = new DefaultJsonTypeInfoResolver()
+    };
+
+    private static readonly JsonSerializerOptions ReadJson = new()
+    {
+        PropertyNameCaseInsensitive = true,
+        TypeInfoResolver = new DefaultJsonTypeInfoResolver()
+    };
+
     public class ServerSettings
     {
         public string InstallDir { get; set; } = @"C:\Program Files (x86)\StarCraft";
@@ -33,7 +46,7 @@ public static class CampaignServer
             {
                 var parsed = JsonSerializer.Deserialize<ServerSettings>(
                     File.ReadAllText(settingsPath, Encoding.UTF8),
-                    new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+                    ReadJson);
                 if (parsed != null) return parsed;
             }
         }
@@ -46,7 +59,7 @@ public static class CampaignServer
         Directory.CreateDirectory(Path.GetDirectoryName(settingsPath)!);
         File.WriteAllText(
             settingsPath,
-            JsonSerializer.Serialize(settings, new JsonSerializerOptions { WriteIndented = true }),
+            JsonSerializer.Serialize(settings, PrettyJson),
             Encoding.UTF8);
     }
 
@@ -128,7 +141,7 @@ public static class CampaignServer
             string body = reader.ReadToEnd();
             var incoming = JsonSerializer.Deserialize<ServerSettings>(
                 body,
-                new JsonSerializerOptions { PropertyNameCaseInsensitive = true }) ?? new ServerSettings();
+                ReadJson) ?? new ServerSettings();
 
             if (string.IsNullOrWhiteSpace(incoming.InstallDir)) incoming.InstallDir = @"C:\Program Files (x86)\StarCraft";
             if (string.IsNullOrWhiteSpace(incoming.MapsDir)) incoming.MapsDir = Path.Combine(incoming.InstallDir, "Maps");
@@ -301,7 +314,7 @@ public static class CampaignServer
             string genSpecDir = Path.Combine(workspaceRoot, "campaign", "generated_specs");
             Directory.CreateDirectory(genSpecDir);
             string genSpecPath = Path.Combine(genSpecDir, $"{missionId}_{playerRace}.json");
-            File.WriteAllText(genSpecPath, JsonSerializer.Serialize(spec, new JsonSerializerOptions { WriteIndented = true }), Encoding.UTF8);
+            File.WriteAllText(genSpecPath, JsonSerializer.Serialize(spec, PrettyJson), Encoding.UTF8);
 
             Directory.CreateDirectory(deployDir);
             var (_, assignedCorners) = MissionSpecBuilder.BuildFromSpec(
@@ -348,7 +361,7 @@ public static class CampaignServer
                 ["status"] = "ReadyToPlay"
             };
             state["usedMaps"] = new JsonArray { pickedBaseMap };
-            File.WriteAllText(statePath, state.ToJsonString(new JsonSerializerOptions { WriteIndented = true }), Encoding.UTF8);
+            File.WriteAllText(statePath, state.ToJsonString(PrettyJson), Encoding.UTF8);
 
             WriteJson(ctx.Response, 200, new
             {
@@ -388,7 +401,7 @@ public static class CampaignServer
 
             var rep = ReplayAnalyzer.Analyze(savedRepPath);
             string analysisPath = Path.Combine(replaysDir, $"{repNum:D2}.analysis.json");
-            File.WriteAllText(analysisPath, JsonSerializer.Serialize(rep, new JsonSerializerOptions { WriteIndented = true }), Encoding.UTF8);
+            File.WriteAllText(analysisPath, JsonSerializer.Serialize(rep, PrettyJson), Encoding.UTF8);
 
             // Compute anti-AFK combat XP (supports randomized start locations by summing all non-trivial combat orders)
             int enemyOrders = rep.SectorCombatActivity.Sum(s => s.AttackOrTargetOrders);
@@ -412,7 +425,7 @@ public static class CampaignServer
                     ["apm"] = apm,
                     ["outcome"] = "패배 (재도전 대기)"
                 });
-                File.WriteAllText(statePath, state.ToJsonString(new JsonSerializerOptions { WriteIndented = true }), Encoding.UTF8);
+                File.WriteAllText(statePath, state.ToJsonString(PrettyJson), Encoding.UTF8);
 
                 WriteJson(ctx.Response, 200, new
                 {
@@ -566,7 +579,7 @@ public static class CampaignServer
             string genSpecDir = Path.Combine(workspaceRoot, "campaign", "generated_specs");
             Directory.CreateDirectory(genSpecDir);
             string genSpecPath = Path.Combine(genSpecDir, $"{nextId}.json");
-            File.WriteAllText(genSpecPath, JsonSerializer.Serialize(spec, new JsonSerializerOptions { WriteIndented = true }), Encoding.UTF8);
+            File.WriteAllText(genSpecPath, JsonSerializer.Serialize(spec, PrettyJson), Encoding.UTF8);
 
             Directory.CreateDirectory(deployDir);
             var (_, assignedCorners) = MissionSpecBuilder.BuildFromSpec(
@@ -635,7 +648,7 @@ public static class CampaignServer
             };
             state["version"] = (state["version"]?.GetValue<int>() ?? 4) + 1;
 
-            File.WriteAllText(statePath, state.ToJsonString(new JsonSerializerOptions { WriteIndented = true }), Encoding.UTF8);
+            File.WriteAllText(statePath, state.ToJsonString(PrettyJson), Encoding.UTF8);
 
             WriteJson(ctx.Response, 200, new
             {
@@ -802,7 +815,7 @@ public static class CampaignServer
         res.StatusCode = statusCode;
         res.ContentType = "application/json; charset=utf-8";
         res.Headers.Add("Access-Control-Allow-Origin", "*");
-        byte[] bytes = Encoding.UTF8.GetBytes(JsonSerializer.Serialize(payload, new JsonSerializerOptions { WriteIndented = true }));
+        byte[] bytes = Encoding.UTF8.GetBytes(JsonSerializer.Serialize(payload, PrettyJson));
         res.ContentLength64 = bytes.Length;
         res.OutputStream.Write(bytes, 0, bytes.Length);
         res.Close();
