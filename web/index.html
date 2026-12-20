@@ -11,6 +11,12 @@
   <!-- Clean Original Space Backdrop (No Blizzard assets) -->
   <div class="space-bg" aria-hidden="true"></div>
 
+  <!-- Global Sound Toggle -->
+  <button type="button" class="sound-toggle" id="btnSoundToggle" aria-label="Toggle Sound">
+    <span class="sound-dot"></span>
+    <span id="soundToggleLabel">SOUND ON</span>
+  </button>
+
   <!-- 1. OPENING SPLASH -->
   <section id="screen-splash" class="screen active">
     <div class="splash-inner">
@@ -85,25 +91,34 @@
       <p class="intro-desc" id="introDesc"></p>
 
       <div class="race-picker-wrap">
-        <div class="race-picker-label" data-i18n="race_select_label">시작 종족 선택</div>
+        <div class="picker-label-row">
+          <div class="race-picker-label" data-i18n="race_select_label">시작 종족 선택</div>
+          <span class="help-tip" tabindex="0" aria-label="Help">?<span class="help-tip-box" data-i18n="race_select_tooltip">시나리오를 시작할 종족을 선택합니다. 종족은 시나리오 진행 중간에도 변경할 수 있습니다.</span></span>
+        </div>
         <div class="race-picker" id="racePicker">
           <button type="button" class="race-card" data-race="Terran">
             <img src="assets/races/terran.png" alt="Terran" />
-            <span class="race-name" data-i18n="race_terran">테란</span>
+            <span class="race-name">헬리온 개척단</span>
+            <span class="race-sub" data-i18n="race_terran">테란</span>
           </button>
           <button type="button" class="race-card" data-race="Zerg">
             <img src="assets/races/zerg.png" alt="Zerg" />
-            <span class="race-name" data-i18n="race_zerg">저그</span>
+            <span class="race-name">칼락스 군체</span>
+            <span class="race-sub" data-i18n="race_zerg">저그</span>
           </button>
           <button type="button" class="race-card" data-race="Protoss">
             <img src="assets/races/protoss.png" alt="Protoss" />
-            <span class="race-name" data-i18n="race_protoss">프로토스</span>
+            <span class="race-name">오린 수호회</span>
+            <span class="race-sub" data-i18n="race_protoss">프로토스</span>
           </button>
         </div>
       </div>
 
       <div class="mission-count-wrap">
-        <label class="race-picker-label" for="missionCountSelect" data-i18n="mission_count_label">미션 개수를 선택해 주세요.</label>
+        <div class="picker-label-row">
+          <label class="race-picker-label" for="missionCountSelect" data-i18n="mission_count_label">미션 개수를 선택해 주세요.</label>
+          <span class="help-tip" tabindex="0" aria-label="Help">?<span class="help-tip-box" data-i18n="mission_count_tooltip">시나리오의 엔딩을 보기까지 미션 개수를 선택합니다.</span></span>
+        </div>
         <select id="missionCountSelect" class="sc-select"></select>
         <div class="mission-count-hint" id="missionCountHint"></div>
 

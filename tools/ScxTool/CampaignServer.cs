@@ -577,8 +577,8 @@ public static class CampaignServer
             ushort scaledDmg = (ushort)(baseHeroDmg + (heroLevel - 1) * 12);
             string scaledHeroName = playerRace switch
             {
-                "Terran" => $"사령관 레이너 Lv.{heroLevel}",
-                "Protoss" => $"집행관 피닉스 Lv.{heroLevel}",
+                "Terran" => $"사령관 마르쿠스 반 Lv.{heroLevel}",
+                "Protoss" => $"집행관 세라엘 Lv.{heroLevel}",
                 _ => $"파쇄자 보라크 Lv.{heroLevel}"
             };
 
@@ -789,6 +789,9 @@ public static class CampaignServer
             ".svg" => "image/svg+xml",
             ".png" => "image/png",
             ".ico" => "image/x-icon",
+            ".mp3" => "audio/mpeg",
+            ".ogg" => "audio/ogg",
+            ".wav" => "audio/wav",
             _ => "application/octet-stream"
         };
         byte[] bytes = File.ReadAllBytes(fullPath);
@@ -820,8 +823,8 @@ public static class CampaignServer
 
     private static (ushort HeroUid, string HeroName, uint Hp, byte Armor, ushort Damage, int WeaponId, ushort CmdrPortrait) GetRaceHeroDefaults(string race, int level) => race switch
     {
-        "Terran" => (20, $"사령관 레이너 Lv.{level}", 280u, (byte)3, 28, 0, 106),
-        "Protoss" => (77, $"집행관 피닉스 Lv.{level}", 360u, (byte)4, 34, 64, 87),
+        "Terran" => (20, $"사령관 마르쿠스 반 Lv.{level}", 280u, (byte)3, 28, 0, 106),
+        "Protoss" => (77, $"집행관 세라엘 Lv.{level}", 360u, (byte)4, 34, 64, 87),
         _ => (48, $"파쇄자 보라크 Lv.{level}", 800u, (byte)4, 50, 42, 45)
     };
 
