@@ -4,7 +4,7 @@
 
 # StarCraft Infinity
 
-**AI 던전 마스터 기반 스타크래프트 리마스터 무한 동적 캠페인 엔진**
+**플레이할수록 전장이 바뀌는 스타크래프트 리마스터 무한 캠페인 엔진**
 
 <p>
   <img src="https://img.shields.io/badge/StarCraft-Brood%20War%20%2F%20Remastered-1b263b?style=for-the-badge&logo=battlenet&logoColor=00aeff" alt="StarCraft Remastered" />
@@ -17,7 +17,7 @@
 <p>
   <a href="#핵심-특징">핵심 특징</a> •
   <a href="#자동화-루프">자동화 루프</a> •
-  <a href="#타로스-iv-전선">세력 소개</a> •
+  <a href="#수록-시나리오">수록 시나리오</a> •
   <a href="#빠른-시작">빠른 시작</a> •
   <a href="#프로젝트-구조">프로젝트 구조</a> •
   <a href="#핵심-설계-원칙">설계 원칙</a>
@@ -27,9 +27,11 @@
 
 ---
 
-**StarCraft Infinity**는 고정된 유즈맵을 배포하는 대신, **리플레이(`.rep`) 분석부터 세계관 판도 갱신, 영웅 성장(`UNIx`), 새 미션 `.scx` 빌드, 브리핑 음성(`.wav`) 생성, 전략 지휘실 클라이언트 반영**까지 전 과정을 코드로 자동화하는 확장형 캠페인 엔진입니다.
+**StarCraft Infinity**는 매번 똑같은 유즈맵을 반복하는 대신, **내 플레이 결과에 맞춰 전장의 판도와 영웅이 함께 성장하고 새로운 미션이 실시간으로 만들어지는 스타크래프트 리마스터용 동적 캠페인 프로그램**입니다.
 
-> 순수 네이티브 `.scx` 포맷(EUD 미사용)을 유지하므로 스타크래프트 리마스터의 싱글 세이브/로드와 배포 호환성이 100% 보장됩니다.
+미션에서 승리하면 리플레이를 자동으로 분석해 전략 지휘실 지도 위 영토가 갱신되며, 다음으로 공략할 거점을 직접 선택해 나만의 전쟁을 이어갈 수 있습니다.
+
+> 순수 네이티브 `.scx` 포맷(EUD 미사용)을 유지하므로 스타크래프트 리마스터의 싱글 세이브/로드와 맵 호환성이 100% 보장됩니다.
 
 ---
 
@@ -61,40 +63,15 @@ flowchart LR
 
 ---
 
-## 타로스-IV 전선
+## 수록 시나리오
 
-황혼빛 대기와 불안정한 베스핀-케이다린 광맥으로 뒤덮인 변경 행성에서 세 오리지널 세력이 지배권을 놓고 격돌합니다.
+각 시나리오는 고유한 세계관 지도와 세력 구도를 바탕으로, 선택한 종족과 전투 결과에 따라 매번 다른 캠페인 전개가 펼쳐집니다.
 
-<table>
-  <tr>
-    <td align="center" width="33%">
-      <img src="client/assets/races/terran.png" alt="Terran" width="64" /><br />
-      <strong>헬리온 개척단</strong><br />
-      <sub>테란 · Terran</sub><br /><br />
-      <sub>지휘관: 사령관 마르쿠스 반</sub>
-    </td>
-    <td align="center" width="33%">
-      <img src="client/assets/races/zerg.png" alt="Zerg" width="64" /><br />
-      <strong>칼락스 군체</strong><br />
-      <sub>저그 · Zerg</sub><br /><br />
-      <sub>지휘관: 여왕 비라쉬 / 파쇄자 보라크</sub>
-    </td>
-    <td align="center" width="33%">
-      <img src="client/assets/races/protoss.png" alt="Protoss" width="64" /><br />
-      <strong>오린 수호회</strong><br />
-      <sub>프로토스 · Protoss</sub><br /><br />
-      <sub>지휘관: 집행관 세라엘</sub>
-    </td>
-  </tr>
-</table>
-
-### 수록 시나리오
-
-| 시나리오 | ID | 방식 | 설명 | 상세 설정 |
-| :--- | :--- | :---: | :--- | :---: |
-| **타로스-IV 전선** | `taros_iv` | 생성형 (`LIVE`) | 오리지널 변경 행성 3종족 주도권 쟁탈전 | [SCENARIO.md](scenarios/taros_iv/SCENARIO.md) |
-| **삼국지: 중원쟁패** | `three_kingdoms` | 생성형 | 황건적의 난~천하통일 (유비=저그 / 조조=테란 / 손견=프로토스) | [SCENARIO.md](scenarios/three_kingdoms/SCENARIO.md) |
-| **지구 침공** | `earth_invasion` | 생성형 | 저그 점령·테란 반격·프로토스 구원(화합과 갈등) | [SCENARIO.md](scenarios/earth_invasion/SCENARIO.md) |
+| 시나리오 | ID | 소개 | 상세 설정 |
+| :--- | :---: | :--- | :---: |
+| **타로스-IV 전선** | `taros_iv` | 스타크래프트 오리지널 설정에 기반하여, 코프룰루 구역 행성 중 하나인 타로스-IV 전선에서 테란·저그·프로토스 3종족 간의 치열한 전쟁을 다룹니다. | [SCENARIO.md](scenarios/taros_iv/SCENARIO.md) |
+| **삼국지: 중원쟁패** | `three_kingdoms` | 역사 소설 삼국지에 기반한 스타크래프트 미션 시나리오입니다. 황건적의 난부터 천하통일까지, 군웅할거와 주요 역사 사건 속에서 조조(테란)·유비(저그)·손견(프로토스)의 중원 쟁패를 펼칩니다. | [SCENARIO.md](scenarios/three_kingdoms/SCENARIO.md) |
+| **지구 침공** | `earth_invasion` | 저그가 지구를 침공하여 정복하려 하고, 이를 저지하려는 테란과 프로토스의 연합 및 갈등에 대하여 다룹니다. 세계 지도를 무대로 인류 구원 또는 지구 정복의 대장정을 경험할 수 있습니다. | [SCENARIO.md](scenarios/earth_invasion/SCENARIO.md) |
 
 ---
 
@@ -107,9 +84,9 @@ StarCraftInfinity.exe 더블클릭
 ```
 
 1. 브라우저에서 `http://localhost:5050/` 전략 지휘실이 자동으로 열립니다.
-2. 시나리오와 시작 종족, 미션 개수(`10` / `20` / `무한`)를 선택해 캠페인을 시작합니다.
-3. 스타크래프트 리마스터(`싱글 플레이 → 확장팩 → 사용자 지정 게임 → 유즈맵`)에서 생성된 `.scx` 미션을 플레이합니다.
-4. 완료 후 전략 지휘실 우측 상단의 **`승리 · 다음 미션`** *(또는 **`패배 기록`**)* 버튼을 누르면 `LastReplay.rep`을 자동 분석해 다음 미션 `.scx`를 생성·배포합니다.
+2. 시나리오와 시작 종족, 캠페인 길이(`5` / `10` / `15` / `20` / `무한`)를 선택해 캠페인을 시작합니다.
+3. 스타크래프트 리마스터(`싱글 플레이 → 브루드 워 → 사용자 지정 플레이`)에서 생성된 `.scx` 미션을 플레이합니다.
+4. 미션에서 승리한 뒤 전략 지휘실의 **`전장 상황 업데이트`** 버튼을 누르면 `LastReplay.rep`을 분석해 지도와 영웅 상태를 갱신하고, 다음 공격 거점을 선택해 **`다음 미션 생성`** 으로 새 미션을 바로 생성할 수 있습니다.
 
 ### 2. 브리핑 음성 생성 환경 (선택 사항)
 
