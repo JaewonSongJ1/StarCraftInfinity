@@ -76,7 +76,18 @@ scenarios/<scenario_id>/
 - 허용 미션 유형(`allowedMissionTypes`): `annihilation`, `resource_quota`, `commando`, `assassination`, `survival`, `escort`, `capture_hold`, `timed_raid`, `three_way_choice`, `boss_citadel`
 - 브리핑 오프닝 패턴: `player_first`(플레이어 선등장 후 수신 연결) 또는 `council`(전원 동시 회담) — [BRIEFING_GUIDE.md](BRIEFING_GUIDE.md) 준수
 
-### ⑧ 일관성 검증 체크리스트
+### ⑧ 지도 업데이트 일반 규칙 (`Map Territory Rules`)
+모든 시나리오(`taros_iv`, `three_kingdoms`, `earth_invasion` 및 향후 추가 시나리오)의 전략 지도는 아래 공통 규칙을 따릅니다 (`client/app.js` 구현):
+- **거점(성) 우선 소유 원칙**: 거점(원/`node`)이 있는 지역 폴리곤(`territoryMap`)은 **해당 거점이 실제로 함락되기 전에는 절대 색을 바꾸지 않으며**, 항상 `node.owner`와 1:1로 일치합니다.
+- **빈 주변 지역 자동 귀속 (Voronoi)**: 거점이 없는 빈 폴리곤은 가장 가까운 거점의 `owner`를 따라가 자연스럽게 전선이 확장됩니다.
+- **점선 연결 미사용**: 지도에 불필요한 점선(`routesSvg`)을 그리지 않으며, `routes`는 인접도 계산용 내부 데이터로만 사용합니다.
+- **선택 가능한 다음 전장 제한**:
+  - `전장 상황 업데이트` 직후(`needs_next_mission`)에만 아군 세력권과 맞닿은 접경 후보 최대 **2곳**을 선택 가능하게 표시합니다.
+  - 선택 가능한 전장 원 안에는 **현재 플레이 중인 종족 아이콘**을 표시합니다.
+  - **`다음 미션 생성`** 완료 후(`ready_to_play`)에는 선택하지 않은 후보를 즉시 비활성화합니다.
+- **모든 거점은 지도 내부에 위치**: 각 노드의 좌표(`lon, lat`)는 반드시 `map.geojson` 폴리곤 내부 중심부에 배치합니다.
+
+### ⑨ 일관성 검증 체크리스트
 새 시나리오를 추가하거나 미션을 생성할 때 아래를 확인합니다.
 - [ ] `SCENARIO.md`와 `scenario.json`의 세력·지역·인물 ID가 일치하는가?
 - [ ] 유명 정사 인물 이름 및 초상화(`20`, `16`, `75`, `77`, `79`, `87` 등)를 쓰지 않았는가?
