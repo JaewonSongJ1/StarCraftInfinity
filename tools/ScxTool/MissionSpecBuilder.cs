@@ -1,0 +1,606 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Text.Json;
+
+namespace ScxTool;
+
+/// <summary>
+/// Unified data-driven MissionSpec.json -> .scx builder.
+/// Replaces per-mission C# classes with one reusable engine supporting:
+///   - annihilation, resource_quota, commando, assassination, survival, three_way_choice
+///   - UNIx hero stat scaling & custom display names
+///   - Player-first / Council briefing sequencing with ShowPortrait, HidePortrait, and optional embedded WAVs
+/// </summary>
+public static class MissionSpecBuilder
+{
+    public class MissionSpec
+    {
+        public string MissionId { get; set; } = "";
+        public string Title { get; set; } = "";
+        public string Description { get; set; } = "";
+        public string OutputFile { get; set; } = "";
+        public string MissionType { get; set; } = "annihilation"; // annihilation | resource_quota | commando | assassination | survival | three_way_choice
+        public string BaseMap { get; set; } = "";
+        public bool StripResources { get; set; }
+        public List<string> Objectives { get; set; } = new();
+        public List<ForceSpec> Forces { get; set; } = new();
+        public List<PlayerSpec> Players { get; set; } = new();
+        public List<HeroStatSpec> Heroes { get; set; } = new();
+        public BriefingSpec Briefing { get; set; } = new();
+        public TypeConfigSpec TypeConfig { get; set; } = new();
+    }
+
+    public class ForceSpec
+    {
+        public string Name { get; set; } = "";
+        public bool Allied { get; set; }
+    }
+
+    public class PlayerSpec
+    {
+        public int Slot { get; set; }          // 0..7
+        public string Type { get; set; } = "Computer"; // Human | Computer | RescuePassive
+        public string Race { get; set; } = "Terran";   // Zerg | Terran | Protoss
+        public int Color { get; set; }         // 0=Red,1=Blue,2=Teal,3=Purple,4=Orange,5=Brown,6=White,7=Yellow
+        public int Force { get; set; }         // 0..3
+        public string Corner { get; set; } = "SW";     // SW | NW | NE | SE | Center
+        public string? AiScript { get; set; }          // TMCx | PMCx | ZMCx | TLOf | PLOf | ZLOf | PMED ...
+        public uint StartOre { get; set; }
+        public uint StartGas { get; set; }
+        public List<UnitGroupSpec> Units { get; set; } = new();
+    }
+
+    public class UnitGroupSpec
+    {
+        public ushort UnitId { get; set; }
+        public int Count { get; set; } = 1;
+        public int Dx { get; set; }
+        public int Dy { get; set; }
+        public int SpacingX { get; set; } = 32;
+        public int SpacingY { get; set; } = 32;
+        public int PerRow { get; set; } = 3;
+    }
+
+    public class HeroStatSpec
+    {
+        public int UnitId { get; set; }
+        public string DisplayName { get; set; } = "";
+        public uint Hp { get; set; }
+        public byte Armor { get; set; }
+        public int WeaponId { get; set; } = -1;
+        public ushort WeaponDamage { get; set; }
+        public ushort WeaponUpgradeBonus { get; set; }
+    }
+
+    public class BriefingSpec
+    {
+        public string OpeningPattern { get; set; } = "player_first"; // player_first | council
+        public List<BriefingStep> Steps { get; set; } = new();
+    }
+
+    public class BriefingStep
+    {
+        public string Action { get; set; } = "speak"; // show | hide | speak | wait
+        public uint Slot { get; set; }
+        public ushort UnitId { get; set; }
+        public uint DurationMs { get; set; } = 4500;
+        public string? Subtitle { get; set; }
+        public string? WavFile { get; set; }
+    }
+
+    public class TypeConfigSpec
+    {
+        public uint TargetOre { get; set; } = 10000;
+        public uint TargetGas { get; set; } = 5000;
+        public uint SurvivalSeconds { get; set; } = 600;
+        public int TargetHeroOwner { get; set; } = 1;
+        public ushort TargetHeroUnitId { get; set; } = 12;
+        public string? TargetLabel { get; set; }
+        public int RescuePlayerSlot { get; set; } = -1;
+        public List<KillMilestoneSpec> KillMilestones { get; set; } = new();
+        public List<int> VictoryDestroyOwners { get; set; } = new();
+        public List<int> NonFatalHeroUnitIds { get; set; } = new();
+    }
+
+    public class KillMilestoneSpec
+    {
+        public uint Kills { get; set; }
+        public uint BonusOre { get; set; }
+        public uint BonusGas { get; set; }
+        public string Message { get; set; } = "";
+    }
+
+    private const ushort UNIT_MINERAL_1 = 176;
+    private const ushort UNIT_MINERAL_2 = 177;
+    private const ushort UNIT_MINERAL_3 = 178;
+    private const ushort UNIT_GEYSER = 188;
+    private const ushort UNIT_START_LOCATION = 214;
+    private const ushort COND_ANY_UNIT = 229;
+    private const ushort COND_BUILDINGS = 231;
+
+    private static readonly string[] CornerOrder = { "SW", "NW", "NE", "SE" };
+
+    public static string CornerToClockLabel(string corner) => corner switch
+    {
+        "SW" => "7시",
+        "NW" => "11시",
+        "NE" => "1시",
+        "SE" => "5시",
+        "Center" => "중앙",
+        _ => corner
+    };
+
+    public static (int DirX, int DirY) CornerDir(int x, int y) =>
+        (x < 2048 ? 1 : -1, y < 2048 ? 1 : -1);
+
+    public static string BuildFromFile(string specPath, string baseMapsDir, string outputDir, string? wavDir = null, string? deployDir = null, bool randomizeCorners = false)
+    {
+        string rawJson = File.ReadAllText(specPath);
+        var spec = JsonSerializer.Deserialize<MissionSpec>(rawJson, new JsonSerializerOptions
+        {
+            PropertyNameCaseInsensitive = true
+        }) ?? throw new InvalidDataException($"Failed to parse MissionSpec: {specPath}");
+
+        var (outPath, _) = BuildFromSpec(spec, baseMapsDir, outputDir, wavDir, deployDir, randomizeCorners);
+        return outPath;
+    }
+
+    public static (string OutputPath, Dictionary<int, string> AssignedCorners) BuildFromSpec(
+        MissionSpec spec,
+        string baseMapsDir,
+        string outputDir,
+        string? wavDir = null,
+        string? deployDir = null,
+        bool randomizeCorners = false)
+    {
+        string baseMapPath = Path.Combine(baseMapsDir, spec.BaseMap);
+        if (!File.Exists(baseMapPath))
+            throw new FileNotFoundException($"Base map not found: {baseMapPath}");
+
+        string outName = string.IsNullOrEmpty(spec.OutputFile) ? $"{spec.MissionId}.scx" : spec.OutputFile;
+        string outputMapPath = Path.Combine(outputDir, outName);
+
+        var baseMpq = MpqArchive.Open(baseMapPath);
+        byte[] rawChk = baseMpq.ReadFile(@"staredit\scenario.chk");
+        var doc = ChkDocument.Parse(rawChk);
+
+        var strx = StrxTable.Parse(doc.GetSectionData("STRx") ?? Array.Empty<byte>());
+        int sMapName = strx.Add(spec.Title);
+        int sMapDesc = strx.Add(spec.Description);
+        int sWavBeep = strx.Add(@"sound\Misc\UTmWht00.WAV");
+        int sWavAlert = strx.Add(@"sound\Misc\TRescue.wav");
+
+        string objectivesText = string.Join("\r\n", spec.Objectives);
+        int sObjectives = strx.Add(objectivesText);
+
+        // Apply UNIx Hero Stat Scaling
+        foreach (var h in spec.Heroes)
+        {
+            int nameId = string.IsNullOrEmpty(h.DisplayName) ? 0 : strx.Add(h.DisplayName);
+            doc.SetUnixHeroStats(h.UnitId, h.Hp, h.Armor, nameId, h.WeaponId, h.WeaponDamage, h.WeaponUpgradeBonus);
+        }
+
+        // SPRP
+        byte[] sprp = new byte[4];
+        BitConverter.GetBytes((ushort)sMapName).CopyTo(sprp, 0);
+        BitConverter.GetBytes((ushort)sMapDesc).CopyTo(sprp, 2);
+        doc.SetSectionData("SPRP", sprp);
+
+        // OWNR / IOWN / SIDE / COLR
+        byte[] ownr = new byte[12];
+        byte[] side = { 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 4 };
+        byte[] colr = { 0, 1, 2, 3, 4, 5, 6, 7 };
+        byte[] forc = new byte[20];
+        for (int i = 0; i < 8; i++) forc[i] = 3;
+
+        foreach (var p in spec.Players)
+        {
+            ownr[p.Slot] = p.Type switch
+            {
+                "Human" => (byte)6,
+                "RescuePassive" => (byte)3,
+                _ => (byte)5
+            };
+            side[p.Slot] = p.Race switch
+            {
+                "Zerg" => (byte)0,
+                "Terran" => (byte)1,
+                "Protoss" => (byte)2,
+                _ => (byte)1
+            };
+            colr[p.Slot] = (byte)p.Color;
+            forc[p.Slot] = (byte)Math.Clamp(p.Force, 0, 3);
+        }
+
+        for (int f = 0; f < 4; f++)
+        {
+            string fname = f < spec.Forces.Count ? spec.Forces[f].Name : $"Force {f + 1}";
+            int fStr = strx.Add(fname);
+            BitConverter.GetBytes((ushort)fStr).CopyTo(forc, 8 + f * 2);
+            bool allied = f < spec.Forces.Count && spec.Forces[f].Allied;
+            forc[16 + f] = allied ? (byte)0x0E : (byte)0x00;
+        }
+
+        doc.SetSectionData("OWNR", ownr);
+        doc.SetSectionData("IOWN", (byte[])ownr.Clone());
+        doc.SetSectionData("SIDE", side);
+        doc.SetSectionData("COLR", colr);
+        doc.SetSectionData("FORC", forc);
+
+        // Extract Start Locations geometrically from base map
+        var units = ChkUnit.ParseAll(doc.GetSectionData("UNIT") ?? Array.Empty<byte>());
+        var origStarts = units.Where(u => u.UnitId == UNIT_START_LOCATION).ToList();
+        units.RemoveAll(u => u.UnitId == UNIT_START_LOCATION);
+        if (spec.StripResources)
+            units.RemoveAll(u => u.UnitId is UNIT_MINERAL_1 or UNIT_MINERAL_2 or UNIT_MINERAL_3 or UNIT_GEYSER);
+
+        var corners = new Dictionary<string, (int X, int Y)>
+        {
+            ["SW"] = origStarts.OrderBy(u => u.X - u.Y).Select(u => ((int)u.X, (int)u.Y)).First(),
+            ["NW"] = origStarts.OrderBy(u => u.X + u.Y).Select(u => ((int)u.X, (int)u.Y)).First(),
+            ["NE"] = origStarts.OrderByDescending(u => u.X - u.Y).Select(u => ((int)u.X, (int)u.Y)).First(),
+            ["SE"] = origStarts.OrderByDescending(u => u.X + u.Y).Select(u => ((int)u.X, (int)u.Y)).First(),
+            ["Center"] = (2048, 2048)
+        };
+
+        // Resolve player corners (supporting "Random" and randomizeCorners=true)
+        var assignedCorners = new Dictionary<int, string>();
+        var takenCorners = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        if (!randomizeCorners)
+        {
+            foreach (var p in spec.Players)
+            {
+                if (!string.Equals(p.Corner, "Random", StringComparison.OrdinalIgnoreCase) && corners.ContainsKey(p.Corner))
+                {
+                    assignedCorners[p.Slot] = p.Corner;
+                    takenCorners.Add(p.Corner);
+                }
+            }
+        }
+
+        var availableCorners = CornerOrder
+            .Where(c => !takenCorners.Contains(c))
+            .OrderBy(_ => Random.Shared.Next())
+            .ToList();
+
+        int availIdx = 0;
+        var randomizedSlots = new HashSet<int>();
+        foreach (var p in spec.Players)
+        {
+            if (assignedCorners.ContainsKey(p.Slot)) continue;
+            string picked = availIdx < availableCorners.Count
+                ? availableCorners[availIdx++]
+                : CornerOrder[Random.Shared.Next(CornerOrder.Length)];
+            assignedCorners[p.Slot] = picked;
+            randomizedSlots.Add(p.Slot);
+        }
+
+        // Replace placeholder tokens like {P0_CLOCK} in objectives if present
+        string resolvedObjectivesText = objectivesText;
+        foreach (var kv in assignedCorners)
+        {
+            string clock = CornerToClockLabel(kv.Value);
+            resolvedObjectivesText = resolvedObjectivesText.Replace($"{{P{kv.Key}_CLOCK}}", clock);
+        }
+        if (resolvedObjectivesText != objectivesText)
+        {
+            sObjectives = strx.Add(resolvedObjectivesText);
+        }
+
+        // MRGN Locations (1=SW, 2=NW, 3=NE, 4=SE, 5=Center) computed from actual base map coordinates
+        byte[] mrgn = (byte[])(doc.GetSectionData("MRGN") ?? new byte[5100]).Clone();
+        void SetLoc(int loc1Based, uint left, uint top, uint right, uint bottom, string name)
+        {
+            int o = (loc1Based - 1) * 20;
+            BitConverter.GetBytes(left).CopyTo(mrgn, o);
+            BitConverter.GetBytes(top).CopyTo(mrgn, o + 4);
+            BitConverter.GetBytes(right).CopyTo(mrgn, o + 8);
+            BitConverter.GetBytes(bottom).CopyTo(mrgn, o + 12);
+            BitConverter.GetBytes((ushort)strx.Add(name)).CopyTo(mrgn, o + 16);
+            BitConverter.GetBytes((ushort)0x0000).CopyTo(mrgn, o + 18);
+        }
+        void SetCornerLoc(int loc1Based, string cornerKey, string name)
+        {
+            var (cx, cy) = corners[cornerKey];
+            SetLoc(
+                loc1Based,
+                (uint)Math.Clamp(cx - 384, 0, 4096),
+                (uint)Math.Clamp(cy - 384, 0, 4096),
+                (uint)Math.Clamp(cx + 384, 0, 4096),
+                (uint)Math.Clamp(cy + 384, 0, 4096),
+                name);
+        }
+        SetCornerLoc(1, "SW", "Sector_SW");
+        SetCornerLoc(2, "NW", "Sector_NW");
+        SetCornerLoc(3, "NE", "Sector_NE");
+        SetCornerLoc(4, "SE", "Sector_SE");
+        SetLoc(5, 1792, 1792, 2304, 2304, "Sector_Center");
+        doc.SetSectionData("MRGN", mrgn);
+
+        uint CornerToLoc(string c) => c switch
+        {
+            "SW" => 1, "NW" => 2, "NE" => 3, "SE" => 4, "Center" => 5, _ => 1
+        };
+
+        // Place Start Locations & Units
+        uint nextSerial = (units.Count > 0 ? units.Max(u => u.Serial) : 1000u) + 1u;
+        void AddUnit(ushort uid, byte owner, int x, int y)
+        {
+            units.Add(new ChkUnit
+            {
+                Serial = nextSerial++,
+                X = (ushort)Math.Clamp(x, 64, 4032),
+                Y = (ushort)Math.Clamp(y, 64, 4032),
+                UnitId = uid,
+                Owner = owner,
+                HpPercent = 100,
+                ShieldPercent = 100,
+                EnergyPercent = 100
+            });
+        }
+
+        foreach (var p in spec.Players)
+        {
+            string actualCorner = assignedCorners.GetValueOrDefault(p.Slot, "SW");
+            var (bx, by) = corners.GetValueOrDefault(actualCorner, corners["SW"]);
+            var (dirX, dirY) = CornerDir(bx, by);
+            bool flipFromOrig = randomizedSlots.Contains(p.Slot) && actualCorner != "Center";
+            AddUnit(UNIT_START_LOCATION, (byte)p.Slot, bx, by);
+            foreach (var ug in p.Units)
+            {
+                int dx = ug.Dx;
+                int dy = ug.Dy;
+                if (flipFromOrig && !string.Equals(p.Corner, "Random", StringComparison.OrdinalIgnoreCase) && corners.TryGetValue(p.Corner, out var origPos))
+                {
+                    var (odx, ody) = CornerDir(origPos.X, origPos.Y);
+                    if (odx != dirX) dx = -dx;
+                    if (ody != dirY) dy = -dy;
+                }
+                else if (flipFromOrig)
+                {
+                    // Assume spec authored relative to (dirX=+1, dirY=+1) when Corner="Random"
+                    dx = Math.Abs(dx) * dirX;
+                    dy = Math.Abs(dy) * dirY;
+                }
+                int perRow = Math.Max(1, ug.PerRow);
+                for (int i = 0; i < ug.Count; i++)
+                {
+                    int ux = bx + dx + (i % perRow) * ug.SpacingX;
+                    int uy = by + dy + (i / perRow) * ug.SpacingY;
+                    AddUnit(ug.UnitId, (byte)p.Slot, ux, uy);
+                }
+            }
+        }
+        doc.SetSectionData("UNIT", ChkUnit.SerializeAll(units));
+
+        // Optional embedded WAVs + Briefing (MBRF)
+        var mpqFiles = new Dictionary<string, byte[]>();
+        byte[] wavSec = (byte[])(doc.GetSectionData("WAV ") ?? new byte[2048]).Clone();
+        void RegisterWav(int strId)
+        {
+            for (int i = 0; i < 512; i++)
+            {
+                uint cur = BitConverter.ToUInt32(wavSec, i * 4);
+                if (cur == (uint)strId) return;
+                if (cur == 0)
+                {
+                    BitConverter.GetBytes((uint)strId).CopyTo(wavSec, i * 4);
+                    return;
+                }
+            }
+        }
+
+        var briefing = new ChkTrigger();
+        briefing.Conditions.Add(TriggerCondition.BriefingCondition());
+        briefing.Players[0] = 1;
+        briefing.Actions.Add(TriggerAction.BriefingMissionObjectives((uint)sObjectives));
+        briefing.Actions.Add(TriggerAction.BriefingWait(400));
+
+        foreach (var step in spec.Briefing.Steps)
+        {
+            switch (step.Action.ToLowerInvariant())
+            {
+                case "show":
+                    briefing.Actions.Add(TriggerAction.BriefingShowPortrait(step.Slot, step.UnitId));
+                    break;
+                case "hide":
+                    briefing.Actions.Add(TriggerAction.BriefingHidePortrait(step.Slot));
+                    break;
+                case "wait":
+                    briefing.Actions.Add(TriggerAction.BriefingWait(step.DurationMs));
+                    break;
+                case "speak":
+                    int sLine = strx.Add(step.Subtitle ?? "");
+                    if (!string.IsNullOrEmpty(step.WavFile) && !string.IsNullOrEmpty(wavDir))
+                    {
+                        string diskWav = Path.Combine(wavDir, step.WavFile);
+                        if (File.Exists(diskWav))
+                        {
+                            string mpqWav = $@"staredit\wav\{step.WavFile}";
+                            mpqFiles[mpqWav] = File.ReadAllBytes(diskWav);
+                            int sW = strx.Add(mpqWav);
+                            RegisterWav(sW);
+                            briefing.Actions.Add(TriggerAction.BriefingPlayWav((uint)sW, step.DurationMs));
+                        }
+                        else
+                        {
+                            briefing.Actions.Add(TriggerAction.BriefingPlayWav((uint)sWavBeep));
+                        }
+                    }
+                    else
+                    {
+                        briefing.Actions.Add(TriggerAction.BriefingPlayWav((uint)sWavBeep));
+                    }
+                    briefing.Actions.Add(TriggerAction.BriefingTalkingPortrait(step.Slot, step.DurationMs));
+                    briefing.Actions.Add(TriggerAction.BriefingTextMessage((uint)sLine, step.DurationMs + 300));
+                    briefing.Actions.Add(TriggerAction.BriefingWait(step.DurationMs + 500));
+                    break;
+            }
+        }
+        doc.SetSectionData("WAV ", wavSec);
+        doc.SetSectionData("MBRF", ChkTrigger.SerializeAll(new[] { briefing }));
+
+        // Triggers (TRIG)
+        var triggers = new List<ChkTrigger>();
+        var human = spec.Players.FirstOrDefault(p => p.Type == "Human") ?? spec.Players.First();
+        uint humanSlot = (uint)human.Slot;
+
+        // Player init triggers
+        foreach (var p in spec.Players)
+        {
+            string actualCorner = assignedCorners.GetValueOrDefault(p.Slot, "SW");
+            var t = new ChkTrigger();
+            t.Conditions.Add(TriggerCondition.Always());
+            t.Players[p.Slot] = 1;
+            if (p.StartOre > 0) t.Actions.Add(TriggerAction.SetResources((uint)p.Slot, p.StartOre, 0));
+            if (p.StartGas > 0) t.Actions.Add(TriggerAction.SetResources((uint)p.Slot, p.StartGas, 1));
+            if (!string.IsNullOrEmpty(p.AiScript))
+                t.Actions.Add(TriggerAction.RunAiScriptAtLocation(p.AiScript, CornerToLoc(actualCorner)));
+            if (p.Type == "Human")
+            {
+                t.Actions.Add(TriggerAction.CenterView(CornerToLoc(actualCorner)));
+                t.Actions.Add(TriggerAction.SetMissionObjectives((uint)sObjectives));
+                if (spec.MissionType == "survival")
+                    t.Actions.Add(TriggerAction.SetCountdownTimer(spec.TypeConfig.SurvivalSeconds));
+                if (spec.MissionType == "assassination")
+                {
+                    var targetPlayer = spec.Players.FirstOrDefault(x => x.Slot == spec.TypeConfig.TargetHeroOwner);
+                    if (targetPlayer != null)
+                        t.Actions.Add(TriggerAction.MinimapPing(CornerToLoc(assignedCorners.GetValueOrDefault(targetPlayer.Slot, "NW"))));
+                }
+            }
+            if (t.Actions.Count > 0) triggers.Add(t);
+        }
+
+        // Kill milestones
+        foreach (var km in spec.TypeConfig.KillMilestones)
+        {
+            var tk = new ChkTrigger();
+            tk.Conditions.Add(TriggerCondition.KillsAtLeast(humanSlot, COND_ANY_UNIT, km.Kills));
+            tk.Players[humanSlot] = 1;
+            if (km.BonusOre > 0) tk.Actions.Add(TriggerAction.SetResources(humanSlot, km.BonusOre, 0, modifier: 8));
+            if (km.BonusGas > 0) tk.Actions.Add(TriggerAction.SetResources(humanSlot, km.BonusGas, 1, modifier: 8));
+            tk.Actions.Add(TriggerAction.PlayWav((uint)sWavAlert));
+            tk.Actions.Add(TriggerAction.DisplayText((uint)strx.Add(km.Message)));
+            triggers.Add(tk);
+        }
+
+        // Rescue trigger
+        if (spec.TypeConfig.RescuePlayerSlot >= 0)
+        {
+            var tr = new ChkTrigger();
+            tr.Conditions.Add(TriggerCondition.CommandAtMost((uint)spec.TypeConfig.RescuePlayerSlot, COND_ANY_UNIT, 0));
+            tr.Players[humanSlot] = 1;
+            tr.Actions.Add(TriggerAction.PlayWav((uint)sWavAlert));
+            tr.Actions.Add(TriggerAction.DisplayText((uint)strx.Add("\x07지원 보고: \x04아군 지원 부대가 합류했습니다!")));
+            triggers.Add(tr);
+        }
+
+        // Non-fatal hero KIA notifications
+        foreach (var hUid in spec.TypeConfig.NonFatalHeroUnitIds)
+        {
+            var th = new ChkTrigger();
+            th.Conditions.Add(TriggerCondition.CommandAtMost(humanSlot, (ushort)hUid, 0));
+            th.Players[humanSlot] = 1;
+            th.Actions.Add(TriggerAction.PlayWav((uint)sWavAlert));
+            th.Actions.Add(TriggerAction.DisplayText((uint)strx.Add("\x06영웅 전사: \x04아군 영웅이 쓰러졌습니다! (전투는 계속됩니다)")));
+            triggers.Add(th);
+        }
+
+        // Victory trigger based on MissionType!
+        int sWinMsg = strx.Add($"\x07작전 성공: \x04{spec.Title} 완료!");
+        switch (spec.MissionType)
+        {
+            case "resource_quota":
+                var twr = new ChkTrigger();
+                twr.Conditions.Add(TriggerCondition.AccumulateAtLeast(humanSlot, 0, spec.TypeConfig.TargetOre));
+                if (spec.TypeConfig.TargetGas > 0)
+                    twr.Conditions.Add(TriggerCondition.AccumulateAtLeast(humanSlot, 1, spec.TypeConfig.TargetGas));
+                twr.Players[humanSlot] = 1;
+                twr.Actions.Add(TriggerAction.PlayWav((uint)sWavAlert));
+                twr.Actions.Add(TriggerAction.DisplayText((uint)sWinMsg));
+                twr.Actions.Add(TriggerAction.Wait(3000));
+                twr.Actions.Add(TriggerAction.Victory());
+                triggers.Add(twr);
+                break;
+
+            case "survival":
+                var tws = new ChkTrigger();
+                tws.Conditions.Add(TriggerCondition.CountdownTimerAtMost(0));
+                tws.Players[humanSlot] = 1;
+                tws.Actions.Add(TriggerAction.PlayWav((uint)sWavAlert));
+                tws.Actions.Add(TriggerAction.DisplayText((uint)sWinMsg));
+                tws.Actions.Add(TriggerAction.Wait(3000));
+                tws.Actions.Add(TriggerAction.Victory());
+                triggers.Add(tws);
+                break;
+
+            case "assassination":
+                var twa = new ChkTrigger();
+                twa.Conditions.Add(TriggerCondition.CommandAtMost((uint)spec.TypeConfig.TargetHeroOwner, spec.TypeConfig.TargetHeroUnitId, 0));
+                twa.Players[humanSlot] = 1;
+                twa.Actions.Add(TriggerAction.PlayWav((uint)sWavAlert));
+                twa.Actions.Add(TriggerAction.DisplayText((uint)strx.Add($"\x07표적 제거: \x04{spec.TypeConfig.TargetLabel ?? "적 지휘관"} 처치 완료!")));
+                twa.Actions.Add(TriggerAction.Wait(3500));
+                twa.Actions.Add(TriggerAction.Victory());
+                triggers.Add(twa);
+                break;
+
+            case "three_way_choice":
+                foreach (var owner in spec.TypeConfig.VictoryDestroyOwners)
+                {
+                    var twc = new ChkTrigger();
+                    twc.Conditions.Add(TriggerCondition.CommandAtMost((uint)owner, COND_BUILDINGS, 0));
+                    twc.Players[humanSlot] = 1;
+                    twc.Actions.Add(TriggerAction.PlayWav((uint)sWavAlert));
+                    twc.Actions.Add(TriggerAction.DisplayText((uint)sWinMsg));
+                    twc.Actions.Add(TriggerAction.Wait(3000));
+                    twc.Actions.Add(TriggerAction.Victory());
+                    triggers.Add(twc);
+                }
+                break;
+
+            default: // annihilation, commando
+                var tw = new ChkTrigger();
+                var targets = spec.TypeConfig.VictoryDestroyOwners.Count > 0
+                    ? spec.TypeConfig.VictoryDestroyOwners
+                    : spec.Players.Where(p => p.Type == "Computer").Select(p => p.Slot).ToList();
+                foreach (var owner in targets)
+                    tw.Conditions.Add(TriggerCondition.CommandAtMost((uint)owner, COND_BUILDINGS, 0));
+                tw.Players[humanSlot] = 1;
+                tw.Actions.Add(TriggerAction.PlayWav((uint)sWavAlert));
+                tw.Actions.Add(TriggerAction.DisplayText((uint)sWinMsg));
+                tw.Actions.Add(TriggerAction.Wait(3000));
+                tw.Actions.Add(TriggerAction.Victory());
+                triggers.Add(tw);
+                break;
+        }
+
+        // Defeat trigger
+        var td = new ChkTrigger();
+        td.Conditions.Add(TriggerCondition.CommandAtMost(humanSlot, spec.MissionType == "commando" ? COND_ANY_UNIT : COND_BUILDINGS, 0));
+        td.Players[humanSlot] = 1;
+        td.Actions.Add(TriggerAction.DisplayText((uint)strx.Add("\x06작전 실패: \x04아군 세력이 전멸했습니다.")));
+        td.Actions.Add(TriggerAction.Wait(2000));
+        td.Actions.Add(TriggerAction.Defeat());
+        triggers.Add(td);
+
+        doc.SetSectionData("TRIG", ChkTrigger.SerializeAll(triggers));
+        doc.SetSectionData("STRx", strx.Serialize());
+
+        byte[] finalChk = doc.Serialize();
+        mpqFiles[@"staredit\scenario.chk"] = finalChk;
+
+        Directory.CreateDirectory(outputDir);
+        MpqArchive.WriteArchive(outputMapPath, mpqFiles, compressZlib: false);
+
+        if (!string.IsNullOrEmpty(deployDir) && Directory.Exists(deployDir))
+            File.Copy(outputMapPath, Path.Combine(deployDir, outName), overwrite: true);
+
+        Console.WriteLine($"[MissionSpecBuilder] Built {spec.MissionId} ({spec.MissionType}) -> {outputMapPath} ({new FileInfo(outputMapPath).Length} bytes)");
+        return (outputMapPath, assignedCorners);
+    }
+}

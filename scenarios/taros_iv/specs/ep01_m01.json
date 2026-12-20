@@ -1,0 +1,90 @@
+{
+  "missionId": "TAROS_EP01_M01",
+  "title": "타로스-IV: 황혼의 교두보",
+  "description": "칼락스 군체(저그) vs 헬리온 개척단(테란) vs 오린 수호회(프로토스)",
+  "outputFile": "TAROS_EP01_M01.scx",
+  "missionType": "three_way_choice",
+  "baseMap": "(4)Deja Vu SE 2.0.scx",
+  "stripResources": false,
+  "objectives": [
+    "[주 목표]",
+    "- 11시 테란 또는 1시 프로토스 파괴",
+    "[보조 목표]",
+    "- 5시 선발대 회수",
+    "- 추적자 크라크 생존"
+  ],
+  "forces": [
+    { "name": "칼락스 군체", "allied": true },
+    { "name": "헬리온 개척단", "allied": false },
+    { "name": "오린 수호회", "allied": false }
+  ],
+  "players": [
+    {
+      "slot": 0, "type": "Human", "race": "Zerg", "color": 3, "force": 0, "corner": "SW",
+      "startOre": 350, "startGas": 150,
+      "units": [
+        { "unitId": 131, "count": 1, "dx": 0, "dy": 0 },
+        { "unitId": 142, "count": 1, "dx": 160, "dy": 32 },
+        { "unitId": 135, "count": 1, "dx": 160, "dy": 112 },
+        { "unitId": 146, "count": 1, "dx": 256, "dy": 64 },
+        { "unitId": 41, "count": 6, "dx": -96, "dy": -48, "perRow": 2, "spacingX": 32, "spacingY": 40 },
+        { "unitId": 42, "count": 2, "dx": 64, "dy": -96, "perRow": 2, "spacingX": 64 },
+        { "unitId": 53, "count": 1, "dx": 96, "dy": -160 },
+        { "unitId": 37, "count": 8, "dx": 32, "dy": -224, "perRow": 4, "spacingX": 28, "spacingY": 28 },
+        { "unitId": 38, "count": 4, "dx": 128, "dy": -208, "perRow": 2, "spacingX": 32, "spacingY": 32 }
+      ]
+    },
+    {
+      "slot": 1, "type": "Computer", "race": "Terran", "color": 0, "force": 1, "corner": "NW",
+      "aiScript": "TMCx", "startOre": 500, "startGas": 250,
+      "units": [
+        { "unitId": 106, "count": 1, "dx": 0, "dy": 0 },
+        { "unitId": 111, "count": 1, "dx": 192, "dy": 32 },
+        { "unitId": 109, "count": 2, "dx": 192, "dy": -64, "perRow": 2, "spacingX": 96 },
+        { "unitId": 125, "count": 1, "dx": 256, "dy": 160 },
+        { "unitId": 7, "count": 6, "dx": -96, "dy": -48, "perRow": 2, "spacingX": 32, "spacingY": 40 },
+        { "unitId": 0, "count": 6, "dx": 288, "dy": 192, "perRow": 3, "spacingX": 28, "spacingY": 28 },
+        { "unitId": 5, "count": 1, "dx": 224, "dy": 256 }
+      ]
+    },
+    {
+      "slot": 2, "type": "Computer", "race": "Protoss", "color": 1, "force": 2, "corner": "NE",
+      "aiScript": "PMCx", "startOre": 500, "startGas": 250,
+      "units": [
+        { "unitId": 154, "count": 1, "dx": 0, "dy": 0 },
+        { "unitId": 156, "count": 2, "dx": -96, "dy": 112, "perRow": 1, "spacingY": 96 },
+        { "unitId": 160, "count": 1, "dx": -192, "dy": 112 },
+        { "unitId": 164, "count": 1, "dx": -192, "dy": 208 },
+        { "unitId": 162, "count": 2, "dx": -288, "dy": 128, "perRow": 1, "spacingY": 80 },
+        { "unitId": 64, "count": 6, "dx": 80, "dy": -48, "perRow": 2, "spacingX": 32, "spacingY": 40 },
+        { "unitId": 65, "count": 4, "dx": -256, "dy": 256, "perRow": 2, "spacingX": 32, "spacingY": 32 },
+        { "unitId": 66, "count": 2, "dx": -192, "dy": 288, "perRow": 2, "spacingX": 40 }
+      ]
+    },
+    {
+      "slot": 3, "type": "RescuePassive", "race": "Zerg", "color": 2, "force": 0, "corner": "SE",
+      "units": [
+        { "unitId": 41, "count": 2, "dx": -96, "dy": -32, "perRow": 2, "spacingX": 32 },
+        { "unitId": 37, "count": 4, "dx": -144, "dy": -96, "perRow": 2, "spacingX": 28, "spacingY": 28 },
+        { "unitId": 38, "count": 2, "dx": -80, "dy": -96, "perRow": 2, "spacingX": 32 },
+        { "unitId": 42, "count": 1, "dx": -96, "dy": -128 }
+      ]
+    }
+  ],
+  "heroes": [],
+  "briefing": {
+    "openingPattern": "player_first",
+    "steps": [
+      { "action": "show", "slot": 0, "unitId": 45 },
+      { "action": "wait", "durationMs": 400 },
+      { "action": "show", "slot": 1, "unitId": 53 },
+      { "action": "speak", "slot": 0, "durationMs": 4500, "subtitle": "\u0007여왕 비라쉬: \u0004\"정신체시여, 타로스-IV 북부 분지에 무사히 강하했습니다. 두 종족이 광맥을 두고 대치 중입니다.\"" },
+      { "action": "speak", "slot": 1, "durationMs": 4200, "subtitle": "\u0007추적자 크라크: \u0004\"11시 헬리온 개척단과 1시 오린 수호회... 어느 쪽부터 찢어발길지 명하십시오.\"" }
+    ]
+  },
+  "typeConfig": {
+    "victoryDestroyOwners": [1, 2],
+    "rescuePlayerSlot": 3,
+    "nonFatalHeroUnitIds": [53]
+  }
+}

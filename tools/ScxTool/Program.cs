@@ -1,0 +1,308 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Text;
+
+namespace ScxTool;
+
+class Program
+{
+    static int Main(string[] args)
+    {
+        if (args.Length >= 1 && args[0] == "serve")
+        {
+            string root = args.Length >= 2 ? args[1] : Directory.GetCurrentDirectory();
+            int port = args.Length >= 3 && int.TryParse(args[2], out int p) ? p : 5050;
+            CampaignServer.Run(root, port);
+            return 0;
+        }
+
+        if (args.Length < 2)
+        {
+            Console.WriteLine("Usage:");
+            Console.WriteLine("  ScxTool serve [workspaceRoot] [port]");
+            Console.WriteLine("  ScxTool inspect <file.scx>");
+            Console.WriteLine("  ScxTool verify <file.scx>");
+            Console.WriteLine("  ScxTool inspect-tiles <file.scx>");
+            Console.WriteLine("  ScxTool analyze-rep <file.rep> [out.json]");
+            Console.WriteLine("  ScxTool build-pilot <base.scx> <output.scx>");
+            Console.WriteLine("  ScxTool build-ep01-m01 <base.scx> <output.scx>");
+            Console.WriteLine("  ScxTool build-ep01-m02 <base.scx> <output.scx>");
+            Console.WriteLine("  ScxTool build-ep01-m03 <base.scx> <output.scx>");
+            Console.WriteLine("  ScxTool build-ep02-m01 <base.scx> <output.scx>");
+            return 1;
+        }
+
+        switch (args[0])
+        {
+            case "inspect":
+                VerifyMap(args[1], verbose: false);
+                return 0;
+            case "verify":
+                VerifyMap(args[1], verbose: true);
+                return 0;
+            case "inspect-tiles":
+                InspectBaseTiles(args[1]);
+                return 0;
+            case "analyze-rep":
+                ReplayAnalyzer.PrintAndSave(args[1], args.Length >= 3 ? args[2] : null);
+                return 0;
+            case "build-pilot":
+                if (args.Length < 3)
+                {
+                    Console.WriteLine("Usage: ScxTool build-pilot <base.scx> <output.scx>");
+                    return 1;
+                }
+                PilotMissionBuilder.Build(args[1], args[2]);
+                return 0;
+            case "build-ep01-m01":
+                if (args.Length < 3)
+                {
+                    Console.WriteLine("Usage: ScxTool build-ep01-m01 <base.scx> <output.scx>");
+                    return 1;
+                }
+                Ep01M01Builder.Build(args[1], args[2]);
+                return 0;
+            case "build-ep01-m02":
+                if (args.Length < 3)
+                {
+                    Console.WriteLine("Usage: ScxTool build-ep01-m02 <base.scx> <output.scx>");
+                    return 1;
+                }
+                Ep01M02Builder.Build(args[1], args[2]);
+                return 0;
+            case "build-ep01-m03":
+                if (args.Length < 3)
+                {
+                    Console.WriteLine("Usage: ScxTool build-ep01-m03 <base.scx> <output.scx>");
+                    return 1;
+                }
+                Ep01M03Builder.Build(args[1], args[2]);
+                return 0;
+            case "build-ep02-m01":
+                if (args.Length < 3)
+                {
+                    Console.WriteLine("Usage: ScxTool build-ep02-m01 <base.scx> <output.scx>");
+                    return 1;
+                }
+                Ep02M01Builder.Build(args[1], args[2]);
+                return 0;
+            case "build-ep02-m02":
+                if (args.Length < 4)
+                {
+                    Console.WriteLine("Usage: ScxTool build-ep02-m02 <base.scx> <wavDir> <output.scx>");
+                    return 1;
+                }
+                Ep02M02TacticalBuilder.Build(args[1], args[2], args[3]);
+                return 0;
+            case "build-spec":
+                if (args.Length < 2)
+                {
+                    Console.WriteLine("Usage: ScxTool build-spec <MissionSpec.json> [baseMapsDir] [outputDir] [wavDir] [deployDir]");
+                    return 1;
+                }
+                string bmDir = args.Length >= 3 ? args[2] : Path.Combine(Directory.GetCurrentDirectory(), "work", "base_maps");
+                string oDir = args.Length >= 4 ? args[3] : Path.Combine(Directory.GetCurrentDirectory(), "output");
+                string? wDir = args.Length >= 5 ? args[4] : null;
+                string? dDir = args.Length >= 6 ? args[5] : null;
+                MissionSpecBuilder.BuildFromFile(args[1], bmDir, oDir, wDir, dDir);
+                return 0;
+            case "build-ep02-m03":
+                if (args.Length < 4)
+                {
+                    Console.WriteLine("Usage: ScxTool build-ep02-m03 <base.scx> <wavDir> <output.scx>");
+                    return 1;
+                }
+                Ep02M03ThreeWayBuilder.Build(args[1], args[2], args[3]);
+                return 0;
+            default:
+                Console.WriteLine($"Unknown command: {args[0]}");
+                return 1;
+        }
+    }
+
+    static void InspectBaseTiles(string path)
+    {
+        var mpq = MpqArchive.Open(path);
+        byte[] chk = mpq.ReadFile(@"staredit\scenario.chk");
+        var doc = ChkDocument.Parse(chk);
+        var units = ChkUnit.ParseAll(doc.GetSectionData("UNIT") ?? Array.Empty<byte>());
+        var mtxm = doc.GetSectionData("MTXM") ?? Array.Empty<byte>();
+        var starts = units.Where(u => u.UnitId == 214).OrderBy(u => u.Y).ThenBy(u => u.X).ToList();
+
+        Console.WriteLine($"=== BASE TILES: {Path.GetFileName(path)} ===");
+        foreach (var s in starts)
+        {
+            int sx = s.X / 32;
+            int sy = s.Y / 32;
+            Console.WriteLine($"\nStartLoc P{s.Owner + 1} at ({s.X},{s.Y}) [tile ({sx},{sy})]");
+            int x0 = Math.Max(0, sx - 10), x1 = Math.Min(127, sx + 10);
+            int y0 = Math.Max(0, sy - 8), y1 = Math.Min(127, sy + 8);
+            int cGrp = BitConverter.ToUInt16(mtxm, (sy * 128 + sx) * 2) >> 4;
+            Console.WriteLine($"  Center tile group: {cGrp}");
+
+            var hdr = new StringBuilder("      ");
+            for (int x = x0; x <= x1; x++) hdr.Append($"{x % 100,3}");
+            Console.WriteLine(hdr);
+            for (int y = y0; y <= y1; y++)
+            {
+                var sb = new StringBuilder($"y={y,3}:");
+                for (int x = x0; x <= x1; x++)
+                {
+                    int g = BitConverter.ToUInt16(mtxm, (y * 128 + x) * 2) >> 4;
+                    var u = units.FirstOrDefault(p => p.X / 32 == x && p.Y / 32 == y);
+                    if (u?.UnitId == 214) sb.Append(" SS");
+                    else if (u?.UnitId == 188) sb.Append(" GG");
+                    else if (u?.UnitId is 176 or 177 or 178) sb.Append(" MM");
+                    else sb.Append($"{g,3}");
+                }
+                Console.WriteLine(sb);
+            }
+        }
+    }
+
+    static void VerifyMap(string path, bool verbose)
+    {
+        Console.WriteLine($"=== VERIFY: {Path.GetFileName(path)} ({new FileInfo(path).Length} bytes) ===");
+        var mpq = MpqArchive.Open(path);
+        Console.WriteLine("  " + mpq.GetFileInfo(@"staredit\scenario.chk"));
+        Console.WriteLine("  " + mpq.GetFileInfo("(listfile)"));
+
+        byte[] chkBytes = mpq.ReadFile(@"staredit\scenario.chk");
+        var doc = ChkDocument.Parse(chkBytes);
+        Console.WriteLine($"  CHK parsed OK: {chkBytes.Length} bytes, {doc.Sections.Count} sections");
+
+        var strx = StrxTable.Parse(doc.GetSectionData("STRx") ?? Array.Empty<byte>());
+        var sprp = doc.GetSectionData("SPRP")!;
+        ushort nameId = BitConverter.ToUInt16(sprp, 0);
+        ushort descId = BitConverter.ToUInt16(sprp, 2);
+        Console.WriteLine($"  Map Name [STRx {nameId}]: {strx.Get(nameId)}");
+        Console.WriteLine($"  Map Desc [STRx {descId}]: {strx.Get(descId).Replace("\r\n", " | ")}");
+
+        var ownr = doc.GetSectionData("OWNR")!;
+        var side = doc.GetSectionData("SIDE")!;
+        var colr = doc.GetSectionData("COLR")!;
+        var forc = doc.GetSectionData("FORC")!;
+        Console.WriteLine("  OWNR: " + string.Join(" ", ownr.Take(8)));
+        Console.WriteLine("  SIDE: " + string.Join(" ", side.Take(8)));
+        Console.WriteLine("  COLR: " + string.Join(" ", colr));
+        Console.WriteLine($"  FORC players: [{string.Join(",", forc.Take(8))}], flags: [0x{forc[16]:X2}, 0x{forc[17]:X2}, 0x{forc[18]:X2}, 0x{forc[19]:X2}]");
+        for (int f = 0; f < 4; f++)
+        {
+            ushort fstr = BitConverter.ToUInt16(forc, 8 + f * 2);
+            Console.WriteLine($"    Force {f + 1}: '{strx.Get(fstr)}' (flags=0x{forc[16 + f]:X2})");
+        }
+
+        // Verify UNIT
+        var units = ChkUnit.ParseAll(doc.GetSectionData("UNIT")!);
+        Console.WriteLine($"  UNIT: {units.Count} total");
+        foreach (var grp in units.GroupBy(u => u.Owner).OrderBy(g => g.Key))
+        {
+            var breakdown = string.Join(", ", grp.GroupBy(u => u.UnitId).OrderBy(x => x.Key).Select(x => $"id{x.Key}x{x.Count()}"));
+            Console.WriteLine($"    Owner {grp.Key,2}: {grp.Count(),3} units ({breakdown})");
+        }
+
+        // Verify MRGN
+        var mrgn = doc.GetSectionData("MRGN")!;
+        Console.WriteLine($"  MRGN: {mrgn.Length / 20} slots");
+        for (int i = 0; i < mrgn.Length / 20; i++)
+        {
+            int o = i * 20;
+            uint l = BitConverter.ToUInt32(mrgn, o);
+            uint t = BitConverter.ToUInt32(mrgn, o + 4);
+            uint r = BitConverter.ToUInt32(mrgn, o + 8);
+            uint b = BitConverter.ToUInt32(mrgn, o + 12);
+            ushort sidx = BitConverter.ToUInt16(mrgn, o + 16);
+            ushort flg = BitConverter.ToUInt16(mrgn, o + 18);
+            if (l != 0 || t != 0 || r != 0 || b != 0 || sidx != 0)
+                Console.WriteLine($"    Loc[{i + 1,2}] '{strx.Get(sidx)}': ({l},{t})-({r},{b}) flags=0x{flg:X4}");
+        }
+
+        // Verify MBRF
+        var mbrf = doc.GetSectionData("MBRF") ?? Array.Empty<byte>();
+        Console.WriteLine($"  MBRF: {mbrf.Length / 2400} briefing trigger(s) ({mbrf.Length} bytes)");
+        if (verbose && mbrf.Length % 2400 == 0)
+        {
+            for (int t = 0; t < mbrf.Length / 2400; t++)
+            {
+                int o = t * 2400;
+                byte c0 = mbrf[o + 15];
+                var pls = Enumerable.Range(0, 28).Where(p => mbrf[o + 2372 + p] != 0);
+                Console.WriteLine($"    Briefing[{t}]: cond0={c0}, players=[{string.Join(",", pls)}]");
+                for (int a = 0; a < 64; a++)
+                {
+                    int ao = o + 320 + a * 32;
+                    byte at = mbrf[ao + 26];
+                    if (at == 0) continue;
+                    uint txt = BitConverter.ToUInt32(mbrf, ao + 4);
+                    uint wav = BitConverter.ToUInt32(mbrf, ao + 8);
+                    uint time = BitConverter.ToUInt32(mbrf, ao + 12);
+                    uint g1 = BitConverter.ToUInt32(mbrf, ao + 16);
+                    ushort u = BitConverter.ToUInt16(mbrf, ao + 24);
+                    string extra = at switch
+                    {
+                        1 => $"Wait({time}ms)",
+                        2 => $"PlayWav('{strx.Get((int)wav)}')",
+                        3 => $"Text({time}ms): {strx.Get((int)txt)}",
+                        4 => $"MissionObjectives: {strx.Get((int)txt).Replace("\r\n", " / ")}",
+                        5 => $"ShowPortrait(slot={g1}, unit={u})",
+                        6 => $"HidePortrait(slot={g1})",
+                        7 => $"TalkingPortrait(slot={g1}, {time}ms)",
+                        _ => $"Act({at})"
+                    };
+                    Console.WriteLine($"      [{a,2}] {extra}");
+                }
+            }
+        }
+
+        // Verify TRIG
+        var trig = doc.GetSectionData("TRIG") ?? Array.Empty<byte>();
+        Console.WriteLine($"  TRIG: {trig.Length / 2400} trigger(s) ({trig.Length} bytes)");
+        if (verbose && trig.Length % 2400 == 0)
+        {
+            for (int t = 0; t < trig.Length / 2400; t++)
+            {
+                int o = t * 2400;
+                var conds = new List<string>();
+                for (int c = 0; c < 16; c++)
+                {
+                    int co = o + c * 20;
+                    byte ct = trig[co + 15];
+                    if (ct == 0) continue;
+                    conds.Add($"c{ct}(grp={BitConverter.ToUInt32(trig, co + 4)},amt={BitConverter.ToUInt32(trig, co + 8)},u={BitConverter.ToUInt16(trig, co + 12)},cmp={trig[co + 14]})");
+                }
+                var acts = new List<string>();
+                for (int a = 0; a < 64; a++)
+                {
+                    int ao = o + 320 + a * 32;
+                    byte at = trig[ao + 26];
+                    if (at == 0) continue;
+                    uint loc = BitConverter.ToUInt32(trig, ao);
+                    uint txt = BitConverter.ToUInt32(trig, ao + 4);
+                    uint wav = BitConverter.ToUInt32(trig, ao + 8);
+                    uint time = BitConverter.ToUInt32(trig, ao + 12);
+                    uint g1 = BitConverter.ToUInt32(trig, ao + 16);
+                    uint g2 = BitConverter.ToUInt32(trig, ao + 20);
+                    ushort u = BitConverter.ToUInt16(trig, ao + 24);
+                    string s = at switch
+                    {
+                        1 => "Victory",
+                        2 => "Defeat",
+                        4 => $"Wait({time}ms)",
+                        8 => $"PlayWav('{strx.Get((int)wav)}')",
+                        9 => $"DisplayText('{strx.Get((int)txt)}')",
+                        10 => $"CenterView(loc={loc})",
+                        12 => "SetMissionObjectives",
+                        16 => $"RunAI('{Encoding.ASCII.GetString(BitConverter.GetBytes(g2))}', loc={loc})",
+                        26 => $"SetRes(P{g1 + 1}, {g2}, type={u})",
+                        _ => $"a{at}"
+                    };
+                    acts.Add(s);
+                }
+                var pls = Enumerable.Range(0, 28).Where(p => trig[o + 2372 + p] != 0);
+                Console.WriteLine($"    Trig[{t}] P[{string.Join(",", pls)}]: IF [{string.Join(" & ", conds)}] -> [{string.Join("; ", acts)}]");
+            }
+        }
+    }
+}

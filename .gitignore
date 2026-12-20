@@ -1,0 +1,28 @@
+# Build & runtime caches
+work/
+**/bin/
+**/obj/
+*.pdb
+*.user
+*.suo
+
+# Generated maps & local runtime state
+output/
+campaign/replays/*.rep
+campaign/replays/*.analysis.json
+campaign/settings.json
+campaign/generated_specs/
+
+# Copyrighted Blizzard reference assets (never commit)
+reference/
+
+# Python caches
+__pycache__/
+*.py[cod]
+.venv/
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+.vscode/
+.vs/

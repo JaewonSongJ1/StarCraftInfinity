@@ -1,0 +1,76 @@
+{
+  "missionId": "EARTH_M01_SEOUL",
+  "title": "지구 침공: 서울 방어선 (10분 생존)",
+  "description": "생존 미션 — 저그와 프로토스의 파상 공세로부터 10분간 서울을 사수하라!",
+  "outputFile": "EARTH_M01_Seoul.scx",
+  "missionType": "survival",
+  "baseMap": "(4)Metropolis1.1.scx",
+  "stripResources": false,
+  "objectives": [
+    "[주 목표]",
+    "- 10분간 서울 기지 사수",
+    "[보조 목표]",
+    "- 60킬 달성 시 자원 보너스"
+  ],
+  "forces": [
+    { "name": "지구 방위 연합", "allied": true },
+    { "name": "외계 침공군", "allied": true }
+  ],
+  "players": [
+    {
+      "slot": 0, "type": "Human", "race": "Terran", "color": 1, "force": 0, "corner": "SW",
+      "startOre": 600, "startGas": 300,
+      "units": [
+        { "unitId": 106, "count": 1, "dx": 0, "dy": 0 },
+        { "unitId": 111, "count": 2, "dx": 192, "dy": -32, "perRow": 1, "spacingY": 96 },
+        { "unitId": 113, "count": 1, "dx": 304, "dy": 32 },
+        { "unitId": 109, "count": 2, "dx": 192, "dy": 160, "perRow": 2, "spacingX": 96 },
+        { "unitId": 125, "count": 2, "dx": 288, "dy": -128, "perRow": 2, "spacingX": 96 },
+        { "unitId": 7, "count": 8, "dx": -88, "dy": -64, "perRow": 2, "spacingX": 32, "spacingY": 36 },
+        { "unitId": 0, "count": 8, "dx": 240, "dy": -176, "perRow": 4, "spacingX": 28, "spacingY": 28 },
+        { "unitId": 34, "count": 2, "dx": 224, "dy": -112, "perRow": 2, "spacingX": 32 },
+        { "unitId": 5, "count": 2, "dx": 192, "dy": -208, "perRow": 2, "spacingX": 48 }
+      ]
+    },
+    {
+      "slot": 1, "type": "Computer", "race": "Zerg", "color": 3, "force": 1, "corner": "NW",
+      "aiScript": "ZMCx", "startOre": 800, "startGas": 400,
+      "units": [
+        { "unitId": 132, "count": 1, "dx": 0, "dy": 0 },
+        { "unitId": 142, "count": 1, "dx": 192, "dy": 32 },
+        { "unitId": 135, "count": 1, "dx": 192, "dy": 112 },
+        { "unitId": 41, "count": 8, "dx": -88, "dy": -48, "perRow": 2, "spacingX": 32, "spacingY": 36 },
+        { "unitId": 42, "count": 3, "dx": 64, "dy": 80, "perRow": 3, "spacingX": 48 },
+        { "unitId": 37, "count": 8, "dx": 256, "dy": 208, "perRow": 4, "spacingX": 28, "spacingY": 28 },
+        { "unitId": 38, "count": 4, "dx": 256, "dy": 272, "perRow": 2, "spacingX": 32, "spacingY": 32 }
+      ]
+    },
+    {
+      "slot": 2, "type": "Computer", "race": "Protoss", "color": 7, "force": 1, "corner": "NE",
+      "aiScript": "PMCx", "startOre": 800, "startGas": 400,
+      "units": [
+        { "unitId": 154, "count": 1, "dx": 0, "dy": 0 },
+        { "unitId": 156, "count": 2, "dx": -96, "dy": 96, "perRow": 1, "spacingY": 96 },
+        { "unitId": 160, "count": 2, "dx": -192, "dy": 96, "perRow": 1, "spacingY": 96 },
+        { "unitId": 64, "count": 8, "dx": 80, "dy": -48, "perRow": 2, "spacingX": 32, "spacingY": 36 },
+        { "unitId": 65, "count": 6, "dx": -272, "dy": 240, "perRow": 3, "spacingX": 28, "spacingY": 28 },
+        { "unitId": 66, "count": 2, "dx": -208, "dy": 304, "perRow": 2, "spacingX": 40 }
+      ]
+    }
+  ],
+  "heroes": [],
+  "briefing": {
+    "openingPattern": "player_first",
+    "steps": [
+      { "action": "show", "slot": 0, "unitId": 106 },
+      { "action": "wait", "durationMs": 400 },
+      { "action": "speak", "slot": 0, "durationMs": 4200, "subtitle": "\u0007연합 AI 부관: \u0004\"경고. 서울 외곽에서 저그와 프로토스 대규모 강하 확인. 증원 함대 도착까지 10분 남았습니다.\"" }
+    ]
+  },
+  "typeConfig": {
+    "survivalSeconds": 600,
+    "killMilestones": [
+      { "kills": 60, "bonusOre": 400, "bonusGas": 200, "message": "\u0007지원 보고: \u000460킬 달성! 긴급 보급(미네랄 +400 / 가스 +200)이 투하됩니다!" }
+    ]
+  }
+}
