@@ -1,4 +1,4 @@
-# StarCraft Infinite Campaign — v0.1 아키텍처 & 로드맵
+# StarCraft Infinity — v0.1 아키텍처 & 로드맵
 
 ## 1. v0.1 배포 범위 (3개 시나리오)
 1. **타로스-IV 전선 (`taros_iv`)**: 오리지널 변경 행성 3종족 동적/랜덤 시나리오
@@ -12,7 +12,7 @@
 지금까지처럼 미션마다 `Ep01M01.cs`, `Ep02M03.cs`를 새로 작성하는 구조에서 벗어나, **모든 시나리오가 하나의 공통 데이터 포맷(`MissionSpec.json`)**으로 작동하도록 통합합니다.
 
 ```text
-StarCraft/
+StarCraftInfinity/
 ├─ engine/                      # [공통 엔진] 시나리오 내용을 전혀 모름
 │  ├─ ScxTool/                  # .NET 8: MPQ/CHK, UNIx, STRx, WAV 임베딩, 리플레이 분석, 로컬 API
 │  │  ├─ MissionSpecBuilder.cs  # MissionSpec.json -> .scx 통합 빌더 (유일한 맵 생성기)
@@ -47,7 +47,7 @@ StarCraft/
 ├─ docs/
 │  ├─ ARCHITECTURE.md           # 본 문서
 │  └─ BRIEFING_GUIDE.md         # 브리핑 연출, 초상화 매핑, 종족별 음성 DSP 규율
-└─ start_campaign_client.bat    # 원클릭 실행
+└─ StarCraftInfinity.exe        # 원클릭 실행 (로컬 서버 + 브라우저 자동 오픈)
 ```
 
 ---
