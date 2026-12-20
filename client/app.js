@@ -622,8 +622,23 @@ function applyTerritoryShift(sc, serverEvent) {
   const gainName = fp.name;
   fp.owner = playerFaction;
   fp.flashpoint = false;
-  if (sc.territoryMap && sc.territoryMap[fp.id] !== undefined) {
+  if (sc.territoryMap) {
     sc.territoryMap[fp.id] = playerFaction;
+    // Also expand adjacent region polygons around the captured node into player's territory
+    const geoFeats = sc.mapBackdrop?.geoKey && window.MAP_GEOJSON ? window.MAP_GEOJSON[sc.mapBackdrop.geoKey] : null;
+    if (geoFeats && typeof fp.lon === "number" && typeof fp.lat === "number") {
+      geoFeats.forEach(feat => {
+        const ring = feat.geometry?.type === "MultiPolygon" ? feat.geometry.coordinates[0]?.[0] : feat.geometry?.coordinates?.[0];
+        if (!ring || !ring.length) return;
+        let sx = 0, sy = 0;
+        ring.forEach(p => { sx += p[0]; sy += p[1]; });
+        const cx = sx / ring.length, cy = sy / ring.length;
+        const dist = Math.hypot(cx - fp.lon, cy - fp.lat);
+        if (dist <= 13.5 && sc.territoryMap[feat.id] !== playerFaction) {
+          sc.territoryMap[feat.id] = playerFaction;
+        }
+      });
+    }
   }
 
   // Push-pull event: only lose a REAL player-owned node (never flip an enemy's node!)
@@ -807,13 +822,6 @@ function openScenarioIntro(sc) {
   document.getElementById("introArc").textContent = sc.arc;
   document.getElementById("introTitle").textContent = sc.name;
   document.getElementById("introDesc").textContent = sc.description;
-  const creditEl = document.getElementById("introCredit");
-  if (creditEl) {
-    const parts = [];
-    if (sc.originalWork) parts.push(`원작: ${sc.originalWork}`);
-    if (sc.author) parts.push(`저작자: ${sc.author}`);
-    creditEl.textContent = parts.join(" · ");
-  }
   const isFixed = sc.kind === "fixed";
   const raceWrap = document.querySelector(".race-picker-wrap");
   const mcWrap = document.querySelector(".mission-count-wrap");
@@ -904,12 +912,11 @@ function renderMap(sc) {
     }
   });
 
-  const routesSvg = sc.routes.map(([a, b]) => {
-    const pa = posMap[a], pb = posMap[b];
-    if (!pa || !pb) return "";
-    return `<line x1="${pa.x.toFixed(1)}" y1="${pa.y.toFixed(1)}" x2="${pb.x.toFixed(1)}" y2="${pb.y.toFixed(1)}" stroke="rgba(230,226,220,0.32)" stroke-width="1.2" stroke-dasharray="3 3" />`;
-  }).join("");
+  // Dashed route lines removed for cleaner strategic map readability
+  const routesSvg = "";
 
+  const playerRace = getScenarioCfg(sc).race || raceMap[sc.id] || "Terran";
+  const playerFaction = getFaction(sc, getPlayerFactionId(sc));
   const selectableIds = getSelectableNodeIds(sc);
   if (!selectableIds.has(selectedNodeId)) {
     const firstSel = Array.from(selectableIds)[0];
@@ -923,13 +930,15 @@ function renderMap(sc) {
     const selected = n.id === selectedNodeId && selectable;
     const r = selected ? 12.5 : selectable ? 11 : 8;
     const iconSize = r * 1.35;
-    const iconHref = getRaceIcon(f.race);
+    // Show the attacking/playing race icon inside selectable mission circles!
+    const iconHref = selectable ? getRaceIcon(playerRace) : getRaceIcon(f.race);
+    const strokeColor = selectable ? playerFaction.color : f.color;
     const cls = selectable ? "map-node selectable" : "map-node locked";
     return `
       <g class="${cls}" data-id="${n.id}">
-        ${selectable ? `<circle class="flash-ring" cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${r + 5}" fill="none" stroke="${f.color}" stroke-width="${selected ? 2.2 : 1.4}" />` : ""}
+        ${selectable ? `<circle class="flash-ring" cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${r + 5}" fill="none" stroke="${strokeColor}" stroke-width="${selected ? 2.2 : 1.4}" />` : ""}
         ${selected ? `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${r + 4}" fill="none" stroke="#ffffff" stroke-width="1.8" />` : ""}
-        <circle class="node-core" cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${r}" fill="rgba(10, 7, 10, 0.92)" stroke="${f.color}" stroke-width="2" />
+        <circle class="node-core" cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${r}" fill="rgba(10, 7, 10, 0.92)" stroke="${strokeColor}" stroke-width="2" />
         <image href="${iconHref}" x="${(p.x - iconSize / 2).toFixed(1)}" y="${(p.y - iconSize / 2).toFixed(1)}" width="${iconSize.toFixed(1)}" height="${iconSize.toFixed(1)}" pointer-events="none" />
         <text x="${p.x.toFixed(1)}" y="${(p.y + r + 13).toFixed(1)}" fill="${selected ? '#ffffff' : selectable ? '#e6e2dc' : '#9ca3af'}" font-size="${selectable ? '11' : '9.5'}" font-weight="${selected || selectable ? '700' : '500'}" text-anchor="middle" style="paint-order:stroke;stroke:#090b10;stroke-width:3px;stroke-linejoin:round;">${n.name}</text>
       </g>

@@ -18,8 +18,8 @@ scenarios/<scenario_id>/
 
 ### ① 메타 & 톤 (`meta`, `tone`, `constraints`)
 - **`id`**: 영문 소문자 스네이크 케이스 (예: `taros_iv`, `three_kingdoms`, `earth_invasion`)
-- **`author`**: 시나리오 저작자 표시 (예: `Jaewon Song (jaewon.song.j1@gmail.com) · Co-developed with Gemini`)
-- **`originalWork`** *(선택)*: 원작이 있는 시나리오의 경우 원작명·원저작자 병기 (예: `나관중 《삼국지연의》 / 진수 《삼국지》`)
+- **`author`**: `SCENARIO.md` 문서 상단에 저작자를 **반드시** 표시합니다. *(실제 게임 클라이언트 화면 UI에 표시할 필요는 없음)* (예: `Jaewon Song (jaewon.song.j1@gmail.com) · Co-developed with Gemini`)
+- **`originalWork`** *(선택)*: 원작이 있는 시나리오의 경우 `SCENARIO.md`에 원작명·원저작자를 함께 병기합니다. (예: `나관중 《삼국지연의》 / 진수 《삼국지》`)
 - **`kind`**:
   - `generative` — 플레이어 선택·리플레이 결과에 따라 다음 `.scx` 미션을 동적 생성
   - `fixed` — 제작자가 준비한 미션 목록을 순서대로 진행
