@@ -21,8 +21,8 @@ window.SCENARIOS = [
     playerFactionId: "kalax_brood",
     factions: [
       { id: "kalax_brood", name: "칼락스 군체", race: "Zerg", color: "#a855f7", power: 30, status: "상륙 완료", leader: "여왕 비라쉬 / 추적자 크라크" },
-      { id: "helion_syndicate", name: "헬리온 개척단", race: "Terran", color: "#ef4444", power: 50, status: "북서부 장악", leader: "사령관 마르쿠스 반" },
-      { id: "orin_conclave", name: "오린 수호회", race: "Protoss", color: "#3b82f6", power: 50, status: "북동부 장악", leader: "집행관 세라엘" }
+      { id: "helion_syndicate", name: "헬리온 개척단", race: "Terran", color: "#3b82f6", power: 50, status: "북서부 장악", leader: "사령관 마르쿠스 반" },
+      { id: "orin_conclave", name: "오린 수호회", race: "Protoss", color: "#f59e0b", power: 50, status: "북동부 장악", leader: "집행관 세라엘" }
     ],
     territoryMap: {
       // Zerg Kalax Brood (SW/W)
@@ -139,8 +139,8 @@ window.SCENARIOS = [
     playerFactionId: "wei",
     factions: [
       { id: "wei", name: "조조군 (위)", race: "Terran", color: "#3b82f6", power: 45, status: "중원 장악", leader: "조조" },
-      { id: "shu", name: "유비군 (촉)", race: "Zerg", color: "#22c55e", power: 30, status: "익주·형주 거점", leader: "유비 / 제갈량" },
-      { id: "wu", name: "손견군 (오)", race: "Protoss", color: "#ef4444", power: 35, status: "강동·양주 방어선", leader: "손견 / 손권 / 주유" }
+      { id: "shu", name: "유비군 (촉)", race: "Zerg", color: "#a855f7", power: 30, status: "익주·형주 거점", leader: "유비 / 제갈량" },
+      { id: "wu", name: "손견군 (오)", race: "Protoss", color: "#f59e0b", power: 35, status: "강동·양주 방어선", leader: "손견 / 손권 / 주유" }
     ],
     // Real China province adcode -> controlling faction
     territoryMap: {

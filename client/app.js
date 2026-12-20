@@ -963,9 +963,10 @@ function renderMap(sc) {
     });
   });
 
-  document.getElementById("mapLegend").innerHTML = sc.factions.map(f =>
-    `<span class="legend-item"><img class="legend-race-icon" src="${getRaceIcon(f.race)}" alt="${f.race}" /><span class="legend-dot" style="background:${f.color}"></span>${f.name}</span>`
-  ).join("");
+  document.getElementById("mapLegend").innerHTML = sc.factions.map(f => {
+    const alive = (sc.nodes || []).some(n => n.owner === f.id);
+    return `<span class="legend-item${alive ? "" : " eliminated"}"><img class="legend-race-icon" src="${getRaceIcon(f.race)}" alt="${f.race}" /><span class="legend-dot" style="background:${f.color}"></span>${f.name}</span>`;
+  }).join("");
 
   const fp = sc.nodes.find(n => n.id === selectedNodeId) || sc.nodes.find(n => selectableIds.has(n.id)) || sc.nodes[0];
   document.getElementById("nextLabel").innerHTML = fp ? `${t("flashpoint_label")}: <strong>${fp.name}</strong>` : "";
