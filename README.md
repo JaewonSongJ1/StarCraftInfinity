@@ -90,11 +90,11 @@ flowchart LR
 
 ### 수록 시나리오
 
-| 시나리오 | ID | 방식 | 설명 |
-| :--- | :--- | :---: | :--- |
-| **타로스-IV 전선** | `taros_iv` | 생성형 (`LIVE`) | 오리지널 변경 행성 3종족 동적 캠페인 |
-| **삼국지: 중원쟁패** | `three_kingdoms` | 생성형 | 중국 성(省) GeoJSON 경계 기반 전략 지도 & 주요 도시 노드 |
-| **지구 침공** | `earth_invasion` | 생성형 | 세계 지도 GeoJSON 기반 세력권 & 글로벌 도시 노드 |
+| 시나리오 | ID | 방식 | 설명 | 상세 설정 |
+| :--- | :--- | :---: | :--- | :---: |
+| **타로스-IV 전선** | `taros_iv` | 생성형 (`LIVE`) | 오리지널 변경 행성 3종족 주도권 쟁탈전 | [SCENARIO.md](scenarios/taros_iv/SCENARIO.md) |
+| **삼국지: 중원쟁패** | `three_kingdoms` | 생성형 | 황건적의 난~천하통일 (유비=저그 / 조조=테란 / 손견=프로토스) | [SCENARIO.md](scenarios/three_kingdoms/SCENARIO.md) |
+| **지구 침공** | `earth_invasion` | 생성형 | 저그 점령·테란 반격·프로토스 구원(화합과 갈등) | [SCENARIO.md](scenarios/earth_invasion/SCENARIO.md) |
 
 ---
 
@@ -177,5 +177,6 @@ StarCraftInfinity/
 ## 관련 문서
 
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — 엔진과 콘텐츠 분리 구조 및 로드맵
+- [docs/SCENARIO_GUIDE.md](docs/SCENARIO_GUIDE.md) — 시나리오 작성 규약 & `scenario.json` 표준 템플릿
 - [docs/BRIEFING_GUIDE.md](docs/BRIEFING_GUIDE.md) — 미션 브리핑 · 초상화 선택 · 종족별 음성 합성 규율
-- [docs/MISSION_TYPES.md](docs/MISSION_TYPES.md) — 미션 유형별 설계 기준
+- [docs/MISSION_TYPES.md](docs/MISSION_TYPES.md) — 미션 유형 및 난이도 레벨링 규칙

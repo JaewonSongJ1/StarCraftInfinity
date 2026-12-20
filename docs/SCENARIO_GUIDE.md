@@ -1,0 +1,141 @@
+# 시나리오 작성 규약 (SCENARIO GUIDE)
+
+**StarCraft Infinity**에서 새로운 시나리오를 추가하거나, 기존 시나리오를 바탕으로 미션을 연속 생성할 때 따르는 공식 작성 규약입니다.
+
+핵심 원칙은 **서사 가이드(`SCENARIO.md`)**와 **엔진·생성기용 정형 데이터(`scenario.json`)**의 **2층 분리**입니다.
+
+```text
+scenarios/<scenario_id>/
+├─ SCENARIO.md      # 세계관 배경, 분위기, 챕터 전개, 인물 성격, 금기 사항 (서사 가이드)
+├─ scenario.json    # 세력·인물·시대/챕터·지역·관계 규칙 (생성기가 읽는 정형 데이터)
+├─ map.geojson      # 영토/지역 경계 데이터 (오프라인 로컬 포함)
+└─ specs/           # 대표/고정 미션 또는 생성 템플릿 JSON
+```
+
+---
+
+## 1. 필수 규약 8대 항목
+
+### ① 메타 & 톤 (`meta`, `tone`, `constraints`)
+- **`id`**: 영문 소문자 스네이크 케이스 (예: `taros_iv`, `three_kingdoms`, `earth_invasion`)
+- **`kind`**:
+  - `generative` — 플레이어 선택·리플레이 결과에 따라 다음 `.scx` 미션을 동적 생성
+  - `fixed` — 제작자가 준비한 미션 목록을 순서대로 진행
+- **`tone`**: 브리핑 문체와 대사 분위기 (예: 건조한 군사 SF, 사극 군웅할거, 절망적 생존전)
+- **`constraints`**:
+  - 공식 스타크래프트 정사 유명 인물(레이너, 케리건, 제라툴, 피닉스, 태사다르, 알다리스 등) **이름 및 초상화 금지** *(정사 기반 특수 시나리오만 예외)*
+  - 목표 창 최대 **6줄 이내** ([BRIEFING_GUIDE.md](BRIEFING_GUIDE.md))
+  - 아군 총 킬수 기반 자원 보너스/알림 미사용
+
+### ② 세력 정의 & 교리 (`factions`)
+- 각 세력은 `Terran` / `Zerg` / `Protoss` 중 하나에 대응합니다.
+- **교리(`doctrine`)**: AI 성향, 병력 구성, 브리핑 전술 어조를 결정합니다. (예: 확장·물량 / 공성·방어 / 정예·기습)
+- **관계 상태(`relations`)**:
+  - `allied` — 동맹 / 공동 작전
+  - `tense` — **임시 동맹 또는 잠재적 갈등** (협력과 충돌이 교차하는 시나리오용)
+  - `rival` — 주도권 경쟁 / 교전 가능
+  - `hostile` — 상시 적대
+
+### ③ 인물 로스터 (`roster`)
+미션마다 이름을 즉석에서 생성하면 서사가 붕괴하므로, 미리 정의된 인물 풀에서 **세력 + 등장 구간(`era`) + 생존 상태**로 추출합니다.
+
+| 필드 | 설명 |
+| :--- | :--- |
+| `id` | 고유 식별자 |
+| `name` | 표시 이름 (예: `사령관 마르쿠스 반`, `관우`, `강유진`) |
+| `factionId` | 소속 세력 ID |
+| `role` | `ruler`(군주) / `commander`(지휘관) / `hero`(야전 영웅) / `strategist`(책사) / `boss`(적 보스) |
+| `era` | 등장 진행률 구간 `[min, max]` (`0.0 ~ 1.0`, 또는 연도) |
+| `status` | `alive` / `kia` / `captured` / `unjoined` |
+| `unitId` | 인게임 유닛 ID (영웅 성장 `UNIx` 대상) |
+| `portraitUnitId` | 브리핑 초상화 **일반 유닛 ID** (유명 정사 인물 초상화 금지) |
+| `voicePreset` | `tools/voice/generate_voice.py` 프리셋 (`terran_adjutant`, `terran_radio`, `zerg_queen`, `zerg_brute`, `zerg_hunter`, `protoss_hero`) |
+| `toneTag` | 말투 키워드 (예: `냉철함`, `호탕함`, `권위적`, `절박함`) |
+
+### ④ 지역·거점 사전 (`regions`)
+- 지도(`map.geojson`)의 각 노드와 실제 미션 목표·브리핑 대사를 1:1로 일치시킵니다.
+- `id`, 표시명, 전략적 역할(`capital` / `chokepoint` / `resource` / `fortress` / `outpost`), 연결 경로(`routes`), 어울리는 미션 유형(`preferredMissionTypes`)을 포함합니다.
+
+### ⑤ 시대 / 챕터 타임라인 (`arcs`)
+사용자가 선택한 미션 수(`10` / `20` / `무한`)와 무관하게 진행률 `p (0.0 → 1.0)`에 따라 기승전결을 유지합니다.
+- 각 챕터(`arc`)는 `progressRange`, `title`, `summary`, `featuredFactions`, `recommendedMissionTypes`, `unlockRosterTags`를 정의합니다.
+- 난이도 커브는 [MISSION_TYPES.md](MISSION_TYPES.md)의 규칙을 따릅니다:
+  - **M1 고정**: `입문 (손풀기)` — 적 1개 세력, Tier 1 전초기지
+  - **M2 이후**: `보통` / `어려움` / `극한` **3단 균등 분배**
+
+### ⑥ 동적 외교·상태 변수 (`variables`, `diplomacyEvents`)
+- 시나리오당 1~2개의 핵심 상태 변수만 둬서 과도한 복잡도 없이 분기감을 만듭니다.
+  - 예: `taros_iv` → 세력력(`power`) 기반 주도권 역전
+  - 예: `three_kingdoms` → `unification`(천하통일도) & 연도(`year`)
+  - 예: `earth_invasion` → `trust`(테란↔프로토스 신뢰도)
+- 이벤트 조건에 따라 동맹 전환, 반란, 기습 상실, 3파전(`three_way_choice`) 미션을 발생시킵니다.
+
+### ⑦ 미션 생성 규칙 (`missionRules`)
+- 허용 미션 유형(`allowedMissionTypes`): `annihilation`, `resource_quota`, `commando`, `assassination`, `survival`, `escort`, `capture_hold`, `timed_raid`, `three_way_choice`, `boss_citadel`
+- 브리핑 오프닝 패턴: `player_first`(플레이어 선등장 후 수신 연결) 또는 `council`(전원 동시 회담) — [BRIEFING_GUIDE.md](BRIEFING_GUIDE.md) 준수
+
+### ⑧ 일관성 검증 체크리스트
+새 시나리오를 추가하거나 미션을 생성할 때 아래를 확인합니다.
+- [ ] `SCENARIO.md`와 `scenario.json`의 세력·지역·인물 ID가 일치하는가?
+- [ ] 유명 정사 인물 이름 및 초상화(`20`, `16`, `75`, `77`, `79`, `87` 등)를 쓰지 않았는가?
+- [ ] 모든 브리핑 등장 인물에 퇴장(`HidePortrait`) 규율이 적용되는가?
+- [ ] M1 손풀기 이후 `보통 / 어려움 / 극한` 3단 난이도가 유지되는가?
+- [ ] 시작 시 모든 종족의 여유 인구수가 충분히 확보되는가?
+
+---
+
+## 2. `scenario.json` 표준 템플릿
+
+```json
+{
+  "id": "example_scenario",
+  "kind": "generative",
+  "title": "예시 시나리오",
+  "tone": "건조한 군사 SF",
+  "constraints": {
+    "forbidCanonHeroes": true,
+    "forbidCanonPortraits": [16, 20, 75, 77, 79, 87],
+    "maxObjectiveLines": 6
+  },
+  "variables": {
+    "tension": { "initial": 50, "min": 0, "max": 100 }
+  },
+  "factions": [
+    {
+      "id": "faction_a",
+      "name": "세력 A",
+      "race": "Terran",
+      "color": "#ef4444",
+      "doctrine": "공성·방어",
+      "relations": { "faction_b": "hostile", "faction_c": "tense" }
+    }
+  ],
+  "roster": [
+    {
+      "id": "cmdr_a",
+      "name": "오리지널 지휘관",
+      "factionId": "faction_a",
+      "role": "commander",
+      "era": [0.0, 1.0],
+      "unitId": 0,
+      "portraitUnitId": 0,
+      "voicePreset": "terran_radio",
+      "toneTag": "냉철함"
+    }
+  ],
+  "arcs": [
+    {
+      "id": "arc_1",
+      "title": "제1장: 서막",
+      "progressRange": [0.0, 0.3],
+      "summary": "전선 형성 및 초기 충돌",
+      "recommendedMissionTypes": ["annihilation", "survival"]
+    }
+  ],
+  "diplomacyEvents": [],
+  "missionRules": {
+    "allowedMissionTypes": ["annihilation", "survival", "assassination", "three_way_choice"],
+    "defaultBriefingPattern": "player_first"
+  }
+}
+```
