@@ -109,6 +109,42 @@ body {
   50% { opacity: 0.32; }
 }
 
+.lang-switch {
+  margin-top: 26px;
+  display: inline-flex;
+  border: 1px solid var(--border-bright);
+  border-radius: 4px;
+  background: rgba(18, 8, 10, 0.85);
+  overflow: hidden;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.6);
+}
+
+.lang-btn {
+  padding: 7px 18px;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.5px;
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s;
+}
+
+.lang-btn + .lang-btn {
+  border-left: 1px solid var(--border);
+}
+
+.lang-btn:hover {
+  color: var(--text);
+  background: rgba(145, 64, 56, 0.25);
+}
+
+.lang-btn.active {
+  color: var(--sc-green);
+  background: rgba(109, 255, 92, 0.14);
+}
+
 /* 2. MAIN MENU — Balanced Two Big Buttons + Secondary Row */
 #screen-menu {
   align-items: center;

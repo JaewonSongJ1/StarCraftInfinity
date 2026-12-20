@@ -6,6 +6,189 @@ let activeScenarioId = window.SCENARIOS[0].id;
 let activeWrTab = "map";
 let selectedNodeId = null;
 
+// --- I18N (Common UI only; scenario/mission content remains in its native language) ---
+const LANG_KEY = "sc_infinity_lang_v1";
+const I18N = {
+  ko: {
+    locale_tag: "koKR",
+    splash_sub: "시작하려면 클릭하세요",
+    menu_scenarios: "시나리오 선택",
+    menu_exit: "나가기",
+    menu_settings: "환경 설정",
+    menu_community: "커뮤니티",
+    menu_donation: "도네이션",
+    select_title: "시나리오 선택",
+    select_download: "유저 시나리오 다운로드",
+    select_back: "뒤로 [Esc]",
+    select_refresh: "새로고침",
+    select_play: "플레이 [Enter]",
+    badge_in_progress: "진행 중",
+    badge_new: "신규",
+    meta_factions: "세력 수",
+    meta_factions_val: "{n}개 세력",
+    meta_heroes: "영웅 수",
+    meta_heroes_val: "{n}명",
+    meta_progress: "진행 상태",
+    meta_saved: "저장됨",
+    meta_unstarted: "미시작",
+    intro_start: "작전 개시 ▶",
+    wr_tab_map: "시나리오 지도",
+    wr_tab_heroes: "영웅",
+    wr_back: "← 시나리오 목록",
+    flashpoint_label: "격전지",
+    insp_status: "상태",
+    insp_threat: "위협",
+    insp_terrain: "지형",
+    mission_banner_default: "미션이 생성되었습니다. 게임에서 승리한 뒤 아래 '다음 미션' 버튼을 클릭해 주세요.",
+    mission_banner_created: "미션이 생성되었습니다 ({file}{clock}). 게임에서 승리한 뒤 아래 '다음 미션' 버튼을 클릭해 주세요.",
+    clock_prefix: " · 시작: {clock}",
+    btn_next_mission: "다음 미션",
+    heroes_title: "영웅 현황",
+    heroes_count: "{n}명",
+    stat_hp: "HP",
+    stat_armor: "방어",
+    stat_damage: "공격",
+    continue_title: "진행중인 시나리오",
+    continue_text: "진행중인 시나리오가 있습니다. 계속 진행하시겠습니까?",
+    btn_yes: "예",
+    btn_no: "아니오",
+    btn_restart: "처음부터",
+    settings_title: "환경 설정",
+    settings_install: "StarCraft 설치 경로",
+    settings_maps: "Maps 폴더",
+    settings_replays: "Replays 폴더",
+    btn_reset: "기본값",
+    btn_cancel: "취소",
+    btn_save: "저장",
+    info_title: "안내",
+    btn_ok: "확인",
+    info_community_title: "커뮤니티",
+    info_community_text: "추후 GitHub Discussions / Discord 커뮤니티 페이지로 연결될 예정입니다.",
+    info_donation_title: "도네이션",
+    info_donation_text: "프로젝트 후원을 위한 외부 페이지로 연결될 예정입니다.",
+    info_download_title: "유저 시나리오 다운로드",
+    info_download_text: "다른 제작자가 만든 시나리오를 내려받는 웹 페이지로 연결될 예정입니다. 다운로드 후 '새로고침'을 누르면 목록에 표시됩니다.",
+    toast_exit: "타이틀 화면으로 돌아왔습니다.",
+    toast_refreshed: "시나리오 목록을 새로고침했습니다.",
+    toast_settings_saved: "환경 설정이 저장되었습니다.",
+    toast_settings_save_fail: "서버 저장 실패",
+    toast_need_exe: "StarCraftInfinity.exe 로 실행하면 리플레이 자동 분석 및 다음 미션 생성이 작동합니다.",
+    toast_analyzing: "LastReplay.rep 분석 및 승리 여부 확인 중...",
+    toast_analyze_fail: "리플레이 분석 실패",
+    toast_next_done: "다음 미션 생성 완료!",
+    toast_server_fail: "로컬 서버 연결 실패"
+  },
+  en: {
+    locale_tag: "enUS",
+    splash_sub: "Click to Start",
+    menu_scenarios: "Select Scenario",
+    menu_exit: "Exit",
+    menu_settings: "Settings",
+    menu_community: "Community",
+    menu_donation: "Donate",
+    select_title: "Select Scenario",
+    select_download: "Download User Scenarios",
+    select_back: "Back [Esc]",
+    select_refresh: "Refresh",
+    select_play: "Play [Enter]",
+    badge_in_progress: "In Progress",
+    badge_new: "New",
+    meta_factions: "Factions",
+    meta_factions_val: "{n}",
+    meta_heroes: "Heroes",
+    meta_heroes_val: "{n}",
+    meta_progress: "Progress",
+    meta_saved: "Saved",
+    meta_unstarted: "New",
+    intro_start: "Launch Operation ▶",
+    wr_tab_map: "Scenario Map",
+    wr_tab_heroes: "Heroes",
+    wr_back: "← Scenarios",
+    flashpoint_label: "Flashpoint",
+    insp_status: "Status",
+    insp_threat: "Threat",
+    insp_terrain: "Terrain",
+    mission_banner_default: "Mission generated. After winning the game, click 'Next Mission' below.",
+    mission_banner_created: "Mission generated ({file}{clock}). After winning the game, click 'Next Mission' below.",
+    clock_prefix: " · Start: {clock}",
+    btn_next_mission: "Next Mission",
+    heroes_title: "Heroes",
+    heroes_count: "{n}",
+    stat_hp: "HP",
+    stat_armor: "Armor",
+    stat_damage: "Damage",
+    continue_title: "Scenario In Progress",
+    continue_text: "You have saved progress for this scenario. Would you like to continue?",
+    btn_yes: "Yes",
+    btn_no: "No",
+    btn_restart: "Restart",
+    settings_title: "Settings",
+    settings_install: "StarCraft Install Path",
+    settings_maps: "Maps Folder",
+    settings_replays: "Replays Folder",
+    btn_reset: "Reset",
+    btn_cancel: "Cancel",
+    btn_save: "Save",
+    info_title: "Notice",
+    btn_ok: "OK",
+    info_community_title: "Community",
+    info_community_text: "Will link to the GitHub Discussions / Discord community page.",
+    info_donation_title: "Donate",
+    info_donation_text: "Will link to an external page to support the project.",
+    info_download_title: "Download User Scenarios",
+    info_download_text: "Will open a web page to download community scenarios. Click 'Refresh' after downloading to see them in the list.",
+    toast_exit: "Returned to title screen.",
+    toast_refreshed: "Scenario list refreshed.",
+    toast_settings_saved: "Settings saved.",
+    toast_settings_save_fail: "Failed to save to server",
+    toast_need_exe: "Launch via StarCraftInfinity.exe to enable replay analysis and automatic mission generation.",
+    toast_analyzing: "Analyzing LastReplay.rep and verifying victory...",
+    toast_analyze_fail: "Replay analysis failed",
+    toast_next_done: "Next mission generated!",
+    toast_server_fail: "Failed to connect to local server"
+  }
+};
+
+function loadLang() {
+  try {
+    const saved = localStorage.getItem(LANG_KEY);
+    if (saved === "ko" || saved === "en") return saved;
+  } catch {}
+  return "ko";
+}
+
+let currentLang = loadLang();
+
+function t(key, vars) {
+  let str = (I18N[currentLang] && I18N[currentLang][key]) || I18N.ko[key] || key;
+  if (vars) {
+    Object.entries(vars).forEach(([k, v]) => {
+      str = str.replaceAll(`{${k}}`, v);
+    });
+  }
+  return str;
+}
+
+function applyLanguage(lang) {
+  currentLang = lang === "en" ? "en" : "ko";
+  try { localStorage.setItem(LANG_KEY, currentLang); } catch {}
+  document.documentElement.lang = currentLang;
+
+  document.querySelectorAll(".lang-btn").forEach(btn => {
+    btn.classList.toggle("active", btn.dataset.lang === currentLang);
+  });
+
+  document.querySelectorAll("[data-i18n]").forEach(el => {
+    el.textContent = t(el.dataset.i18n);
+  });
+
+  const ver = document.getElementById("menuVersion");
+  if (ver) ver.textContent = `v0.1 · StarCraft Infinity | ${t("locale_tag")}`;
+
+  if (activeScreen === "select") renderScenarioSelect();
+  else if (activeScreen === "warroom") renderWarRoom(getScenario());
+}
+
 // Tracks scenarios with existing replay/progress folder (simulated locally via localStorage when offline, synced with /api/state when online)
 const PROGRESS_KEY = "sc_infinity_progress_v1";
 
@@ -59,7 +242,7 @@ function renderScenarioSelect() {
       <button class="scenario-item ${sc.id === activeScenarioId ? "active" : ""}" data-id="${sc.id}">
         <div class="si-top">
           <span>${sc.name}</span>
-          <span class="si-badge ${hasProgress ? "" : "draft"}">${hasProgress ? "진행 중" : "신규"}</span>
+          <span class="si-badge ${hasProgress ? "" : "draft"}">${hasProgress ? t("badge_in_progress") : t("badge_new")}</span>
         </div>
         <div class="si-sub">${sc.subtitle}</div>
       </button>
@@ -81,16 +264,16 @@ function renderScenarioSelect() {
     <p class="prev-desc">${sc.description}</p>
     <div class="prev-meta">
       <div class="prev-chip">
-        <div class="k">세력 수</div>
-        <div class="v">${sc.factions.length}개 세력</div>
+        <div class="k">${t("meta_factions")}</div>
+        <div class="v">${t("meta_factions_val", { n: sc.factions.length })}</div>
       </div>
       <div class="prev-chip">
-        <div class="k">영웅 수</div>
-        <div class="v">${sc.heroes.length}명</div>
+        <div class="k">${t("meta_heroes")}</div>
+        <div class="v">${t("meta_heroes_val", { n: sc.heroes.length })}</div>
       </div>
       <div class="prev-chip">
-        <div class="k">진행 상태</div>
-        <div class="v" style="color:${hasProgress ? "var(--sc-green)" : "var(--muted)"}">${hasProgress ? "저장됨" : "미시작"}</div>
+        <div class="k">${t("meta_progress")}</div>
+        <div class="v" style="color:${hasProgress ? "var(--sc-green)" : "var(--muted)"}">${hasProgress ? t("meta_saved") : t("meta_unstarted")}</div>
       </div>
     </div>
   `;
@@ -217,7 +400,7 @@ function renderMap(sc) {
   ).join("");
 
   const fp = sc.nodes.find(n => n.flashpoint) || sc.nodes[0];
-  document.getElementById("nextLabel").innerHTML = fp ? `격전지: <strong>${fp.name}</strong>` : "";
+  document.getElementById("nextLabel").innerHTML = fp ? `${t("flashpoint_label")}: <strong>${fp.name}</strong>` : "";
 }
 
 function renderInspector(sc) {
@@ -227,14 +410,14 @@ function renderInspector(sc) {
   document.getElementById("mapInspector").innerHTML = `
     <div class="insp-title">${node.name}</div>
     <div class="insp-sub" style="color:${f.color}">${f.name}</div>
-    <div class="insp-row"><span>상태</span><span>${node.mission}</span></div>
-    <div class="insp-row"><span>위협</span><span>${node.strength}</span></div>
-    <div class="insp-row"><span>지형</span><span>${node.tileset}</span></div>
+    <div class="insp-row"><span>${t("insp_status")}</span><span>${node.mission}</span></div>
+    <div class="insp-row"><span>${t("insp_threat")}</span><span>${node.strength}</span></div>
+    <div class="insp-row"><span>${t("insp_terrain")}</span><span>${node.tileset}</span></div>
   `;
 }
 
 function renderHeroes(sc) {
-  document.getElementById("heroCount").textContent = `${sc.heroes.length}명`;
+  document.getElementById("heroCount").textContent = t("heroes_count", { n: sc.heroes.length });
   document.getElementById("heroList").innerHTML = sc.heroes.map(h => {
     const isKia = h.status !== "Alive";
     const pct = h.nextXp > 0 ? Math.min(100, Math.round((h.xp / h.nextXp) * 100)) : 0;
@@ -249,9 +432,9 @@ function renderHeroes(sc) {
           <span class="tag ${isKia ? "kia" : ""}">${isKia ? "KIA" : "Lv." + h.level}</span>
         </div>
         <div class="stats">
-          <div class="stat"><div class="k">HP</div><div class="v">${h.hp}</div></div>
-          <div class="stat"><div class="k">방어</div><div class="v">${h.armor}</div></div>
-          <div class="stat"><div class="k">공격</div><div class="v">${h.damage || "-"}</div></div>
+          <div class="stat"><div class="k">${t("stat_hp")}</div><div class="v">${h.hp}</div></div>
+          <div class="stat"><div class="k">${t("stat_armor")}</div><div class="v">${h.armor}</div></div>
+          <div class="stat"><div class="k">${t("stat_damage")}</div><div class="v">${h.damage || "-"}</div></div>
         </div>
         <div class="xp-meta"><span>XP</span><span>${h.xp} / ${h.nextXp}</span></div>
         <div class="bar"><div style="width:${pct}%"></div></div>
@@ -299,34 +482,41 @@ async function syncState() {
 
 async function onNextMission() {
   if (location.protocol === "file:") {
-    toast("starcraft_infinity.bat 으로 실행하면 리플레이 자동 분석 및 다음 미션 생성이 작동합니다.");
+    toast(t("toast_need_exe"));
     return;
   }
   const btn = document.getElementById("btnNextMission");
   btn.disabled = true;
-  toast("LastReplay.rep 분석 및 승리 여부 확인 중...");
+  toast(t("toast_analyzing"));
   try {
     const res = await fetch("/api/complete-mission?outcome=victory", { method: "POST" });
     const data = await res.json();
     if (!res.ok || !data.ok) {
-      toast(data.error || "리플레이 분석 실패");
+      toast(data.error || t("toast_analyze_fail"));
       return;
     }
     progressMap[activeScenarioId] = true;
     saveProgressMap(progressMap);
-    const clockInfo = data.startClock ? ` · 시작: ${data.startClock}` : "";
+    const clockInfo = data.startClock ? t("clock_prefix", { clock: data.startClock }) : "";
     document.getElementById("missionBannerText").textContent =
-      `미션이 생성되었습니다 (${data.fileName || "완료"}${clockInfo}). 게임에서 승리한 뒤 아래 '다음 미션' 버튼을 클릭해 주세요.`;
-    toast(data.message || "다음 미션 생성 완료!");
+      t("mission_banner_created", { file: data.fileName || "OK", clock: clockInfo });
+    toast(data.message || t("toast_next_done"));
     renderWarRoom(getScenario());
   } catch {
-    toast("로컬 서버 연결 실패");
+    toast(t("toast_server_fail"));
   } finally {
     btn.disabled = false;
   }
 }
 
 // --- EVENTS ---
+document.querySelectorAll(".lang-btn").forEach(btn => {
+  btn.addEventListener("click", e => {
+    e.stopPropagation();
+    applyLanguage(btn.dataset.lang);
+  });
+});
+
 document.getElementById("screen-splash").addEventListener("click", () => showScreen("menu"));
 
 document.getElementById("btnMenuScenarios").addEventListener("click", () => {
@@ -335,14 +525,14 @@ document.getElementById("btnMenuScenarios").addEventListener("click", () => {
 });
 document.getElementById("btnMenuSettings").addEventListener("click", openSettingsModal);
 document.getElementById("btnMenuCommunity").addEventListener("click", () => {
-  showInfo("커뮤니티", "추후 GitHub Discussions / Discord 커뮤니티 페이지로 연결될 예정입니다.");
+  showInfo(t("info_community_title"), t("info_community_text"));
 });
 document.getElementById("btnMenuDonation").addEventListener("click", () => {
-  showInfo("도네이션", "프로젝트 후원을 위한 외부 페이지로 연결될 예정입니다.");
+  showInfo(t("info_donation_title"), t("info_donation_text"));
 });
 document.getElementById("btnMenuExit").addEventListener("click", () => {
   showScreen("splash");
-  toast("타이틀 화면으로 돌아왔습니다.");
+  toast(t("toast_exit"));
 });
 
 // --- SETTINGS (StarCraft install / maps / replays paths) ---
@@ -400,21 +590,21 @@ document.getElementById("btnSettingsSave").addEventListener("click", async () =>
         body: JSON.stringify(cfg)
       });
       const data = await res.json();
-      toast(data.ok ? (data.message || "서버 환경 설정이 저장되었습니다.") : (data.error || "서버 저장 실패"));
+      toast(data.ok ? (data.message || t("toast_settings_saved")) : (data.error || t("toast_settings_save_fail")));
       return;
     } catch {}
   }
-  toast("환경 설정이 저장되었습니다.");
+  toast(t("toast_settings_saved"));
 });
 
 document.getElementById("btnSelectBack").addEventListener("click", () => showScreen("menu"));
 document.getElementById("btnSelectPlay").addEventListener("click", onSelectPlay);
 document.getElementById("btnUserDownload").addEventListener("click", () => {
-  showInfo("유저 시나리오 다운로드", "다른 제작자가 만든 시나리오를 내려받는 웹 페이지로 연결될 예정입니다. 다운로드 후 '새로고침'을 누르면 목록에 표시됩니다.");
+  showInfo(t("info_download_title"), t("info_download_text"));
 });
 document.getElementById("btnRefreshScenarios").addEventListener("click", () => {
   renderScenarioSelect();
-  toast("시나리오 목록을 새로고침했습니다.");
+  toast(t("toast_refreshed"));
 });
 
 document.getElementById("btnContinueYes").addEventListener("click", () => {
@@ -473,4 +663,5 @@ document.addEventListener("keydown", e => {
   }
 });
 
+applyLanguage(currentLang);
 syncState();
