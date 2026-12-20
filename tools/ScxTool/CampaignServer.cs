@@ -431,7 +431,7 @@ public static class CampaignServer
             {
                 ["id"] = playerRace.ToLowerInvariant() + "_hero",
                 ["name"] = heroName.Replace($" Lv.{heroLevel}", ""),
-                ["title"] = playerRace switch { "Terran" => "선봉 지휘관", "Protoss" => "전선 집행관", _ => "선봉 돌격대장" },
+                ["title"] = playerRace switch { "Terran" => "마린 영웅", "Protoss" => "드라군 영웅", _ => "히드라리스크 영웅" },
                 ["race"] = playerRace,
                 ["status"] = "Alive",
                 ["level"] = heroLevel,
@@ -557,7 +557,7 @@ public static class CampaignServer
                 {
                     ["id"] = playerRace.ToLowerInvariant() + "_hero",
                     ["name"] = heroNameDefault.Replace(" Lv.1", ""),
-                    ["title"] = playerRace switch { "Terran" => "선봉 지휘관", "Protoss" => "전선 집행관", _ => "선봉 돌격대장" },
+                    ["title"] = playerRace switch { "Terran" => "마린 영웅", "Protoss" => "드라군 영웅", _ => "히드라리스크 영웅" },
                     ["race"] = playerRace,
                     ["status"] = "Alive",
                     ["level"] = 1,
@@ -1190,10 +1190,10 @@ public static class CampaignServer
 
     private static (ushort HeroUid, string HeroName, uint Hp, byte Armor, ushort Damage, int WeaponId, ushort CmdrPortrait, ushort HeroPortrait) GetRaceHeroDefaults(string race, int level) => race switch
     {
-        // Note: Portraits use generic non-canon unit IDs (no Jim Raynor/Kerrigan/Zeratul/Fenix/Tassadar/Aldaris portraits).
-        "Terran" => (20, $"사령관 마르쿠스 반 Lv.{level}", 280u, (byte)3, 28, 0, 106, 0),    // Cmdr: Adjutant (106), Hero portrait: Marine (0)
-        "Protoss" => (77, $"집행관 세라엘 Lv.{level}", 360u, (byte)4, 34, 64, 67, 65),     // Cmdr: High Templar (67), Hero portrait: Zealot (65)
-        _ => (48, $"파쇄자 보라크 Lv.{level}", 800u, (byte)4, 50, 42, 45, 48)              // Cmdr: Queen (45), Hero portrait: Torrasque (48)
+        // Dedicated hero UnitIds/WeaponIds prevent buffing regular units, while portraits strictly use generic non-canon unit IDs.
+        "Terran" => (20, $"사령관 마르쿠스 반 Lv.{level}", 200u, (byte)2, 18, 1, 106, 0),    // Unit: Marine hero(20), Wep(1), Cmdr: Adjutant(106), Portrait: Marine(0)
+        "Protoss" => (78, $"집행관 세라엘 Lv.{level}", 260u, (byte)3, 28, 67, 67, 66),     // Unit: Dragoon hero(78), Wep(67), Cmdr: High Templar(67), Portrait: Dragoon(66)
+        _ => (53, $"파쇄자 보라크 Lv.{level}", 220u, (byte)2, 22, 39, 45, 38)              // Unit: Hydralisk hero(53), Wep(39), Cmdr: Queen(45), Portrait: Hydralisk(38)
     };
 
     private static List<MissionSpecBuilder.UnitGroupSpec> BuildBaseUnits(string race, bool isPlayer, ushort heroUid, int missionNum)

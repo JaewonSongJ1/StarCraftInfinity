@@ -506,7 +506,7 @@ public static class MissionSpecBuilder
             th.Conditions.Add(TriggerCondition.CommandAtMost(humanSlot, (ushort)hUid, 0));
             th.Players[humanSlot] = 1;
             th.Actions.Add(TriggerAction.PlayWav((uint)sWavAlert));
-            th.Actions.Add(TriggerAction.DisplayText((uint)strx.Add("\x06영웅 전사: \x04아군 영웅이 쓰러졌습니다! (전투는 계속됩니다)")));
+            th.Actions.Add(TriggerAction.DisplayText((uint)strx.Add("\x07영웅 후송: \x04치명적인 피해를 입어 후방으로 후송되었습니다. (다음 미션에서 복귀)")));
             triggers.Add(th);
         }
 

@@ -55,7 +55,8 @@ const I18N = {
     btn_update_battlefield: "전장 상황 업데이트",
     btn_next_mission: "다음 미션 생성",
     stat_kills: "누적 킬수",
-    hero_kia_label: "영웅 사망",
+    hero_kia_label: "후송됨",
+    hero_evac_note: "영웅은 사망하지 않습니다. 치명적인 피해를 입을 경우 후방으로 후송되어 해당 미션에서는 더 이상 활약할 수 없고, 다음 미션에서 다시 등장합니다.",
     insp_battlefront: "전선 유형",
     bf_interior_cleanup: "세력권 내부 잔당 소탕",
     bf_border_clash: "접경 지역 공방전",
@@ -167,7 +168,8 @@ const I18N = {
     btn_update_battlefield: "Update Battlefield",
     btn_next_mission: "Generate Next Mission",
     stat_kills: "Total Kills",
-    hero_kia_label: "KIA",
+    hero_kia_label: "Evacuated",
+    hero_evac_note: "Heroes never die. If a hero takes fatal damage, they are evacuated to the rear for the rest of that mission and return in the next mission.",
     insp_battlefront: "Battlefront",
     bf_interior_cleanup: "Interior Remnant Cleanup",
     bf_border_clash: "Border Clash",
@@ -892,9 +894,9 @@ let liveFallenHeroes = [];
 let liveCampaignPhase = "ready_to_play"; // ready_to_play | needs_next_mission | ending
 
 function getDefaultRaceHero(race) {
-  if (race === "Terran") return { id: "terran_hero", name: "사령관 마르쿠스 반", title: "선봉 지휘관", race: "Terran", status: "Alive", level: 1, xp: 0, nextXp: 60, hp: 280, armor: 3, damage: 28, kills: 0 };
-  if (race === "Protoss") return { id: "protoss_hero", name: "집행관 세라엘", title: "전선 집행관", race: "Protoss", status: "Alive", level: 1, xp: 0, nextXp: 60, hp: 360, armor: 4, damage: 34, kills: 0 };
-  return { id: "zerg_hero", name: "파쇄자 보라크", title: "선봉 돌격대장", race: "Zerg", status: "Alive", level: 1, xp: 0, nextXp: 60, hp: 800, armor: 4, damage: 50, kills: 0 };
+  if (race === "Terran") return { id: "terran_hero", name: "사령관 마르쿠스 반", title: "마린 영웅", race: "Terran", status: "Alive", level: 1, xp: 0, nextXp: 60, hp: 200, armor: 2, damage: 18, kills: 0 };
+  if (race === "Protoss") return { id: "protoss_hero", name: "집행관 세라엘", title: "드라군 영웅", race: "Protoss", status: "Alive", level: 1, xp: 0, nextXp: 60, hp: 260, armor: 3, damage: 28, kills: 0 };
+  return { id: "zerg_hero", name: "파쇄자 보라크", title: "히드라리스크 영웅", race: "Zerg", status: "Alive", level: 1, xp: 0, nextXp: 60, hp: 220, armor: 2, damage: 22, kills: 0 };
 }
 
 function renderHeroes(sc) {
@@ -903,29 +905,23 @@ function renderHeroes(sc) {
     ? liveActiveHero
     : getDefaultRaceHero(playerRace);
 
-  // Show only 1 active hero; show fallen/other heroes only if a hero has died.
+  // Hero death system removed: always display the single active hero for the player's race.
   const cards = [active];
-  if (active.status !== "Alive" || (liveFallenHeroes && liveFallenHeroes.length > 0)) {
-    (liveFallenHeroes || []).forEach(fh => {
-      if (!cards.some(c => c.id === fh.id)) cards.push(fh);
-    });
-  }
 
   document.getElementById("heroCount").textContent = t("heroes_count", { n: cards.length });
   document.getElementById("heroList").innerHTML = cards.map(h => {
-    const isKia = h.status !== "Alive";
     const nextXp = h.nextXp || 60;
     const xp = h.xp || 0;
     const pct = nextXp > 0 ? Math.min(100, Math.round((xp / nextXp) * 100)) : 0;
     return `
-      <div class="hero-card ${isKia ? "kia" : ""}">
+      <div class="hero-card">
         <div class="hero-top">
           <div class="hero-avatar"><img class="hero-race-icon" src="${getRaceIcon(h.race)}" alt="${h.race}" /></div>
           <div>
             <div class="hero-name">${h.name}</div>
             <div class="hero-role">${h.title || h.race}</div>
           </div>
-          <span class="tag ${isKia ? "kia" : ""}">${isKia ? t("hero_kia_label") : "Lv." + (h.level || 1)}</span>
+          <span class="tag">Lv.${h.level || 1}</span>
         </div>
         <div class="stats">
           <div class="stat"><div class="k">${t("stat_hp")}</div><div class="v">${h.hp}</div></div>
