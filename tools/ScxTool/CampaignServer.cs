@@ -171,6 +171,201 @@ public static class CampaignServer
             return;
         }
 
+        if (method == "POST" && path == "/api/start-campaign")
+        {
+            using var reader = new StreamReader(ctx.Request.InputStream, Encoding.UTF8);
+            string body = reader.ReadToEnd();
+            var req = string.IsNullOrWhiteSpace(body)
+                ? new JsonObject()
+                : (JsonNode.Parse(body)?.AsObject() ?? new JsonObject());
+
+            string scenarioId = req["scenarioId"]?.GetValue<string>() ?? "taros_iv";
+            string rawRace = req["race"]?.GetValue<string>() ?? "Zerg";
+            string playerRace = NormalizeRace(rawRace);
+            string missionLimitRaw = req["missionLimit"]?.ToString() ?? "10";
+            int? missionLimit = int.TryParse(missionLimitRaw, out int ml) && ml > 0 ? ml : null;
+
+            string baseMapsDir = Path.Combine(workspaceRoot, "work", "base_maps");
+            var allBaseMaps = Directory.Exists(baseMapsDir)
+                ? Directory.GetFiles(baseMapsDir, "*.scx").Select(Path.GetFileName).Where(n => n != null).Cast<string>().OrderBy(n => n).ToList()
+                : new List<string>();
+            if (allBaseMaps.Count == 0)
+            {
+                WriteJson(ctx.Response, 500, new { ok = false, error = "base_maps 폴더에 기본 맵(.scx)이 없습니다." });
+                return;
+            }
+
+            string pickedBaseMap = allBaseMaps[Random.Shared.Next(allBaseMaps.Count)];
+            string[] allRaces = { "Terran", "Zerg", "Protoss" };
+            var enemies = allRaces.Where(r => r != playerRace).ToList();
+            string e1Race = enemies[0];
+            string e2Race = enemies[1];
+
+            string missionId = "EP01_M01";
+            string fileName = $"{missionId}_{playerRace}_Landing.scx";
+            int heroLevel = 1;
+            var (heroUid, heroName, heroHp, heroArmor, heroDmg, heroWep, cmdrPortrait) = GetRaceHeroDefaults(playerRace, heroLevel);
+
+            string pFactionName = GetRaceFactionName(playerRace);
+            string e1Name = GetRaceFactionName(e1Race);
+            string e2Name = GetRaceFactionName(e2Race);
+
+            var spec = new MissionSpecBuilder.MissionSpec
+            {
+                MissionId = missionId,
+                Title = $"타로스-IV {missionId}: 황혼의 교두보 ({playerRace})",
+                Description = $"타로스-IV 캠페인 시작 미션 ({playerRace})\r\n영웅: {heroName} (HP {heroHp} / 방어 {heroArmor} / 공격 {heroDmg})\r\n적: {e1Name}({e1Race}) · {e2Name}({e2Race})",
+                OutputFile = fileName,
+                MissionType = "annihilation",
+                BaseMap = pickedBaseMap,
+                Objectives = new List<string>
+                {
+                    "[주 목표]",
+                    $"- {{P1_CLOCK}} {e1Name} 파괴",
+                    $"- {{P2_CLOCK}} {e2Name} 파괴",
+                    "[보조 목표]",
+                    $"- {heroName} 생존"
+                },
+                Forces = new List<MissionSpecBuilder.ForceSpec>
+                {
+                    new() { Name = pFactionName, Allied = true },
+                    new() { Name = "적대 세력", Allied = false },
+                    new() { Name = "Force 3", Allied = false },
+                    new() { Name = "Force 4", Allied = false }
+                },
+                Players = new List<MissionSpecBuilder.PlayerSpec>
+                {
+                    new()
+                    {
+                        Slot = 0, Type = "Human", Race = playerRace, Color = 3, Force = 0, Corner = "Random",
+                        StartOre = 500, StartGas = 250,
+                        Units = BuildBaseUnits(playerRace, isPlayer: true, heroUid, missionNum: 1)
+                    },
+                    new()
+                    {
+                        Slot = 1, Type = "Computer", Race = e1Race, Color = 0, Force = 1, Corner = "Random",
+                        AiScript = GetAiScript(e1Race), StartOre = 600, StartGas = 300,
+                        Units = BuildBaseUnits(e1Race, isPlayer: false, 0, missionNum: 1)
+                    },
+                    new()
+                    {
+                        Slot = 2, Type = "Computer", Race = e2Race, Color = 1, Force = 1, Corner = "Random",
+                        AiScript = GetAiScript(e2Race), StartOre = 600, StartGas = 300,
+                        Units = BuildBaseUnits(e2Race, isPlayer: false, 0, missionNum: 1)
+                    },
+                    new()
+                    {
+                        Slot = 3, Type = "RescuePassive", Race = playerRace, Color = 2, Force = 0, Corner = "Random",
+                        Units = BuildRescueUnits(playerRace)
+                    }
+                },
+                Heroes = new List<MissionSpecBuilder.HeroStatSpec>
+                {
+                    new()
+                    {
+                        UnitId = heroUid,
+                        DisplayName = heroName,
+                        Hp = heroHp,
+                        Armor = heroArmor,
+                        WeaponId = heroWep,
+                        WeaponDamage = heroDmg,
+                        WeaponUpgradeBonus = 3
+                    }
+                },
+                Briefing = new MissionSpecBuilder.BriefingSpec
+                {
+                    OpeningPattern = "player_first",
+                    Steps = new List<MissionSpecBuilder.BriefingStep>
+                    {
+                        new() { Action = "show", Slot = 0, UnitId = cmdrPortrait },
+                        new() { Action = "show", Slot = 1, UnitId = heroUid },
+                        new() { Action = "speak", Slot = 0, DurationMs = 3800, Subtitle = $"\x07사령부: \x04\"{pFactionName} 선발대가 타로스-IV 전선에 상륙했습니다.\"" },
+                        new() { Action = "speak", Slot = 1, DurationMs = 3800, Subtitle = $"\x07{heroName}: \x04\"전방의 {e1Name}, {e2Name} 기지를 격파하여 교두보를 확보하겠다!\"" },
+                        new() { Action = "hide", Slot = 1 },
+                        new() { Action = "speak", Slot = 0, DurationMs = 3200, Subtitle = "\x07사령부: \x04\"작전을 개시하십시오.\"" }
+                    }
+                },
+                TypeConfig = new MissionSpecBuilder.TypeConfigSpec
+                {
+                    RescuePlayerSlot = 3,
+                    VictoryDestroyOwners = new List<int> { 1, 2 },
+                    NonFatalHeroUnitIds = new List<int> { heroUid },
+                    KillMilestones = new List<MissionSpecBuilder.KillMilestoneSpec>
+                    {
+                        new() { Kills = 60, BonusOre = 300, BonusGas = 150, Message = $"\x07{heroName}: \x04\"60킬 달성! (미네랄 +300 / 가스 +150)\"" },
+                        new() { Kills = 140, BonusOre = 600, BonusGas = 300, Message = $"\x07{heroName}: \x04\"140킬 달성! (미네랄 +600 / 가스 +300)\"" }
+                    }
+                }
+            };
+
+            string genSpecDir = Path.Combine(workspaceRoot, "campaign", "generated_specs");
+            Directory.CreateDirectory(genSpecDir);
+            string genSpecPath = Path.Combine(genSpecDir, $"{missionId}_{playerRace}.json");
+            File.WriteAllText(genSpecPath, JsonSerializer.Serialize(spec, new JsonSerializerOptions { WriteIndented = true }), Encoding.UTF8);
+
+            Directory.CreateDirectory(deployDir);
+            var (_, assignedCorners) = MissionSpecBuilder.BuildFromSpec(
+                spec,
+                baseMapsDir,
+                Path.Combine(workspaceRoot, "output"),
+                wavDir: null,
+                deployDir: deployDir,
+                randomizeCorners: true);
+
+            string p1Clock = MissionSpecBuilder.CornerToClockLabel(assignedCorners.GetValueOrDefault(0, "SW"));
+            string e1Clock = MissionSpecBuilder.CornerToClockLabel(assignedCorners.GetValueOrDefault(1, "NW"));
+            string e2Clock = MissionSpecBuilder.CornerToClockLabel(assignedCorners.GetValueOrDefault(2, "NE"));
+            string deployFolder = string.IsNullOrWhiteSpace(settings.DeployFolderName) ? "TarosIV_Campaign" : settings.DeployFolderName;
+
+            var state = File.Exists(statePath)
+                ? JsonNode.Parse(File.ReadAllText(statePath, Encoding.UTF8))!.AsObject()
+                : new JsonObject();
+
+            state["scenarioId"] = scenarioId;
+            state["playerRace"] = playerRace;
+            state["campaignProgress"] = new JsonObject
+            {
+                ["completed"] = 0,
+                ["limit"] = missionLimit.HasValue ? JsonValue.Create(missionLimit.Value) : JsonValue.Create("infinite"),
+                ["endingReached"] = false,
+                ["lastTerritoryEvent"] = "init"
+            };
+            state["currentMission"] = new JsonObject
+            {
+                ["id"] = missionId,
+                ["title"] = spec.Title,
+                ["file"] = $"output/{fileName}",
+                ["specFile"] = $"campaign/generated_specs/{missionId}_{playerRace}.json",
+                ["baseMap"] = pickedBaseMap,
+                ["startClock"] = p1Clock,
+                ["race"] = playerRace,
+                ["type"] = "Annihilation",
+                ["objectives"] = new JsonObject
+                {
+                    ["primary"] = $"{e1Clock} {e1Name} / {e2Clock} {e2Name} 파괴",
+                    ["optional"] = $"{heroName} 생존"
+                },
+                ["status"] = "ReadyToPlay"
+            };
+            state["usedMaps"] = new JsonArray { pickedBaseMap };
+            File.WriteAllText(statePath, state.ToJsonString(new JsonSerializerOptions { WriteIndented = true }), Encoding.UTF8);
+
+            WriteJson(ctx.Response, 200, new
+            {
+                ok = true,
+                missionId,
+                fileName,
+                deployFolder,
+                deployPath = Path.Combine(deployDir, fileName),
+                startClock = p1Clock,
+                race = playerRace,
+                missionLimit = missionLimitRaw,
+                message = $"{playerRace} 미션 생성 완료: {fileName} (시작: {p1Clock})",
+                state
+            });
+            return;
+        }
+
         if (method == "POST" && path == "/api/complete-mission")
         {
             string outcome = ctx.Request.QueryString["outcome"] ?? "victory";
@@ -270,49 +465,40 @@ public static class CampaignServer
             if (!usedMaps.Contains(nextBaseMap))
                 state["usedMaps"]!.AsArray().Add(nextBaseMap);
 
+            string playerRace = NormalizeRace(state["playerRace"]?.GetValue<string>() ?? "Zerg");
+            string[] allRaces = { "Terran", "Zerg", "Protoss" };
+            var rivalRaces = allRaces.Where(r => r != playerRace).ToList();
+
             int nextNum = repNum + 1;
             if (nextNum < 2) nextNum = 2;
             string nextId = $"EP02_M{nextNum:D2}";
-            string enemyRace = (nextNum % 2 == 0) ? "Protoss" : "Terran";
-            string enemyName = enemyRace == "Protoss" ? "오린 잔당 함대" : "강철 방주단";
-            string enemyAi = enemyRace == "Protoss" ? "PMCx" : "TMCx";
-            string newFile = $"{nextId}_SectorAssault.scx";
+            string enemyRace = rivalRaces[nextNum % rivalRaces.Count];
+            string enemyName = GetRaceFactionName(enemyRace);
+            string enemyAi = GetAiScript(enemyRace);
+            string pFactionName = GetRaceFactionName(playerRace);
+            string newFile = $"{nextId}_{playerRace}_SectorAssault.scx";
+
+            var (heroUid, _, baseHeroHp, baseHeroArmor, baseHeroDmg, heroWep, cmdrPortrait) = GetRaceHeroDefaults(playerRace, heroLevel);
+            uint scaledHp = (uint)(baseHeroHp + (heroLevel - 1) * 150);
+            byte scaledArmor = (byte)(baseHeroArmor + (heroLevel - 1));
+            ushort scaledDmg = (ushort)(baseHeroDmg + (heroLevel - 1) * 12);
+            string scaledHeroName = playerRace switch
+            {
+                "Terran" => $"사령관 레이너 Lv.{heroLevel}",
+                "Protoss" => $"집행관 피닉스 Lv.{heroLevel}",
+                _ => $"파쇄자 보라크 Lv.{heroLevel}"
+            };
 
             uint aiOre = (uint)(600 + nextNum * 100);
             uint aiGas = (uint)(300 + nextNum * 50);
 
-            var enemyUnits = enemyRace == "Protoss"
-                ? new List<MissionSpecBuilder.UnitGroupSpec>
-                {
-                    new() { UnitId = 154, Count = 1, Dx = 0, Dy = 0 },                                  // Nexus
-                    new() { UnitId = 156, Count = 1, Dx = 160, Dy = 32 },                               // Pylon
-                    new() { UnitId = 160, Count = 1, Dx = 224, Dy = 32 },                               // Gateway
-                    new() { UnitId = 164, Count = 1, Dx = 224, Dy = 128 },                              // Cybernetics Core
-                    new() { UnitId = 162, Count = 2, Dx = 176, Dy = 208, SpacingX = 80, PerRow = 2 },   // Photon Cannons
-                    new() { UnitId = 64, Count = 6, Dx = 48, Dy = 48, SpacingX = 32, SpacingY = 32, PerRow = 3 }, // Probes
-                    new() { UnitId = 65, Count = 4 + nextNum, Dx = 240, Dy = 256, SpacingX = 28, SpacingY = 28, PerRow = 3 }, // Zealots
-                    new() { UnitId = 66, Count = 1, Dx = 288, Dy = 288 },                               // Dragoon
-                    new() { UnitId = 84, Count = 1, Dx = 192, Dy = 288 }                                // Observer
-                }
-                : new List<MissionSpecBuilder.UnitGroupSpec>
-                {
-                    new() { UnitId = 106, Count = 1, Dx = 0, Dy = 0 },                                  // Command Center
-                    new() { UnitId = 111, Count = 1, Dx = 192, Dy = 32 },                               // Barracks
-                    new() { UnitId = 109, Count = 1, Dx = 160, Dy = 64 },                               // Supply Depot
-                    new() { UnitId = 113, Count = 1, Dx = 176, Dy = 144 },                              // Factory
-                    new() { UnitId = 125, Count = 1, Dx = 272, Dy = 176 },                              // Bunker
-                    new() { UnitId = 7, Count = 6, Dx = 48, Dy = 48, SpacingX = 32, SpacingY = 32, PerRow = 3 }, // SCVs
-                    new() { UnitId = 0, Count = 5 + nextNum, Dx = 256, Dy = 224, SpacingX = 28, SpacingY = 28, PerRow = 3 }, // Marines
-                    new() { UnitId = 34, Count = 1, Dx = 208, Dy = 240 },                               // Medic
-                    new() { UnitId = 5, Count = 1, Dx = 240, Dy = 272 },                                // Siege Tank
-                    new() { UnitId = 2, Count = 1, Dx = 304, Dy = 256 }                                 // Vulture
-                };
+            var enemyUnits = BuildBaseUnits(enemyRace, isPlayer: false, 0, missionNum: nextNum);
 
             var spec = new MissionSpecBuilder.MissionSpec
             {
                 MissionId = nextId,
-                Title = $"타로스-IV {nextId}: 전선 돌파",
-                Description = $"타로스-IV 무한 캠페인 — 자동 생성 미션 (MissionSpec)\r\n영웅: 파쇄자 보라크 Lv.{heroLevel} (HP {heroHp} / 방어 {heroArmor} / 공격 {heroDamage})\r\n적: {enemyName} ({enemyRace} 확장형 AI × 2기지)",
+                Title = $"타로스-IV {nextId}: 전선 돌파 ({playerRace})",
+                Description = $"타로스-IV 무한 캠페인 — 자동 생성 미션 (MissionSpec)\r\n종족: {playerRace}\r\n영웅: {scaledHeroName} (HP {scaledHp} / 방어 {scaledArmor} / 공격 {scaledDmg})\r\n적: {enemyName} ({enemyRace} 확장형 AI × 2기지)",
                 OutputFile = newFile,
                 MissionType = "annihilation",
                 BaseMap = nextBaseMap,
@@ -322,11 +508,11 @@ public static class CampaignServer
                     $"- {{P1_CLOCK}}·{{P2_CLOCK}} {enemyName} 파괴",
                     "[보조 목표]",
                     "- {P3_CLOCK} 지원 부대 회수",
-                    $"- 보라크 Lv.{heroLevel} 교전+생존"
+                    $"- {scaledHeroName} 교전+생존"
                 },
                 Forces = new List<MissionSpecBuilder.ForceSpec>
                 {
-                    new() { Name = "칼락스 군체", Allied = true },
+                    new() { Name = pFactionName, Allied = true },
                     new() { Name = enemyName, Allied = true },
                     new() { Name = "Force 3", Allied = false },
                     new() { Name = "Force 4", Allied = false }
@@ -335,63 +521,44 @@ public static class CampaignServer
                 {
                     new()
                     {
-                        Slot = 0, Type = "Human", Race = "Zerg", Color = 3, Force = 0, Corner = "Random",
+                        Slot = 0, Type = "Human", Race = playerRace, Color = 3, Force = 0, Corner = "Random",
                         StartOre = 500, StartGas = 250,
-                        Units = new List<MissionSpecBuilder.UnitGroupSpec>
-                        {
-                            new() { UnitId = 133, Count = 1, Dx = 0, Dy = 0 },     // Hive
-                            new() { UnitId = 142, Count = 1, Dx = 192, Dy = 48 },  // Spawning Pool
-                            new() { UnitId = 135, Count = 1, Dx = 192, Dy = 128 }, // Hydralisk Den
-                            new() { UnitId = 138, Count = 1, Dx = 192, Dy = 208 }, // Queen's Nest
-                            new() { UnitId = 140, Count = 1, Dx = 304, Dy = 128 }, // Ultralisk Cavern
-                            new() { UnitId = 146, Count = 2, Dx = 288, Dy = 32, SpacingX = 0, SpacingY = 80, PerRow = 1 }, // Sunken Colonies
-                            new() { UnitId = 41, Count = 8, Dx = 48, Dy = 64, SpacingX = 32, SpacingY = 32, PerRow = 2 },  // Drones
-                            new() { UnitId = 42, Count = 2, Dx = 96, Dy = 96, SpacingX = 64, PerRow = 2 },                 // Overlords
-                            new() { UnitId = 48, Count = 1, Dx = 128, Dy = 192 },  // Torrasque (Hero)
-                            new() { UnitId = 103, Count = 2, Dx = 96, Dy = 240, SpacingX = 64, PerRow = 2 },               // Lurkers
-                            new() { UnitId = 38, Count = 6, Dx = 224, Dy = 224, SpacingX = 32, SpacingY = 32, PerRow = 3 } // Hydralisks
-                        }
+                        Units = BuildBaseUnits(playerRace, isPlayer: true, heroUid, missionNum: nextNum)
                     },
                     new() { Slot = 1, Type = "Computer", Race = enemyRace, Color = 0, Force = 1, Corner = "Random", AiScript = enemyAi, StartOre = aiOre, StartGas = aiGas, Units = enemyUnits },
                     new() { Slot = 2, Type = "Computer", Race = enemyRace, Color = 7, Force = 1, Corner = "Random", AiScript = enemyAi, StartOre = aiOre, StartGas = aiGas, Units = enemyUnits },
                     new()
                     {
-                        Slot = 3, Type = "RescuePassive", Race = "Zerg", Color = 2, Force = 0, Corner = "Random",
-                        Units = new List<MissionSpecBuilder.UnitGroupSpec>
-                        {
-                            new() { UnitId = 41, Count = 1, Dx = 96, Dy = 32 },
-                            new() { UnitId = 103, Count = 1, Dx = 128, Dy = 96 },
-                            new() { UnitId = 38, Count = 2, Dx = 64, Dy = 96, SpacingX = 32, PerRow = 2 },
-                            new() { UnitId = 42, Count = 1, Dx = 80, Dy = 128 }
-                        }
+                        Slot = 3, Type = "RescuePassive", Race = playerRace, Color = 2, Force = 0, Corner = "Random",
+                        Units = BuildRescueUnits(playerRace)
                     }
                 },
                 Heroes = new List<MissionSpecBuilder.HeroStatSpec>
                 {
-                    new() { UnitId = 48, DisplayName = $"파쇄자 보라크 Lv.{heroLevel}", Hp = heroHp, Armor = heroArmor, WeaponId = 42, WeaponDamage = heroDamage, WeaponUpgradeBonus = (ushort)(3 + heroLevel) }
+                    new() { UnitId = heroUid, DisplayName = scaledHeroName, Hp = scaledHp, Armor = scaledArmor, WeaponId = heroWep, WeaponDamage = scaledDmg, WeaponUpgradeBonus = (ushort)(3 + heroLevel) }
                 },
                 Briefing = new MissionSpecBuilder.BriefingSpec
                 {
                     OpeningPattern = "player_first",
                     Steps = new List<MissionSpecBuilder.BriefingStep>
                     {
-                        new() { Action = "show", Slot = 0, UnitId = 45 },
-                        new() { Action = "show", Slot = 1, UnitId = 48 },
-                        new() { Action = "speak", Slot = 0, DurationMs = 4000, Subtitle = $"\x07여왕 비라쉬: \x04\"직전 전투({rep.DurationFormatted}, {apm} APM)의 승리를 기반으로 새 전선에 상륙했습니다.\"" },
-                        new() { Action = "speak", Slot = 1, DurationMs = 4000, Subtitle = $"\x07파쇄자 보라크: \x04\"내 외골격이 Lv.{heroLevel}로 진화했다! {enemyName} 놈들을 모두 쓸어버리겠다.\"" },
+                        new() { Action = "show", Slot = 0, UnitId = cmdrPortrait },
+                        new() { Action = "show", Slot = 1, UnitId = heroUid },
+                        new() { Action = "speak", Slot = 0, DurationMs = 4000, Subtitle = $"\x07사령부: \x04\"직전 전투({rep.DurationFormatted}, {apm} APM)의 승리를 기반으로 {pFactionName}가 새 전선에 상륙했습니다.\"" },
+                        new() { Action = "speak", Slot = 1, DurationMs = 4000, Subtitle = $"\x07{scaledHeroName}: \x04\"{enemyName} 놈들을 모두 쓸어버리겠다.\"" },
                         new() { Action = "hide", Slot = 1 },
-                        new() { Action = "speak", Slot = 0, DurationMs = 3500, Subtitle = $"\x07여왕 비라쉬: \x04\"확장형 AI 적 기지 2곳을 모두 격파하십시오.\"" }
+                        new() { Action = "speak", Slot = 0, DurationMs = 3500, Subtitle = $"\x07사령부: \x04\"확장형 AI 적 기지 2곳을 모두 격파하십시오.\"" }
                     }
                 },
                 TypeConfig = new MissionSpecBuilder.TypeConfigSpec
                 {
                     RescuePlayerSlot = 3,
                     VictoryDestroyOwners = new List<int> { 1, 2 },
-                    NonFatalHeroUnitIds = new List<int> { 48 },
+                    NonFatalHeroUnitIds = new List<int> { heroUid },
                     KillMilestones = new List<MissionSpecBuilder.KillMilestoneSpec>
                     {
-                        new() { Kills = 60, BonusOre = 300, BonusGas = 150, Message = "\x07파쇄자 보라크: \x04\"60킬 달성! (미네랄 +300 / 가스 +150)\"" },
-                        new() { Kills = 140, BonusOre = 600, BonusGas = 300, Message = "\x07파쇄자 보라크: \x04\"140킬 달성! (미네랄 +600 / 가스 +300)\"" }
+                        new() { Kills = 60, BonusOre = 300, BonusGas = 150, Message = $"\x07{scaledHeroName}: \x04\"60킬 달성! (미네랄 +300 / 가스 +150)\"" },
+                        new() { Kills = 140, BonusOre = 600, BonusGas = 300, Message = $"\x07{scaledHeroName}: \x04\"140킬 달성! (미네랄 +600 / 가스 +300)\"" }
                     }
                 }
             };
@@ -475,6 +642,7 @@ public static class CampaignServer
                 ok = true,
                 action = endingReached ? "conquest_complete" : "next_created",
                 fileName = newFile,
+                deployFolder = string.IsNullOrWhiteSpace(settings.DeployFolderName) ? "TarosIV_Campaign" : settings.DeployFolderName,
                 specFile = genSpecPath,
                 deployPath = Path.Combine(deployDir, newFile),
                 startClock = p1Clock,
@@ -521,6 +689,113 @@ public static class CampaignServer
         ctx.Response.OutputStream.Write(bytes, 0, bytes.Length);
         ctx.Response.Close();
     }
+
+    private static string NormalizeRace(string raw) => raw.Trim().ToLowerInvariant() switch
+    {
+        "terran" => "Terran",
+        "protoss" => "Protoss",
+        _ => "Zerg"
+    };
+
+    private static string GetAiScript(string race) => race switch
+    {
+        "Terran" => "TMCx",
+        "Protoss" => "PMCx",
+        _ => "ZMCx"
+    };
+
+    private static string GetRaceFactionName(string race) => race switch
+    {
+        "Terran" => "헬리온 개척단",
+        "Protoss" => "오린 수호회",
+        _ => "칼락스 군체"
+    };
+
+    private static (ushort HeroUid, string HeroName, uint Hp, byte Armor, ushort Damage, int WeaponId, ushort CmdrPortrait) GetRaceHeroDefaults(string race, int level) => race switch
+    {
+        "Terran" => (20, $"사령관 레이너 Lv.{level}", 280u, (byte)3, 28, 0, 106),
+        "Protoss" => (77, $"집행관 피닉스 Lv.{level}", 360u, (byte)4, 34, 64, 87),
+        _ => (48, $"파쇄자 보라크 Lv.{level}", 800u, (byte)4, 50, 42, 45)
+    };
+
+    private static List<MissionSpecBuilder.UnitGroupSpec> BuildBaseUnits(string race, bool isPlayer, ushort heroUid, int missionNum)
+    {
+        if (race == "Terran")
+        {
+            var list = new List<MissionSpecBuilder.UnitGroupSpec>
+            {
+                new() { UnitId = 106, Count = 1, Dx = 0, Dy = 0 },                                  // Command Center
+                new() { UnitId = 111, Count = 1, Dx = 192, Dy = 32 },                               // Barracks
+                new() { UnitId = 109, Count = 1, Dx = 160, Dy = 64 },                               // Supply Depot
+                new() { UnitId = 113, Count = 1, Dx = 176, Dy = 144 },                              // Factory
+                new() { UnitId = 125, Count = 1, Dx = 272, Dy = 176 },                              // Bunker
+                new() { UnitId = 7, Count = isPlayer ? 8 : 6, Dx = 48, Dy = 48, SpacingX = 32, SpacingY = 32, PerRow = 3 }, // SCVs
+                new() { UnitId = 0, Count = isPlayer ? 6 : 5 + missionNum, Dx = 256, Dy = 224, SpacingX = 28, SpacingY = 28, PerRow = 3 }, // Marines
+                new() { UnitId = 34, Count = isPlayer ? 2 : 1, Dx = 208, Dy = 240, SpacingX = 28, PerRow = 2 }, // Medics
+                new() { UnitId = 5, Count = 1, Dx = 240, Dy = 272 },                                // Siege Tank
+                new() { UnitId = 2, Count = 1, Dx = 304, Dy = 256 }                                 // Vulture
+            };
+            if (isPlayer && heroUid > 0) list.Add(new() { UnitId = heroUid, Count = 1, Dx = 160, Dy = 224 });
+            return list;
+        }
+        if (race == "Protoss")
+        {
+            var list = new List<MissionSpecBuilder.UnitGroupSpec>
+            {
+                new() { UnitId = 154, Count = 1, Dx = 0, Dy = 0 },                                  // Nexus
+                new() { UnitId = 156, Count = isPlayer ? 2 : 1, Dx = 160, Dy = 32, SpacingX = 64, PerRow = 2 }, // Pylons
+                new() { UnitId = 160, Count = 1, Dx = 224, Dy = 32 },                               // Gateway
+                new() { UnitId = 164, Count = 1, Dx = 224, Dy = 128 },                              // Cybernetics Core
+                new() { UnitId = 162, Count = 2, Dx = 176, Dy = 208, SpacingX = 80, PerRow = 2 },   // Photon Cannons
+                new() { UnitId = 64, Count = isPlayer ? 8 : 6, Dx = 48, Dy = 48, SpacingX = 32, SpacingY = 32, PerRow = 3 }, // Probes
+                new() { UnitId = 65, Count = isPlayer ? 6 : 4 + missionNum, Dx = 240, Dy = 256, SpacingX = 28, SpacingY = 28, PerRow = 3 }, // Zealots
+                new() { UnitId = 66, Count = isPlayer ? 3 : 1, Dx = 288, Dy = 288, SpacingX = 32, PerRow = 3 }, // Dragoons
+                new() { UnitId = 84, Count = 1, Dx = 192, Dy = 288 }                                // Observer
+            };
+            if (isPlayer && heroUid > 0) list.Add(new() { UnitId = heroUid, Count = 1, Dx = 160, Dy = 224 });
+            return list;
+        }
+        // Zerg
+        var zlist = new List<MissionSpecBuilder.UnitGroupSpec>
+        {
+            new() { UnitId = 133, Count = 1, Dx = 0, Dy = 0 },                                      // Hive
+            new() { UnitId = 142, Count = 1, Dx = 192, Dy = 48 },                                   // Spawning Pool
+            new() { UnitId = 135, Count = 1, Dx = 192, Dy = 128 },                                  // Hydralisk Den
+            new() { UnitId = 138, Count = 1, Dx = 192, Dy = 208 },                                  // Queen's Nest
+            new() { UnitId = 140, Count = 1, Dx = 304, Dy = 128 },                                  // Ultralisk Cavern
+            new() { UnitId = 146, Count = 2, Dx = 288, Dy = 32, SpacingX = 0, SpacingY = 80, PerRow = 1 }, // Sunken Colonies
+            new() { UnitId = 41, Count = isPlayer ? 8 : 6, Dx = 48, Dy = 64, SpacingX = 32, SpacingY = 32, PerRow = 2 }, // Drones
+            new() { UnitId = 42, Count = 2, Dx = 96, Dy = 96, SpacingX = 64, PerRow = 2 },          // Overlords
+            new() { UnitId = 103, Count = 2, Dx = 96, Dy = 240, SpacingX = 64, PerRow = 2 },        // Lurkers
+            new() { UnitId = 38, Count = isPlayer ? 6 : 4 + missionNum, Dx = 224, Dy = 224, SpacingX = 32, SpacingY = 32, PerRow = 3 } // Hydralisks
+        };
+        if (isPlayer && heroUid > 0) zlist.Add(new() { UnitId = heroUid, Count = 1, Dx = 128, Dy = 192 });
+        return zlist;
+    }
+
+    private static List<MissionSpecBuilder.UnitGroupSpec> BuildRescueUnits(string race) => race switch
+    {
+        "Terran" => new List<MissionSpecBuilder.UnitGroupSpec>
+        {
+            new() { UnitId = 7, Count = 1, Dx = 96, Dy = 32 },
+            new() { UnitId = 0, Count = 3, Dx = 64, Dy = 96, SpacingX = 28, PerRow = 3 },
+            new() { UnitId = 34, Count = 1, Dx = 128, Dy = 96 },
+            new() { UnitId = 5, Count = 1, Dx = 96, Dy = 128 }
+        },
+        "Protoss" => new List<MissionSpecBuilder.UnitGroupSpec>
+        {
+            new() { UnitId = 64, Count = 1, Dx = 96, Dy = 32 },
+            new() { UnitId = 65, Count = 2, Dx = 64, Dy = 96, SpacingX = 28, PerRow = 2 },
+            new() { UnitId = 66, Count = 2, Dx = 128, Dy = 96, SpacingX = 32, PerRow = 2 }
+        },
+        _ => new List<MissionSpecBuilder.UnitGroupSpec>
+        {
+            new() { UnitId = 41, Count = 1, Dx = 96, Dy = 32 },
+            new() { UnitId = 103, Count = 1, Dx = 128, Dy = 96 },
+            new() { UnitId = 38, Count = 2, Dx = 64, Dy = 96, SpacingX = 32, PerRow = 2 },
+            new() { UnitId = 42, Count = 1, Dx = 80, Dy = 128 }
+        }
+    };
 
     private static void WriteJson(HttpListenerResponse res, int statusCode, object payload)
     {

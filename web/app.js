@@ -39,10 +39,11 @@ const I18N = {
     insp_status: "상태",
     insp_threat: "위협",
     insp_terrain: "지형",
-    mission_banner_default: "미션이 생성되었습니다. 게임에서 승리한 뒤 아래 '다음 미션' 버튼을 클릭해 주세요.",
-    mission_banner_created: "미션이 생성되었습니다 ({file}{clock}). 게임에서 승리한 뒤 아래 '다음 미션' 버튼을 클릭해 주세요.",
+    mission_banner_default: "미션이 생성되었습니다. 싱글 플레이 > 사용자 지정 플레이 에 들어가 TarosIV_Campaign 에서 미션 파일을 선택하세요.\n게임에서 승리한 뒤 아래 '다음 미션 생성' 버튼을 눌러주세요.",
+    mission_banner_created: "미션이 생성되었습니다. 싱글 플레이 > 사용자 지정 플레이 에 들어가 {folder} 에서 {file} 를 선택하세요.\n게임에서 승리한 뒤 아래 '다음 미션 생성' 버튼을 눌러주세요.",
     clock_prefix: " · 시작: {clock}",
-    btn_next_mission: "다음 미션",
+    btn_next_mission: "다음 미션 생성",
+    toast_generating: "{race} 미션 생성 중...",
     heroes_title: "영웅 현황",
     heroes_count: "{n}명",
     stat_hp: "HP",
@@ -126,10 +127,11 @@ const I18N = {
     insp_status: "Status",
     insp_threat: "Threat",
     insp_terrain: "Terrain",
-    mission_banner_default: "Mission generated. After winning the game, click 'Next Mission' below.",
-    mission_banner_created: "Mission generated ({file}{clock}). After winning the game, click 'Next Mission' below.",
+    mission_banner_default: "Mission generated. Go to Single Player > Custom Game, open TarosIV_Campaign, and select the mission file.\nAfter winning, click 'Generate Next Mission' below.",
+    mission_banner_created: "Mission generated. Go to Single Player > Custom Game, open {folder}, and select {file}.\nAfter winning, click 'Generate Next Mission' below.",
     clock_prefix: " · Start: {clock}",
-    btn_next_mission: "Next Mission",
+    btn_next_mission: "Generate Next Mission",
+    toast_generating: "Generating {race} mission...",
     heroes_title: "Heroes",
     heroes_count: "{n}",
     stat_hp: "HP",
@@ -715,7 +717,10 @@ async function onNextMission() {
       toast(endMsg);
     } else {
       document.getElementById("missionBannerText").textContent =
-        t("mission_banner_created", { file: data.fileName || "OK", clock: clockInfo });
+        t("mission_banner_created", {
+          folder: data.deployFolder || "TarosIV_Campaign",
+          file: data.fileName || "OK"
+        });
       toast(shiftMsg || data.message || t("toast_next_done"));
     }
     renderWarRoom(sc);
@@ -862,17 +867,48 @@ document.querySelectorAll("#racePicker .race-card").forEach(btn => {
   });
 });
 
-document.getElementById("btnIntroStart").addEventListener("click", () => {
+document.getElementById("btnIntroStart").addEventListener("click", async () => {
+  const btn = document.getElementById("btnIntroStart");
+  const sel = document.getElementById("missionCountSelect");
+  const limitVal = sel ? sel.value : "10";
+
   raceMap[activeScenarioId] = selectedIntroRace;
   saveRaceMap(raceMap);
-  const sel = document.getElementById("missionCountSelect");
-  campaignCfgMap[activeScenarioId] = {
-    limit: sel ? sel.value : "10",
-    completed: 0
-  };
+  campaignCfgMap[activeScenarioId] = { limit: limitVal, completed: 0 };
   saveCampaignCfgMap(campaignCfgMap);
   progressMap[activeScenarioId] = true;
   saveProgressMap(progressMap);
+
+  if (location.protocol !== "file:") {
+    btn.disabled = true;
+    toast(t("toast_generating", { race: getRaceLabel(selectedIntroRace) }));
+    try {
+      const res = await fetch("/api/start-campaign", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          scenarioId: activeScenarioId,
+          race: selectedIntroRace,
+          missionLimit: limitVal
+        })
+      });
+      const data = await res.json();
+      if (res.ok && data.ok) {
+        document.getElementById("missionBannerText").textContent =
+          t("mission_banner_created", {
+            folder: data.deployFolder || "TarosIV_Campaign",
+            file: data.fileName
+          });
+        toast(data.message || t("toast_next_done"));
+      } else {
+        toast(data.error || t("toast_server_fail"));
+      }
+    } catch {
+      toast(t("toast_server_fail"));
+    } finally {
+      btn.disabled = false;
+    }
+  }
   enterWarRoom();
 });
 

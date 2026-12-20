@@ -928,6 +928,8 @@ body {
   font-weight: 700;
   color: #f3ede4;
   margin-bottom: 14px;
+  white-space: pre-line;
+  line-height: 1.55;
 }
 
 .mission-cta-buttons {
