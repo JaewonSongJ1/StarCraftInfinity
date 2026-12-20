@@ -387,11 +387,7 @@ public static class CampaignServer
                     RescuePlayerSlot = 3,
                     VictoryDestroyOwners = victoryOwners,
                     NonFatalHeroUnitIds = new List<int> { heroUid },
-                    KillMilestones = new List<MissionSpecBuilder.KillMilestoneSpec>
-                    {
-                        new() { Kills = 60, BonusOre = 300, BonusGas = 150, Message = "\x07전선 보고: \x04\"아군 총 60킬 달성! (미네랄 +300 / 가스 +150)\"" },
-                        new() { Kills = 140, BonusOre = 600, BonusGas = 300, Message = "\x07전선 보고: \x04\"아군 총 140킬 달성! (미네랄 +600 / 가스 +300)\"" }
-                    }
+                    KillMilestones = new List<MissionSpecBuilder.KillMilestoneSpec>()
                 }
             };
 
@@ -533,15 +529,15 @@ public static class CampaignServer
                 return;
             }
 
-            // Victory -> update hero XP & level (anti-AFK: requires enemy sector orders!)
+            // Victory -> update hero XP & level (easy leveling curve for now, tuned alongside difficulty)
             var commanders = state["factions"]!["kalax_brood"]!["commanders"]!.AsArray();
             var borak = commanders.FirstOrDefault(c => c?["name"]?.GetValue<string>() == "파쇄자 보라크")?.AsObject();
-            int heroLevel = borak?["level"]?.GetValue<int>() ?? 2;
-            int heroXp = borak?["combatXp"]?.GetValue<int>() ?? 133;
-            int gainedXp = enemyOrders >= 15 ? enemyOrders : 0; // Anti-AFK gate
+            int heroLevel = borak?["level"]?.GetValue<int>() ?? 1;
+            int heroXp = borak?["combatXp"]?.GetValue<int>() ?? 0;
+            int gainedXp = 40 + (enemyOrders >= 5 ? enemyOrders : 0); // Easy base victory XP + combat orders
             heroXp += gainedXp;
 
-            int newLevel = 1 + (heroXp / 120);
+            int newLevel = 1 + (heroXp / 60);
             bool leveledUp = newLevel > heroLevel;
             if (leveledUp) heroLevel = newLevel;
 
@@ -680,11 +676,7 @@ public static class CampaignServer
                     RescuePlayerSlot = 3,
                     VictoryDestroyOwners = nextVictoryOwners,
                     NonFatalHeroUnitIds = new List<int> { heroUid },
-                    KillMilestones = new List<MissionSpecBuilder.KillMilestoneSpec>
-                    {
-                        new() { Kills = 60, BonusOre = 300, BonusGas = 150, Message = "\x07전선 보고: \x04\"아군 총 60킬 달성! (미네랄 +300 / 가스 +150)\"" },
-                        new() { Kills = 140, BonusOre = 600, BonusGas = 300, Message = "\x07전선 보고: \x04\"아군 총 140킬 달성! (미네랄 +600 / 가스 +300)\"" }
-                    }
+                    KillMilestones = new List<MissionSpecBuilder.KillMilestoneSpec>()
                 }
             };
 
