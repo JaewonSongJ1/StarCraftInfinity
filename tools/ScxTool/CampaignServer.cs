@@ -845,17 +845,20 @@ public static class CampaignServer
 
     private static DifficultyProfile ComputeDifficultyProfile(int missionNum, int? missionLimit)
     {
-        double p = missionLimit.HasValue
-            ? (missionLimit.Value <= 1 ? 1.0 : Math.Clamp((double)(missionNum - 1) / (missionLimit.Value - 1), 0.0, 1.0))
-            : Math.Clamp((double)(missionNum - 1) / 14.0, 0.0, 1.0);
+        // Always give only Mission 1 as a warmup ("입문"), regardless of 10 / 20 / infinite.
+        if (missionNum <= 1)
+            return new DifficultyProfile(1, "입문 (손풀기)", 0.0, 1, 1, 1, 300, 150, 500, 200);
 
-        if (p < 0.30)
-            return new DifficultyProfile(1, "입문 (초반)", p, 1, 1, 1, (uint)(300 + p * 350), (uint)(150 + p * 150), 500, 200);
-        if (p < 0.60)
-            return new DifficultyProfile(2, "보통 (중반)", p, 1, 2, 1, (uint)(450 + p * 450), (uint)(200 + p * 250), 550, 250);
-        if (p < 0.85)
-            return new DifficultyProfile(3, "어려움 (후반)", p, 2, 2, 2, (uint)(550 + p * 500), (uint)(250 + p * 300), 650, 300);
-        return new DifficultyProfile(4, "극한 (피날레)", p, 2, 3, 3, (uint)(800 + p * 500), (uint)(400 + p * 300), 750, 350);
+        // Missions 2..limit are split evenly into 3 tiers: 보통 / 어려움 / 극한.
+        double p = missionLimit.HasValue
+            ? (missionLimit.Value <= 2 ? 1.0 : Math.Clamp((double)(missionNum - 2) / (missionLimit.Value - 2), 0.0, 1.0))
+            : Math.Clamp((double)(missionNum - 2) / 11.0, 0.0, 1.0);
+
+        if (p < 1.0 / 3.0)
+            return new DifficultyProfile(2, "보통", p, 1, 2, 1, (uint)(500 + p * 450), (uint)(250 + p * 225), 550, 250);
+        if (p < 2.0 / 3.0)
+            return new DifficultyProfile(3, "어려움", p, 2, 2, 2, (uint)(550 + p * 450), (uint)(275 + p * 225), 650, 300);
+        return new DifficultyProfile(4, "극한", p, 2, 3, 3, (uint)(650 + p * 600), (uint)(325 + p * 325), 750, 350);
     }
 
     private static string GetAiScript(string race) => race switch
