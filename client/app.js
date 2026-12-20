@@ -56,6 +56,7 @@ const I18N = {
     mission_banner_created: "게임에서 승리한 뒤 아래 '전장 상황 업데이트' 버튼을 눌러주세요.",
     clock_prefix: " · 시작: {clock}",
     btn_update_battlefield: "전장 상황 업데이트",
+    btn_debug_win: "해당 게임 승리",
     btn_next_mission: "다음 미션 생성",
     stat_kills: "누적 킬수",
     hero_kia_label: "후송됨",
@@ -172,6 +173,7 @@ const I18N = {
     mission_banner_created: "After winning the game, click 'Update Battlefield' below.",
     clock_prefix: " · Start: {clock}",
     btn_update_battlefield: "Update Battlefield",
+    btn_debug_win: "Win This Game (Debug)",
     btn_next_mission: "Generate Next Mission",
     stat_kills: "Total Kills",
     hero_kia_label: "Evacuated",
@@ -1022,6 +1024,7 @@ function renderInspector(sc) {
   `;
 }
 
+let isDebugMode = false;
 let liveActiveHero = null;
 let liveFallenHeroes = [];
 let liveCampaignPhase = "ready_to_play"; // ready_to_play | needs_next_mission | ending
@@ -1071,19 +1074,25 @@ function renderHeroes(sc) {
 
 function updateActionButtonsUi() {
   const btnUpd = document.getElementById("btnUpdateBattlefield");
+  const btnDbgWin = document.getElementById("btnDebugWin");
   const btnNext = document.getElementById("btnNextMission");
   const ctaHead = document.querySelector(".mission-cta-head");
+  const dbgBadge = document.getElementById("debugModeBadge");
+  if (dbgBadge) dbgBadge.hidden = !isDebugMode;
   if (!btnUpd || !btnNext) return;
   if (liveCampaignPhase === "needs_next_mission") {
     btnUpd.hidden = true;
+    if (btnDbgWin) btnDbgWin.hidden = true;
     btnNext.hidden = false;
     if (ctaHead) ctaHead.style.display = "none";
   } else if (liveCampaignPhase === "ending") {
     btnUpd.hidden = true;
+    if (btnDbgWin) btnDbgWin.hidden = true;
     btnNext.hidden = true;
     if (ctaHead) ctaHead.style.display = "none";
   } else {
     btnUpd.hidden = false;
+    if (btnDbgWin) btnDbgWin.hidden = !isDebugMode;
     btnNext.hidden = true;
     if (ctaHead) ctaHead.style.display = "";
   }
@@ -1107,6 +1116,10 @@ async function syncState() {
     if (!res.ok) return;
     const data = await res.json();
     if (data.ok) {
+      isDebugMode = !!data.debug;
+      const dbgBadge = document.getElementById("debugModeBadge");
+      if (dbgBadge) dbgBadge.hidden = !isDebugMode;
+      updateActionButtonsUi();
       if (data.settings) {
         const merged = {
           installDir: data.settings.installDir || DEFAULT_SETTINGS.installDir,
@@ -1135,7 +1148,7 @@ async function syncState() {
   } catch {}
 }
 
-async function onUpdateBattlefield() {
+async function onUpdateBattlefield(debugWin = false) {
   const sc = getScenario();
   const cfg = getScenarioCfg(sc);
 
@@ -1149,15 +1162,16 @@ async function onUpdateBattlefield() {
     toast(t("toast_need_exe"));
     return;
   }
-  const btn = document.getElementById("btnUpdateBattlefield");
-  btn.disabled = true;
-  toast(t("toast_analyzing"));
+  const btn = document.getElementById(debugWin ? "btnDebugWin" : "btnUpdateBattlefield");
+  if (btn) btn.disabled = true;
+  if (!debugWin) toast(t("toast_analyzing"));
   try {
     const qs = new URLSearchParams({
       outcome: "victory",
       mode: "analyze",
       missionLimit: cfg.limit,
-      enableVoice: String(!!cfg.enableVoice)
+      enableVoice: String(!!cfg.enableVoice),
+      ...(debugWin ? { debugWin: "true" } : {})
     });
     const res = await fetch(`/api/complete-mission?${qs.toString()}`, { method: "POST" });
     const data = await res.json();
@@ -1541,7 +1555,8 @@ document.querySelectorAll(".nav-btn").forEach(btn => {
   });
 });
 
-document.getElementById("btnUpdateBattlefield").addEventListener("click", onUpdateBattlefield);
+document.getElementById("btnUpdateBattlefield").addEventListener("click", () => onUpdateBattlefield(false));
+document.getElementById("btnDebugWin").addEventListener("click", () => onUpdateBattlefield(true));
 document.getElementById("btnNextMission").addEventListener("click", onNextMission);
 document.getElementById("btnInfoClose").addEventListener("click", () => {
   document.getElementById("modalInfo").hidden = true;

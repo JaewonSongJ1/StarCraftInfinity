@@ -181,6 +181,7 @@ public static class CampaignServer
             WriteJson(ctx.Response, 200, new
             {
                 ok = true,
+                debug = _debugMode,
                 settings,
                 state = stateJson,
                 lastReplay = repInfo == null ? null : new
@@ -211,6 +212,8 @@ public static class CampaignServer
             DeletePattern(replaysDir, "*.analysis.json");
             DeletePattern(Path.Combine(workspaceRoot, "campaign", "generated_specs"), "*.json");
             DeletePattern(Path.Combine(workspaceRoot, "output"), "*.scx");
+            string liveBfPathReset = Path.Combine(workspaceRoot, "campaign", "live_battlefield.json");
+            if (File.Exists(liveBfPathReset)) { try { File.Delete(liveBfPathReset); deleted++; } catch { } }
 
             var state = File.Exists(statePath)
                 ? JsonNode.Parse(File.ReadAllText(statePath, Encoding.UTF8))!.AsObject()
@@ -503,68 +506,113 @@ public static class CampaignServer
         {
             string outcome = ctx.Request.QueryString["outcome"] ?? "victory";
             string mode = ctx.Request.QueryString["mode"] ?? "full"; // "analyze" (step 1) or "full" (legacy)
+            bool debugWin = string.Equals(ctx.Request.QueryString["debugWin"], "true", StringComparison.OrdinalIgnoreCase);
             string missionLimitRaw = ctx.Request.QueryString["missionLimit"] ?? "infinite";
             int? missionLimit = int.TryParse(missionLimitRaw, out int ml) && ml > 0 ? ml : null;
             string? enableVoiceQs = ctx.Request.QueryString["enableVoice"];
-            if (!File.Exists(lastReplayPath))
+
+            if (debugWin && !_debugMode)
             {
-                WriteJson(ctx.Response, 404, new
-                {
-                    ok = false,
-                    error = $"리플레이 파일을 찾을 수 없습니다: {lastReplayPath}"
-                });
+                WriteJson(ctx.Response, 403, new { ok = false, error = "디버깅 모드(-debug=True)에서만 사용할 수 있습니다." });
                 return;
             }
 
             var state = JsonNode.Parse(File.ReadAllText(statePath, Encoding.UTF8))!.AsObject();
-            var curMission = state["currentMission"]!.AsObject();
+            var curMission = state["currentMission"]?.AsObject() ?? new JsonObject();
             var existingReps = Directory.GetFiles(replaysDir, "*.rep").Length;
             int repNum = existingReps + 1;
             string curId = curMission["id"]?.GetValue<string>() ?? $"EP02_M{repNum:D2}";
             string curTitle = curMission["title"]?.GetValue<string>() ?? curId;
 
-            // Guard against stale LastReplay.rep created before the current mission was generated
-            DateTime replayWriteUtc = File.GetLastWriteTimeUtc(lastReplayPath);
-            DateTime? missionGenUtc = null;
-            string? genAtStr = curMission["generatedAtUtc"]?.GetValue<string>();
-            if (!string.IsNullOrWhiteSpace(genAtStr) &&
-                DateTime.TryParse(genAtStr, null, System.Globalization.DateTimeStyles.RoundtripKind, out DateTime parsedGen))
+            int enemyOrders;
+            double apm;
+            string durationFormatted;
+            string replaySourceLabel;
+            string savedRepRel;
+
+            if (debugWin)
             {
-                missionGenUtc = parsedGen.ToUniversalTime();
+                // Debug simulated win: bypass LastReplay.rep check & timestamp guard
+                enemyOrders = Random.Shared.Next(80, 185);
+                apm = Math.Round(115 + Random.Shared.NextDouble() * 55, 1);
+                durationFormatted = $"{Random.Shared.Next(7, 15):D2}:{Random.Shared.Next(0, 60):D2}";
+                replaySourceLabel = "debug_simulated";
+                savedRepRel = "(debug simulated)";
+                DebugLog($"Simulated win applied for {curId}: duration={durationFormatted}, apm={apm}, orders={enemyOrders}");
             }
             else
             {
-                string? curRelFile = curMission["file"]?.GetValue<string>();
-                if (!string.IsNullOrWhiteSpace(curRelFile))
+                if (!File.Exists(lastReplayPath))
                 {
-                    string absScx = Path.Combine(workspaceRoot, curRelFile.Replace('/', Path.DirectorySeparatorChar));
-                    if (File.Exists(absScx))
-                        missionGenUtc = File.GetLastWriteTimeUtc(absScx);
+                    WriteJson(ctx.Response, 404, new
+                    {
+                        ok = false,
+                        error = $"리플레이 파일을 찾을 수 없습니다: {lastReplayPath}"
+                    });
+                    return;
                 }
-            }
 
-            if (missionGenUtc.HasValue && replayWriteUtc < missionGenUtc.Value)
-            {
-                WriteJson(ctx.Response, 409, new
+                // Guard against stale LastReplay.rep created before the current mission was generated
+                DateTime replayWriteUtc = File.GetLastWriteTimeUtc(lastReplayPath);
+                DateTime? missionGenUtc = null;
+                string? genAtStr = curMission["generatedAtUtc"]?.GetValue<string>();
+                if (!string.IsNullOrWhiteSpace(genAtStr) &&
+                    DateTime.TryParse(genAtStr, null, System.Globalization.DateTimeStyles.RoundtripKind, out DateTime parsedGen))
                 {
-                    ok = false,
-                    notPlayed = true,
-                    error = "아직 게임을 플레이하지 않았습니다. 게임을 플레이한 뒤 '전장 상황 업데이트' 버튼을 눌러주세요."
-                });
-                return;
+                    missionGenUtc = parsedGen.ToUniversalTime();
+                }
+                else
+                {
+                    string? curRelFile = curMission["file"]?.GetValue<string>();
+                    if (!string.IsNullOrWhiteSpace(curRelFile))
+                    {
+                        string absScx = Path.Combine(workspaceRoot, curRelFile.Replace('/', Path.DirectorySeparatorChar));
+                        if (File.Exists(absScx))
+                            missionGenUtc = File.GetLastWriteTimeUtc(absScx);
+                    }
+                }
+
+                if (missionGenUtc.HasValue && replayWriteUtc < missionGenUtc.Value)
+                {
+                    WriteJson(ctx.Response, 409, new
+                    {
+                        ok = false,
+                        notPlayed = true,
+                        error = "아직 게임을 플레이하지 않았습니다. 게임을 플레이한 뒤 '전장 상황 업데이트' 버튼을 눌러주세요."
+                    });
+                    return;
+                }
+
+                string savedRepPath = Path.Combine(replaysDir, $"{repNum:D2}.rep");
+                File.Copy(lastReplayPath, savedRepPath, overwrite: true);
+
+                var rep = ReplayAnalyzer.Analyze(savedRepPath);
+                string analysisPath = Path.Combine(replaysDir, $"{repNum:D2}.analysis.json");
+                File.WriteAllText(analysisPath, JsonSerializer.Serialize(rep, PrettyJson), Encoding.UTF8);
+
+                enemyOrders = rep.SectorCombatActivity.Sum(s => s.AttackOrTargetOrders);
+                apm = rep.Players.FirstOrDefault()?.Apm ?? 0;
+                durationFormatted = rep.DurationFormatted;
+                replaySourceLabel = "replay";
+                savedRepRel = $"campaign/replays/{repNum:D2}.rep";
+                DebugLog($"Replay analyzed for {curId}: duration={durationFormatted}, apm={apm}, orders={enemyOrders}");
             }
 
-            string savedRepPath = Path.Combine(replaysDir, $"{repNum:D2}.rep");
-            File.Copy(lastReplayPath, savedRepPath, overwrite: true);
-
-            var rep = ReplayAnalyzer.Analyze(savedRepPath);
-            string analysisPath = Path.Combine(replaysDir, $"{repNum:D2}.analysis.json");
-            File.WriteAllText(analysisPath, JsonSerializer.Serialize(rep, PrettyJson), Encoding.UTF8);
-
-            // Compute anti-AFK combat XP (supports randomized start locations by summing all non-trivial combat orders)
-            int enemyOrders = rep.SectorCombatActivity.Sum(s => s.AttackOrTargetOrders);
-
-            double apm = rep.Players.FirstOrDefault()?.Apm ?? 0;
+            // Write real-time battlefield snapshot (unified bridge for both real replays and debug simulations)
+            string liveBfPath = Path.Combine(workspaceRoot, "campaign", "live_battlefield.json");
+            var liveSnapshot = new JsonObject
+            {
+                ["updatedAtUtc"] = DateTime.UtcNow.ToString("o"),
+                ["source"] = replaySourceLabel,
+                ["missionId"] = curId,
+                ["missionTitle"] = curTitle,
+                ["outcome"] = outcome,
+                ["duration"] = durationFormatted,
+                ["apm"] = apm,
+                ["enemyOrders"] = enemyOrders,
+                ["replayFile"] = savedRepRel
+            };
+            File.WriteAllText(liveBfPath, liveSnapshot.ToJsonString(PrettyJson), Encoding.UTF8);
 
             if (outcome == "defeat")
             {
@@ -573,8 +621,8 @@ public static class CampaignServer
                 {
                     ["missionId"] = curId,
                     ["title"] = curTitle,
-                    ["replayFile"] = $"campaign/replays/{repNum:D2}.rep",
-                    ["duration"] = rep.DurationFormatted,
+                    ["replayFile"] = savedRepRel,
+                    ["duration"] = durationFormatted,
                     ["apm"] = apm,
                     ["outcome"] = "패배 (재도전 대기)"
                 });
@@ -584,7 +632,7 @@ public static class CampaignServer
                 {
                     ok = true,
                     action = "retry",
-                    message = $"리플레이({rep.DurationFormatted}, {apm} APM) 기록 완료. 승리 시에만 다음 미션이 생성됩니다.",
+                    message = $"리플레이({durationFormatted}, {apm} APM) 기록 완료. 승리 시에만 다음 미션이 생성됩니다.",
                     state
                 });
                 return;
@@ -659,8 +707,8 @@ public static class CampaignServer
                 {
                     ["missionId"] = curId,
                     ["title"] = curTitle,
-                    ["replayFile"] = $"campaign/replays/{repNum:D2}.rep",
-                    ["duration"] = rep.DurationFormatted,
+                    ["replayFile"] = savedRepRel,
+                    ["duration"] = durationFormatted,
                     ["apm"] = apm,
                     ["outcome"] = $"승리! 공격 명령 {enemyOrders}회 · {heroBaseName} +{gainedXp} XP{(leveledUp ? $" (Lv.{heroLevel} 승급!)" : "")}"
                 });
@@ -686,6 +734,7 @@ public static class CampaignServer
                 WriteJson(ctx.Response, 200, new
                 {
                     ok = true,
+                    debug = _debugMode,
                     action = endingA ? "conquest_complete" : "battlefield_updated",
                     territoryEvent = territoryEventA,
                     completedMissions = completedA,
@@ -694,9 +743,10 @@ public static class CampaignServer
                     heroLevel,
                     gainedXp,
                     gainedKills,
-                    duration = rep.DurationFormatted,
+                    duration = durationFormatted,
                     apm,
-                    message = $"전장 상황 업데이트 완료 ({rep.DurationFormatted}, {apm} APM) · {heroBaseName} +{gainedXp} XP{(leveledUp ? $" (Lv.{heroLevel} 승급!)" : "")}",
+                    source = replaySourceLabel,
+                    message = $"전장 상황 업데이트 완료 ({durationFormatted}, {apm} APM) · {heroBaseName} +{gainedXp} XP{(leveledUp ? $" (Lv.{heroLevel} 승급!)" : "")}",
                     state
                 });
                 return;
@@ -807,7 +857,7 @@ public static class CampaignServer
                     {
                         new() { Action = "show", Slot = 0, UnitId = cmdrPortrait },
                         new() { Action = "show", Slot = 1, UnitId = heroPortrait },
-                        new() { Action = "speak", Slot = 0, DurationMs = 4000, Subtitle = $"\x07사령부: \x04\"직전 전투({rep.DurationFormatted}, {apm} APM)의 승리를 기반으로 {pFactionName}가 새 전선에 상륙했습니다.\"" },
+                        new() { Action = "speak", Slot = 0, DurationMs = 4000, Subtitle = $"\x07사령부: \x04\"직전 전투({durationFormatted}, {apm} APM)의 승리를 기반으로 {pFactionName}가 새 전선에 상륙했습니다.\"" },
                         new() { Action = "speak", Slot = 1, DurationMs = 4000, Subtitle = $"\x07{scaledHeroName}: \x04\"{enemyName} 놈들을 모두 쓸어버리겠다.\"" },
                         new() { Action = "hide", Slot = 1 },
                         new() { Action = "speak", Slot = 0, DurationMs = 3500, Subtitle = nextBriefingGoal }
@@ -861,8 +911,8 @@ public static class CampaignServer
             {
                 ["missionId"] = curId,
                 ["title"] = curTitle,
-                ["replayFile"] = $"campaign/replays/{repNum:D2}.rep",
-                ["duration"] = rep.DurationFormatted,
+                ["replayFile"] = savedRepRel,
+                ["duration"] = durationFormatted,
                 ["apm"] = apm,
                 ["outcome"] = $"승리! 공격 명령 {enemyOrders}회 · 보라크 +{gainedXp} XP{(leveledUp ? $" (Lv.{heroLevel} 승급!)" : "")}"
             });
@@ -926,7 +976,7 @@ public static class CampaignServer
                 heroLevel,
                 gainedXp,
                 leveledUp,
-                duration = rep.DurationFormatted,
+                duration = durationFormatted,
                 apm,
                 enemyOrders,
                 message = $"다음 미션 생성 완료: {newFile} (시작: {p1Clock}, 보라크 +{gainedXp} XP{(leveledUp ? $" → Lv.{heroLevel} 승급!" : "")}){voiceNote}",

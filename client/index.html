@@ -11,8 +11,9 @@
   <!-- Clean Original Space Backdrop (No Blizzard assets) -->
   <div class="space-bg" aria-hidden="true"></div>
 
-  <!-- Global Audio Controls (BGM & SFX) -->
+  <!-- Global Audio Controls (BGM & SFX) + Debug Mode Badge -->
   <div class="sound-controls">
+    <span class="debug-badge" id="debugModeBadge" hidden>디버깅 모드</span>
     <button type="button" class="sound-toggle" id="btnBgmToggle" aria-label="Toggle BGM">
       <span class="sound-dot"></span>
       <span id="bgmToggleLabel">BGM ON</span>
@@ -193,6 +194,7 @@
             </div>
             <div class="mission-cta-buttons">
               <button class="sc-btn primary" id="btnUpdateBattlefield" data-i18n="btn_update_battlefield">전장 상황 업데이트</button>
+              <button class="sc-btn debug-win-btn" id="btnDebugWin" data-i18n="btn_debug_win" hidden>해당 게임 승리</button>
               <button class="sc-btn primary" id="btnNextMission" data-i18n="btn_next_mission" hidden>다음 미션 생성</button>
             </div>
           </div>

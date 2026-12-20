@@ -15,6 +15,7 @@ namespace StarCraftInfinityLauncher
             string root = AppDomain.CurrentDomain.BaseDirectory.TrimEnd('\\', '/');
             string[] candidates = new[]
             {
+                Path.Combine(root, "work", "build_tool_v15", "ScxTool.exe"),
                 Path.Combine(root, "work", "build_tool_v14", "ScxTool.exe"),
                 Path.Combine(root, "work", "build_tool_v13", "ScxTool.exe"),
                 Path.Combine(root, "work", "build_tool_v12", "ScxTool.exe"),
