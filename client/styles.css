@@ -437,6 +437,19 @@ body {
   background: rgba(120, 53, 15, 0.55) !important;
 }
 
+.sc-btn:disabled,
+.sc-btn.primary:disabled,
+.sc-btn.debug-win-btn:disabled {
+  opacity: 0.38 !important;
+  filter: grayscale(0.85);
+  cursor: not-allowed !important;
+  pointer-events: none;
+  box-shadow: none !important;
+  border-color: #3f3b3a !important;
+  background: rgba(30, 26, 26, 0.72) !important;
+  color: #8c8580 !important;
+}
+
 .debug-win-btn:hover {
   background: rgba(146, 64, 14, 0.82) !important;
 }

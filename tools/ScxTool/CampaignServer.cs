@@ -220,6 +220,9 @@ public static class CampaignServer
                 : new JsonObject();
             state["history"] = new JsonArray();
             state["usedMaps"] = new JsonArray();
+            state["campaignPhase"] = "ready_to_play";
+            state.Remove("activeHero");
+            state["fallenHeroes"] = new JsonArray();
             state["campaignProgress"] = new JsonObject
             {
                 ["completed"] = 0,

@@ -652,20 +652,43 @@ function applyTerritoryShift(sc, serverEvent) {
   fp.owner = playerFaction;
   fp.flashpoint = false;
   if (sc.territoryMap) {
-    sc.territoryMap[fp.id] = playerFaction;
-    // Also expand adjacent region polygons around the captured node into player's territory
+    // Strict stronghold-ownership rule:
+    // 1) A polygon containing a city/stronghold node ALWAYS matches that node's owner
+    //    (never flip a region while its stronghold node is still held by an enemy!).
+    // 2) An empty filler polygon with NO node takes the owner of its nearest stronghold node.
+    const nodeById = {};
+    (sc.nodes || []).forEach(n => { nodeById[n.id] = n; });
+
+    Object.keys(sc.territoryMap).forEach(regionId => {
+      if (nodeById[regionId]) {
+        sc.territoryMap[regionId] = nodeById[regionId].owner;
+      }
+    });
+
     const geoFeats = sc.mapBackdrop?.geoKey && window.MAP_GEOJSON ? window.MAP_GEOJSON[sc.mapBackdrop.geoKey] : null;
-    if (geoFeats && typeof fp.lon === "number" && typeof fp.lat === "number") {
+    if (geoFeats) {
       geoFeats.forEach(feat => {
+        if (nodeById[feat.id]) {
+          sc.territoryMap[feat.id] = nodeById[feat.id].owner;
+          return;
+        }
         const ring = feat.geometry?.type === "MultiPolygon" ? feat.geometry.coordinates[0]?.[0] : feat.geometry?.coordinates?.[0];
         if (!ring || !ring.length) return;
         let sx = 0, sy = 0;
         ring.forEach(p => { sx += p[0]; sy += p[1]; });
         const cx = sx / ring.length, cy = sy / ring.length;
-        const dist = Math.hypot(cx - fp.lon, cy - fp.lat);
-        if (dist <= 13.5 && sc.territoryMap[feat.id] !== playerFaction) {
-          sc.territoryMap[feat.id] = playerFaction;
-        }
+
+        let nearest = null;
+        let bestDist = Infinity;
+        (sc.nodes || []).forEach(n => {
+          if (typeof n.lon !== "number" || typeof n.lat !== "number") return;
+          const d = Math.hypot(cx - n.lon, cy - n.lat);
+          if (d < bestDist) {
+            bestDist = d;
+            nearest = n;
+          }
+        });
+        if (nearest) sc.territoryMap[feat.id] = nearest.owner;
       });
     }
   }
