@@ -25,7 +25,7 @@ StarCraft/
 │  ├─ campaign_state.json      # 현재 행성 판도, 세력력, 영웅 생사·레벨·XP, 히스토리
 │  ├─ replays/                 # 자동 분석된 .rep 및 .analysis.json 보관
 │  └─ README.md
-├─ web/                        # 미니멀 탭 기반 전략 지휘실 웹 클라이언트 (지도/영웅/세력/기록)
+├─ client/                     # 미니멀 탭 기반 전략 지휘실 클라이언트 (지도/영웅/시나리오 설정)
 ├─ docs/
 │  └─ BRIEFING_GUIDE.md        # 미션 브리핑 · 초상화 선택 · 종족별 음성 합성/마스터링 규율
 ├─ work/                       # 베이스 공식 맵 추출본, 생성된 .wav 등 작업 디렉토리

@@ -39,7 +39,7 @@ StarCraft/
 │     ├─ state.json
 │     └─ replays/
 │
-├─ web/                         # [프런트엔드] 시나리오 JSON & GeoJSON을 읽어 자동 렌더링
+├─ client/                      # [프런트엔드] 시나리오 JSON & GeoJSON을 읽어 자동 렌더링
 │  ├─ index.html                # 미니멀 탭 UI (지도 / 영웅 / 세력 / 기록)
 │  ├─ styles.css
 │  └─ app.js                    # GeoJSON 프로젝션 렌더러 + 세력권 색상 채우기 + 원클릭 API

@@ -1,37 +1,37 @@
-{
-  "campaignTitle": "타로스-IV 전선 (Frontline: Taros-IV)",
+﻿{
+  "campaignTitle": "\uD0C0\uB85C\uC2A4-IV \uC804\uC120 (Frontline: Taros-IV)",
   "version": 1,
   "mode": "infinite_dynamic_campaign",
   "designRules": {
     "strictProgressionOnVictory": true,
-    "heroDeathRule": "일반/야전 영웅 전사 시 미션 즉시 실패 없음. 생존+전선 교전(리플레이 검증)+킬 마일스톤으로 누적 성장.",
+    "heroDeathRule": "\uC77C\uBC18/\uC57C\uC804 \uC601\uC6C5 \uC804\uC0AC \uC2DC \uBBF8\uC158 \uC989\uC2DC \uC2E4\uD328 \uC5C6\uC74C. \uC0DD\uC874\u002B\uC804\uC120 \uAD50\uC804(\uB9AC\uD50C\uB808\uC774 \uAC80\uC99D)\u002B\uD0AC \uB9C8\uC77C\uC2A4\uD1A4\uC73C\uB85C \uB204\uC801 \uC131\uC7A5.",
     "objectivesMaxLines": 6,
-    "briefingOpeningRule": "플레이어 종족 선등장 후 수신 연결, 또는 전원 동시 회담 시작. 단독 지시 전환 시 타 세력 HidePortrait 필수."
+    "briefingOpeningRule": "\uD50C\uB808\uC774\uC5B4 \uC885\uC871 \uC120\uB4F1\uC7A5 \uD6C4 \uC218\uC2E0 \uC5F0\uACB0, \uB610\uB294 \uC804\uC6D0 \uB3D9\uC2DC \uD68C\uB2F4 \uC2DC\uC791. \uB2E8\uB3C5 \uC9C0\uC2DC \uC804\uD658 \uC2DC \uD0C0 \uC138\uB825 HidePortrait \uD544\uC218."
   },
   "planet": {
-    "name": "타로스-IV (Taros-IV)",
-    "description": "황혼빛 대기와 불안정한 베스핀-케이다린 광맥으로 뒤덮인 변경 행성. 세 종족이 행성 지배권을 놓고 격돌 중이다.",
-    "currentArc": "제1장: 균열의 상륙"
+    "name": "\uD0C0\uB85C\uC2A4-IV (Taros-IV)",
+    "description": "\uD669\uD63C\uBE5B \uB300\uAE30\uC640 \uBD88\uC548\uC815\uD55C \uBCA0\uC2A4\uD540-\uCF00\uC774\uB2E4\uB9B0 \uAD11\uB9E5\uC73C\uB85C \uB4A4\uB36E\uC778 \uBCC0\uACBD \uD589\uC131. \uC138 \uC885\uC871\uC774 \uD589\uC131 \uC9C0\uBC30\uAD8C\uC744 \uB193\uACE0 \uACA9\uB3CC \uC911\uC774\uB2E4.",
+    "currentArc": "\uC81C1\uC7A5: \uADE0\uC5F4\uC758 \uC0C1\uB959"
   },
   "playerFactionId": "kalax_brood",
   "factions": {
     "kalax_brood": {
-      "name": "칼락스 군체",
+      "name": "\uCE7C\uB77D\uC2A4 \uAD70\uCCB4",
       "race": "Zerg",
       "color": "Purple",
       "power": 30,
       "status": "Active",
-      "doctrine": "확장·침식",
+      "doctrine": "\uD655\uC7A5\u00B7\uCE68\uC2DD",
       "commanders": [
         {
-          "name": "여왕 비라쉬",
-          "role": "전술 지휘관",
+          "name": "\uC5EC\uC655 \uBE44\uB77C\uC26C",
+          "role": "\uC804\uC220 \uC9C0\uD718\uAD00",
           "portraitUnitId": 45,
           "status": "Alive"
         },
         {
-          "name": "추적자 크라크",
-          "role": "선봉 돌격대장 (헌터 킬러)",
+          "name": "\uCD94\uC801\uC790 \uD06C\uB77C\uD06C",
+          "role": "\uC120\uBD09 \uB3CC\uACA9\uB300\uC7A5 (\uD5CC\uD130 \uD0AC\uB7EC)",
           "portraitUnitId": 53,
           "status": "Alive",
           "level": 1,
@@ -41,37 +41,23 @@
       "unlockedBonuses": []
     },
     "helion_syndicate": {
-      "name": "헬리온 개척단",
+      "name": "\uD5EC\uB9AC\uC628 \uAC1C\uCC99\uB2E8",
       "race": "Terran",
       "color": "Red",
       "power": 50,
       "status": "Active",
       "relationToPlayer": "Hostile",
-      "leader": "사령관 마르쿠스 반"
+      "leader": "\uC0AC\uB839\uAD00 \uB9C8\uB974\uCFE0\uC2A4 \uBC18"
     },
     "orin_conclave": {
-      "name": "오린 수호회",
+      "name": "\uC624\uB9B0 \uC218\uD638\uD68C",
       "race": "Protoss",
       "color": "Blue",
       "power": 50,
       "status": "Active",
       "relationToPlayer": "Hostile",
-      "leader": "집행관 세라엘"
+      "leader": "\uC9D1\uD589\uAD00 \uC138\uB77C\uC5D8"
     }
-  },
-  "currentMission": {
-    "id": "EP01_M01",
-    "title": "미션 01: 황혼의 교두보",
-    "file": "output/EP01_M01_TwilightLanding.scx",
-    "baseMap": "(4)Deja Vu SE 2.0.scx",
-    "tileset": "Twilight",
-    "sector": "타로스-IV 북부 분지",
-    "type": "3-Way Foothold & Choice",
-    "objectives": {
-      "primary": "11시 테란 또는 1시 프로토스 파괴",
-      "optional": "5시 선발대 회수 / 추적자 크라크 생존"
-    },
-    "status": "ReadyToPlay"
   },
   "usedMaps": [
     "(4)Deja Vu SE 2.0.scx"
@@ -83,5 +69,29 @@
     "(4)OctagonSE2.0.scx",
     "(4)Metropolis1.1.scx"
   ],
-  "history": []
+  "history": [],
+  "scenarioId": "taros_iv",
+  "playerRace": "Terran",
+  "campaignProgress": {
+    "completed": 0,
+    "limit": 10,
+    "endingReached": false,
+    "lastTerritoryEvent": "init"
+  },
+  "enableVoice": true,
+  "currentMission": {
+    "id": "EP01_M01",
+    "title": "\uD0C0\uB85C\uC2A4-IV EP01_M01: \uD669\uD63C\uC758 \uAD50\uB450\uBCF4 (Terran)",
+    "file": "output/EP01_M01_Terran_Landing.scx",
+    "specFile": "campaign/generated_specs/EP01_M01_Terran.json",
+    "baseMap": "(4)Deja Vu SE 2.0.scx",
+    "startClock": "1\uC2DC",
+    "race": "Terran",
+    "type": "Annihilation",
+    "objectives": {
+      "primary": "5\uC2DC \uCE7C\uB77D\uC2A4 \uAD70\uCCB4 / 7\uC2DC \uC624\uB9B0 \uC218\uD638\uD68C \uD30C\uAD34",
+      "optional": "\uC0AC\uB839\uAD00 \uB808\uC774\uB108 Lv.1 \uC0DD\uC874"
+    },
+    "status": "ReadyToPlay"
+  }
 }

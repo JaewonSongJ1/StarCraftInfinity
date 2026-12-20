@@ -13,7 +13,7 @@ namespace ScxTool;
 
 /// <summary>
 /// Lightweight local HTTP server for the StarCraft Infinite Campaign Web Client.
-/// Serves static files from web/ and exposes one-click REST endpoints:
+/// Serves static files from client/ and exposes one-click REST endpoints:
 ///   GET  /api/state             -> campaign_state.json + LastReplay.rep info
 ///   POST /api/complete-mission  -> analyzes LastReplay.rep, updates hero XP/stats, generates & deploys next .scx
 /// </summary>
@@ -72,7 +72,7 @@ public static class CampaignServer
 
     public static void Run(string workspaceRoot, int port = 5050)
     {
-        string webRoot = Path.Combine(workspaceRoot, "web");
+        string webRoot = Path.Combine(workspaceRoot, "client");
         string statePath = Path.Combine(workspaceRoot, "campaign", "campaign_state.json");
         string settingsPath = Path.Combine(workspaceRoot, "campaign", "settings.json");
         string replaysDir = Path.Combine(workspaceRoot, "campaign", "replays");
@@ -769,7 +769,7 @@ public static class CampaignServer
             return;
         }
 
-        // Static file serving from web/
+        // Static file serving from client/
         string relPath = path == "/" ? "index.html" : path.TrimStart('/').Replace('/', Path.DirectorySeparatorChar);
         string fullPath = Path.GetFullPath(Path.Combine(webRoot, relPath));
         if (!fullPath.StartsWith(Path.GetFullPath(webRoot), StringComparison.OrdinalIgnoreCase) || !File.Exists(fullPath))
