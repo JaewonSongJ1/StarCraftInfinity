@@ -1102,6 +1102,33 @@ body {
   box-shadow: 0 0 24px rgba(109, 255, 92, 0.08);
 }
 
+.mission-cta-body {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
+.mission-cta-head {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.mission-cta-title {
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.how-to-play-label {
+  font-size: 12px;
+  color: var(--sc-amber);
+  font-weight: 600;
+  margin-left: 6px;
+}
+
 .mission-cta-text {
   font-size: 15px;
   font-weight: 700;

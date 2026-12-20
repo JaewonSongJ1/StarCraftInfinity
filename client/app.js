@@ -49,8 +49,11 @@ const I18N = {
     insp_status: "상태",
     insp_threat: "위협",
     insp_terrain: "지형",
-    mission_banner_default: "미션이 생성되었습니다. 싱글 플레이 > 사용자 지정 플레이 에 들어가 TarosIV_Campaign 에서 미션 파일을 선택하세요.\n게임에서 승리한 뒤 아래 '다음 미션 생성' 버튼을 눌러주세요.",
-    mission_banner_created: "미션이 생성되었습니다. 싱글 플레이 > 사용자 지정 플레이 에 들어가 {folder} 에서 {file} 를 선택하세요.\n게임에서 승리한 뒤 아래 '다음 미션 생성' 버튼을 눌러주세요.",
+    mission_banner_title: "미션이 생성되었습니다.",
+    how_to_play_label: "플레이 방법",
+    how_to_play_tip: "StarCraft 를 실행하고 싱글 플레이 > 브루드 워 > 사용자 지정 플레이에 들어간 다음, {folder} 폴더에서 {file} 를 선택하세요.",
+    mission_banner_default: "게임에서 승리한 뒤 아래 '전장 상황 업데이트' 버튼을 눌러주세요.",
+    mission_banner_created: "게임에서 승리한 뒤 아래 '전장 상황 업데이트' 버튼을 눌러주세요.",
     clock_prefix: " · 시작: {clock}",
     btn_update_battlefield: "전장 상황 업데이트",
     btn_next_mission: "다음 미션 생성",
@@ -162,8 +165,11 @@ const I18N = {
     insp_status: "Status",
     insp_threat: "Threat",
     insp_terrain: "Terrain",
-    mission_banner_default: "Mission generated. Go to Single Player > Custom Game, open TarosIV_Campaign, and select the mission file.\nAfter winning, click 'Generate Next Mission' below.",
-    mission_banner_created: "Mission generated. Go to Single Player > Custom Game, open {folder}, and select {file}.\nAfter winning, click 'Generate Next Mission' below.",
+    mission_banner_title: "Mission Generated.",
+    how_to_play_label: "How to Play",
+    how_to_play_tip: "Launch StarCraft, go to Single Player > Brood War > Play Custom, open {folder}, and select {file}.",
+    mission_banner_default: "After winning the game, click 'Update Battlefield' below.",
+    mission_banner_created: "After winning the game, click 'Update Battlefield' below.",
     clock_prefix: " · Start: {clock}",
     btn_update_battlefield: "Update Battlefield",
     btn_next_mission: "Generate Next Mission",
@@ -324,55 +330,97 @@ function ensureAudioCtx() {
     if (!Ctx) return null;
     audioCtx = new Ctx();
   }
-  if (audioCtx.state === "suspended") audioCtx.resume().catch(() => {});
   return audioCtx;
+}
+
+function runWithAudioCtx(fn) {
+  const ctx = ensureAudioCtx();
+  if (!ctx) return;
+  if (ctx.state === "suspended") {
+    ctx.resume().then(() => {
+      try { fn(ctx); } catch {}
+    }).catch(() => {});
+  } else {
+    try { fn(ctx); } catch {}
+  }
+}
+
+let lastHoverSfxMs = 0;
+function playUiHover() {
+  if (!sfxEnabled) return;
+  const nowMs = performance.now();
+  if (nowMs - lastHoverSfxMs < 50) return;
+  lastHoverSfxMs = nowMs;
+
+  runWithAudioCtx(ctx => {
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = "triangle";
+    osc.frequency.setValueAtTime(640, now);
+    osc.frequency.exponentialRampToValueAtTime(420, now + 0.022);
+    gain.gain.setValueAtTime(0.075, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.026);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.03);
+  });
 }
 
 function playUiClick(isPrimary = false) {
   if (!sfxEnabled) return;
-  const ctx = ensureAudioCtx();
-  if (!ctx) return;
+  runWithAudioCtx(ctx => {
+    const now = ctx.currentTime;
 
-  const now = ctx.currentTime;
+    // 1) Crisp weighty mechanical snap ("딸")
+    const clickDur = isPrimary ? 0.026 : 0.02;
+    const bufSize = Math.floor(ctx.sampleRate * clickDur);
+    const noiseBuf = ctx.createBuffer(1, bufSize, ctx.sampleRate);
+    const data = noiseBuf.getChannelData(0);
+    for (let i = 0; i < bufSize; i++) {
+      data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (bufSize * 0.24));
+    }
+    const noise = ctx.createBufferSource();
+    noise.buffer = noiseBuf;
 
-  // 1) Crisp tactile mechanical transient ("딸")
-  const clickDur = isPrimary ? 0.016 : 0.012;
-  const bufSize = Math.floor(ctx.sampleRate * clickDur);
-  const noiseBuf = ctx.createBuffer(1, bufSize, ctx.sampleRate);
-  const data = noiseBuf.getChannelData(0);
-  for (let i = 0; i < bufSize; i++) {
-    data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (bufSize * 0.28));
-  }
-  const noise = ctx.createBufferSource();
-  noise.buffer = noiseBuf;
+    const lp = ctx.createBiquadFilter();
+    lp.type = "lowpass";
+    lp.frequency.setValueAtTime(isPrimary ? 2400 : 1900, now);
+    lp.frequency.exponentialRampToValueAtTime(650, now + clickDur);
 
-  const bp = ctx.createBiquadFilter();
-  bp.type = "bandpass";
-  bp.frequency.setValueAtTime(isPrimary ? 1350 : 1100, now);
-  bp.Q.setValueAtTime(1.6, now);
+    const noiseGain = ctx.createGain();
+    noiseGain.gain.setValueAtTime(isPrimary ? 0.45 : 0.34, now);
+    noiseGain.gain.exponentialRampToValueAtTime(0.001, now + clickDur);
 
-  const noiseGain = ctx.createGain();
-  noiseGain.gain.setValueAtTime(isPrimary ? 0.22 : 0.16, now);
-  noiseGain.gain.exponentialRampToValueAtTime(0.001, now + clickDur);
+    noise.connect(lp);
+    lp.connect(noiseGain);
+    noiseGain.connect(ctx.destination);
+    noise.start(now);
+    noise.stop(now + clickDur + 0.005);
 
-  noise.connect(bp);
-  bp.connect(noiseGain);
-  noiseGain.connect(ctx.destination);
-  noise.start(now);
-  noise.stop(now + clickDur);
+    // 2) Heavy tactile mechanical body thump ("깍")
+    const thump = ctx.createOscillator();
+    const thumpGain = ctx.createGain();
+    thump.type = "triangle";
+    thump.frequency.setValueAtTime(isPrimary ? 240 : 195, now);
+    thump.frequency.exponentialRampToValueAtTime(52, now + 0.045);
+    thumpGain.gain.setValueAtTime(isPrimary ? 0.42 : 0.32, now);
+    thumpGain.gain.exponentialRampToValueAtTime(0.001, now + 0.05);
+    thump.connect(thumpGain);
+    thumpGain.connect(ctx.destination);
+    thump.start(now);
+    thump.stop(now + 0.055);
+  });
+}
 
-  // 2) Short weighty low-mid body thump ("깍")
-  const thump = ctx.createOscillator();
-  const thumpGain = ctx.createGain();
-  thump.type = "sine";
-  thump.frequency.setValueAtTime(isPrimary ? 190 : 155, now);
-  thump.frequency.exponentialRampToValueAtTime(62, now + 0.024);
-  thumpGain.gain.setValueAtTime(isPrimary ? 0.14 : 0.1, now);
-  thumpGain.gain.exponentialRampToValueAtTime(0.001, now + 0.026);
-  thump.connect(thumpGain);
-  thumpGain.connect(ctx.destination);
-  thump.start(now);
-  thump.stop(now + 0.028);
+function updateHowToPlayTooltip(folder, file) {
+  const el = document.getElementById("howToPlayTooltip");
+  if (!el) return;
+  el.textContent = t("how_to_play_tip", {
+    folder: folder || "TarosIV_Campaign",
+    file: file || "EP01_M01_Terran_Landing.scx"
+  });
 }
 
 function startSynthDrone() {
@@ -984,8 +1032,10 @@ async function syncState() {
         if (data.state.campaignPhase) liveCampaignPhase = data.state.campaignPhase;
         const taros = window.SCENARIOS.find(s => s.id === "taros_iv");
         if (taros && data.state.currentMission?.file) {
+          const curFile = data.state.currentMission.file.replace(/^output[\\/]/, "");
           const fp = taros.nodes.find(n => n.flashpoint);
-          if (fp) fp.file = data.state.currentMission.file.replace(/^output[\\/]/, "");
+          if (fp) fp.file = curFile;
+          updateHowToPlayTooltip(data.settings?.deployFolderName || "TarosIV_Campaign", curFile);
         }
         if (data.lastReplay?.exists) {
           progressMap.taros_iv = true;
@@ -1106,11 +1156,8 @@ async function onNextMission() {
       return;
     }
     liveCampaignPhase = "ready_to_play";
-    document.getElementById("missionBannerText").textContent =
-      t("mission_banner_created", {
-        folder: data.deployFolder || "TarosIV_Campaign",
-        file: data.fileName || "OK"
-      });
+    updateHowToPlayTooltip(data.deployFolder || "TarosIV_Campaign", data.fileName || "OK");
+    document.getElementById("missionBannerText").textContent = t("mission_banner_created");
     toast(data.message || t("toast_next_done"));
     renderWarRoom(sc);
   } catch {
@@ -1138,12 +1185,23 @@ document.getElementById("btnSfxToggle").addEventListener("click", e => {
   if (sfxEnabled) playUiClick(true);
 });
 
-// StarCraft-style UI click SFX & unlock ambient BGM on first gesture
-document.addEventListener("click", e => {
+// StarCraft-style UI click/hover SFX & unlock ambient BGM on first gesture
+document.addEventListener("pointerdown", e => {
   if (e.target.closest(".sound-controls")) return;
-  const btn = e.target.closest("button");
   if (bgmEnabled) ensureBgm();
-  if (btn) playUiClick(btn.classList.contains("primary"));
+  const interactive = e.target.closest("button, .scenario-card, .race-card, .map-node");
+  if (interactive) playUiClick(interactive.classList.contains("primary"));
+});
+
+let lastHoverTarget = null;
+document.addEventListener("pointerover", e => {
+  const el = e.target.closest("button, .scenario-card, .race-card, .map-node, .help-tip, .nav-btn, .lang-btn");
+  if (el && el !== lastHoverTarget) {
+    lastHoverTarget = el;
+    playUiHover();
+  } else if (!el) {
+    lastHoverTarget = null;
+  }
 });
 
 document.querySelectorAll(".lang-btn").forEach(btn => {
@@ -1359,11 +1417,10 @@ document.getElementById("btnIntroStart").addEventListener("click", async () => {
       });
       const data = await res.json();
       if (res.ok && data.ok) {
-        document.getElementById("missionBannerText").textContent =
-          t("mission_banner_created", {
-            folder: data.deployFolder || "TarosIV_Campaign",
-            file: data.fileName
-          });
+        liveCampaignPhase = "ready_to_play";
+        if (data.state?.activeHero) liveActiveHero = data.state.activeHero;
+        updateHowToPlayTooltip(data.deployFolder || "TarosIV_Campaign", data.fileName);
+        document.getElementById("missionBannerText").textContent = t("mission_banner_created");
         toast(data.message || t("toast_next_done"));
       } else {
         showInfo(

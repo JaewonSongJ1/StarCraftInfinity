@@ -465,6 +465,7 @@ public static class CampaignServer
                     ["primary"] = $"{e1Clock} {e1Name} / {e2Clock} {e2Name} 파괴",
                     ["optional"] = $"{heroName} 생존"
                 },
+                ["generatedAtUtc"] = DateTime.UtcNow.ToString("o"),
                 ["status"] = "ReadyToPlay"
             };
             state["usedMaps"] = new JsonArray { pickedBaseMap };
@@ -504,8 +505,44 @@ public static class CampaignServer
                 return;
             }
 
+            var state = JsonNode.Parse(File.ReadAllText(statePath, Encoding.UTF8))!.AsObject();
+            var curMission = state["currentMission"]!.AsObject();
             var existingReps = Directory.GetFiles(replaysDir, "*.rep").Length;
             int repNum = existingReps + 1;
+            string curId = curMission["id"]?.GetValue<string>() ?? $"EP02_M{repNum:D2}";
+            string curTitle = curMission["title"]?.GetValue<string>() ?? curId;
+
+            // Guard against stale LastReplay.rep created before the current mission was generated
+            DateTime replayWriteUtc = File.GetLastWriteTimeUtc(lastReplayPath);
+            DateTime? missionGenUtc = null;
+            string? genAtStr = curMission["generatedAtUtc"]?.GetValue<string>();
+            if (!string.IsNullOrWhiteSpace(genAtStr) &&
+                DateTime.TryParse(genAtStr, null, System.Globalization.DateTimeStyles.RoundtripKind, out DateTime parsedGen))
+            {
+                missionGenUtc = parsedGen.ToUniversalTime();
+            }
+            else
+            {
+                string? curRelFile = curMission["file"]?.GetValue<string>();
+                if (!string.IsNullOrWhiteSpace(curRelFile))
+                {
+                    string absScx = Path.Combine(workspaceRoot, curRelFile.Replace('/', Path.DirectorySeparatorChar));
+                    if (File.Exists(absScx))
+                        missionGenUtc = File.GetLastWriteTimeUtc(absScx);
+                }
+            }
+
+            if (missionGenUtc.HasValue && replayWriteUtc < missionGenUtc.Value)
+            {
+                WriteJson(ctx.Response, 409, new
+                {
+                    ok = false,
+                    notPlayed = true,
+                    error = "아직 게임을 플레이하지 않았습니다. 게임을 플레이한 뒤 '전장 상황 업데이트' 버튼을 눌러주세요."
+                });
+                return;
+            }
+
             string savedRepPath = Path.Combine(replaysDir, $"{repNum:D2}.rep");
             File.Copy(lastReplayPath, savedRepPath, overwrite: true);
 
@@ -517,11 +554,6 @@ public static class CampaignServer
             int enemyOrders = rep.SectorCombatActivity.Sum(s => s.AttackOrTargetOrders);
 
             double apm = rep.Players.FirstOrDefault()?.Apm ?? 0;
-
-            var state = JsonNode.Parse(File.ReadAllText(statePath, Encoding.UTF8))!.AsObject();
-            var curMission = state["currentMission"]!.AsObject();
-            string curId = curMission["id"]?.GetValue<string>() ?? $"EP02_M{repNum:D2}";
-            string curTitle = curMission["title"]?.GetValue<string>() ?? curId;
 
             if (outcome == "defeat")
             {
@@ -1087,6 +1119,7 @@ public static class CampaignServer
                     ["primary"] = battleType == "interior_cleanup" ? $"{e1Clock} {e1Name} 잔당 소탕" : $"{e1Clock} {e1Name} 파괴",
                     ["optional"] = $"{scaledHeroName} 생존"
                 },
+                ["generatedAtUtc"] = DateTime.UtcNow.ToString("o"),
                 ["status"] = "ReadyToPlay"
             };
             state["version"] = (state["version"]?.GetValue<int>() ?? 4) + 1;
