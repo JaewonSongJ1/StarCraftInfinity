@@ -316,17 +316,45 @@ function playUiClick(isPrimary = false) {
   if (!ctx) return;
 
   const now = ctx.currentTime;
-  const osc = ctx.createOscillator();
-  const gain = ctx.createGain();
-  osc.type = "triangle";
-  osc.frequency.setValueAtTime(isPrimary ? 760 : 540, now);
-  osc.frequency.exponentialRampToValueAtTime(isPrimary ? 340 : 240, now + 0.055);
-  gain.gain.setValueAtTime(0.08, now);
-  gain.gain.exponentialRampToValueAtTime(0.001, now + 0.065);
-  osc.connect(gain);
-  gain.connect(ctx.destination);
-  osc.start(now);
-  osc.stop(now + 0.07);
+
+  // 1) Crisp tactile mechanical transient ("딸")
+  const clickDur = isPrimary ? 0.016 : 0.012;
+  const bufSize = Math.floor(ctx.sampleRate * clickDur);
+  const noiseBuf = ctx.createBuffer(1, bufSize, ctx.sampleRate);
+  const data = noiseBuf.getChannelData(0);
+  for (let i = 0; i < bufSize; i++) {
+    data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (bufSize * 0.28));
+  }
+  const noise = ctx.createBufferSource();
+  noise.buffer = noiseBuf;
+
+  const bp = ctx.createBiquadFilter();
+  bp.type = "bandpass";
+  bp.frequency.setValueAtTime(isPrimary ? 1350 : 1100, now);
+  bp.Q.setValueAtTime(1.6, now);
+
+  const noiseGain = ctx.createGain();
+  noiseGain.gain.setValueAtTime(isPrimary ? 0.22 : 0.16, now);
+  noiseGain.gain.exponentialRampToValueAtTime(0.001, now + clickDur);
+
+  noise.connect(bp);
+  bp.connect(noiseGain);
+  noiseGain.connect(ctx.destination);
+  noise.start(now);
+  noise.stop(now + clickDur);
+
+  // 2) Short weighty low-mid body thump ("깍")
+  const thump = ctx.createOscillator();
+  const thumpGain = ctx.createGain();
+  thump.type = "sine";
+  thump.frequency.setValueAtTime(isPrimary ? 190 : 155, now);
+  thump.frequency.exponentialRampToValueAtTime(62, now + 0.024);
+  thumpGain.gain.setValueAtTime(isPrimary ? 0.14 : 0.1, now);
+  thumpGain.gain.exponentialRampToValueAtTime(0.001, now + 0.026);
+  thump.connect(thumpGain);
+  thumpGain.connect(ctx.destination);
+  thump.start(now);
+  thump.stop(now + 0.028);
 }
 
 function startSynthDrone() {
@@ -432,9 +460,13 @@ function formatMissionOption(val) {
 function updateMissionCountHint(val) {
   const el = document.getElementById("missionCountHint");
   if (!el) return;
-  el.textContent = val === "infinite"
-    ? t("mc_hint_inf")
-    : t("mc_hint_n", { n: val });
+  if (val === "infinite") {
+    el.textContent = t("mc_hint_inf");
+    el.style.display = "";
+  } else {
+    el.textContent = "";
+    el.style.display = "none";
+  }
 }
 
 function renderMissionCountSelect(sc) {

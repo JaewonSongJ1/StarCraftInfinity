@@ -285,7 +285,7 @@ public static class CampaignServer
             string missionId = "EP01_M01";
             string fileName = $"{missionId}_{playerRace}_Landing.scx";
             int heroLevel = 1;
-            var (heroUid, heroName, heroHp, heroArmor, heroDmg, heroWep, cmdrPortrait) = GetRaceHeroDefaults(playerRace, heroLevel);
+            var (heroUid, heroName, heroHp, heroArmor, heroDmg, heroWep, cmdrPortrait, heroPortrait) = GetRaceHeroDefaults(playerRace, heroLevel);
 
             string pFactionName = GetRaceFactionName(playerRace);
             string e1Name = GetRaceFactionName(e1Race);
@@ -359,7 +359,7 @@ public static class CampaignServer
                     Steps = new List<MissionSpecBuilder.BriefingStep>
                     {
                         new() { Action = "show", Slot = 0, UnitId = cmdrPortrait },
-                        new() { Action = "show", Slot = 1, UnitId = heroUid },
+                        new() { Action = "show", Slot = 1, UnitId = heroPortrait },
                         new() { Action = "speak", Slot = 0, DurationMs = 3800, Subtitle = $"\x07사령부: \x04\"{pFactionName} 선발대가 타로스-IV 전선에 상륙했습니다.\"" },
                         new() { Action = "speak", Slot = 1, DurationMs = 3800, Subtitle = $"\x07{heroName}: \x04\"전방의 {e1Name}, {e2Name} 기지를 격파하여 교두보를 확보하겠다!\"" },
                         new() { Action = "hide", Slot = 1 },
@@ -373,8 +373,8 @@ public static class CampaignServer
                     NonFatalHeroUnitIds = new List<int> { heroUid },
                     KillMilestones = new List<MissionSpecBuilder.KillMilestoneSpec>
                     {
-                        new() { Kills = 60, BonusOre = 300, BonusGas = 150, Message = $"\x07{heroName}: \x04\"60킬 달성! (미네랄 +300 / 가스 +150)\"" },
-                        new() { Kills = 140, BonusOre = 600, BonusGas = 300, Message = $"\x07{heroName}: \x04\"140킬 달성! (미네랄 +600 / 가스 +300)\"" }
+                        new() { Kills = 60, BonusOre = 300, BonusGas = 150, Message = "\x07전선 보고: \x04\"아군 총 60킬 달성! (미네랄 +300 / 가스 +150)\"" },
+                        new() { Kills = 140, BonusOre = 600, BonusGas = 300, Message = "\x07전선 보고: \x04\"아군 총 140킬 달성! (미네랄 +600 / 가스 +300)\"" }
                     }
                 }
             };
@@ -571,7 +571,7 @@ public static class CampaignServer
             string pFactionName = GetRaceFactionName(playerRace);
             string newFile = $"{nextId}_{playerRace}_SectorAssault.scx";
 
-            var (heroUid, _, baseHeroHp, baseHeroArmor, baseHeroDmg, heroWep, cmdrPortrait) = GetRaceHeroDefaults(playerRace, heroLevel);
+            var (heroUid, _, baseHeroHp, baseHeroArmor, baseHeroDmg, heroWep, cmdrPortrait, heroPortrait) = GetRaceHeroDefaults(playerRace, heroLevel);
             uint scaledHp = (uint)(baseHeroHp + (heroLevel - 1) * 150);
             byte scaledArmor = (byte)(baseHeroArmor + (heroLevel - 1));
             ushort scaledDmg = (ushort)(baseHeroDmg + (heroLevel - 1) * 12);
@@ -636,7 +636,7 @@ public static class CampaignServer
                     Steps = new List<MissionSpecBuilder.BriefingStep>
                     {
                         new() { Action = "show", Slot = 0, UnitId = cmdrPortrait },
-                        new() { Action = "show", Slot = 1, UnitId = heroUid },
+                        new() { Action = "show", Slot = 1, UnitId = heroPortrait },
                         new() { Action = "speak", Slot = 0, DurationMs = 4000, Subtitle = $"\x07사령부: \x04\"직전 전투({rep.DurationFormatted}, {apm} APM)의 승리를 기반으로 {pFactionName}가 새 전선에 상륙했습니다.\"" },
                         new() { Action = "speak", Slot = 1, DurationMs = 4000, Subtitle = $"\x07{scaledHeroName}: \x04\"{enemyName} 놈들을 모두 쓸어버리겠다.\"" },
                         new() { Action = "hide", Slot = 1 },
@@ -650,8 +650,8 @@ public static class CampaignServer
                     NonFatalHeroUnitIds = new List<int> { heroUid },
                     KillMilestones = new List<MissionSpecBuilder.KillMilestoneSpec>
                     {
-                        new() { Kills = 60, BonusOre = 300, BonusGas = 150, Message = $"\x07{scaledHeroName}: \x04\"60킬 달성! (미네랄 +300 / 가스 +150)\"" },
-                        new() { Kills = 140, BonusOre = 600, BonusGas = 300, Message = $"\x07{scaledHeroName}: \x04\"140킬 달성! (미네랄 +600 / 가스 +300)\"" }
+                        new() { Kills = 60, BonusOre = 300, BonusGas = 150, Message = "\x07전선 보고: \x04\"아군 총 60킬 달성! (미네랄 +300 / 가스 +150)\"" },
+                        new() { Kills = 140, BonusOre = 600, BonusGas = 300, Message = "\x07전선 보고: \x04\"아군 총 140킬 달성! (미네랄 +600 / 가스 +300)\"" }
                     }
                 }
             };
@@ -821,62 +821,156 @@ public static class CampaignServer
         _ => "칼락스 군체"
     };
 
-    private static (ushort HeroUid, string HeroName, uint Hp, byte Armor, ushort Damage, int WeaponId, ushort CmdrPortrait) GetRaceHeroDefaults(string race, int level) => race switch
+    private static (ushort HeroUid, string HeroName, uint Hp, byte Armor, ushort Damage, int WeaponId, ushort CmdrPortrait, ushort HeroPortrait) GetRaceHeroDefaults(string race, int level) => race switch
     {
-        "Terran" => (20, $"사령관 마르쿠스 반 Lv.{level}", 280u, (byte)3, 28, 0, 106),
-        "Protoss" => (77, $"집행관 세라엘 Lv.{level}", 360u, (byte)4, 34, 64, 87),
-        _ => (48, $"파쇄자 보라크 Lv.{level}", 800u, (byte)4, 50, 42, 45)
+        // Note: Portraits use generic non-canon unit IDs (no Jim Raynor/Kerrigan/Zeratul/Fenix/Tassadar/Aldaris portraits).
+        "Terran" => (20, $"사령관 마르쿠스 반 Lv.{level}", 280u, (byte)3, 28, 0, 106, 0),    // Cmdr: Adjutant (106), Hero portrait: Marine (0)
+        "Protoss" => (77, $"집행관 세라엘 Lv.{level}", 360u, (byte)4, 34, 64, 67, 65),     // Cmdr: High Templar (67), Hero portrait: Zealot (65)
+        _ => (48, $"파쇄자 보라크 Lv.{level}", 800u, (byte)4, 50, 42, 45, 48)              // Cmdr: Queen (45), Hero portrait: Torrasque (48)
     };
 
     private static List<MissionSpecBuilder.UnitGroupSpec> BuildBaseUnits(string race, bool isPlayer, ushort heroUid, int missionNum)
     {
         if (race == "Terran")
         {
+            if (missionNum <= 1)
+            {
+                // M01 Forward Outpost: Command Center(10) + 2 Supply Depots(16) = 26 supply. Used = 6 + 4 + 1 + 1 = 12.
+                var m1 = new List<MissionSpecBuilder.UnitGroupSpec>
+                {
+                    new() { UnitId = 106, Count = 1, Dx = 0, Dy = 0 },                                                  // Command Center
+                    new() { UnitId = 111, Count = 1, Dx = 192, Dy = 32 },                                               // Barracks
+                    new() { UnitId = 109, Count = 2, Dx = 160, Dy = 96, SpacingX = 96, PerRow = 2 },                    // Supply Depots (x2)
+                    new() { UnitId = 7, Count = isPlayer ? 6 : 5, Dx = 48, Dy = 48, SpacingX = 32, SpacingY = 32, PerRow = 3 }, // SCVs
+                    new() { UnitId = 0, Count = isPlayer ? 4 : 4, Dx = 240, Dy = 208, SpacingX = 28, SpacingY = 28, PerRow = 2 }, // Marines
+                    new() { UnitId = 34, Count = isPlayer ? 1 : 0, Dx = 208, Dy = 224 }                                 // Medic
+                };
+                if (isPlayer && heroUid > 0) m1.Add(new() { UnitId = heroUid, Count = 1, Dx = 160, Dy = 208 });
+                return m1;
+            }
+            if (missionNum == 2)
+            {
+                // M02: CC(10) + 3 Depots(24) = 34 supply. Used = 7 + 5 + 1 + 1 = 14.
+                var m2 = new List<MissionSpecBuilder.UnitGroupSpec>
+                {
+                    new() { UnitId = 106, Count = 1, Dx = 0, Dy = 0 },                                                  // Command Center
+                    new() { UnitId = 111, Count = 1, Dx = 192, Dy = 32 },                                               // Barracks
+                    new() { UnitId = 109, Count = 3, Dx = 144, Dy = 96, SpacingX = 96, PerRow = 3 },                    // Supply Depots (x3)
+                    new() { UnitId = 125, Count = 1, Dx = 272, Dy = 176 },                                              // Bunker
+                    new() { UnitId = 7, Count = isPlayer ? 7 : 6, Dx = 48, Dy = 48, SpacingX = 32, SpacingY = 32, PerRow = 3 }, // SCVs
+                    new() { UnitId = 0, Count = isPlayer ? 5 : 6, Dx = 240, Dy = 224, SpacingX = 28, SpacingY = 28, PerRow = 3 }, // Marines
+                    new() { UnitId = 34, Count = 1, Dx = 208, Dy = 240 }                                                // Medic
+                };
+                if (isPlayer && heroUid > 0) m2.Add(new() { UnitId = heroUid, Count = 1, Dx = 160, Dy = 224 });
+                return m2;
+            }
+            // M03+: CC(10) + 3 Depots(24) = 34 supply. Used = 8 + 6 + 2 + 2 + 2 + 1 = 21.
             var list = new List<MissionSpecBuilder.UnitGroupSpec>
             {
-                new() { UnitId = 106, Count = 1, Dx = 0, Dy = 0 },                                  // Command Center
-                new() { UnitId = 111, Count = 1, Dx = 192, Dy = 32 },                               // Barracks
-                new() { UnitId = 109, Count = 1, Dx = 160, Dy = 64 },                               // Supply Depot
-                new() { UnitId = 113, Count = 1, Dx = 176, Dy = 144 },                              // Factory
-                new() { UnitId = 125, Count = 1, Dx = 272, Dy = 176 },                              // Bunker
+                new() { UnitId = 106, Count = 1, Dx = 0, Dy = 0 },                                                      // Command Center
+                new() { UnitId = 111, Count = 1, Dx = 192, Dy = 32 },                                                   // Barracks
+                new() { UnitId = 109, Count = 3, Dx = 144, Dy = 96, SpacingX = 96, PerRow = 3 },                        // Supply Depots (x3)
+                new() { UnitId = 113, Count = 1, Dx = 176, Dy = 160 },                                                  // Factory
+                new() { UnitId = 125, Count = 1, Dx = 288, Dy = 176 },                                                  // Bunker
                 new() { UnitId = 7, Count = isPlayer ? 8 : 6, Dx = 48, Dy = 48, SpacingX = 32, SpacingY = 32, PerRow = 3 }, // SCVs
                 new() { UnitId = 0, Count = isPlayer ? 6 : 5 + missionNum, Dx = 256, Dy = 224, SpacingX = 28, SpacingY = 28, PerRow = 3 }, // Marines
-                new() { UnitId = 34, Count = isPlayer ? 2 : 1, Dx = 208, Dy = 240, SpacingX = 28, PerRow = 2 }, // Medics
-                new() { UnitId = 5, Count = 1, Dx = 240, Dy = 272 },                                // Siege Tank
-                new() { UnitId = 2, Count = 1, Dx = 304, Dy = 256 }                                 // Vulture
+                new() { UnitId = 34, Count = isPlayer ? 2 : 1, Dx = 208, Dy = 240, SpacingX = 28, PerRow = 2 },         // Medics
+                new() { UnitId = 5, Count = 1, Dx = 240, Dy = 272 },                                                    // Siege Tank
+                new() { UnitId = 2, Count = 1, Dx = 304, Dy = 256 }                                                     // Vulture
             };
             if (isPlayer && heroUid > 0) list.Add(new() { UnitId = heroUid, Count = 1, Dx = 160, Dy = 224 });
             return list;
         }
         if (race == "Protoss")
         {
+            if (missionNum <= 1)
+            {
+                // M01: Nexus(9) + 2 Pylons(16) = 25 supply. Used = 6 + 6 + 2 = 14.
+                var m1 = new List<MissionSpecBuilder.UnitGroupSpec>
+                {
+                    new() { UnitId = 154, Count = 1, Dx = 0, Dy = 0 },                                                  // Nexus
+                    new() { UnitId = 156, Count = 2, Dx = 144, Dy = 32, SpacingX = 80, PerRow = 2 },                    // Pylons (x2)
+                    new() { UnitId = 160, Count = 1, Dx = 224, Dy = 96 },                                               // Gateway
+                    new() { UnitId = 64, Count = isPlayer ? 6 : 5, Dx = 48, Dy = 48, SpacingX = 32, SpacingY = 32, PerRow = 3 }, // Probes
+                    new() { UnitId = 65, Count = isPlayer ? 3 : 3, Dx = 240, Dy = 224, SpacingX = 28, SpacingY = 28, PerRow = 3 }  // Zealots
+                };
+                if (isPlayer && heroUid > 0) m1.Add(new() { UnitId = heroUid, Count = 1, Dx = 160, Dy = 208 });
+                return m1;
+            }
+            if (missionNum == 2)
+            {
+                // M02: Nexus(9) + 3 Pylons(24) = 33 supply. Used = 7 + 8 + 2 + 2 = 19.
+                var m2 = new List<MissionSpecBuilder.UnitGroupSpec>
+                {
+                    new() { UnitId = 154, Count = 1, Dx = 0, Dy = 0 },                                                  // Nexus
+                    new() { UnitId = 156, Count = 3, Dx = 144, Dy = 32, SpacingX = 80, PerRow = 3 },                    // Pylons (x3)
+                    new() { UnitId = 160, Count = 1, Dx = 224, Dy = 96 },                                               // Gateway
+                    new() { UnitId = 164, Count = 1, Dx = 224, Dy = 176 },                                              // Cybernetics Core
+                    new() { UnitId = 64, Count = isPlayer ? 7 : 6, Dx = 48, Dy = 48, SpacingX = 32, SpacingY = 32, PerRow = 3 }, // Probes
+                    new() { UnitId = 65, Count = isPlayer ? 4 : 4, Dx = 240, Dy = 240, SpacingX = 28, SpacingY = 28, PerRow = 2 }, // Zealots
+                    new() { UnitId = 66, Count = 1, Dx = 288, Dy = 272 }                                                // Dragoon
+                };
+                if (isPlayer && heroUid > 0) m2.Add(new() { UnitId = heroUid, Count = 1, Dx = 160, Dy = 224 });
+                return m2;
+            }
+            // M03+: Nexus(9) + 4 Pylons(32) = 41 supply. Used = 8 + 12 + 6 + 1 + 2 = 29.
             var list = new List<MissionSpecBuilder.UnitGroupSpec>
             {
-                new() { UnitId = 154, Count = 1, Dx = 0, Dy = 0 },                                  // Nexus
-                new() { UnitId = 156, Count = isPlayer ? 2 : 1, Dx = 160, Dy = 32, SpacingX = 64, PerRow = 2 }, // Pylons
-                new() { UnitId = 160, Count = 1, Dx = 224, Dy = 32 },                               // Gateway
-                new() { UnitId = 164, Count = 1, Dx = 224, Dy = 128 },                              // Cybernetics Core
-                new() { UnitId = 162, Count = 2, Dx = 176, Dy = 208, SpacingX = 80, PerRow = 2 },   // Photon Cannons
+                new() { UnitId = 154, Count = 1, Dx = 0, Dy = 0 },                                                      // Nexus
+                new() { UnitId = 156, Count = 4, Dx = 144, Dy = 32, SpacingX = 64, PerRow = 2 },                        // Pylons (x4)
+                new() { UnitId = 160, Count = 1, Dx = 240, Dy = 32 },                                                   // Gateway
+                new() { UnitId = 164, Count = 1, Dx = 240, Dy = 128 },                                                  // Cybernetics Core
+                new() { UnitId = 162, Count = 2, Dx = 176, Dy = 208, SpacingX = 80, PerRow = 2 },                       // Photon Cannons
                 new() { UnitId = 64, Count = isPlayer ? 8 : 6, Dx = 48, Dy = 48, SpacingX = 32, SpacingY = 32, PerRow = 3 }, // Probes
                 new() { UnitId = 65, Count = isPlayer ? 6 : 4 + missionNum, Dx = 240, Dy = 256, SpacingX = 28, SpacingY = 28, PerRow = 3 }, // Zealots
-                new() { UnitId = 66, Count = isPlayer ? 3 : 1, Dx = 288, Dy = 288, SpacingX = 32, PerRow = 3 }, // Dragoons
-                new() { UnitId = 84, Count = 1, Dx = 192, Dy = 288 }                                // Observer
+                new() { UnitId = 66, Count = isPlayer ? 3 : 1, Dx = 288, Dy = 288, SpacingX = 32, PerRow = 3 },         // Dragoons
+                new() { UnitId = 84, Count = 1, Dx = 192, Dy = 288 }                                                    // Observer
             };
             if (isPlayer && heroUid > 0) list.Add(new() { UnitId = heroUid, Count = 1, Dx = 160, Dy = 224 });
             return list;
         }
         // Zerg
+        if (missionNum <= 1)
+        {
+            // M01: Hatchery(1) + 3 Overlords(24) = 25 supply. Used = 6 + 2 + 4 = 12.
+            var m1 = new List<MissionSpecBuilder.UnitGroupSpec>
+            {
+                new() { UnitId = 131, Count = 1, Dx = 0, Dy = 0 },                                                      // Hatchery
+                new() { UnitId = 142, Count = 1, Dx = 192, Dy = 48 },                                                   // Spawning Pool
+                new() { UnitId = 41, Count = isPlayer ? 6 : 5, Dx = 48, Dy = 64, SpacingX = 32, SpacingY = 32, PerRow = 2 }, // Drones
+                new() { UnitId = 42, Count = 3, Dx = 96, Dy = 96, SpacingX = 56, PerRow = 3 },                          // Overlords (x3)
+                new() { UnitId = 37, Count = isPlayer ? 4 : 4, Dx = 208, Dy = 192, SpacingX = 24, SpacingY = 24, PerRow = 2 } // Zerglings
+            };
+            if (isPlayer && heroUid > 0) m1.Add(new() { UnitId = heroUid, Count = 1, Dx = 128, Dy = 192 });
+            return m1;
+        }
+        if (missionNum == 2)
+        {
+            // M02: Lair(1) + 4 Overlords(32) = 33 supply. Used = 7 + 4 + 4 = 15.
+            var m2 = new List<MissionSpecBuilder.UnitGroupSpec>
+            {
+                new() { UnitId = 132, Count = 1, Dx = 0, Dy = 0 },                                                      // Lair
+                new() { UnitId = 142, Count = 1, Dx = 192, Dy = 48 },                                                   // Spawning Pool
+                new() { UnitId = 135, Count = 1, Dx = 192, Dy = 128 },                                                  // Hydralisk Den
+                new() { UnitId = 41, Count = isPlayer ? 7 : 6, Dx = 48, Dy = 64, SpacingX = 32, SpacingY = 32, PerRow = 2 }, // Drones
+                new() { UnitId = 42, Count = 4, Dx = 96, Dy = 96, SpacingX = 48, PerRow = 2 },                          // Overlords (x4)
+                new() { UnitId = 38, Count = isPlayer ? 4 : 5, Dx = 224, Dy = 224, SpacingX = 32, SpacingY = 32, PerRow = 2 } // Hydralisks
+            };
+            if (isPlayer && heroUid > 0) m2.Add(new() { UnitId = heroUid, Count = 1, Dx = 128, Dy = 192 });
+            return m2;
+        }
+        // M03+: Hive(1) + 4 Overlords(32) = 33 supply. Used = 8 + 4 + 6 + 4 = 22.
         var zlist = new List<MissionSpecBuilder.UnitGroupSpec>
         {
-            new() { UnitId = 133, Count = 1, Dx = 0, Dy = 0 },                                      // Hive
-            new() { UnitId = 142, Count = 1, Dx = 192, Dy = 48 },                                   // Spawning Pool
-            new() { UnitId = 135, Count = 1, Dx = 192, Dy = 128 },                                  // Hydralisk Den
-            new() { UnitId = 138, Count = 1, Dx = 192, Dy = 208 },                                  // Queen's Nest
-            new() { UnitId = 140, Count = 1, Dx = 304, Dy = 128 },                                  // Ultralisk Cavern
-            new() { UnitId = 146, Count = 2, Dx = 288, Dy = 32, SpacingX = 0, SpacingY = 80, PerRow = 1 }, // Sunken Colonies
+            new() { UnitId = 133, Count = 1, Dx = 0, Dy = 0 },                                                          // Hive
+            new() { UnitId = 142, Count = 1, Dx = 192, Dy = 48 },                                                       // Spawning Pool
+            new() { UnitId = 135, Count = 1, Dx = 192, Dy = 128 },                                                      // Hydralisk Den
+            new() { UnitId = 138, Count = 1, Dx = 192, Dy = 208 },                                                      // Queen's Nest
+            new() { UnitId = 140, Count = 1, Dx = 304, Dy = 128 },                                                      // Ultralisk Cavern
+            new() { UnitId = 146, Count = 2, Dx = 288, Dy = 32, SpacingX = 0, SpacingY = 80, PerRow = 1 },              // Sunken Colonies
             new() { UnitId = 41, Count = isPlayer ? 8 : 6, Dx = 48, Dy = 64, SpacingX = 32, SpacingY = 32, PerRow = 2 }, // Drones
-            new() { UnitId = 42, Count = 2, Dx = 96, Dy = 96, SpacingX = 64, PerRow = 2 },          // Overlords
-            new() { UnitId = 103, Count = 2, Dx = 96, Dy = 240, SpacingX = 64, PerRow = 2 },        // Lurkers
+            new() { UnitId = 42, Count = 4, Dx = 96, Dy = 96, SpacingX = 48, PerRow = 2 },                              // Overlords (x4)
+            new() { UnitId = 103, Count = 2, Dx = 96, Dy = 240, SpacingX = 64, PerRow = 2 },                            // Lurkers
             new() { UnitId = 38, Count = isPlayer ? 6 : 4 + missionNum, Dx = 224, Dy = 224, SpacingX = 32, SpacingY = 32, PerRow = 3 } // Hydralisks
         };
         if (isPlayer && heroUid > 0) zlist.Add(new() { UnitId = heroUid, Count = 1, Dx = 128, Dy = 192 });
