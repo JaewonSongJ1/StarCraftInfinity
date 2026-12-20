@@ -1068,6 +1068,7 @@ public static class CampaignServer
             string? enableVoiceQs = ctx.Request.QueryString["enableVoice"];
             string nodeName = ctx.Request.QueryString["nodeName"] ?? "전선 지역";
             string battleType = ctx.Request.QueryString["battleType"] ?? "border_clash"; // interior_cleanup | border_clash | three_way_junction
+            string missionRole = ctx.Request.QueryString["missionRole"] ?? "normal"; // normal | faction_elimination | final_cleanup | climax | deep_strike
             string? enemyRace1Qs = ctx.Request.QueryString["enemyRace1"];
             string? enemyRace2Qs = ctx.Request.QueryString["enemyRace2"];
 
@@ -1082,7 +1083,7 @@ public static class CampaignServer
             int nextNum = Math.Max(2, completed + 1);
             string nextId = $"EP02_M{nextNum:D2}";
 
-            var diff = ComputeDifficultyProfile(missionNum: nextNum, missionLimit: missionLimit);
+            var diff = ComputeDifficultyProfile(missionNum: nextNum, missionLimit: missionLimit, missionRole: missionRole);
             string[] allRaces = { "Terran", "Zerg", "Protoss" };
             var rivals = allRaces.Where(r => r != pRace).ToList();
 
@@ -1328,28 +1329,33 @@ public static class CampaignServer
         uint PlayerStartOre,
         uint PlayerStartGas);
 
-    private static DifficultyProfile ComputeDifficultyProfile(int missionNum, int? missionLimit)
+    private static DifficultyProfile ComputeDifficultyProfile(int missionNum, int? missionLimit, string missionRole = "normal")
     {
-        // General campaign difficulty curve (applied to all scenarios unless overridden):
+        // General graph-campaign difficulty curve (all scenarios):
         // - M1: 입문 (손풀기)
-        // - 초반 (p < 0.35): 보통 (팽팽한 균형)
-        // - 중반 (0.35 <= p < 0.58): 어려움 (균열 시작)
-        // - 클라이맥스 (0.58 <= p < 0.80, e.g. M7-M8 of 10): 극한 (최고 난이도 결전!)
-        // - 마무리 (p >= 0.80, e.g. M9-M10 of 10): 보통 (대세 확정 후 잔당 소탕)
+        // - Per-faction 1-city elimination OR final 1-city cleanup: 보통 (잔당 소탕, 1 enemy base)
+        // - Early (p < 0.35): 보통 (팽팽한 균형)
+        // - Mid (0.35 <= p < 0.65): 어려움 (전선 격화)
+        // - Climax right up to penultimate mission (M_{L-1}): 극한 (최고 난이도 결전!)
+        // - Final mission (M_L): 보통 (최후의 잔당 소탕 — 딱 1미션!)
         if (missionNum <= 1)
             return new DifficultyProfile(1, "입문 (손풀기)", 0.0, 1, 1, 1, 300, 150, 500, 200);
 
-        double p = missionLimit.HasValue
-            ? (missionLimit.Value <= 2 ? 1.0 : Math.Clamp((double)(missionNum - 2) / (missionLimit.Value - 2), 0.0, 1.0))
-            : Math.Clamp((double)(missionNum - 2) / 11.0, 0.0, 1.0);
+        if (missionRole == "faction_elimination" || missionRole == "final_cleanup" ||
+            (missionLimit.HasValue && missionNum >= missionLimit.Value))
+            return new DifficultyProfile(2, "보통 (잔당 소탕)", 1.0, 1, 2, 3, 520, 260, 800, 400);
+
+        if (missionRole == "climax" || (missionLimit.HasValue && missionNum == missionLimit.Value - 1))
+            return new DifficultyProfile(4, "극한 (최종 결전)", 0.9, 2, 3, 3, 1150, 580, 750, 350);
+
+        double denom = missionLimit.HasValue ? Math.Max(1.0, missionLimit.Value - 3) : 14.0;
+        double p = Math.Clamp((double)(missionNum - 2) / denom, 0.0, 1.0);
 
         if (p < 0.35)
             return new DifficultyProfile(2, "보통 (초반 균형)", p, 1, 2, 1, (uint)(500 + p * 350), (uint)(250 + p * 175), 550, 250);
-        if (p < 0.58)
-            return new DifficultyProfile(3, "어려움 (전선 격화)", p, 2, 2, 2, (uint)(600 + p * 350), (uint)(300 + p * 175), 650, 300);
-        if (p < 0.80)
-            return new DifficultyProfile(4, "극한 (결전)", p, 2, 3, 3, (uint)(950 + (p - 0.58) * 900), (uint)(480 + (p - 0.58) * 450), 750, 350);
-        return new DifficultyProfile(2, "보통 (잔당 소탕)", p, 1, 2, 3, 550, 275, 800, 400);
+        if (p < 0.65)
+            return new DifficultyProfile(3, "어려움 (전선 격화)", p, 2, 2, 2, (uint)(650 + p * 350), (uint)(325 + p * 175), 650, 300);
+        return new DifficultyProfile(4, "극한 (결전)", p, 2, 3, 3, (uint)(950 + (p - 0.65) * 650), (uint)(480 + (p - 0.65) * 320), 750, 350);
     }
 
     private static string GetAiScript(string race) => race switch

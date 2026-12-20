@@ -610,24 +610,12 @@ function getPlayerFactionId(sc) {
   return matched ? matched.id : sc.playerFactionId;
 }
 
+function getGraph(sc) {
+  return new window.TerritoryEngine.StrategicGraph(sc);
+}
+
 function getBorderCityPool(sc, factionId) {
-  const adj = {};
-  (sc.nodes || []).forEach(n => { adj[n.id] = new Set(); });
-  (sc.routes || []).forEach(([a, b]) => {
-    if (adj[a]) adj[a].add(b);
-    if (adj[b]) adj[b].add(a);
-  });
-  const borderCandidates = (sc.nodes || []).filter(n => {
-    if (n.owner === factionId) return false;
-    const neighbors = adj[n.id] ? Array.from(adj[n.id]) : [];
-    return neighbors.some(nid => {
-      const nb = sc.nodes.find(x => x.id === nid);
-      return nb && nb.owner === factionId;
-    });
-  });
-  return borderCandidates.length > 0
-    ? borderCandidates
-    : (sc.nodes || []).filter(n => n.owner !== factionId);
+  return getGraph(sc).getBorderEnemies(factionId);
 }
 
 function pickRandomBorderCity(sc) {
@@ -642,8 +630,7 @@ function pickRandomBorderCity(sc) {
 }
 
 function getInteriorEnemyCities(sc, factionId) {
-  const borderIds = new Set(getBorderCityPool(sc, factionId).map(n => n.id));
-  return (sc.nodes || []).filter(n => n.owner !== factionId && !borderIds.has(n.id));
+  return getGraph(sc).getInteriorEnemies(factionId);
 }
 
 function getSelectableNodeIds(sc) {
@@ -673,223 +660,21 @@ function getSelectableNodeIds(sc) {
 function applyTerritoryShift(sc, serverEvent, isEnding = false, completedCount = null, targetLimit = null) {
   const playerFaction = getPlayerFactionId(sc);
   const playerFactionObj = getFaction(sc, playerFaction);
-  const playerRace = String(playerFactionObj?.race || "").toLowerCase();
-  const rivalFactions = sc.factions.filter(f => f.id !== playerFaction);
-
-  const rebuildPolygons = () => {
-    if (!sc.territoryMap) return;
-    // Group cities by regionId (supporting 1 or 2 cities per region!)
-    const regionCities = {};
-    (sc.nodes || []).forEach(n => {
-      const rid = n.regionId || n.id;
-      if (!regionCities[rid]) regionCities[rid] = [];
-      regionCities[rid].push(n);
-    });
-    const pickRegionOwner = (cities) => {
-      // Majority owner wins; ties keep non-player until ALL cities in the region fall!
-      const counts = {};
-      cities.forEach(c => { counts[c.owner] = (counts[c.owner] || 0) + 1; });
-      const entries = Object.entries(counts).sort((a, b) => b[1] - a[1]);
-      if (entries.length > 1 && entries[0][1] === entries[1][1]) {
-        const nonPlayer = entries.find(([fid]) => fid !== playerFaction);
-        return nonPlayer ? nonPlayer[0] : entries[0][0];
-      }
-      return entries[0][0];
-    };
-
-    const geoFeats = sc.mapBackdrop?.geoKey && window.MAP_GEOJSON ? window.MAP_GEOJSON[sc.mapBackdrop.geoKey] : null;
-    if (geoFeats) {
-      geoFeats.forEach(feat => {
-        if (regionCities[feat.id]) {
-          sc.territoryMap[feat.id] = pickRegionOwner(regionCities[feat.id]);
-          return;
-        }
-        const ring = feat.geometry?.type === "MultiPolygon" ? feat.geometry.coordinates[0]?.[0] : feat.geometry?.coordinates?.[0];
-        if (!ring || !ring.length) return;
-        let sx = 0, sy = 0;
-        ring.forEach(p => { sx += p[0]; sy += p[1]; });
-        const cx = sx / ring.length, cy = sy / ring.length;
-        let nearest = null, bestDist = Infinity;
-        (sc.nodes || []).forEach(n => {
-          if (typeof n.lon !== "number" || typeof n.lat !== "number") return;
-          const d = Math.hypot(cx - n.lon, cy - n.lat);
-          if (d < bestDist) { bestDist = d; nearest = n; }
-        });
-        if (nearest) sc.territoryMap[feat.id] = nearest.owner;
-      });
-    } else {
-      Object.keys(regionCities).forEach(rid => {
-        sc.territoryMap[rid] = pickRegionOwner(regionCities[rid]);
-      });
-    }
-  };
-
-  // Full unification when reaching the final mission of a finite campaign!
-  if (isEnding) {
-    (sc.nodes || []).forEach(n => {
-      n.owner = playerFaction;
-      n.flashpoint = false;
-      delete n.lossReason;
-      delete n.isDeepStrike;
-      delete n.deepStrikeKind;
-    });
-    if (sc.territoryMap) {
-      Object.keys(sc.territoryMap).forEach(rid => { sc.territoryMap[rid] = playerFaction; });
-    }
-    return "전 지역을 통일했습니다!";
-  }
-
-  const fp = sc.nodes.find(n => n.id === selectedNodeId && n.owner !== playerFaction)
-    || sc.nodes.find(n => n.flashpoint && n.owner !== playerFaction)
-    || sc.nodes.find(n => n.owner !== playerFaction);
-  if (!fp) return null;
-
-  const wasDeepStrike = !!fp.isDeepStrike;
-  // Clear previous deep-strike flags across map
-  (sc.nodes || []).forEach(n => {
-    delete n.isDeepStrike;
-    delete n.deepStrikeKind;
+  const g = getGraph(sc);
+  const result = g.resolveVictory({
+    playerFactionId: playerFaction,
+    playerRace: playerFactionObj?.race || "",
+    selectedNodeId,
+    serverEvent,
+    isEnding,
+    completedCount,
+    targetLimit,
+    getFaction
   });
-
-  // Never unify the entire map BEFORE the final mission of a finite campaign!
-  const currentEnemyCount = sc.nodes.filter(n => n.owner !== playerFaction).length;
-  const isFinite = typeof targetLimit === "number" && targetLimit > 0;
-  const canCaptureFinalCity = !isFinite || currentEnemyCount > 1;
-
-  if (wasDeepStrike) {
-    // Airborne/amphibious raid: only ~30% chance to actually hold & capture the interior city!
-    if (canCaptureFinalCity && Math.random() < 0.30) {
-      fp.owner = playerFaction;
-      delete fp.lossReason;
-    }
-  } else if (canCaptureFinalCity) {
-    fp.owner = playerFaction;
-    delete fp.lossReason;
+  if (result.nextSelectedId) {
+    selectedNodeId = result.nextSelectedId;
   }
-  fp.flashpoint = false;
-
-  // Push-pull event: low probability (~5% total: 3% enemy recapture, 2% same-race rebellion, 95% clean expansion)
-  const eventType = serverEvent || (() => {
-    const r = Math.random();
-    if (r < 0.03) return "counterattack";
-    if (r < 0.05) return "rebellion";
-    return "expansion";
-  })();
-
-  if ((eventType === "counterattack" || eventType === "rebellion") && rivalFactions.length > 0) {
-    const playerNodes = sc.nodes.filter(n => n.owner === playerFaction && n.id !== fp.id);
-    if (playerNodes.length > 1) {
-      const lost = playerNodes[Math.floor(Math.random() * playerNodes.length)];
-      const rival = rivalFactions[Math.floor(Math.random() * rivalFactions.length)];
-      const isSameRace = String(rival.race || "").toLowerCase() === playerRace;
-      lost.owner = rival.id;
-      // Same race = "반란", different race = "탈환"
-      lost.lossReason = isSameRace
-        ? `${rival.name}의 반란이 일어나 상실했습니다. 다시 제압해야 합니다.`
-        : `${rival.name}의 기습으로 탈환당했습니다. 다시 확보해야 합니다.`;
-    }
-  }
-
-  // General Bell-Curve War Momentum Expansion Rule:
-  // - M1 & 초반 (p < 0.35): slow, 1 city/region per win (balanced deadlock)
-  // - 중반 (0.35 <= p < 0.58): weight 2 (cracks appear, neighboring area starts flipping)
-  // - 클라이맥스 결전 (0.58 <= p < 0.80, e.g. M7-M8 of 10): weight 4 (winning the hardest battle sweeps a huge swath!)
-  // - 마무리 잔당 소탕 (p >= 0.80, e.g. M9-M10 of 10): weight 1 (clean up remaining pockets)
-  // HARD INVARIANT: while !isEnding, NEVER let remaining enemy cities drop below 1!
-  if (typeof targetLimit === "number" && targetLimit > 0 && typeof completedCount === "number") {
-    const remainingMissions = Math.max(0, targetLimit - completedCount);
-    const getWeight = (m) => {
-      if (m <= 1) return 1;
-      const p = targetLimit <= 2 ? 1.0 : Math.min(1, Math.max(0, (m - 2) / (targetLimit - 2)));
-      if (p < 0.35) return 1;
-      if (p < 0.58) return 2;
-      if (p < 0.80) return 4;
-      return 1;
-    };
-
-    const myWeight = getWeight(completedCount);
-    let futureWeightSum = 0;
-    for (let m = completedCount + 1; m <= targetLimit; m++) futureWeightSum += getWeight(m);
-    const enemyNow = sc.nodes.filter(n => n.owner !== playerFaction);
-
-    if (remainingMissions >= 1 && enemyNow.length > 1) {
-      // Total desired captures this turn = floor(enemyBeforeThisWin * myWeight / (myWeight + futureWeightSum))
-      // Since fp was ALREADY captured (or attempted), calculate extra cities to flip.
-      const totalDenom = Math.max(1, myWeight + futureWeightSum);
-      const desiredTotal = Math.max(1, Math.round((enemyNow.length + 1) * (myWeight / totalDenom)));
-      let extraToCapture = Math.max(0, desiredTotal - 1);
-
-      // Early game (weight 1 & p < 0.35): strictly 0 extra captures (1 city = 1 region) unless we have huge surplus
-      if (myWeight === 1 && completedCount <= Math.ceil(targetLimit * 0.4)) {
-        extraToCapture = 0;
-      }
-
-      // Hard clamp: leave at least 1 enemy city alive until the final mission (and at most enemyNow.length - 1)!
-      extraToCapture = Math.min(extraToCapture, Math.max(0, enemyNow.length - 1));
-
-      while (extraToCapture > 0) {
-        const remainingEnemies = sc.nodes.filter(n => n.owner !== playerFaction);
-        if (remainingEnemies.length <= 1) break;
-        const borderPool = getBorderCityPool(sc, playerFaction);
-        borderPool.sort((a, b) =>
-          Math.hypot((a.lon || 0) - (fp.lon || 0), (a.lat || 0) - (fp.lat || 0)) -
-          Math.hypot((b.lon || 0) - (fp.lon || 0), (b.lat || 0) - (fp.lat || 0))
-        );
-        const extra = borderPool[0];
-        if (!extra) break;
-        extra.owner = playerFaction;
-        extra.flashpoint = false;
-        delete extra.lossReason;
-        extraToCapture--;
-      }
-    }
-  }
-
-  // Independent AI-vs-AI war (~10% chance): two rival factions fight each other and swap a border city!
-  if (rivalFactions.length >= 2 && Math.random() < 0.10) {
-    const rivalPairs = [];
-    (sc.routes || []).forEach(([a, b]) => {
-      const na = sc.nodes.find(x => x.id === a);
-      const nb = sc.nodes.find(x => x.id === b);
-      if (!na || !nb) return;
-      if (na.owner !== playerFaction && nb.owner !== playerFaction && na.owner !== nb.owner) {
-        rivalPairs.push([na, nb]);
-      }
-    });
-    if (rivalPairs.length > 0) {
-      const [cA, cB] = rivalPairs[Math.floor(Math.random() * rivalPairs.length)];
-      const [winner, loser] = Math.random() < 0.5 ? [cA, cB] : [cB, cA];
-      const winFac = getFaction(sc, winner.owner);
-      const loseFac = getFaction(sc, loser.owner);
-      loser.owner = winner.owner;
-      loser.lossReason = `최근 ${winFac.name}이(가) ${loseFac.name}으로부터 점령했습니다.`;
-    }
-  }
-
-  rebuildPolygons();
-
-  // Update next selectable frontier cities (randomized pool of up to 2)
-  sc.nodes.forEach(n => { n.flashpoint = false; });
-  const pool = getBorderCityPool(sc, playerFaction);
-  for (let i = pool.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [pool[i], pool[j]] = [pool[j], pool[i]];
-  }
-  const nextFirst = pool[0];
-  if (nextFirst) {
-    nextFirst.flashpoint = true;
-    selectedNodeId = nextFirst.id;
-  }
-
-  // ~5% chance: offer a deep-strike airborne / amphibious raid into an interior enemy city!
-  const interiorPool = getInteriorEnemyCities(sc, playerFaction);
-  if (interiorPool.length > 0 && Math.random() < 0.05) {
-    const target = interiorPool[Math.floor(Math.random() * interiorPool.length)];
-    target.isDeepStrike = true;
-    target.deepStrikeKind = Math.random() < 0.5 ? "특수 침투 · 암살/파괴" : "공수부대 · 상륙작전";
-  }
-
-  return "전장 상황이 업데이트되었습니다. 다음 전장을 선택한 뒤 '다음 미션 생성' 버튼을 눌러주세요.";
+  return result.message;
 }
 
 // Tracks chosen player race per scenario
@@ -1246,18 +1031,31 @@ function renderInspector(sc) {
   const node = sc.nodes.find(n => n.id === selectedNodeId) || sc.nodes.find(n => n.flashpoint) || sc.nodes[0];
   if (!node) return;
   const f = getFaction(sc, node.owner);
+  const cfg = getScenarioCfg(sc);
+  const isInf = cfg.limit === "infinite";
+  const nextNum = isInf ? ((cfg.completed || 0) % INFINITE_SECTOR_SIZE) + 1 : (cfg.completed || 0) + 1;
+  const lim = isInf ? INFINITE_SECTOR_SIZE : Number(cfg.limit || 10);
+  const mRole = getGraph(sc).classifyMissionRole(node, getPlayerFactionId(sc), nextNum, lim);
+
   const briefText = getCityOwnerBrief(sc, node, f);
   const lossHtml = node.lossReason ? `<div class="insp-loss-reason">${node.lossReason}</div>` : "";
-  const deepHtml = node.isDeepStrike
-    ? `<div class="insp-deep-strike"><strong>${node.deepStrikeKind || "공수부대 · 상륙작전"}</strong><br/>적 한복판에 투입되는 특수 작전입니다. 승리 시 목표 달성으로 끝나거나, 드물게 도시를 직접 장악할 수도 있습니다.</div>`
-    : "";
+  let roleHtml = "";
+  if (node.isDeepStrike) {
+    roleHtml = `<div class="insp-deep-strike"><strong>${mRole.label}</strong><br/>적 한복판에 투입되는 특수 작전입니다. 승리 시 목표 달성으로 끝나거나, 드물게 도시를 직접 장악할 수도 있습니다.</div>`;
+  } else if (mRole.role === "faction_elimination") {
+    roleHtml = `<div class="insp-deep-strike"><strong>${f.name} 최후의 잔당 소탕</strong><br/>이 도시를 함락하면 ${f.name}은(는) 지도에서 완전히 사라집니다.</div>`;
+  } else if (mRole.role === "final_cleanup") {
+    roleHtml = `<div class="insp-deep-strike"><strong>최후의 잔당 소탕</strong><br/>마지막 남은 적 거점입니다. 이곳을 정리하면 전 지역을 통일합니다.</div>`;
+  } else if (mRole.role === "climax") {
+    roleHtml = `<div class="insp-loss-reason"><strong>최종 결전 (최고 난이도)</strong><br/>대세를 결정짓는 총력전입니다. 승리 시 넓은 지역이 단번에 넘어옵니다.</div>`;
+  }
   document.getElementById("mapInspector").innerHTML = `
     <div class="insp-title">${node.name}</div>
     <div class="insp-sub-row">
       <img class="insp-race-icon" src="${getRaceIcon(f.race)}" alt="${f.race}" />
       <div class="insp-sub" style="color:${f.color}">${f.name}</div>
     </div>
-    ${deepHtml}
+    ${roleHtml}
     ${lossHtml}
     <div class="insp-brief">${briefText}</div>
   `;
@@ -1525,11 +1323,16 @@ async function onNextMission() {
   try {
     const node = sc.nodes.find(n => n.id === selectedNodeId) || sc.nodes.find(n => n.flashpoint) || sc.nodes[0];
     const bCtx = node ? getNodeBattleContext(sc, node) : { battleType: "border_clash", enemyRace1: "", enemyRace2: "" };
+    const isInf = cfg.limit === "infinite";
+    const nextNum = isInf ? ((cfg.completed || 0) % INFINITE_SECTOR_SIZE) + 1 : (cfg.completed || 0) + 1;
+    const lim = isInf ? INFINITE_SECTOR_SIZE : Number(cfg.limit || 10);
+    const mRole = node ? getGraph(sc).classifyMissionRole(node, getPlayerFactionId(sc), nextNum, lim) : { role: "normal" };
     const qs = new URLSearchParams({
       missionLimit: cfg.limit,
       enableVoice: String(!!cfg.enableVoice),
       nodeName: node ? node.name : "전선 지역",
       battleType: bCtx.battleType,
+      missionRole: mRole.role,
       enemyRace1: bCtx.enemyRace1,
       enemyRace2: bCtx.enemyRace2
     });
