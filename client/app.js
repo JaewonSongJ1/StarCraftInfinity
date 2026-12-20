@@ -570,17 +570,63 @@ function renderMissionProgress(sc) {
   }
 }
 
+function getPlayerFactionId(sc) {
+  const race = getScenarioCfg(sc).race || raceMap[sc.id] || "Terran";
+  const matched = (sc.factions || []).find(f => String(f.race).toLowerCase() === String(race).toLowerCase());
+  return matched ? matched.id : sc.playerFactionId;
+}
+
+function getSelectableNodeIds(sc) {
+  const playerFaction = getPlayerFactionId(sc);
+  const cfg = getScenarioCfg(sc);
+  const completed = cfg.completed || 0;
+
+  // Build adjacency map from routes
+  const adj = {};
+  (sc.nodes || []).forEach(n => { adj[n.id] = new Set(); });
+  (sc.routes || []).forEach(([a, b]) => {
+    if (adj[a]) adj[a].add(b);
+    if (adj[b]) adj[b].add(a);
+  });
+
+  // Enemy/non-player nodes bordering the player's own territory
+  const borderCandidates = (sc.nodes || []).filter(n => {
+    if (n.owner === playerFaction) return false;
+    const neighbors = adj[n.id] ? Array.from(adj[n.id]) : [];
+    return neighbors.some(nid => {
+      const nb = sc.nodes.find(x => x.id === nid);
+      return nb && nb.owner === playerFaction;
+    });
+  });
+
+  const pool = borderCandidates.length > 0
+    ? borderCandidates
+    : (sc.nodes || []).filter(n => n.owner !== playerFaction);
+
+  // Mission 1: no choice (single fixed front); Mission 2+: up to 2 selectable frontier nodes
+  const maxChoices = completed <= 0 ? 1 : 2;
+  const preferred = pool.filter(n => n.flashpoint);
+  const others = pool.filter(n => !n.flashpoint);
+  const ordered = [...preferred, ...others];
+  return new Set(ordered.slice(0, maxChoices).map(n => n.id));
+}
+
 function applyTerritoryShift(sc, serverEvent) {
-  const playerFaction = sc.playerFactionId;
+  const playerFaction = getPlayerFactionId(sc);
   const rivalFactions = sc.factions.filter(f => f.id !== playerFaction);
-  const fp = sc.nodes.find(n => n.flashpoint) || sc.nodes.find(n => n.owner !== playerFaction);
+  const fp = sc.nodes.find(n => n.id === selectedNodeId && n.owner !== playerFaction)
+    || sc.nodes.find(n => n.flashpoint && n.owner !== playerFaction)
+    || sc.nodes.find(n => n.owner !== playerFaction);
   if (!fp) return null;
 
   const gainName = fp.name;
   fp.owner = playerFaction;
   fp.flashpoint = false;
+  if (sc.territoryMap && sc.territoryMap[fp.id] !== undefined) {
+    sc.territoryMap[fp.id] = playerFaction;
+  }
 
-  // Determine push-pull event: expansion / counterattack / rebellion
+  // Push-pull event: only lose a REAL player-owned node (never flip an enemy's node!)
   const eventType = serverEvent || (() => {
     const r = Math.random();
     if (r < 0.28) return "counterattack";
@@ -595,16 +641,22 @@ function applyTerritoryShift(sc, serverEvent) {
       const lost = playerNodes[Math.floor(Math.random() * playerNodes.length)];
       const rival = rivalFactions[Math.floor(Math.random() * rivalFactions.length)];
       lost.owner = rival.id;
+      if (sc.territoryMap && sc.territoryMap[lost.id] !== undefined) {
+        sc.territoryMap[lost.id] = rival.id;
+      }
       msg = eventType === "rebellion"
         ? t("event_rebellion", { gain: gainName, loss: lost.name })
         : t("event_counterattack", { gain: gainName, loss: lost.name });
     }
   }
 
-  // Pick next flashpoint from remaining rival nodes
-  const nextRivals = sc.nodes.filter(n => n.owner !== playerFaction);
-  if (nextRivals.length > 0) {
-    nextRivals[Math.floor(Math.random() * nextRivals.length)].flashpoint = true;
+  // Re-assign next flashpoint to a true frontier node adjacent to player territory
+  sc.nodes.forEach(n => { n.flashpoint = false; });
+  const nextSet = getSelectableNodeIds(sc);
+  const nextFirst = sc.nodes.find(n => nextSet.has(n.id));
+  if (nextFirst) {
+    nextFirst.flashpoint = true;
+    selectedNodeId = nextFirst.id;
   }
   return msg;
 }
@@ -755,6 +807,13 @@ function openScenarioIntro(sc) {
   document.getElementById("introArc").textContent = sc.arc;
   document.getElementById("introTitle").textContent = sc.name;
   document.getElementById("introDesc").textContent = sc.description;
+  const creditEl = document.getElementById("introCredit");
+  if (creditEl) {
+    const parts = [];
+    if (sc.originalWork) parts.push(`원작: ${sc.originalWork}`);
+    if (sc.author) parts.push(`저작자: ${sc.author}`);
+    creditEl.textContent = parts.join(" · ");
+  }
   const isFixed = sc.kind === "fixed";
   const raceWrap = document.querySelector(".race-picker-wrap");
   const mcWrap = document.querySelector(".mission-count-wrap");
@@ -851,26 +910,34 @@ function renderMap(sc) {
     return `<line x1="${pa.x.toFixed(1)}" y1="${pa.y.toFixed(1)}" x2="${pb.x.toFixed(1)}" y2="${pb.y.toFixed(1)}" stroke="rgba(230,226,220,0.32)" stroke-width="1.2" stroke-dasharray="3 3" />`;
   }).join("");
 
+  const selectableIds = getSelectableNodeIds(sc);
+  if (!selectableIds.has(selectedNodeId)) {
+    const firstSel = Array.from(selectableIds)[0];
+    if (firstSel) selectedNodeId = firstSel;
+  }
+
   const nodesSvg = sc.nodes.map(n => {
     const p = posMap[n.id];
     const f = getFaction(sc, n.owner);
-    const selected = n.id === selectedNodeId;
-    const r = n.flashpoint ? 12 : 9;
+    const selectable = selectableIds.has(n.id);
+    const selected = n.id === selectedNodeId && selectable;
+    const r = selected ? 12.5 : selectable ? 11 : 8;
     const iconSize = r * 1.35;
     const iconHref = getRaceIcon(f.race);
+    const cls = selectable ? "map-node selectable" : "map-node locked";
     return `
-      <g class="map-node" data-id="${n.id}">
-        ${n.flashpoint ? `<circle class="flash-ring" cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${r + 5}" fill="none" stroke="${f.color}" stroke-width="2" />` : ""}
-        ${selected ? `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${r + 4}" fill="none" stroke="#ffffff" stroke-width="1.6" />` : ""}
+      <g class="${cls}" data-id="${n.id}">
+        ${selectable ? `<circle class="flash-ring" cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${r + 5}" fill="none" stroke="${f.color}" stroke-width="${selected ? 2.2 : 1.4}" />` : ""}
+        ${selected ? `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${r + 4}" fill="none" stroke="#ffffff" stroke-width="1.8" />` : ""}
         <circle class="node-core" cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${r}" fill="rgba(10, 7, 10, 0.92)" stroke="${f.color}" stroke-width="2" />
         <image href="${iconHref}" x="${(p.x - iconSize / 2).toFixed(1)}" y="${(p.y - iconSize / 2).toFixed(1)}" width="${iconSize.toFixed(1)}" height="${iconSize.toFixed(1)}" pointer-events="none" />
-        <text x="${p.x.toFixed(1)}" y="${(p.y + r + 13).toFixed(1)}" fill="${selected ? '#ffffff' : '#e6e2dc'}" font-size="${n.flashpoint ? '11.5' : '10'}" font-weight="${selected || n.flashpoint ? '700' : '500'}" text-anchor="middle" style="paint-order:stroke;stroke:#090b10;stroke-width:3px;stroke-linejoin:round;">${n.name}</text>
+        <text x="${p.x.toFixed(1)}" y="${(p.y + r + 13).toFixed(1)}" fill="${selected ? '#ffffff' : selectable ? '#e6e2dc' : '#9ca3af'}" font-size="${selectable ? '11' : '9.5'}" font-weight="${selected || selectable ? '700' : '500'}" text-anchor="middle" style="paint-order:stroke;stroke:#090b10;stroke-width:3px;stroke-linejoin:round;">${n.name}</text>
       </g>
     `;
   }).join("");
 
   svg.innerHTML = backdrop + routesSvg + nodesSvg;
-  svg.querySelectorAll(".map-node").forEach(el => {
+  svg.querySelectorAll(".map-node.selectable").forEach(el => {
     el.addEventListener("click", () => {
       selectedNodeId = el.dataset.id;
       renderMap(sc);
@@ -882,7 +949,7 @@ function renderMap(sc) {
     `<span class="legend-item"><img class="legend-race-icon" src="${getRaceIcon(f.race)}" alt="${f.race}" /><span class="legend-dot" style="background:${f.color}"></span>${f.name}</span>`
   ).join("");
 
-  const fp = sc.nodes.find(n => n.flashpoint) || sc.nodes[0];
+  const fp = sc.nodes.find(n => n.id === selectedNodeId) || sc.nodes.find(n => selectableIds.has(n.id)) || sc.nodes[0];
   document.getElementById("nextLabel").innerHTML = fp ? `${t("flashpoint_label")}: <strong>${fp.name}</strong>` : "";
 }
 
@@ -996,16 +1063,20 @@ function renderHeroes(sc) {
 function updateActionButtonsUi() {
   const btnUpd = document.getElementById("btnUpdateBattlefield");
   const btnNext = document.getElementById("btnNextMission");
+  const ctaHead = document.querySelector(".mission-cta-head");
   if (!btnUpd || !btnNext) return;
   if (liveCampaignPhase === "needs_next_mission") {
     btnUpd.hidden = true;
     btnNext.hidden = false;
+    if (ctaHead) ctaHead.style.display = "none";
   } else if (liveCampaignPhase === "ending") {
     btnUpd.hidden = true;
     btnNext.hidden = true;
+    if (ctaHead) ctaHead.style.display = "none";
   } else {
     btnUpd.hidden = false;
     btnNext.hidden = true;
+    if (ctaHead) ctaHead.style.display = "";
   }
 }
 

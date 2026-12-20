@@ -325,15 +325,77 @@ public static class MissionSpecBuilder
             "SW" => 1, "NW" => 2, "NE" => 3, "SE" => 4, "Center" => 5, _ => 1
         };
 
-        // Place Start Locations & Units
-        uint nextSerial = (units.Count > 0 ? units.Max(u => u.Serial) : 1000u) + 1u;
-        void AddUnit(ushort uid, byte owner, int x, int y)
+        // Place Start Locations & Units with collision-safe spiral search against minerals, geysers, and already-placed units/buildings
+        var occupiedRects = new List<(int Left, int Top, int Right, int Bottom)>();
+        (int HalfW, int HalfH, bool IsBuilding) GetFootprint(ushort uid) => uid switch
         {
+            106 or 131 or 132 or 133 or 154 => (72, 56, true),            // CC / Hatchery / Lair / Hive / Nexus
+            111 or 113 or 114 or 160 or 167 or 166 => (60, 44, true),     // Barracks / Factory / Starport / Gateway / etc.
+            109 or 125 or 135 or 138 or 140 or 142 or 146 or 156 or 162 or 164 => (48, 36, true), // Depot / Bunker / Pool / Pylon / Cannon / Core
+            176 or 177 or 178 => (48, 32, true),                          // Mineral fields
+            188 => (72, 48, true),                                        // Vespene geyser
+            _ => (20, 20, false)                                          // Ground/air units
+        };
+        bool IsAreaClear(int cx, int cy, int hw, int hh, bool isBuilding)
+        {
+            int pad = isBuilding ? 12 : 4;
+            int l = cx - hw - pad, r = cx + hw + pad, t = cy - hh - pad, b = cy + hh + pad;
+            if (l < 96 || t < 96 || r > 4000 || b > 4000) return false;
+            foreach (var o in occupiedRects)
+            {
+                if (l < o.Right && r > o.Left && t < o.Bottom && b > o.Top) return false;
+            }
+            return true;
+        }
+        (int X, int Y) FindClearSpot(int desiredX, int desiredY, ushort uid)
+        {
+            var (hw, hh, isB) = GetFootprint(uid);
+            int sx = Math.Clamp(desiredX, 160, 3936);
+            int sy = Math.Clamp(desiredY, 160, 3936);
+            if (IsAreaClear(sx, sy, hw, hh, isB)) return (sx, sy);
+
+            int step = isB ? 32 : 24;
+            for (int ring = 1; ring <= 18; ring++)
+            {
+                int rad = ring * step;
+                for (int dy = -rad; dy <= rad; dy += step)
+                {
+                    for (int dx = -rad; dx <= rad; dx += step)
+                    {
+                        if (Math.Abs(dx) != rad && Math.Abs(dy) != rad) continue;
+                        int cx = sx + dx;
+                        int cy = sy + dy;
+                        if (IsAreaClear(cx, cy, hw, hh, isB)) return (cx, cy);
+                    }
+                }
+            }
+            return (sx, sy);
+        }
+
+        // Seed occupied rects with existing map minerals, geysers, and neutral structures
+        foreach (var existing in units)
+        {
+            if (existing.UnitId == UNIT_START_LOCATION) continue;
+            var (hw, hh, _) = GetFootprint(existing.UnitId);
+            occupiedRects.Add((existing.X - hw, existing.Y - hh, existing.X + hw, existing.Y + hh));
+        }
+
+        uint nextSerial = (units.Count > 0 ? units.Max(u => u.Serial) : 1000u) + 1u;
+        void AddUnit(ushort uid, byte owner, int x, int y, bool checkOverlap = true)
+        {
+            int px = Math.Clamp(x, 96, 4000);
+            int py = Math.Clamp(y, 96, 4000);
+            if (checkOverlap && uid != UNIT_START_LOCATION)
+            {
+                (px, py) = FindClearSpot(px, py, uid);
+                var (hw, hh, _) = GetFootprint(uid);
+                occupiedRects.Add((px - hw, py - hh, px + hw, py + hh));
+            }
             units.Add(new ChkUnit
             {
                 Serial = nextSerial++,
-                X = (ushort)Math.Clamp(x, 64, 4032),
-                Y = (ushort)Math.Clamp(y, 64, 4032),
+                X = (ushort)px,
+                Y = (ushort)py,
                 UnitId = uid,
                 Owner = owner,
                 HpPercent = 100,
@@ -348,7 +410,7 @@ public static class MissionSpecBuilder
             var (bx, by) = corners.GetValueOrDefault(actualCorner, corners["SW"]);
             var (dirX, dirY) = CornerDir(bx, by);
             bool flipFromOrig = randomizedSlots.Contains(p.Slot) && actualCorner != "Center";
-            AddUnit(UNIT_START_LOCATION, (byte)p.Slot, bx, by);
+            AddUnit(UNIT_START_LOCATION, (byte)p.Slot, bx, by, checkOverlap: false);
             foreach (var ug in p.Units)
             {
                 int dx = ug.Dx;
@@ -370,7 +432,7 @@ public static class MissionSpecBuilder
                 {
                     int ux = bx + dx + (i % perRow) * ug.SpacingX;
                     int uy = by + dy + (i / perRow) * ug.SpacingY;
-                    AddUnit(ug.UnitId, (byte)p.Slot, ux, uy);
+                    AddUnit(ug.UnitId, (byte)p.Slot, ux, uy, checkOverlap: true);
                 }
             }
         }

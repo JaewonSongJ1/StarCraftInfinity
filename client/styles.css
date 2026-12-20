@@ -1102,6 +1102,24 @@ body {
   box-shadow: 0 0 24px rgba(109, 255, 92, 0.08);
 }
 
+.intro-credit {
+  margin: -10px 0 18px;
+  font-size: 12px;
+  color: var(--muted);
+  opacity: 0.88;
+  line-height: 1.5;
+}
+
+.map-node.locked {
+  opacity: 0.36;
+  cursor: default;
+  pointer-events: none;
+}
+
+.map-node.selectable {
+  cursor: pointer;
+}
+
 .mission-cta-body {
   display: flex;
   flex-direction: column;

@@ -10,6 +10,7 @@ window.SCENARIOS = [
   {
     id: "taros_iv",
     kind: "generative",
+    author: "Jaewon Song (jaewon.song.j1@gmail.com) · Co-developed with Gemini",
     name: "타로스-IV 전선",
     subtitle: "오리지널 변경 행성 · LIVE",
     badge: "LIVE · EP01 M01",
@@ -84,6 +85,8 @@ window.SCENARIOS = [
   {
     id: "three_kingdoms",
     kind: "generative",
+    author: "Jaewon Song (jaewon.song.j1@gmail.com) · Co-developed with Gemini",
+    originalWork: "나관중 《삼국지연의》 / 진수 《삼국지》",
     name: "삼국지: 중원쟁패",
     subtitle: "중국 성(省) 지도 기반 · DRAFT",
     badge: "DRAFT · 기획",
@@ -159,6 +162,7 @@ window.SCENARIOS = [
   {
     id: "earth_invasion",
     kind: "generative",
+    author: "Jaewon Song (jaewon.song.j1@gmail.com) · Co-developed with Gemini",
     name: "지구 침공 전선",
     subtitle: "실제 세계 지도 기반 · DRAFT",
     badge: "DRAFT · 기획",

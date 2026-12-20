@@ -2,6 +2,7 @@
 
 > **장르/톤**: 오리지널 변경 행성 군사 SF · 3세력 패권 쟁탈전  
 > **시나리오 유형**: `generative` (동적 생성 · LIVE)  
+> **저작자**: Jaewon Song (`jaewon.song.j1@gmail.com`) · Co-developed with Gemini  
 > **핵심 구도**: **어느 세력도 압도적이지 않은 상태에서, 자원과 행성 지배권을 두고 3개 세력이 치열하게 주도권을 다툰다.**
 
 ---
