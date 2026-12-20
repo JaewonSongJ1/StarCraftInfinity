@@ -602,6 +602,7 @@ function resetScenarioMapData(sc) {
   liveFallenHeroes = [];
   liveCampaignPhase = "ready_to_play";
   selectedNodeId = null;
+  delete sc._triggeredEvents;
 }
 
 function getPlayerFactionId(sc) {
@@ -898,8 +899,10 @@ function renderMap(sc) {
       const fill = f ? f.color : "#171d27";
       const fillOp = f ? "0.30" : "0.9";
       const stroke = f ? f.color : "#2a313c";
-      const strokeOp = f ? "0.55" : "0.9";
-      return `<path d="${geomToPath(feat.geometry, project)}" fill="${fill}" fill-opacity="${fillOp}" stroke="${stroke}" stroke-opacity="${strokeOp}" stroke-width="0.9"><title>${feat.name}${f ? " · " + f.name : ""}</title></path>`;
+      const isInternal = feat.borderLevel === "internal" || feat.properties?.borderLevel === "internal";
+      const strokeW = isInternal ? "0.65" : "1.65";
+      const strokeOp = isInternal ? "0.28" : (f ? "0.72" : "0.9");
+      return `<path d="${geomToPath(feat.geometry, project)}" fill="${fill}" fill-opacity="${fillOp}" stroke="${stroke}" stroke-opacity="${strokeOp}" stroke-width="${strokeW}"><title>${feat.name}${f ? " · " + f.name : ""}</title></path>`;
     }).join("");
   }
 
@@ -963,10 +966,12 @@ function renderMap(sc) {
     });
   });
 
-  document.getElementById("mapLegend").innerHTML = sc.factions.map(f => {
-    const alive = (sc.nodes || []).some(n => n.owner === f.id);
-    return `<span class="legend-item${alive ? "" : " eliminated"}"><img class="legend-race-icon" src="${getRaceIcon(f.race)}" alt="${f.race}" /><span class="legend-dot" style="background:${f.color}"></span>${f.name}</span>`;
-  }).join("");
+  document.getElementById("mapLegend").innerHTML = sc.factions
+    .filter(f => !f.minor || (sc.nodes || []).some(n => n.owner === f.id))
+    .map(f => {
+      const alive = (sc.nodes || []).some(n => n.owner === f.id);
+      return `<span class="legend-item${alive ? "" : " eliminated"}"><img class="legend-race-icon" src="${getRaceIcon(f.race)}" alt="${f.race}" /><span class="legend-dot" style="background:${f.color}"></span>${f.name}</span>`;
+    }).join("");
 
   const fp = sc.nodes.find(n => n.id === selectedNodeId) || sc.nodes.find(n => selectableIds.has(n.id)) || sc.nodes[0];
   document.getElementById("nextLabel").innerHTML = fp ? `${t("flashpoint_label")}: <strong>${fp.name}</strong>` : "";

@@ -418,6 +418,34 @@
         }
       }
 
+      // 5.5. Historical timeline events (e.g. Three Kingdoms: 관도대전, 적벽대전, 익주 평정)
+      //      Runs in parallel with the player's campaign, compressing minor warlords into the 3 major kingdoms
+      //      WITHOUT ever taking cities the player already captured!
+      let triggeredEventMsg = "";
+      if (Array.isArray(sc.historicalEvents) && typeof targetLimit === "number" && targetLimit > 0 && typeof completedCount === "number") {
+        if (!sc._triggeredEvents) sc._triggeredEvents = new Set();
+        const prog = completedCount / targetLimit;
+        for (const ev of sc.historicalEvents) {
+          if (sc._triggeredEvents.has(ev.id)) continue;
+          if (prog >= ev.minProgress) {
+            sc._triggeredEvents.add(ev.id);
+            let changed = false;
+            (ev.absorptions || []).forEach(({ from, to }) => {
+              if (from === playerFactionId) return;
+              (sc.nodes || []).forEach(n => {
+                if (n.owner === from) {
+                  n.owner = to;
+                  changed = true;
+                }
+              });
+            });
+            if (changed) {
+              triggeredEventMsg = `[${ev.year}년] ${ev.title}`;
+            }
+          }
+        }
+      }
+
       // 6. Rebuild region polygons strictly from vertex ownership
       this.rebuildPolygons(playerFactionId);
 
@@ -449,11 +477,12 @@
         }
       }
 
+      const baseMsg = "전장 상황이 업데이트되었습니다. 다음 전장을 선택한 뒤 '다음 미션 생성' 버튼을 눌러주세요.";
       return {
         capturedIds,
         eliminatedFactionId,
         nextSelectedId: nextFirst ? nextFirst.id : null,
-        message: "전장 상황이 업데이트되었습니다. 다음 전장을 선택한 뒤 '다음 미션 생성' 버튼을 눌러주세요."
+        message: triggeredEventMsg ? `역사 사건: ${triggeredEventMsg}\n${baseMsg}` : baseMsg
       };
     }
   }
