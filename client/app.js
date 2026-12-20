@@ -558,17 +558,22 @@ function renderMissionCountSelect(sc) {
   updateMissionCountHint(sel.value);
 }
 
+const INFINITE_SECTOR_SIZE = 20;
+
 function renderMissionProgress(sc) {
   const el = document.getElementById("wrMissionProgress");
   if (!el) return;
   const cfg = getScenarioCfg(sc);
+  const done = cfg.completed || 0;
   if (cfg.limit === "infinite") {
-    el.textContent = t("progress_inf", { done: cfg.completed });
+    const sector = Math.floor(done / INFINITE_SECTOR_SIZE) + 1;
+    const inSector = done % INFINITE_SECTOR_SIZE;
+    el.textContent = `전장 #${sector} · ${inSector} / ${INFINITE_SECTOR_SIZE} (누적 ${done}승)`;
   } else {
     const target = Number(cfg.limit) || 10;
-    el.textContent = cfg.completed >= target
-      ? t("progress_conquered", { done: cfg.completed, target })
-      : t("progress_n", { done: cfg.completed, target });
+    el.textContent = done >= target
+      ? t("progress_conquered", { done, target })
+      : t("progress_n", { done, target });
   }
 }
 
@@ -653,19 +658,15 @@ function getSelectableNodeIds(sc) {
     return active ? new Set([active.id]) : new Set();
   }
 
-  // Right after "전장 상황 업데이트": up to 2 candidates (include any flagged ~5% deep-strike target!)
+  // Right after "전장 상황 업데이트": up to 4 selectable frontier cities (reserve 1 slot for deep-strike if active!)
   const deep = (sc.nodes || []).find(n => n.isDeepStrike && n.owner !== playerFaction);
   const preferred = pool.filter(n => n.id === selectedNodeId || n.flashpoint);
   const others = pool.filter(n => n.id !== selectedNodeId && !n.flashpoint);
   const ordered = [...preferred, ...others];
 
-  const chosen = [];
-  if (ordered[0]) chosen.push(ordered[0].id);
-  if (deep && !chosen.includes(deep.id)) {
-    chosen.push(deep.id);
-  } else if (ordered[1] && !chosen.includes(ordered[1].id)) {
-    chosen.push(ordered[1].id);
-  }
+  const maxNormal = deep ? 3 : 4;
+  const chosen = ordered.slice(0, maxNormal).map(n => n.id);
+  if (deep && !chosen.includes(deep.id)) chosen.push(deep.id);
   return new Set(chosen);
 }
 
@@ -677,16 +678,30 @@ function applyTerritoryShift(sc, serverEvent, isEnding = false, completedCount =
 
   const rebuildPolygons = () => {
     if (!sc.territoryMap) return;
-    const nodeById = {};
-    (sc.nodes || []).forEach(n => { nodeById[n.id] = n; });
-    Object.keys(sc.territoryMap).forEach(regionId => {
-      if (nodeById[regionId]) sc.territoryMap[regionId] = nodeById[regionId].owner;
+    // Group cities by regionId (supporting 1 or 2 cities per region!)
+    const regionCities = {};
+    (sc.nodes || []).forEach(n => {
+      const rid = n.regionId || n.id;
+      if (!regionCities[rid]) regionCities[rid] = [];
+      regionCities[rid].push(n);
     });
+    const pickRegionOwner = (cities) => {
+      // Majority owner wins; ties keep non-player until ALL cities in the region fall!
+      const counts = {};
+      cities.forEach(c => { counts[c.owner] = (counts[c.owner] || 0) + 1; });
+      const entries = Object.entries(counts).sort((a, b) => b[1] - a[1]);
+      if (entries.length > 1 && entries[0][1] === entries[1][1]) {
+        const nonPlayer = entries.find(([fid]) => fid !== playerFaction);
+        return nonPlayer ? nonPlayer[0] : entries[0][0];
+      }
+      return entries[0][0];
+    };
+
     const geoFeats = sc.mapBackdrop?.geoKey && window.MAP_GEOJSON ? window.MAP_GEOJSON[sc.mapBackdrop.geoKey] : null;
     if (geoFeats) {
       geoFeats.forEach(feat => {
-        if (nodeById[feat.id]) {
-          sc.territoryMap[feat.id] = nodeById[feat.id].owner;
+        if (regionCities[feat.id]) {
+          sc.territoryMap[feat.id] = pickRegionOwner(regionCities[feat.id]);
           return;
         }
         const ring = feat.geometry?.type === "MultiPolygon" ? feat.geometry.coordinates[0]?.[0] : feat.geometry?.coordinates?.[0];
@@ -701,6 +716,10 @@ function applyTerritoryShift(sc, serverEvent, isEnding = false, completedCount =
           if (d < bestDist) { bestDist = d; nearest = n; }
         });
         if (nearest) sc.territoryMap[feat.id] = nearest.owner;
+      });
+    } else {
+      Object.keys(regionCities).forEach(rid => {
+        sc.territoryMap[rid] = pickRegionOwner(regionCities[rid]);
       });
     }
   };
@@ -1089,19 +1108,27 @@ function renderMap(sc) {
     const f = getFaction(sc, n.owner);
     const selectable = selectableIds.has(n.id);
     const selected = n.id === selectedNodeId && selectable;
-    const r = selected ? 12.5 : selectable ? 11 : 8;
+    if (!selectable) {
+      // Non-selectable cities render cleanly as small dots with NO cluttering text labels
+      return `
+        <g class="map-node locked" data-id="${n.id}">
+          <title>${n.name} · ${f.name}</title>
+          <circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="3.6" fill="${f.color}" stroke="#090b10" stroke-width="1.2" />
+        </g>
+      `;
+    }
+    const r = selected ? 12.5 : 10.5;
     const iconSize = r * 1.35;
-    // Show the attacking/playing race icon inside selectable mission circles!
-    const iconHref = selectable ? getRaceIcon(playerRace) : getRaceIcon(f.race);
-    const strokeColor = selectable ? playerFaction.color : f.color;
-    const cls = selectable ? "map-node selectable" : "map-node locked";
+    // Show the attacking/playing race icon inside selectable mission city circles!
+    const iconHref = getRaceIcon(playerRace);
+    const strokeColor = n.isDeepStrike ? "#38bdf8" : playerFaction.color;
     return `
-      <g class="${cls}" data-id="${n.id}">
-        ${selectable ? `<circle class="flash-ring" cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${r + 5}" fill="none" stroke="${strokeColor}" stroke-width="${selected ? 2.2 : 1.4}" />` : ""}
+      <g class="map-node selectable" data-id="${n.id}">
+        <circle class="flash-ring" cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${r + 5}" fill="none" stroke="${strokeColor}" stroke-width="${selected ? 2.2 : 1.4}" />
         ${selected ? `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${r + 4}" fill="none" stroke="#ffffff" stroke-width="1.8" />` : ""}
         <circle class="node-core" cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${r}" fill="rgba(10, 7, 10, 0.92)" stroke="${strokeColor}" stroke-width="2" />
         <image href="${iconHref}" x="${(p.x - iconSize / 2).toFixed(1)}" y="${(p.y - iconSize / 2).toFixed(1)}" width="${iconSize.toFixed(1)}" height="${iconSize.toFixed(1)}" pointer-events="none" />
-        <text x="${p.x.toFixed(1)}" y="${(p.y + r + 13).toFixed(1)}" fill="${selected ? '#ffffff' : selectable ? '#e6e2dc' : '#9ca3af'}" font-size="${selectable ? '11' : '9.5'}" font-weight="${selected || selectable ? '700' : '500'}" text-anchor="middle" style="paint-order:stroke;stroke:#090b10;stroke-width:3px;stroke-linejoin:round;">${n.name}</text>
+        <text x="${p.x.toFixed(1)}" y="${(p.y + r + 13).toFixed(1)}" fill="${selected ? '#ffffff' : '#e6e2dc'}" font-size="${selected ? '11.5' : '10.5'}" font-weight="700" text-anchor="middle" style="paint-order:stroke;stroke:#090b10;stroke-width:3px;stroke-linejoin:round;">${n.name}</text>
       </g>
     `;
   }).join("");
@@ -1392,19 +1419,32 @@ async function onUpdateBattlefield() {
     campaignCfgMap[activeScenarioId] = nextCfg;
     saveCampaignCfgMap(campaignCfgMap);
 
-    const isEnding = nextCfg.limit !== "infinite" && nextCfg.completed >= Number(nextCfg.limit);
-    const numLimit = nextCfg.limit === "infinite" ? null : Number(nextCfg.limit);
+    const isInfinite = nextCfg.limit === "infinite";
+    const isEnding = !isInfinite && nextCfg.completed >= Number(nextCfg.limit);
+    const sectorJustCleared = isInfinite && nextCfg.completed > 0 && (nextCfg.completed % INFINITE_SECTOR_SIZE === 0);
+    const numLimit = isInfinite ? INFINITE_SECTOR_SIZE : Number(nextCfg.limit);
+    const completedInSector = isInfinite ? (nextCfg.completed % INFINITE_SECTOR_SIZE || INFINITE_SECTOR_SIZE) : nextCfg.completed;
 
     if (isEnding) {
       liveCampaignPhase = "ending";
-      applyTerritoryShift(sc, data.territoryEvent, true, nextCfg.completed, numLimit);
+      applyTerritoryShift(sc, data.territoryEvent, true, completedInSector, numLimit);
       const endMsg = t("event_ending", { target: nextCfg.limit });
       document.getElementById("missionBannerText").textContent = endMsg;
       showInfo(sc.name, endMsg);
       toast(endMsg);
+    } else if (sectorJustCleared) {
+      const clearedSector = Math.floor(nextCfg.completed / INFINITE_SECTOR_SIZE);
+      const nextSector = clearedSector + 1;
+      resetScenarioMapData(sc);
+      pickRandomBorderCity(sc);
+      liveCampaignPhase = "needs_next_mission";
+      const sectorMsg = `전장 #${clearedSector}을 완전히 정복했습니다! 새 전장(#${nextSector})으로 이동합니다. 다음 전장을 선택해 주세요.`;
+      document.getElementById("missionBannerText").textContent = sectorMsg;
+      showInfo(sc.name, sectorMsg);
+      toast(`전장 #${nextSector} 개시!`);
     } else {
       liveCampaignPhase = "needs_next_mission";
-      const cleanMsg = applyTerritoryShift(sc, data.territoryEvent, false, nextCfg.completed, numLimit)
+      const cleanMsg = applyTerritoryShift(sc, data.territoryEvent, false, completedInSector, numLimit)
         || "전장 상황이 업데이트되었습니다. 다음 전장을 선택한 뒤 '다음 미션 생성' 버튼을 눌러주세요.";
       document.getElementById("missionBannerText").textContent = cleanMsg;
       toast("전장 상황이 업데이트되었습니다.");
