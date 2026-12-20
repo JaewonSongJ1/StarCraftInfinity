@@ -290,23 +290,64 @@ public static class CampaignServer
             string pFactionName = GetRaceFactionName(playerRace);
             string e1Name = GetRaceFactionName(e1Race);
             string e2Name = GetRaceFactionName(e2Race);
+            var diff = ComputeDifficultyProfile(missionNum: 1, missionLimit: missionLimit);
+
+            var players = new List<MissionSpecBuilder.PlayerSpec>
+            {
+                new()
+                {
+                    Slot = 0, Type = "Human", Race = playerRace, Color = 3, Force = 0, Corner = "Random",
+                    StartOre = diff.PlayerStartOre, StartGas = diff.PlayerStartGas,
+                    Units = BuildBaseUnits(playerRace, isPlayer: true, heroUid, missionNum: diff.PlayerBaseTier)
+                },
+                new()
+                {
+                    Slot = 1, Type = "Computer", Race = e1Race, Color = 0, Force = 1, Corner = "Random",
+                    AiScript = GetAiScript(e1Race), StartOre = diff.AiStartOre, StartGas = diff.AiStartGas,
+                    Units = BuildBaseUnits(e1Race, isPlayer: false, 0, missionNum: diff.EnemyBaseTier)
+                }
+            };
+            var victoryOwners = new List<int> { 1 };
+            var objectives = new List<string>
+            {
+                "[주 목표]",
+                $"- {{P1_CLOCK}} {e1Name} 파괴"
+            };
+            if (diff.EnemyCount >= 2)
+            {
+                players.Add(new()
+                {
+                    Slot = 2, Type = "Computer", Race = e2Race, Color = 1, Force = 1, Corner = "Random",
+                    AiScript = GetAiScript(e2Race), StartOre = diff.AiStartOre, StartGas = diff.AiStartGas,
+                    Units = BuildBaseUnits(e2Race, isPlayer: false, 0, missionNum: diff.EnemyBaseTier)
+                });
+                victoryOwners.Add(2);
+                objectives.Add($"- {{P2_CLOCK}} {e2Name} 파괴");
+            }
+            players.Add(new()
+            {
+                Slot = 3, Type = "RescuePassive", Race = playerRace, Color = 2, Force = 0, Corner = "Random",
+                Units = BuildRescueUnits(playerRace)
+            });
+            objectives.Add("[보조 목표]");
+            objectives.Add($"- {heroName} 생존");
+
+            string enemySummary = diff.EnemyCount >= 2
+                ? $"{e1Name}({e1Race}) · {e2Name}({e2Race})"
+                : $"{e1Name}({e1Race})";
+            string briefingEnemyLine = diff.EnemyCount >= 2
+                ? $"\x07{heroName}: \x04\"전방의 {e1Name}, {e2Name} 기지를 격파하여 교두보를 확보하겠다!\""
+                : $"\x07{heroName}: \x04\"전방의 {e1Name} 전초기지를 격파하여 교두보를 확보하겠다!\"";
 
             var spec = new MissionSpecBuilder.MissionSpec
             {
                 MissionId = missionId,
                 Title = $"타로스-IV {missionId}: 황혼의 교두보 ({playerRace})",
-                Description = $"타로스-IV 캠페인 시작 미션 ({playerRace})\r\n영웅: {heroName} (HP {heroHp} / 방어 {heroArmor} / 공격 {heroDmg})\r\n적: {e1Name}({e1Race}) · {e2Name}({e2Race})",
+                Description = $"타로스-IV 캠페인 시작 미션 ({playerRace}) · 난이도: {diff.Label} (Tier {diff.Tier})\r\n영웅: {heroName} (HP {heroHp} / 방어 {heroArmor} / 공격 {heroDmg})\r\n적: {enemySummary}",
                 OutputFile = fileName,
                 MissionType = "annihilation",
                 BaseMap = pickedBaseMap,
-                Objectives = new List<string>
-                {
-                    "[주 목표]",
-                    $"- {{P1_CLOCK}} {e1Name} 파괴",
-                    $"- {{P2_CLOCK}} {e2Name} 파괴",
-                    "[보조 목표]",
-                    $"- {heroName} 생존"
-                },
+                Objectives = objectives,
                 Forces = new List<MissionSpecBuilder.ForceSpec>
                 {
                     new() { Name = pFactionName, Allied = true },
@@ -314,32 +355,7 @@ public static class CampaignServer
                     new() { Name = "Force 3", Allied = false },
                     new() { Name = "Force 4", Allied = false }
                 },
-                Players = new List<MissionSpecBuilder.PlayerSpec>
-                {
-                    new()
-                    {
-                        Slot = 0, Type = "Human", Race = playerRace, Color = 3, Force = 0, Corner = "Random",
-                        StartOre = 500, StartGas = 250,
-                        Units = BuildBaseUnits(playerRace, isPlayer: true, heroUid, missionNum: 1)
-                    },
-                    new()
-                    {
-                        Slot = 1, Type = "Computer", Race = e1Race, Color = 0, Force = 1, Corner = "Random",
-                        AiScript = GetAiScript(e1Race), StartOre = 600, StartGas = 300,
-                        Units = BuildBaseUnits(e1Race, isPlayer: false, 0, missionNum: 1)
-                    },
-                    new()
-                    {
-                        Slot = 2, Type = "Computer", Race = e2Race, Color = 1, Force = 1, Corner = "Random",
-                        AiScript = GetAiScript(e2Race), StartOre = 600, StartGas = 300,
-                        Units = BuildBaseUnits(e2Race, isPlayer: false, 0, missionNum: 1)
-                    },
-                    new()
-                    {
-                        Slot = 3, Type = "RescuePassive", Race = playerRace, Color = 2, Force = 0, Corner = "Random",
-                        Units = BuildRescueUnits(playerRace)
-                    }
-                },
+                Players = players,
                 Heroes = new List<MissionSpecBuilder.HeroStatSpec>
                 {
                     new()
@@ -361,7 +377,7 @@ public static class CampaignServer
                         new() { Action = "show", Slot = 0, UnitId = cmdrPortrait },
                         new() { Action = "show", Slot = 1, UnitId = heroPortrait },
                         new() { Action = "speak", Slot = 0, DurationMs = 3800, Subtitle = $"\x07사령부: \x04\"{pFactionName} 선발대가 타로스-IV 전선에 상륙했습니다.\"" },
-                        new() { Action = "speak", Slot = 1, DurationMs = 3800, Subtitle = $"\x07{heroName}: \x04\"전방의 {e1Name}, {e2Name} 기지를 격파하여 교두보를 확보하겠다!\"" },
+                        new() { Action = "speak", Slot = 1, DurationMs = 3800, Subtitle = briefingEnemyLine },
                         new() { Action = "hide", Slot = 1 },
                         new() { Action = "speak", Slot = 0, DurationMs = 3200, Subtitle = "\x07사령부: \x04\"작전을 개시하십시오.\"" }
                     }
@@ -369,7 +385,7 @@ public static class CampaignServer
                 TypeConfig = new MissionSpecBuilder.TypeConfigSpec
                 {
                     RescuePlayerSlot = 3,
-                    VictoryDestroyOwners = new List<int> { 1, 2 },
+                    VictoryDestroyOwners = victoryOwners,
                     NonFatalHeroUnitIds = new List<int> { heroUid },
                     KillMilestones = new List<MissionSpecBuilder.KillMilestoneSpec>
                     {
@@ -582,27 +598,58 @@ public static class CampaignServer
                 _ => $"파쇄자 보라크 Lv.{heroLevel}"
             };
 
-            uint aiOre = (uint)(600 + nextNum * 100);
-            uint aiGas = (uint)(300 + nextNum * 50);
+            // Determine selected mission limit (10 / 20 / infinite) for progressive difficulty leveling
+            int? curMissionLimit = null;
+            var limNode = state["campaignProgress"]?["limit"];
+            if (limNode != null && limNode.GetValueKind() == JsonValueKind.Number)
+                curMissionLimit = limNode.GetValue<int>();
+            var nextDiff = ComputeDifficultyProfile(missionNum: nextNum, missionLimit: curMissionLimit);
 
-            var enemyUnits = BuildBaseUnits(enemyRace, isPlayer: false, 0, missionNum: nextNum);
+            var enemyUnits = BuildBaseUnits(enemyRace, isPlayer: false, 0, missionNum: nextDiff.EnemyBaseTier);
+            var nextPlayers = new List<MissionSpecBuilder.PlayerSpec>
+            {
+                new()
+                {
+                    Slot = 0, Type = "Human", Race = playerRace, Color = 3, Force = 0, Corner = "Random",
+                    StartOre = nextDiff.PlayerStartOre, StartGas = nextDiff.PlayerStartGas,
+                    Units = BuildBaseUnits(playerRace, isPlayer: true, heroUid, missionNum: nextDiff.PlayerBaseTier)
+                },
+                new() { Slot = 1, Type = "Computer", Race = enemyRace, Color = 0, Force = 1, Corner = "Random", AiScript = enemyAi, StartOre = nextDiff.AiStartOre, StartGas = nextDiff.AiStartGas, Units = enemyUnits }
+            };
+            var nextVictoryOwners = new List<int> { 1 };
+            var nextObjectives = new List<string> { "[주 목표]" };
+            if (nextDiff.EnemyCount >= 2)
+            {
+                nextPlayers.Add(new() { Slot = 2, Type = "Computer", Race = enemyRace, Color = 7, Force = 1, Corner = "Random", AiScript = enemyAi, StartOre = nextDiff.AiStartOre, StartGas = nextDiff.AiStartGas, Units = enemyUnits });
+                nextVictoryOwners.Add(2);
+                nextObjectives.Add($"- {{P1_CLOCK}}·{{P2_CLOCK}} {enemyName} 파괴");
+            }
+            else
+            {
+                nextObjectives.Add($"- {{P1_CLOCK}} {enemyName} 파괴");
+            }
+            nextPlayers.Add(new()
+            {
+                Slot = 3, Type = "RescuePassive", Race = playerRace, Color = 2, Force = 0, Corner = "Random",
+                Units = BuildRescueUnits(playerRace)
+            });
+            nextObjectives.Add("[보조 목표]");
+            nextObjectives.Add("- {P3_CLOCK} 지원 부대 회수");
+            nextObjectives.Add($"- {scaledHeroName} 교전+생존");
+
+            string nextBriefingGoal = nextDiff.EnemyCount >= 2
+                ? $"\x07사령부: \x04\"확장형 AI 적 기지 2곳을 모두 격파하십시오.\""
+                : $"\x07사령부: \x04\"적 전초기지 1곳을 격파하십시오.\"";
 
             var spec = new MissionSpecBuilder.MissionSpec
             {
                 MissionId = nextId,
                 Title = $"타로스-IV {nextId}: 전선 돌파 ({playerRace})",
-                Description = $"타로스-IV 무한 캠페인 — 자동 생성 미션 (MissionSpec)\r\n종족: {playerRace}\r\n영웅: {scaledHeroName} (HP {scaledHp} / 방어 {scaledArmor} / 공격 {scaledDmg})\r\n적: {enemyName} ({enemyRace} 확장형 AI × 2기지)",
+                Description = $"타로스-IV 무한 캠페인 — 자동 생성 미션 (MissionSpec)\r\n종족: {playerRace} · 난이도: {nextDiff.Label} (Tier {nextDiff.Tier})\r\n영웅: {scaledHeroName} (HP {scaledHp} / 방어 {scaledArmor} / 공격 {scaledDmg})\r\n적: {enemyName} ({enemyRace} 확장형 AI × {nextDiff.EnemyCount}기지)",
                 OutputFile = newFile,
                 MissionType = "annihilation",
                 BaseMap = nextBaseMap,
-                Objectives = new List<string>
-                {
-                    "[주 목표]",
-                    $"- {{P1_CLOCK}}·{{P2_CLOCK}} {enemyName} 파괴",
-                    "[보조 목표]",
-                    "- {P3_CLOCK} 지원 부대 회수",
-                    $"- {scaledHeroName} 교전+생존"
-                },
+                Objectives = nextObjectives,
                 Forces = new List<MissionSpecBuilder.ForceSpec>
                 {
                     new() { Name = pFactionName, Allied = true },
@@ -610,22 +657,7 @@ public static class CampaignServer
                     new() { Name = "Force 3", Allied = false },
                     new() { Name = "Force 4", Allied = false }
                 },
-                Players = new List<MissionSpecBuilder.PlayerSpec>
-                {
-                    new()
-                    {
-                        Slot = 0, Type = "Human", Race = playerRace, Color = 3, Force = 0, Corner = "Random",
-                        StartOre = 500, StartGas = 250,
-                        Units = BuildBaseUnits(playerRace, isPlayer: true, heroUid, missionNum: nextNum)
-                    },
-                    new() { Slot = 1, Type = "Computer", Race = enemyRace, Color = 0, Force = 1, Corner = "Random", AiScript = enemyAi, StartOre = aiOre, StartGas = aiGas, Units = enemyUnits },
-                    new() { Slot = 2, Type = "Computer", Race = enemyRace, Color = 7, Force = 1, Corner = "Random", AiScript = enemyAi, StartOre = aiOre, StartGas = aiGas, Units = enemyUnits },
-                    new()
-                    {
-                        Slot = 3, Type = "RescuePassive", Race = playerRace, Color = 2, Force = 0, Corner = "Random",
-                        Units = BuildRescueUnits(playerRace)
-                    }
-                },
+                Players = nextPlayers,
                 Heroes = new List<MissionSpecBuilder.HeroStatSpec>
                 {
                     new() { UnitId = heroUid, DisplayName = scaledHeroName, Hp = scaledHp, Armor = scaledArmor, WeaponId = heroWep, WeaponDamage = scaledDmg, WeaponUpgradeBonus = (ushort)(3 + heroLevel) }
@@ -640,13 +672,13 @@ public static class CampaignServer
                         new() { Action = "speak", Slot = 0, DurationMs = 4000, Subtitle = $"\x07사령부: \x04\"직전 전투({rep.DurationFormatted}, {apm} APM)의 승리를 기반으로 {pFactionName}가 새 전선에 상륙했습니다.\"" },
                         new() { Action = "speak", Slot = 1, DurationMs = 4000, Subtitle = $"\x07{scaledHeroName}: \x04\"{enemyName} 놈들을 모두 쓸어버리겠다.\"" },
                         new() { Action = "hide", Slot = 1 },
-                        new() { Action = "speak", Slot = 0, DurationMs = 3500, Subtitle = $"\x07사령부: \x04\"확장형 AI 적 기지 2곳을 모두 격파하십시오.\"" }
+                        new() { Action = "speak", Slot = 0, DurationMs = 3500, Subtitle = nextBriefingGoal }
                     }
                 },
                 TypeConfig = new MissionSpecBuilder.TypeConfigSpec
                 {
                     RescuePlayerSlot = 3,
-                    VictoryDestroyOwners = new List<int> { 1, 2 },
+                    VictoryDestroyOwners = nextVictoryOwners,
                     NonFatalHeroUnitIds = new List<int> { heroUid },
                     KillMilestones = new List<MissionSpecBuilder.KillMilestoneSpec>
                     {
@@ -806,6 +838,33 @@ public static class CampaignServer
         "protoss" => "Protoss",
         _ => "Zerg"
     };
+
+    private sealed record DifficultyProfile(
+        int Tier,
+        string Label,
+        double Progress,
+        int EnemyCount,
+        int EnemyBaseTier,
+        int PlayerBaseTier,
+        uint AiStartOre,
+        uint AiStartGas,
+        uint PlayerStartOre,
+        uint PlayerStartGas);
+
+    private static DifficultyProfile ComputeDifficultyProfile(int missionNum, int? missionLimit)
+    {
+        double p = missionLimit.HasValue
+            ? (missionLimit.Value <= 1 ? 1.0 : Math.Clamp((double)(missionNum - 1) / (missionLimit.Value - 1), 0.0, 1.0))
+            : Math.Clamp((double)(missionNum - 1) / 14.0, 0.0, 1.0);
+
+        if (p < 0.30)
+            return new DifficultyProfile(1, "입문 (초반)", p, 1, 1, 1, (uint)(300 + p * 350), (uint)(150 + p * 150), 500, 200);
+        if (p < 0.60)
+            return new DifficultyProfile(2, "보통 (중반)", p, 1, 2, 1, (uint)(450 + p * 450), (uint)(200 + p * 250), 550, 250);
+        if (p < 0.85)
+            return new DifficultyProfile(3, "어려움 (후반)", p, 2, 2, 2, (uint)(550 + p * 500), (uint)(250 + p * 300), 650, 300);
+        return new DifficultyProfile(4, "극한 (피날레)", p, 2, 3, 3, (uint)(800 + p * 500), (uint)(400 + p * 300), 750, 350);
+    }
 
     private static string GetAiScript(string race) => race switch
     {
