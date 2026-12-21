@@ -81,12 +81,25 @@
 
     // Graph cut boundary: enemy vertices directly adjacent via edge E to at least one player vertex
     getBorderEnemies(playerFactionId) {
-      const borders = (this.sc.nodes || []).filter(n => {
+      const protectedBossId = (this.sc.finalBossFactionId && this.sc.finalBossFactionId !== playerFactionId)
+        ? this.sc.finalBossFactionId
+        : null;
+      const enemyCounts = this.getAliveEnemyFactions(playerFactionId);
+      const bossCount = protectedBossId ? (enemyCounts.get(protectedBossId) || 0) : 0;
+      const otherEnemiesAlive = protectedBossId
+        ? Array.from(enemyCounts.entries()).some(([fid, cnt]) => fid !== protectedBossId && cnt > 0)
+        : false;
+      const holdLastBoss = !!(protectedBossId && bossCount === 1 && otherEnemiesAlive);
+
+      const filterHeld = list => holdLastBoss ? list.filter(n => n.owner !== protectedBossId) : list;
+
+      const borders = filterHeld((this.sc.nodes || []).filter(n => {
         if (n.owner === playerFactionId) return false;
         return this.neighbors(n.id).some(nb => nb.owner === playerFactionId);
-      });
+      }));
       if (borders.length > 0) return borders;
-      return this.getEnemyVertices(playerFactionId);
+      const fallback = filterHeld(this.getEnemyVertices(playerFactionId));
+      return fallback.length > 0 ? fallback : this.getEnemyVertices(playerFactionId);
     }
 
     // Interior enemy vertices (not adjacent to player territory) — candidates for ~5% airborne/amphibious raids
@@ -193,6 +206,12 @@
         ? global.MAP_GEOJSON[sc.mapBackdrop.geoKey]
         : null;
 
+      const facNodeCounts = {};
+      (sc.nodes || []).forEach(n => {
+        facNodeCounts[n.owner] = (facNodeCounts[n.owner] || 0) + 1;
+      });
+      const compactSet = new Set(Array.isArray(sc.compactFootholdFactions) ? sc.compactFootholdFactions : []);
+
       if (geoFeats) {
         geoFeats.forEach(feat => {
           if (regionCities[feat.id]) {
@@ -209,7 +228,10 @@
           let nearest = null, bestDist = Infinity;
           (sc.nodes || []).forEach(n => {
             if (typeof n.lon !== "number" || typeof n.lat !== "number") return;
-            const d = Math.hypot(cx - n.lon, cy - n.lat);
+            let d = Math.hypot(cx - n.lon, cy - n.lat);
+            if (compactSet.has(n.owner) && (facNodeCounts[n.owner] || 0) <= 2) {
+              d *= 1.85;
+            }
             if (d < bestDist) { bestDist = d; nearest = n; }
           });
           if (nearest) sc.territoryMap[feat.id] = nearest.owner;
@@ -279,10 +301,18 @@
 
       const totalEnemiesBefore = this.getEnemyVertices(playerFactionId).length;
       const defEnemiesBefore = this.getFactionVertices(defendingFactionId).length;
+      const protectedBossId = (sc.finalBossFactionId && sc.finalBossFactionId !== playerFactionId)
+        ? sc.finalBossFactionId
+        : null;
+      const otherNonBossAliveBefore = protectedBossId
+        ? (sc.nodes || []).some(n => n.owner !== playerFactionId && n.owner !== protectedBossId)
+        : false;
       const capturedIds = [];
 
-      // 2. Capture target city (unless it's the sole last city before final mission or deep-strike non-hold)
-      const canCapturePrimary = (remainingMissions === null || totalEnemiesBefore > 1);
+      // 2. Capture target city (unless it's the sole last city before final mission,
+      //    or the last stronghold of finalBossFactionId while another enemy faction is still alive)
+      const isHeldFinalBossCity = !!(protectedBossId && defendingFactionId === protectedBossId && defEnemiesBefore <= 1 && otherNonBossAliveBefore);
+      const canCapturePrimary = (remainingMissions === null || totalEnemiesBefore > 1) && !isHeldFinalBossCity;
       let primaryCaptured = false;
       if (wasDeepStrike) {
         if (canCapturePrimary && rng() < 0.30) {
@@ -345,9 +375,28 @@
           // Never spills over into another race/faction!
           let toFlip = Math.min(desiredExtra, maxSafeExtra, sameFactionPool.length);
 
-          // If this faction has >= 2 remaining cities and we are NOT on the final 2 turns,
-          // leave 1 city of this faction so the player gets a dedicated 1-mission "세력 완전 소탕전"!
-          if (!isPenultimate && remainingMissions > 2 && sameFactionPool.length >= 2 && toFlip >= sameFactionPool.length) {
+          // Arrival grace protection: a faction that recently arrived mid-campaign (e.g. Protoss orbital arrival)
+          // should survive at least 1 turn before elimination (unless we're in a very short <=5 mission sprint or finale).
+          const hasArrivalGrace = !!(sc._arrivalGrace && sc._arrivalGrace[defendingFactionId]);
+          if (hasArrivalGrace && !isPenultimate && (targetLimit === null || targetLimit > 5) && remainingMissions >= 2) {
+            if (sameFactionPool.length >= 1) {
+              toFlip = 0; // Keep remaining foothold(s) alive for at least 1 follow-up turn!
+            }
+            delete sc._arrivalGrace[defendingFactionId];
+          }
+
+          // If defending faction is the designated final boss (e.g. Zerg in Earth Invasion for Terran/Protoss),
+          // ALWAYS preserve at least 1 final boss stronghold while other enemies exist OR before the final mission!
+          const otherNonBossAliveNow = protectedBossId
+            ? (sc.nodes || []).some(n => n.owner !== playerFactionId && n.owner !== protectedBossId)
+            : false;
+          if (protectedBossId && defendingFactionId === protectedBossId && (otherNonBossAliveNow || remainingMissions >= 1) && sameFactionPool.length >= 1 && toFlip >= sameFactionPool.length) {
+            toFlip = sameFactionPool.length - 1;
+          }
+
+          // Never let cascade accidentally wipe out the LAST remaining city of ANY faction in early/mid-game —
+          // keep at least 1 city so the player gets a dedicated follow-up elimination mission!
+          if (!isPenultimate && remainingMissions >= 2 && sameFactionPool.length >= 1 && toFlip >= sameFactionPool.length) {
             toFlip = sameFactionPool.length - 1;
           }
           // If this is the ONLY remaining enemy faction on isPenultimate, keep 1 final remnant city for M_L!
@@ -412,8 +461,27 @@
           if (this.getFactionVertices(loser.owner).length > 1) {
             const winFac = getFaction(sc, winner.owner);
             const loseFac = getFaction(sc, loser.owner);
+            const wfName = winFac?.name || "적 세력";
+            const lfName = loseFac?.name || "상대 세력";
+            const lastH = (() => {
+              for (let i = wfName.length - 1; i >= 0; i--) {
+                const c = wfName.charCodeAt(i);
+                if (c >= 0xac00 && c <= 0xd7a3) return c;
+              }
+              return -1;
+            })();
+            const josaIg = lastH >= 0 && ((lastH - 0xac00) % 28 !== 0) ? "이" : "가";
+            const lastH2 = (() => {
+              for (let i = lfName.length - 1; i >= 0; i--) {
+                const c = lfName.charCodeAt(i);
+                if (c >= 0xac00 && c <= 0xd7a3) return c;
+              }
+              return -1;
+            })();
+            const j2 = lastH2 >= 0 ? (lastH2 - 0xac00) % 28 : 0;
+            const josaFrom = (j2 !== 0 && j2 !== 8) ? "으로부터" : "로부터";
             loser.owner = winner.owner;
-            loser.lossReason = `최근 ${winFac.name}이(가) ${loseFac.name}으로부터 점령했습니다.`;
+            loser.lossReason = `최근 ${wfName}${josaIg} ${lfName}${josaFrom} 점령했습니다.`;
           }
         }
       }
@@ -439,8 +507,39 @@
                 }
               });
             });
+            (ev.arrivals || []).forEach(({ factionId, preferredNodes, count }) => {
+              if (!factionId || factionId === playerFactionId) return;
+              const alreadyAlive = (sc.nodes || []).some(n => n.owner === factionId);
+              if (alreadyAlive) return;
+              const maxSpawn = Math.max(1, Number(count) || 2);
+              const spawnedIds = new Set();
+              // Prefer specified iconic landing cities if not already owned by player
+              (preferredNodes || []).forEach(nid => {
+                if (spawnedIds.size >= maxSpawn) return;
+                const cand = (sc.nodes || []).find(n => n.id === nid && n.owner !== playerFactionId);
+                if (cand) {
+                  cand.owner = factionId;
+                  delete cand.lossReason;
+                  spawnedIds.add(cand.id);
+                }
+              });
+              // Top up to maxSpawn from remaining non-player cities so the arriving faction gets a real foothold (2 cities)
+              if (spawnedIds.size < maxSpawn) {
+                const fallback = (sc.nodes || []).filter(n => n.owner !== playerFactionId && !spawnedIds.has(n.id));
+                for (let i = 0; i < fallback.length && spawnedIds.size < maxSpawn; i++) {
+                  fallback[i].owner = factionId;
+                  delete fallback[i].lossReason;
+                  spawnedIds.add(fallback[i].id);
+                }
+              }
+              if (spawnedIds.size > 0) {
+                if (!sc._arrivalGrace) sc._arrivalGrace = {};
+                sc._arrivalGrace[factionId] = completedCount || 1;
+                changed = true;
+              }
+            });
             if (changed) {
-              triggeredEventMsg = `[${ev.year}년] ${ev.title}`;
+              triggeredEventMsg = ev.year ? `[${ev.year}년] ${ev.title}` : `⚡ ${ev.title}`;
             }
           }
         }
@@ -457,8 +556,20 @@
         [borderPool[i], borderPool[j]] = [borderPool[j], borderPool[i]];
       }
 
-      // If any rival faction is down to 1 city on our border, prioritize surfacing it so the player can finish it off!
+      // On penultimate mission (remainingMissions === 1), if a designated finalBossFactionId (e.g. Zerg)
+      // is alive alongside non-boss enemies, ensure non-boss enemies are prioritized so M_L is ALWAYS the final boss!
       const enemyCountsNow = this.getAliveEnemyFactions(playerFactionId);
+      const bossHasOtherRivals = !!(protectedBossId && (enemyCountsNow.get(protectedBossId) || 0) >= 1
+        && Array.from(enemyCountsNow.entries()).some(([fid, cnt]) => fid !== protectedBossId && cnt > 0));
+      if (remainingMissions === 1 && bossHasOtherRivals) {
+        const nonBossPool = borderPool.filter(n => n.owner !== protectedBossId);
+        if (nonBossPool.length > 0) {
+          borderPool.length = 0;
+          nonBossPool.forEach(n => borderPool.push(n));
+        }
+      }
+
+      // If any rival faction is down to 1 city on our border, prioritize surfacing it so the player can finish it off!
       borderPool.sort((a, b) => {
         const aElim = (enemyCountsNow.get(a.owner) || 99) === 1 ? 0 : 1;
         const bElim = (enemyCountsNow.get(b.owner) || 99) === 1 ? 0 : 1;

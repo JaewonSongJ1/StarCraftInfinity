@@ -12,8 +12,8 @@ window.SCENARIOS = [
     kind: "generative",
     author: "Jaewon Song (jaewon.song.j1@gmail.com) · Co-developed with Gemini",
     name: "타로스-IV 전선",
-    subtitle: "오리지널 변경 행성 · LIVE",
-    badge: "LIVE · EP01 M01",
+    subtitle: "",
+    badge: "",
     status: "active",
     arc: "제1장: 균열의 상륙",
     missionCountOptions: [5, 10, 15, 20, "infinite"],
@@ -81,40 +81,40 @@ window.SCENARIOS = [
       ["crystal_basin", "south_vanguard"]
     ],
     nodes: [
-      { id: "kalax_core", regionId: "kalax_core", name: "남서 군체 핵심부", lon: 22.5, lat: 18.8, owner: "kalax_brood", tileset: "Twilight", mission: "본거지", strength: "초기 교두보", brief: "칼락스 군체의 핵심 산란지입니다. 이곳을 장악하면 행성 남서부의 저그 병력 공급선을 완전히 끊을 수 있습니다." },
-      { id: "kalax_core_b", regionId: "kalax_core", name: "남서 외곽 둥지", lon: 25.0, lat: 17.2, owner: "kalax_brood", tileset: "Twilight", mission: "외곽 둥지", strength: "보통", brief: "남서 군체 핵심부를 방어하는 외곽 산란 둥지입니다. 본진 진입 전에 반드시 정리해야 합니다." },
-      { id: "spore_marsh", regionId: "spore_marsh", name: "포자 늪지", lon: 14.6, lat: 28.4, owner: "kalax_brood", tileset: "Twilight", mission: "전선", strength: "보통", brief: "짙은 포자 안개가 깔린 습지대입니다. 시야 확보와 신속한 돌파가 중요합니다." },
-      { id: "obsidian_ridge", regionId: "obsidian_ridge", name: "흑요석 능선", lon: 28.1, lat: 25.7, owner: "kalax_brood", tileset: "Twilight", mission: "전진 둥지", strength: "보통", brief: "테란과 저그 전선이 맞닿은 전략적 능선입니다. 적의 전진 둥지를 먼저 무너뜨려 남부 진격로를 열어야 합니다." },
-      { id: "crimson_hollow", regionId: "crimson_hollow", name: "붉은 분화구", lon: 34.9, lat: 14.5, owner: "kalax_brood", tileset: "Ashworld", mission: "채취 거점", strength: "보통", brief: "화산 지대 깊숙이 자리한 자원 채취 거점입니다. 저그의 증원 속도를 늦추기 위해 보급로를 차단해야 합니다." },
-      { id: "acid_delta", regionId: "acid_delta", name: "산성 삼각주", lon: 20.2, lat: 37.1, owner: "kalax_brood", tileset: "Ashworld", mission: "접경지", strength: "보통", brief: "북부와 남서부를 잇는 험준한 삼각주 지대입니다. 측면을 뚫어 적 방어선을 흔들어야 합니다." },
-      { id: "venom_coast", regionId: "venom_coast", name: "맹독 해안", lon: 11.3, lat: 37.6, owner: "kalax_brood", tileset: "Ashworld", mission: "외곽 거점", strength: "보통", brief: "서부 해안의 전초 거점입니다. 이곳을 정리해야 서쪽 측면 기습 위험이 사라집니다." },
-      { id: "brood_basin", regionId: "brood_basin", name: "부화 분지", lon: 39.5, lat: 20.9, owner: "kalax_brood", tileset: "Twilight", mission: "증원 거점", strength: "높음", brief: "중남부 병력이 집결하는 분지입니다. 적의 대규모 반격을 막으려면 반드시 끊어야 합니다." },
-      { id: "west_isle", regionId: "west_isle", name: "서부 포자섬", lon: 11.9, lat: 19.5, owner: "kalax_brood", tileset: "Twilight", mission: "고립 거점", strength: "보통", brief: "남서부 외곽의 섬 거점입니다. 후방 보급로를 위협하는 적 전초기지를 제거해야 합니다." },
-      { id: "south_vanguard", regionId: "south_vanguard", name: "남동부 선발대", lon: 72.7, lat: 19.4, owner: "kalax_brood", tileset: "Twilight", mission: "보조 목표", strength: "구조 가능", brief: "남동부에 고립된 전초 거점입니다. 주변 적을 몰아내고 안전하게 거점을 장악해 포위망을 완성해야 합니다." },
+      { id: "kalax_core", regionId: "kalax_core", name: "남서 군체 핵심부", lon: 22.5, lat: 18.8, owner: "kalax_brood", tileset: "Twilight", mission: "본거지", strength: "초기 교두보", brief: "유기물과 고농도 베스핀 가스가 지하 균열에서 끊임없이 분출되는 남서부 핵심 분지입니다. 행성 남부 전역으로 이어지는 지하 굴착망과 생체 보급의 중추적 가치를 지닙니다." },
+      { id: "kalax_core_b", regionId: "kalax_core", name: "남서 외곽 둥지", lon: 25.0, lat: 17.2, owner: "kalax_brood", tileset: "Twilight", mission: "외곽 둥지", strength: "보통", brief: "남서 핵심 분지의 동쪽 진입로를 감싸는 계단식 암반 지대입니다. 좁은 협곡과 천연 방벽이 겹쳐 있어 남서부 내륙을 지키는 관문 역할을 합니다." },
+      { id: "spore_marsh", regionId: "spore_marsh", name: "포자 늪지", lon: 14.6, lat: 28.4, owner: "kalax_brood", tileset: "Twilight", mission: "전선", strength: "보통", brief: "짙은 포자 안개와 발광 습지가 끝없이 펼쳐진 서부 저지대입니다. 탐지 장비의 시야가 극도로 제한되어 은밀한 기동로로 높은 전술적 가치를 지닙니다." },
+      { id: "obsidian_ridge", regionId: "obsidian_ridge", name: "흑요석 능선", lon: 28.1, lat: 25.7, owner: "kalax_brood", tileset: "Twilight", mission: "전진 둥지", strength: "보통", brief: "화산 유리질 암석이 날카롭게 솟은 중서부 고지대 능선입니다. 북부 분지와 남서부 평야를 동시에 내려다보는 천연 관측 요충지입니다." },
+      { id: "crimson_hollow", regionId: "crimson_hollow", name: "붉은 분화구", lon: 34.9, lat: 14.5, owner: "kalax_brood", tileset: "Ashworld", mission: "채취 거점", strength: "보통", brief: "활화산 지열이 끓어오르는 남부 대형 분화구 지대입니다. 고순도 광물과 희귀 동위원소가 밀집해 장기전을 지탱하는 핵심 자원고로 꼽힙니다." },
+      { id: "acid_delta", regionId: "acid_delta", name: "산성 삼각주", lon: 20.2, lat: 37.1, owner: "kalax_brood", tileset: "Ashworld", mission: "접경지", strength: "보통", brief: "부식성 화학 하천이 여러 갈래로 갈라지며 형성된 험준한 삼각주입니다. 북서부와 남서부를 잇는 유일한 육상 연결 통로로 전략적 중요도가 높습니다." },
+      { id: "venom_coast", regionId: "venom_coast", name: "맹독 해안", lon: 11.3, lat: 37.6, owner: "kalax_brood", tileset: "Ashworld", mission: "외곽 거점", strength: "보통", brief: "유독성 간헐천과 가파른 현무암 절벽이 이어지는 서부 외곽 해안지대입니다. 서쪽 해상 우회로와 측면 감시망을 통제하는 전초 가치의 땅입니다." },
+      { id: "brood_basin", regionId: "brood_basin", name: "부화 분지", lon: 39.5, lat: 20.9, owner: "kalax_brood", tileset: "Twilight", mission: "증원 거점", strength: "높음", brief: "사방이 완만한 구릉으로 둘러싸인 중남부의 광활한 내륙 분지입니다. 다수의 수송로가 교차해 대병력이 집결하고 재보급하기에 최적의 입지를 갖춥니다." },
+      { id: "west_isle", regionId: "west_isle", name: "서부 포자섬", lon: 11.9, lat: 19.5, owner: "kalax_brood", tileset: "Twilight", mission: "고립 거점", strength: "보통", brief: "남서부 해역 너머에 홀로 떠 있는 외딴 군도 거점입니다. 육지와 격리되어 방어에 유리하며, 서해안 공중·해상 보급로를 감시하는 데 핵심적입니다." },
+      { id: "south_vanguard", regionId: "south_vanguard", name: "남동부 선발대", lon: 72.7, lat: 19.4, owner: "kalax_brood", tileset: "Twilight", mission: "보조 목표", strength: "구조 가능", brief: "남동부 해안 절벽 위에 설치된 독립 전초 구역입니다. 동부 내륙의 배후를 찌를 수 있는 희소한 남방 교두보로서 높은 전략 가치를 지닙니다." },
 
-      { id: "north_basin", regionId: "north_basin", name: "북부 황혼 분지", lon: 24.9, lat: 45.8, owner: "helion_syndicate", flashpoint: true, tileset: "Twilight", mission: "EP01 M01", strength: "중간", file: "EP01_M01_TwilightLanding.scx", brief: "타로스-IV 북부의 첫 상륙 교두보입니다. 전초기지를 세우고 인근 적 선발대를 밀어내야 합니다." },
-      { id: "north_basin_b", regionId: "north_basin", name: "황혼 전초지", lon: 27.2, lat: 43.2, owner: "helion_syndicate", tileset: "Twilight", mission: "전초지", strength: "보통", brief: "북부 황혼 분지의 남쪽 방면 보조 요새입니다. 전선 돌파를 위한 중요한 전진 기지입니다." },
-      { id: "iron_plateau", regionId: "iron_plateau", name: "강철 고원", lon: 35.4, lat: 47.0, owner: "helion_syndicate", tileset: "Badlands", mission: "방어 고원", strength: "높음", brief: "북부 방어선을 지키는 고원 요새입니다. 이곳을 장악하면 중부로 내려다보는 시야와 화력 우위를 얻습니다." },
-      { id: "iron_plateau_b", regionId: "iron_plateau", name: "고원 보급기지", lon: 38.2, lat: 45.2, owner: "helion_syndicate", tileset: "Badlands", mission: "보급 기지", strength: "보통", brief: "강철 고원의 병참을 담당하는 보조 보급기지입니다. 북부 전선의 탄약과 자원을 끊을 수 있습니다." },
-      { id: "orbital_ring", regionId: "orbital_ring", name: "폴 스타 궤도 항만", lon: 48.8, lat: 45.7, owner: "helion_syndicate", tileset: "Space Platform", mission: "항만 거점", strength: "높음", brief: "행성 궤도 보급선과 연결되는 우주 항만입니다. 이곳의 제어권을 잡으면 북부 전역의 기동력이 크게 올라갑니다." },
-      { id: "mining_sector_a", regionId: "mining_sector_a", name: "제1 채굴 구역", lon: 33.5, lat: 36.2, owner: "helion_syndicate", tileset: "Badlands", mission: "자원 요충", strength: "높음", brief: "베스핀과 미네랄이 풍부한 핵심 산업 구역입니다. 향후 대규모 병력을 유지하려면 반드시 확보해야 하는 요충지입니다." },
-      { id: "cinder_pass", regionId: "cinder_pass", name: "잿불 회랑", lon: 46.4, lat: 36.4, owner: "helion_syndicate", tileset: "Badlands", mission: "회랑 요충", strength: "높음", brief: "북부와 적도 지대를 잇는 좁은 통로입니다. 세 세력의 진격로가 교차하는 격전지입니다." },
-      { id: "helix_spire", regionId: "helix_spire", name: "헬릭스 첨탑", lon: 59.0, lat: 44.6, owner: "helion_syndicate", tileset: "Space Platform", mission: "북동 관문", strength: "높음", brief: "북동부로 이어지는 통신 중계 첨탑입니다. 고립된 선발대가 적의 포위망을 뚫고 안전하게 철수하거나 거점을 사수해야 합니다." },
-      { id: "rust_mesa", regionId: "rust_mesa", name: "녹슨 메사", lon: 24.2, lat: 51.5, owner: "helion_syndicate", tileset: "Badlands", mission: "외곽 기지", strength: "보통", brief: "북서쪽 끝 고지대의 산업 기지입니다. 후방 보급 안전을 확보하기 위한 핵심 지점입니다." },
-      { id: "nw_atoll", regionId: "nw_atoll", name: "북서 환초", lon: 13.7, lat: 48.4, owner: "helion_syndicate", tileset: "Badlands", mission: "해안 기지", strength: "보통", brief: "북서부 외곽 환초 지대입니다. 해안 방어선을 정리하고 내륙으로 진입할 발판입니다." },
-      { id: "north_bastion", regionId: "north_bastion", name: "북부 요새", lon: 68.6, lat: 48.6, owner: "helion_syndicate", tileset: "Space Platform", mission: "최전방 요새", strength: "매우 높음", brief: "북동쪽 끝을 지키는 견고한 요새입니다. 이곳을 뚫으면 동부 전선의 배후가 완전히 열립니다." },
+      { id: "north_basin", regionId: "north_basin", name: "북부 황혼 분지", lon: 24.9, lat: 45.8, owner: "helion_syndicate", flashpoint: true, tileset: "Twilight", mission: "EP01 M01", strength: "중간", file: "EP01_M01_TwilightLanding.scx", brief: "평탄한 고원과 안정적인 대기층을 지닌 북서부 대표 강하 평원입니다. 궤도 수송선 착륙과 초기 기지 건설에 가장 적합한 타로스-IV 북부의 관문입니다." },
+      { id: "north_basin_b", regionId: "north_basin", name: "황혼 전초지", lon: 27.2, lat: 43.2, owner: "helion_syndicate", tileset: "Twilight", mission: "전초지", strength: "보통", brief: "북부 황혼 분지의 남쪽 고갯길에 자리한 중계 요새 구역입니다. 북부 평원과 중부 채굴 지대를 잇는 주요 군수 도로가 이곳을 관통합니다." },
+      { id: "iron_plateau", regionId: "iron_plateau", name: "강철 고원", lon: 35.4, lat: 47.0, owner: "helion_syndicate", tileset: "Badlands", mission: "방어 고원", strength: "높음", brief: "철광석 함량이 높은 암반으로 이루어진 북부 중앙의 천연 고지대입니다. 사방이 탁 트인 고지 지형 덕분에 북부 방어선 전체의 지휘 통제 거점으로 평가받습니다." },
+      { id: "iron_plateau_b", regionId: "iron_plateau", name: "고원 보급기지", lon: 38.2, lat: 45.2, owner: "helion_syndicate", tileset: "Badlands", mission: "보급 기지", strength: "보통", brief: "강철 고원 동남쪽 경사면에 건설된 대형 병참·정비 단지입니다. 북부 전역으로 탄약, 연료, 수리 부품을 분배하는 핵심 물류 허브입니다." },
+      { id: "orbital_ring", regionId: "orbital_ring", name: "폴 스타 궤도 항만", lon: 48.8, lat: 45.7, owner: "helion_syndicate", tileset: "Space Platform", mission: "항만 거점", strength: "높음", brief: "행성 정지궤도 엘리베이터와 지상 수송망이 직결되는 초대형 우주 항만입니다. 행성 외부 증원과 전역 공중 기동력을 좌우하는 최고급 전략 시설입니다." },
+      { id: "mining_sector_a", regionId: "mining_sector_a", name: "제1 채굴 구역", lon: 33.5, lat: 36.2, owner: "helion_syndicate", tileset: "Badlands", mission: "자원 요충", strength: "높음", brief: "타로스-IV에서 가장 풍부한 미네랄 노천광과 베스핀 간헐천이 공존하는 산업 심장부입니다. 행성 전역의 군수 경제력을 결정짓는 핵심 자원지입니다." },
+      { id: "cinder_pass", regionId: "cinder_pass", name: "잿불 회랑", lon: 46.4, lat: 36.4, owner: "helion_syndicate", tileset: "Badlands", mission: "회랑 요충", strength: "높음", brief: "화산재 협곡 사이로 뚫린 행성 중앙의 좁은 대륙 관통로입니다. 북부·서부·동부를 모두 잇는 십자로 지형이라 지정학적 가치가 매우 높습니다." },
+      { id: "helix_spire", regionId: "helix_spire", name: "헬릭스 첨탑", lon: 59.0, lat: 44.6, owner: "helion_syndicate", tileset: "Space Platform", mission: "북동 관문", strength: "높음", brief: "행성 전역의 장거리 통신과 레이더 감시망을 중계하는 고고도 나선형 송신탑입니다. 정보전과 북동부 회랑 감시의 중심지 역할을 합니다." },
+      { id: "rust_mesa", regionId: "rust_mesa", name: "녹슨 메사", lon: 24.2, lat: 51.5, owner: "helion_syndicate", tileset: "Badlands", mission: "외곽 기지", strength: "보통", brief: "붉게 산화된 철광 절벽 위에 세워진 북서부 최외곽 산업 평원입니다. 천연 절벽이 사방을 둘러싸고 있어 안정적인 후방 생산 거점으로 손꼽힙니다." },
+      { id: "nw_atoll", regionId: "nw_atoll", name: "북서 환초", lon: 13.7, lat: 48.4, owner: "helion_syndicate", tileset: "Badlands", mission: "해안 기지", strength: "보통", brief: "북서 해역에 고리 모양으로 형성된 산호·암반 환초 지대입니다. 해안 방어와 서북부 해상 수송로의 안전을 책임지는 전략적 관문입니다." },
+      { id: "north_bastion", regionId: "north_bastion", name: "북부 요새", lon: 68.6, lat: 48.6, owner: "helion_syndicate", tileset: "Space Platform", mission: "최전방 요새", strength: "매우 높음", brief: "북동쪽 극지 경계에 건설된 중장갑 복합 방어 성채입니다. 동부 대륙의 북쪽 배후로 진입할 수 있는 핵심 요충지입니다." },
 
-      { id: "equator_jungle", regionId: "equator_jungle", name: "적도 정글 분지", lon: 55.6, lat: 30.4, owner: "orin_conclave", tileset: "Jungle", mission: "미개척", strength: "높음", brief: "짙은 수풀과 좁은 협곡이 얽힌 적도 요충지입니다. 기습과 매복에 대비하며 적 방어선을 돌파해야 합니다." },
-      { id: "khaydarin_vein", regionId: "khaydarin_vein", name: "케이다린 광맥", lon: 44.8, lat: 26.8, owner: "orin_conclave", tileset: "Twilight", mission: "광맥 분쟁지", strength: "높음", brief: "강력한 에너지가 흐르는 케이다린 수정 광맥입니다. 세 세력 모두 노리는 분쟁지이므로 치열한 교전이 예상됩니다." },
-      { id: "ash_wasteland", regionId: "ash_wasteland", name: "잿빛 황무지", lon: 73.7, lat: 39.1, owner: "orin_conclave", tileset: "Badlands", mission: "미개척", strength: "매우 높음", brief: "끝없는 먼지와 폐허가 펼쳐진 외곽 전선입니다. 적의 측면 우회 기지를 파괴해 북동부 후방을 안정시켜야 합니다." },
-      { id: "twilight_gate", regionId: "twilight_gate", name: "황혼 관문", lon: 65.5, lat: 31.2, owner: "orin_conclave", tileset: "Twilight", mission: "요새 후보", strength: "매우 높음", brief: "동부 전선으로 통하는 거대한 관문 요새입니다. 이곳을 뚫으면 오린 수호회의 내륙 방어선이 크게 흔들립니다." },
-      { id: "twilight_gate_b", regionId: "twilight_gate", name: "동부 성문", lon: 68.8, lat: 33.4, owner: "orin_conclave", tileset: "Twilight", mission: "성문 요새", strength: "높음", brief: "황혼 관문 동쪽을 지키는 보조 방어 성문입니다. 양쪽에서 협공할 때 결정적인 돌파구가 됩니다." },
-      { id: "crystal_basin", regionId: "crystal_basin", name: "수정 분지", lon: 62.4, lat: 23.8, owner: "orin_conclave", tileset: "Ice", mission: "방어선", strength: "높음", brief: "남동부 전선을 지키는 수정 지대 방어선입니다. 겹겹이 배치된 방어선을 돌파해 돌파구를 열어야 합니다." },
-      { id: "eastern_crag", regionId: "eastern_crag", name: "동부 단애", lon: 80.3, lat: 29.2, owner: "orin_conclave", tileset: "Twilight", mission: "절벽 요새", strength: "높음", brief: "험준한 절벽 위에 세워진 동부 전초기지입니다. 측면 우회 기동을 막기 위해 점령해야 합니다." },
-      { id: "sunken_archive", regionId: "sunken_archive", name: "침잠 기록보관소", lon: 50.5, lat: 9.1, owner: "orin_conclave", tileset: "Installation", mission: "유적 구역", strength: "보통", brief: "고대 신호가 감지되는 지하 연구 유적입니다. 적 수비대를 제압하고 핵심 데이터를 회수해야 합니다." },
-      { id: "oracle_isle", regionId: "oracle_isle", name: "신탁의 섬", lon: 86.1, lat: 23.8, owner: "orin_conclave", tileset: "Twilight", mission: "외곽 섬", strength: "높음", brief: "동쪽 바다 너머의 신성한 거점입니다. 정예 수비대를 꺾어야 동부 해안이 완전히 안정됩니다." },
-      { id: "prism_bay", regionId: "prism_bay", name: "프리즘 만", lon: 86.3, lat: 36.7, owner: "orin_conclave", tileset: "Ice", mission: "해안 요충", strength: "높음", brief: "푸른 수정빛이 비치는 동북부 만입니다. 적 함대 보급 거점을 제압해야 합니다." },
-      { id: "silent_plateau", regionId: "silent_plateau", name: "침묵의 고원", lon: 61.1, lat: 18.2, owner: "orin_conclave", tileset: "Twilight", mission: "중남부 고원", strength: "보통", brief: "남부 전선을 내려다보는 조용한 고원지대입니다. 유적과 수정 분지 사이의 연결을 끊을 수 있습니다." }
+      { id: "equator_jungle", regionId: "equator_jungle", name: "적도 정글 분지", lon: 55.6, lat: 30.4, owner: "orin_conclave", tileset: "Jungle", mission: "미개척", strength: "높음", brief: "거대 외계 수목과 깊은 협곡이 얽힌 적도 한복판의 밀림 지대입니다. 지형이 복잡하고 은폐처가 많아 중부와 동부를 가르는 천연 완충지대 역할을 합니다." },
+      { id: "khaydarin_vein", regionId: "khaydarin_vein", name: "케이다린 광맥", lon: 44.8, lat: 26.8, owner: "orin_conclave", tileset: "Twilight", mission: "광맥 분쟁지", strength: "높음", brief: "강력한 사이오닉 공명을 일으키는 고순도 케이다린 수정이 지표면까지 드러난 희귀 광맥지입니다. 기술과 에너지 패권을 좌우하는 행성 최고의 분쟁 요지입니다." },
+      { id: "ash_wasteland", regionId: "ash_wasteland", name: "잿빛 황무지", lon: 73.7, lat: 39.1, owner: "orin_conclave", tileset: "Badlands", mission: "미개척", strength: "매우 높음", brief: "오래전 궤도 폭격의 흔적이 남은 동북부의 광활한 화산재 평원입니다. 장애물이 적어 대규모 기갑·공중 부대가 전개하기 좋은 개활지입니다." },
+      { id: "twilight_gate", regionId: "twilight_gate", name: "황혼 관문", lon: 65.5, lat: 31.2, owner: "orin_conclave", tileset: "Twilight", mission: "요새 후보", strength: "매우 높음", brief: "고대 수정 첨탑과 겹겹의 방벽이 협곡을 가로막는 동부 대륙의 핵심 관문입니다. 동부 내륙 전역으로 통하는 대동맥을 장악하는 요새 지대입니다." },
+      { id: "twilight_gate_b", regionId: "twilight_gate", name: "동부 성문", lon: 68.8, lat: 33.4, owner: "orin_conclave", tileset: "Twilight", mission: "성문 요새", strength: "높음", brief: "황혼 관문 동쪽 측면을 보완하는 이중 방어 성문과 감시 회랑입니다. 동부 핵심 지대와 해안 요충을 잇는 군사 교통의 요지입니다." },
+      { id: "crystal_basin", regionId: "crystal_basin", name: "수정 분지", lon: 62.4, lat: 23.8, owner: "orin_conclave", tileset: "Ice", mission: "방어선", strength: "높음", brief: "빙하와 수정 지층이 뒤섞여 푸른 빛을 발하는 남동부 내륙 분지입니다. 풍부한 수정 에너지와 견고한 천연 지형 덕분에 남동부 방어의 핵심축을 이룹니다." },
+      { id: "eastern_crag", regionId: "eastern_crag", name: "동부 단애", lon: 80.3, lat: 29.2, owner: "orin_conclave", tileset: "Twilight", mission: "절벽 요새", strength: "높음", brief: "동쪽 바다를 향해 깎아지른 듯 솟은 거대 해안 절벽 지대입니다. 동부 해역의 공중·해상 접근로를 한눈에 통제하는 천혜의 감시 거점입니다." },
+      { id: "sunken_archive", regionId: "sunken_archive", name: "침잠 기록보관소", lon: 50.5, lat: 9.1, owner: "orin_conclave", tileset: "Installation", mission: "유적 구역", strength: "보통", brief: "남부 해저 지각 융기로 드러난 고대 젤나가 계통 지하 연구 시설입니다. 미지의 성간 데이터와 고대 유물이 잠들어 있어 학술·전략적 가치가 막대합니다." },
+      { id: "oracle_isle", regionId: "oracle_isle", name: "신탁의 섬", lon: 86.1, lat: 23.8, owner: "orin_conclave", tileset: "Twilight", mission: "외곽 섬", strength: "높음", brief: "동쪽 외해에 자리한 신비로운 수정 성소 섬입니다. 해상 요새로서 방어력이 뛰어나며 동부 최외곽 차원 관문 역할을 수행합니다." },
+      { id: "prism_bay", regionId: "prism_bay", name: "프리즘 만", lon: 86.3, lat: 36.7, owner: "orin_conclave", tileset: "Ice", mission: "해안 요충", strength: "높음", brief: "빙결 해안과 수정 암초가 빛을 굴절시키는 동북부의 천연 양항입니다. 동부 함대의 보급선과 극지 항로를 연결하는 해군 거점입니다." },
+      { id: "silent_plateau", regionId: "silent_plateau", name: "침묵의 고원", lon: 61.1, lat: 18.2, owner: "orin_conclave", tileset: "Twilight", mission: "중남부 고원", strength: "보통", brief: "대기 음파가 기이하게 흡수되는 중남부의 정적 고원지대입니다. 침잠 기록보관소와 수정 분지 사이의 고지 연결망을 장악하는 전략 요충지입니다." }
     ],
     mapBackdrop: {
       type: "geojson",
@@ -130,8 +130,8 @@ window.SCENARIOS = [
     author: "Jaewon Song (jaewon.song.j1@gmail.com) · Co-developed with Gemini",
     originalWork: "나관중 《삼국지연의》 / 진수 《삼국지》",
     name: "삼국지: 중원쟁패",
-    subtitle: "중국 성(省) 지도 기반 · DRAFT",
-    badge: "DRAFT · 기획",
+    subtitle: "",
+    badge: "",
     status: "draft",
     arc: "제1장: 황건적의 난 & 군웅할거 (184년)",
     missionCountOptions: [5, 10, 15, 20, "infinite"],
@@ -195,15 +195,214 @@ window.SCENARIOS = [
         ]
       }
     ],
-    // High-resolution China provinces (Later Han / Three Kingdoms core — excludes modern Xinjiang, Tibet, Qinghai, Inner Mongolia, Jilin, Heilongjiang)
+    // Detailed chronological catalog of iconic Three Kingdoms battles (184~234)
+    // Matched dynamically by campaign year + target city + colliding factions!
+    historicalBattles: [
+      {
+        id: "hb_yellow_turbans", year: 184, yearRange: [184, 189],
+        title: "황건적의 난",
+        nodeIds: ["runan", "wan", "xuchang", "puyang"],
+        factions: ["yellow_turbans"],
+        summary: "장각이 일으킨 태평도 황건적의 봉기가 중원 남부로 들불처럼 번졌습니다. 민심 동요와 약탈이 걷잡을 수 없이 확산되기 전에 황건적의 보급 거점과 지휘 본진을 토벌해야 합니다."
+      },
+      {
+        id: "hb_dongzhuo", year: 190, yearRange: [189, 193],
+        title: "반동탁 연합 · 호로관 전투",
+        nodeIds: ["luoyang", "wan", "guandu", "changan"],
+        factions: ["dong_zhuo"],
+        summary: "폭정을 일삼는 동탁을 토벌하기 위해 각지 제후들이 궐기했습니다. 낙양 외곽의 험준한 관문을 지키는 서량 정예군을 돌파해 황도의 주도권을 되찾아야 합니다."
+      },
+      {
+        id: "hb_jieqiao", year: 191, yearRange: [190, 196],
+        title: "계교 전투",
+        nodeIds: ["beiping", "nanpi", "pingyuan"],
+        factions: ["gongsun_zan", "yuan_shao"],
+        summary: "하북의 패권을 두고 유주의 백마의종 기병과 기주의 대군이 강변 평원에서 정면 격돌합니다. 적의 기동 돌파를 차단하고 하북 북부의 제해권과 병참을 장악해야 합니다."
+      },
+      {
+        id: "hb_yanzhou_xuzhou", year: 194, yearRange: [193, 197],
+        title: "연주 · 서주 쟁탈전",
+        nodeIds: ["xuzhou", "puyang", "xiapi"],
+        factions: ["lu_bu", "wei"],
+        summary: "중원 동부의 요충 연주와 서주를 둘러싸고 기습과 역습이 숨 가쁘게 교차합니다. 적의 맹공을 꺾고 황하 이남의 풍요로운 곡창 지대와 교통로를 확보해야 합니다."
+      },
+      {
+        id: "hb_shouchun", year: 197, yearRange: [196, 199],
+        title: "수춘 원술 토벌전",
+        nodeIds: ["shouchun", "hefei", "runan"],
+        factions: ["yuan_shu"],
+        summary: "옥새를 손에 넣고 황제를 자칭한 원술이 회남에 거점을 쌓았습니다. 천하의 명분을 세우고 회남의 막대한 군량과 성채를 접수하기 위한 합동 토벌 작전입니다."
+      },
+      {
+        id: "hb_wan_night", year: 197, yearRange: [196, 199],
+        title: "완성 야습전",
+        nodeIds: ["wan", "xinya"],
+        factions: ["wei", "liu_biao", "yellow_turbans"],
+        summary: "남양 완의 성곽과 보급로를 두고 기습전이 벌어집니다. 좁은 성문과 외곽 진지를 둘러싼 난전 속에서 적의 포위를 뚫고 전선을 안정시켜야 합니다."
+      },
+      {
+        id: "hb_xiapi", year: 198, yearRange: [197, 200],
+        title: "하비 수공전",
+        nodeIds: ["xiapi", "xuzhou"],
+        factions: ["lu_bu", "wei", "shu"],
+        summary: "천하무쌍 여포군이 농성하는 하비성을 사수·기수의 물길과 포위망으로 압박하는 공성전입니다. 외곽 기병 기지를 먼저 무력화해 성채의 숨통을 끊어야 합니다."
+      },
+      {
+        id: "hb_guandu", year: 200, yearRange: [198, 203],
+        title: "관도대전",
+        nodeIds: ["guandu", "ye", "puyang", "xuchang", "pingyuan"],
+        factions: ["wei", "yuan_shao"],
+        summary: "하북의 대군과 중원의 정예가 황하 남안 관도에서 천하의 명운을 걸고 대치합니다. 정면 방어선을 버텨내며 적의 군량 보급 거점을 기습 타격해 전세를 뒤집는 세기의 결전입니다."
+      },
+      {
+        id: "hb_bowangpo", year: 202, yearRange: [201, 207],
+        title: "박망파 · 신야 방어전",
+        nodeIds: ["xinya", "wan", "xiangyang"],
+        factions: ["shu", "wei"],
+        summary: "형주 북쪽 관문 신야로 밀려드는 대군에 맞서 협곡 지형과 화공을 활용한 정교한 요격전이 펼쳐집니다. 적 선봉대의 예봉을 꺾어 형북 전선을 지켜내야 합니다."
+      },
+      {
+        id: "hb_ye_siege", year: 204, yearRange: [203, 207],
+        title: "업성 공략전",
+        nodeIds: ["ye", "nanpi", "jinyang"],
+        factions: ["wei", "yuan_shao"],
+        summary: "관도 패배 이후 흔들리는 하북 본거지 업성을 향한 총공세가 시작됩니다. 겹겹의 성벽과 외곽 보루를 돌파해 하북 전역의 패권을 확정 지어야 합니다."
+      },
+      {
+        id: "hb_bailang", year: 207, yearRange: [205, 209],
+        title: "백랑산 · 요동 원정",
+        nodeIds: ["beiping", "liaodong"],
+        factions: ["wei", "gongsun_zan", "yuan_shao"],
+        summary: "북방 변경 너머 잔존 세력이 연합해 후방을 위협합니다. 험준한 산악 행군로를 따라 기습 기동을 감행해 동북 전선을 완전히 평정해야 합니다."
+      },
+      {
+        id: "hb_changban", year: 208, yearRange: [207, 210],
+        title: "장판파 추격전",
+        nodeIds: ["xiangyang", "jiangling", "xinya"],
+        factions: ["wei", "shu"],
+        summary: "형주를 따라 남하하는 정예 기병대가 강릉을 향해 이동하는 아군 전선을 거세게 압박합니다. 요충지와 다리를 사수하며 적의 추격 예봉을 꺾는 필사의 전투입니다."
+      },
+      {
+        id: "hb_chibi", year: 208, yearRange: [206, 212],
+        title: "적벽대전",
+        nodeIds: ["chibi", "jiangxia", "chaisang", "jiangling"],
+        factions: ["wei", "shu", "wu"],
+        allianceMode: {
+          sideA: ["wei"],
+          sideB: ["shu", "wu"],
+          label: "위 vs 촉·오 연합"
+        },
+        summary: "장강 북안에 집결한 위군 대함대와 이에 맞선 촉·오 연합군이 적벽에서 천하의 운명을 걸고 격돌합니다. 화공과 수군 기동이 교차하는 위 대 촉·오 연합 구도의 세기적 결전입니다."
+      },
+      {
+        id: "hb_nanjun", year: 209, yearRange: [209, 213],
+        title: "남군 · 형남 평정전",
+        nodeIds: ["jiangling", "changsha", "wuling", "lingling", "guiyang"],
+        factions: ["shu", "wu", "wei"],
+        summary: "적벽의 포연이 가시기도 전에 천하 제일의 요충 형주 남군과 형남 4군을 차지하기 위한 속도전이 벌어집니다. 먼저 거점을 장악해 중원·강동·익주로 뻗는 발판을 확보해야 합니다."
+      },
+      {
+        id: "hb_tongguan", year: 211, yearRange: [210, 214],
+        title: "동관 · 서량 대전",
+        nodeIds: ["changan", "anding", "xiliang", "tianshui"],
+        factions: ["wei", "ma_teng"],
+        summary: "서량 철기병의 거센 돌격과 관중 수비군이 동관과 위수 일대에서 정면 충돌합니다. 기동력이 뛰어난 적 기병의 보급선을 끊고 서북 관중의 주도권을 잡아야 합니다."
+      },
+      {
+        id: "hb_yizhou_campaign", year: 214, yearRange: [212, 216],
+        title: "익주 공략전 (입촉)",
+        nodeIds: ["chengdu", "jiangzhou", "yongan", "hanzhong"],
+        factions: ["shu", "liu_zhang"],
+        summary: "천부의 땅 파촉을 차지해 천하삼분의 기틀을 세우기 위한 대원정이 시작됩니다. 험준한 협곡과 관문 수비대를 돌파해 성도의 문을 열어야 합니다."
+      },
+      {
+        id: "hb_hefei", year: 215, yearRange: [213, 219],
+        title: "합비 대전",
+        nodeIds: ["hefei", "shouchun", "lujiang", "jianye"],
+        factions: ["wu", "wei"],
+        summary: "강동 대군이 북상해 합비성을 압박하고, 중원의 정예 수비대가 철벽 항전으로 맞섭니다. 장강 북안과 회남의 관문을 두고 양군의 정예가 맞부딪히는 치열한 공방전입니다."
+      },
+      {
+        id: "hb_hanzhong", year: 219, yearRange: [217, 221],
+        title: "한중 공방전 (정군산)",
+        nodeIds: ["hanzhong", "shangyong", "changan"],
+        factions: ["shu", "wei"],
+        summary: "파촉의 북쪽 관문이자 관중 진출의 발판인 한중을 두고 위와 촉이 총력을 기울입니다. 정군산 일대의 고지 우세를 확보해 적 주력군을 무너뜨려야 합니다."
+      },
+      {
+        id: "hb_fancheng", year: 219, yearRange: [218, 221],
+        title: "번성 · 양양 수몰전",
+        nodeIds: ["xiangyang", "jiangling", "wan"],
+        factions: ["shu", "wei", "wu"],
+        summary: "형주에서 북상한 주력이 양양·번성을 압박하는 사이 강동 세력이 배후를 노리며 3국이 얽힙니다. 홍수와 증원군이 변수로 작용하는 숨 막히는 대전투입니다."
+      },
+      {
+        id: "hb_yiling", year: 222, yearRange: [220, 225],
+        title: "이릉 대전",
+        nodeIds: ["yongan", "jiangling", "wuling", "jiangzhou"],
+        factions: ["shu", "wu"],
+        summary: "형주 탈환을 외치며 동진한 대군과 이를 요격하는 강동 방어군이 장강 삼협과 수림 지대에서 정면 충돌합니다. 길게 늘어진 진영과 화공의 위협을 극복해야 하는 결전입니다."
+      },
+      {
+        id: "hb_nanman", year: 225, yearRange: [223, 227],
+        title: "남만 정벌전",
+        nodeIds: ["jianning", "yunnan"],
+        factions: ["shu", "wu"],
+        summary: "서남 변방의 험준한 밀림과 산악 지대에서 대규모 반란이 일어났습니다. 북벌을 앞두고 후방 안정을 다지기 위해 남중 깊숙한 거점을 평정해야 합니다."
+      },
+      {
+        id: "hb_northern_exp", year: 228, yearRange: [226, 231],
+        title: "제갈량 1차 북벌 · 가정 전투",
+        nodeIds: ["tianshui", "anding", "changan", "hanzhong"],
+        factions: ["shu", "wei"],
+        summary: "기산과 량주 남부로 진출한 북벌군과 이를 차단하려는 방어군이 전략 요충 가정을 두고 맞붙습니다. 산악 보급로를 장악하는 쪽이 관중의 열쇠를 쥐게 됩니다."
+      },
+      {
+        id: "hb_wuzhang", year: 234, yearRange: [232, 245],
+        title: "오장원 최후 결전",
+        nodeIds: ["changan", "tianshui", "hanzhong"],
+        factions: ["shu", "wei"],
+        summary: "위수를 사이에 두고 두 거대 세력이 마지막 국력을 쏟아붓는 대치전입니다. 교착된 지구전을 깨고 관중의 관문을 돌파해 천하의 명운을 결정지어야 합니다."
+      }
+    ],
+    // Vectorized directly from scenarios/three_kingdoms/reference/han_china_map.webp (111 Later Han commanderies + 13 provinces)
     territoryMap: {
-      "110000": "gongsun_zan", "120000": "gongsun_zan", "210000": "gongsun_zan",
-      "130000": "yuan_shao", "140000": "yuan_shao", "370000": "yuan_shao",
-      "410000": "wei", "610000": "dong_zhuo", "620000": "ma_teng", "640000": "ma_teng",
-      "340000": "yuan_shu", "320000": "lu_bu",
-      "510000": "liu_zhang", "500000": "liu_zhang", "520000": "liu_zhang", "530000": "liu_zhang",
-      "420000": "liu_biao", "430000": "shu",
-      "310000": "wu", "330000": "wu", "350000": "wu", "360000": "wu", "440000": "wu", "450000": "wu", "460000": "wu", "710000": "wu"
+      // 유주 (공손찬군)
+      "han_001": "gongsun_zan", "han_003": "gongsun_zan", "han_004": "gongsun_zan", "han_005": "gongsun_zan", "han_006": "gongsun_zan",
+      "han_010": "gongsun_zan", "han_011": "gongsun_zan", "han_015": "gongsun_zan", "han_017": "gongsun_zan", "han_018": "gongsun_zan",
+      "han_020": "gongsun_zan", "han_022": "gongsun_zan", "han_027": "gongsun_zan",
+      // 병주·기주·청주 (원소군)
+      "han_008": "yuan_shao", "han_012": "yuan_shao", "han_014": "yuan_shao", "han_016": "yuan_shao", "han_019": "yuan_shao",
+      "han_021": "yuan_shao", "han_023": "yuan_shao", "han_025": "yuan_shao", "han_028": "yuan_shao", "han_029": "yuan_shao",
+      "han_030": "yuan_shao", "han_031": "yuan_shao", "han_032": "yuan_shao", "han_033": "yuan_shao", "han_034": "yuan_shao",
+      "han_035": "yuan_shao", "han_037": "yuan_shao", "han_038": "yuan_shao", "han_040": "yuan_shao", "han_041": "yuan_shao",
+      "han_042": "yuan_shao", "han_043": "yuan_shao", "han_044": "yuan_shao", "han_045": "yuan_shao",
+      // 량주 (마등군)
+      "han_002": "ma_teng", "han_007": "ma_teng", "han_009": "ma_teng", "han_013": "ma_teng", "han_024": "ma_teng",
+      "han_026": "ma_teng", "han_036": "ma_teng", "han_039": "ma_teng", "han_048": "ma_teng", "han_052": "ma_teng", "han_071": "ma_teng",
+      // 사례 (동탁군)
+      "han_046": "dong_zhuo", "han_053": "dong_zhuo", "han_055": "dong_zhuo", "han_061": "dong_zhuo",
+      "han_065": "dong_zhuo", "han_066": "dong_zhuo", "han_070": "dong_zhuo",
+      // 연주·예주 핵심 (조조군)
+      "han_047": "wei", "han_049": "wei", "han_050": "wei", "han_054": "wei", "han_056": "wei", "han_057": "wei",
+      "han_058": "wei", "han_059": "wei", "han_060": "wei", "han_062": "wei", "han_063": "wei", "han_067": "wei",
+      "han_069": "wei", "han_074": "wei", "han_076": "wei",
+      // 황건적 잔여 봉기지
+      "han_079": "yellow_turbans", "han_080": "yellow_turbans",
+      // 서주 (여포군)
+      "han_051": "lu_bu", "han_064": "lu_bu", "han_068": "lu_bu", "han_072": "lu_bu", "han_073": "lu_bu", "han_075": "lu_bu", "han_077": "lu_bu",
+      // 회남 (원술군)
+      "han_084": "yuan_shu",
+      // 형주 북부 (유표군) & 형남 4군 (유비군)
+      "han_091": "liu_biao",
+      "han_095": "shu", "han_097": "shu", "han_102": "shu", "han_103": "shu",
+      // 익주 (유장군)
+      "han_078": "liu_zhang", "han_081": "liu_zhang", "han_082": "liu_zhang", "han_083": "liu_zhang", "han_085": "liu_zhang",
+      "han_092": "liu_zhang", "han_093": "liu_zhang", "han_098": "liu_zhang", "han_099": "liu_zhang", "han_100": "liu_zhang",
+      "han_101": "liu_zhang", "han_104": "liu_zhang",
+      // 강동·양주·교주 (손견군)
+      "han_086": "wu", "han_087": "wu", "han_088": "wu", "han_089": "wu", "han_090": "wu", "han_094": "wu", "han_096": "wu",
+      "han_105": "wu", "han_106": "wu", "han_107": "wu", "han_108": "wu", "han_109": "wu", "han_110": "wu", "han_111": "wu"
     },
     heroes: [
       { id: "caocao", name: "조조", title: "위(魏) 군주", race: "Terran", status: "Alive", level: 1, xp: 0, nextXp: 60, hp: 200, armor: 2, damage: 18, kills: 0 },
@@ -245,62 +444,60 @@ window.SCENARIOS = [
       ["changsha", "guiyang"], ["changsha", "chaisang"],
       ["guiyang", "nanhai"], ["guilin", "nanhai"],
       ["chaisang", "jianye"], ["chaisang", "kuaiji"], ["chaisang", "nanhai"],
-      ["jianye", "wujun"], ["wujun", "kuaiji"], ["kuaiji", "fuzhou"], ["kuaiji", "yizhou_isle"], ["fuzhou", "nanhai"]
+      ["jianye", "wujun"], ["wujun", "kuaiji"], ["kuaiji", "nanhai"], ["guilin", "jiaozhi"]
     ],
-    // 41 iconic cities matching reference/images/china_city.jpg on the high-resolution China GeoJSON!
+    // 45 iconic Three Kingdoms cities mapped 1:1 to vectorized Later Han commanderies (han_china_map.webp)
     nodes: [
-      { id: "liaodong", regionId: "210000", name: "양평(요동)", lon: 123.2, lat: 41.3, owner: "gongsun_zan", tileset: "Badlands", mission: "유주 동북", strength: "보통", brief: "유주 요동군, 동북쪽 끝의 방어 거점입니다." },
-      { id: "beiping", regionId: "110000", name: "북평", lon: 116.4, lat: 39.9, owner: "gongsun_zan", tileset: "Badlands", mission: "유주 중심", strength: "보통", brief: "유주 광양·우북평, 공손찬의 백마의종 본거지입니다." },
-      { id: "jinyang", regionId: "140000", name: "진양", lon: 112.5, lat: 37.9, owner: "yuan_shao", tileset: "Badlands", mission: "병주 태원", strength: "보통", brief: "병주 태원군에 자리한 서북방 산악 요새입니다." },
-      { id: "nanpi", regionId: "130000", name: "남피", lon: 116.7, lat: 38.0, owner: "yuan_shao", tileset: "Badlands", mission: "기주 발해", strength: "보통", brief: "기주 발해군의 핵심 보급 거점입니다." },
-      { id: "pingyuan", regionId: "370000", name: "평원", lon: 116.4, lat: 37.1, owner: "yuan_shao", tileset: "Badlands", mission: "청주 평원", strength: "보통", brief: "황하 북안, 하북과 청주를 잇는 요지입니다." },
-      { id: "ye", regionId: "130000", name: "업", lon: 114.4, lat: 36.4, owner: "yuan_shao", tileset: "Badlands", mission: "기주 위군", strength: "높음", brief: "기주 위군의 중심이자 하북 패권의 상징입니다." },
-      { id: "beihai", regionId: "370000", name: "북해", lon: 119.1, lat: 36.7, owner: "yuan_shao", tileset: "Badlands", mission: "청주 북해", strength: "보통", brief: "산동 반도 입구, 청주의 물자 집산지입니다." },
-      { id: "puyang", regionId: "410000", name: "복양", lon: 115.0, lat: 35.7, owner: "wei", tileset: "Badlands", mission: "연주 동군", strength: "보통", brief: "연주 동군, 황하 남안의 핵심 교통 요지입니다." },
-      { id: "guandu", regionId: "410000", name: "관도", lon: 114.0, lat: 34.7, owner: "wei", tileset: "Badlands", mission: "연주 진류", strength: "보통", brief: "중원의 운명을 가를 전략적 결전지입니다." },
-      { id: "xuchang", regionId: "410000", name: "허창", lon: 113.8, lat: 34.0, owner: "wei", tileset: "Badlands", mission: "예주 영천", strength: "강함", brief: "예주 영천군, 조조의 핵심 행정·군사 수도입니다." },
-      { id: "luoyang", regionId: "410000", name: "낙양", lon: 112.4, lat: 34.6, owner: "dong_zhuo", tileset: "Badlands", mission: "사례 하남윤", strength: "높음", brief: "사례 하남윤, 천하의 중심이라 불리는 후한의 수도입니다." },
-      { id: "changan", regionId: "610000", name: "장안", lon: 108.9, lat: 34.3, owner: "dong_zhuo", tileset: "Badlands", mission: "사례 경조윤", strength: "높음", brief: "사례 경조윤, 관중 평야를 지키는 천혜의 요새입니다." },
-      { id: "anding", regionId: "640000", name: "안정", lon: 107.6, lat: 35.6, owner: "ma_teng", tileset: "Badlands", mission: "량주 안정", strength: "보통", brief: "서북 관중과 량주를 잇는 관문 거점입니다." },
-      { id: "xiliang", regionId: "620000", name: "서량(무위)", lon: 102.6, lat: 37.9, owner: "ma_teng", tileset: "Badlands", mission: "량주 무위", strength: "높음", brief: "하서주랑 입구, 서량 기병의 본거지입니다." },
-      { id: "tianshui", regionId: "620000", name: "천수", lon: 105.7, lat: 34.6, owner: "ma_teng", tileset: "Badlands", mission: "량주 한양", strength: "보통", brief: "북벌과 서량 방어의 분기점이 되는 요충지입니다." },
-      { id: "xuzhou", regionId: "320000", name: "서주", lon: 117.2, lat: 34.2, owner: "lu_bu", tileset: "Badlands", mission: "서주 팽성", strength: "보통", brief: "서주 팽성, 중원과 강동 사이의 동부 요충입니다." },
-      { id: "xiapi", regionId: "320000", name: "하비", lon: 118.0, lat: 34.0, owner: "lu_bu", tileset: "Badlands", mission: "서주 하비", strength: "높음", brief: "서주 하비, 여포가 최후까지 항전한 성채입니다." },
-      { id: "wan", regionId: "410000", name: "완", lon: 112.5, lat: 33.0, owner: "yellow_turbans", tileset: "Badlands", mission: "형주 남양", strength: "보통", brief: "형주 남양군, 중원에서 형주로 내려가는 관문입니다." },
-      { id: "xinya", regionId: "410000", name: "신야", lon: 112.3, lat: 32.5, owner: "liu_biao", tileset: "Badlands", mission: "형북 전초", strength: "보통", brief: "유비가 제갈량을 맞이한 형주 북방 전초지입니다." },
-      { id: "runan", regionId: "410000", name: "여남", lon: 114.4, lat: 33.0, owner: "yellow_turbans", tileset: "Jungle", mission: "예주 여남", strength: "보통", brief: "예주 여남군, 황건적 봉기와 보급의 요충지입니다." },
-      { id: "shouchun", regionId: "340000", name: "수춘", lon: 116.8, lat: 32.6, owner: "yuan_shu", tileset: "Jungle", mission: "양주 구강", strength: "높음", brief: "회남의 중심이자 장강 북안을 겨누는 대군 집결지입니다." },
-      { id: "hefei", regionId: "340000", name: "합비", lon: 117.3, lat: 31.8, owner: "yuan_shu", tileset: "Jungle", mission: "강동 관문", strength: "높음", brief: "강동과 중원 사이의 철벽 방어선입니다." },
-      { id: "lujiang", regionId: "340000", name: "여강", lon: 117.1, lat: 30.8, owner: "wu", tileset: "Jungle", mission: "양주 여강", strength: "보통", brief: "장강 중하류 북안의 수군 보급 거점입니다." },
-      { id: "shangyong", regionId: "420000", name: "상용", lon: 110.2, lat: 32.2, owner: "liu_biao", tileset: "Jungle", mission: "한중-형주 통로", strength: "보통", brief: "한중과 양양을 잇는 산악 전략 통로입니다." },
-      { id: "xiangyang", regionId: "420000", name: "양양", lon: 112.1, lat: 32.0, owner: "liu_biao", tileset: "Twilight", mission: "형주 치소", strength: "높음", brief: "형주 남군 북단, 형주 9군을 통괄하는 전략 요충입니다." },
-      { id: "jiangling", regionId: "420000", name: "강릉", lon: 112.2, lat: 30.3, owner: "liu_biao", tileset: "Twilight", mission: "형주 남군", strength: "치열", brief: "위·촉·오 세 세력이 맞물리는 천하 제일의 분쟁지입니다." },
-      { id: "chibi", regionId: "420000", name: "적벽", lon: 113.9, lat: 29.7, owner: "wu", flashpoint: true, tileset: "Space Platform", mission: "적벽대전", strength: "최우선 결전", brief: "장강의 거대한 물결 위에서 천하의 향방이 갈리는 결전지입니다." },
-      { id: "jiangxia", regionId: "420000", name: "강하", lon: 114.3, lat: 30.6, owner: "wu", tileset: "Jungle", mission: "형주 강하", strength: "높음", brief: "장강과 한수가 합류하는 수군 요충입니다." },
-      { id: "hanzhong", regionId: "610000", name: "한중", lon: 107.0, lat: 33.1, owner: "liu_zhang", tileset: "Jungle", mission: "익주 한중", strength: "보통", brief: "익주의 문을 지키며 북벌의 출발점이 되는 도시입니다." },
-      { id: "chengdu", regionId: "510000", name: "성도", lon: 104.1, lat: 30.7, owner: "liu_zhang", tileset: "Jungle", mission: "익주 촉군", strength: "강함", brief: "천부의 땅이라 불리는 파촉의 수도입니다." },
-      { id: "jiangzhou", regionId: "500000", name: "강주", lon: 106.5, lat: 29.6, owner: "liu_zhang", tileset: "Jungle", mission: "익주 파군", strength: "보통", brief: "파촉과 삼협을 연결하는 수군 요충입니다." },
-      { id: "yongan", regionId: "500000", name: "영안", lon: 109.5, lat: 31.0, owner: "liu_zhang", tileset: "Jungle", mission: "삼협 관문", strength: "높음", brief: "형주와 익주 사이를 가르는 삼협 협곡 관문입니다." },
-      { id: "jianning", regionId: "530000", name: "건녕", lon: 103.8, lat: 25.5, owner: "liu_zhang", tileset: "Jungle", mission: "남중 중심", strength: "보통", brief: "남중 일대를 통제하는 익주 남부 요충입니다." },
-      { id: "yunnan", regionId: "530000", name: "운남", lon: 101.2, lat: 25.0, owner: "liu_zhang", tileset: "Jungle", mission: "서남 변방", strength: "보통", brief: "서남 끝자락의 험준한 산악 거점입니다." },
-      { id: "wuling", regionId: "430000", name: "무릉", lon: 111.7, lat: 29.0, owner: "shu", tileset: "Jungle", mission: "형주 무릉", strength: "보통", brief: "형남 서부를 방어하는 요충지입니다." },
-      { id: "lingling", regionId: "430000", name: "영릉", lon: 111.6, lat: 26.4, owner: "shu", tileset: "Jungle", mission: "형남 영릉", strength: "보통", brief: "형주 남서쪽 끝, 교주로 통하는 관문입니다." },
-      { id: "changsha", regionId: "430000", name: "장사", lon: 113.0, lat: 28.2, owner: "shu", tileset: "Jungle", mission: "형주 장사", strength: "보통", brief: "형남 4군의 중심이자 남방 보급 기지입니다." },
-      { id: "guiyang", regionId: "430000", name: "계양", lon: 113.0, lat: 25.8, owner: "shu", tileset: "Jungle", mission: "형남 계양", strength: "보통", brief: "형주와 교주 남해를 잇는 남방 통로입니다." },
-      { id: "chaisang", regionId: "360000", name: "예장(시상)", lon: 115.9, lat: 28.7, owner: "wu", tileset: "Jungle", mission: "양주 예장", strength: "높음", brief: "강동 수군이 집결하는 중부 전선 거점입니다." },
-      { id: "jianye", regionId: "320000", name: "건업", lon: 118.8, lat: 32.1, owner: "wu", tileset: "Jungle", mission: "양주 단양", strength: "강함", brief: "호랑이가 웅크린 형세라 불리는 강동의 수도입니다." },
-      { id: "wujun", regionId: "320000", name: "오", lon: 120.6, lat: 31.3, owner: "wu", tileset: "Jungle", mission: "양주 오군", strength: "보통", brief: "강동의 발상지이자 풍요로운 경제 거점입니다." },
-      { id: "kuaiji", regionId: "330000", name: "회계", lon: 120.5, lat: 29.8, owner: "wu", tileset: "Jungle", mission: "양주 회계", strength: "보통", brief: "동남 해안과 산악을 지키는 후방 요지입니다." },
-      { id: "fuzhou", regionId: "350000", name: "건안(복주)", lon: 119.3, lat: 26.1, owner: "wu", tileset: "Jungle", mission: "양주 남부", strength: "보통", brief: "동남 해안 보급선과 연결된 항구 도시입니다." },
-      { id: "yizhou_isle", regionId: "710000", name: "이주", lon: 121.0, lat: 23.8, owner: "wu", tileset: "Jungle", mission: "해상 거점", strength: "보통", brief: "동남 바다 너머의 해상 전초 섬입니다." },
-      { id: "guilin", regionId: "450000", name: "교지(계림)", lon: 109.6, lat: 24.3, owner: "wu", tileset: "Jungle", mission: "교주 서부", strength: "보통", brief: "교주 방면으로 이어지는 기암절벽의 요충입니다." },
-      { id: "nanhai", regionId: "440000", name: "남해", lon: 113.3, lat: 23.1, owner: "wu", tileset: "Jungle", mission: "교주 남해", strength: "보통", brief: "남방 무역항을 끼고 있는 번영의 도시입니다." }
+      { id: "liaodong", regionId: "han_003", name: "양평(요동)", lon: 85.25, lat: 90.50, owner: "gongsun_zan", tileset: "Badlands", mission: "유주 요동", strength: "보통", brief: "유주 동북쪽 끝에 자리한 요동군의 치소이자 변경 무역 요지입니다. 험준한 산악과 요하가 천연 해자를 이루어 북방 방어와 후방 보급 기지로서 높은 가치를 지닙니다." },
+      { id: "beiping", regionId: "han_018", name: "북평", lon: 67.97, lat: 88.22, owner: "gongsun_zan", tileset: "Badlands", mission: "유주 어양·우북평", strength: "보통", brief: "유주 북방 초원과 중원을 가르는 광활한 기병 산지이자 변경 관문입니다. 군마 조달이 풍부하고 장성 이남으로 내려가는 핵심 회랑을 통제하는 전략 요지입니다." },
+      { id: "jinyang", regionId: "han_031", name: "진양", lon: 55.26, lat: 80.00, owner: "yuan_shao", tileset: "Badlands", mission: "병주 태원", strength: "보통", brief: "태행산맥 서쪽 병주 태원군의 분지에 세워진 천연 산악 성채입니다. 하북 평원과 관중 북부를 동시에 견제할 수 있는 난공불락의 전략 거점입니다." },
+      { id: "nanpi", regionId: "han_029", name: "남피", lon: 68.73, lat: 80.68, owner: "yuan_shao", tileset: "Badlands", mission: "기주 발해", strength: "보통", brief: "발해만 연안과 기주 동북부 평야를 잇는 물류·군량 집산지입니다. 풍부한 염전과 곡창 지대를 품고 있어 하북 대군의 병참을 지탱하는 핵심 도시입니다." },
+      { id: "pingyuan", regionId: "han_038", name: "평원", lon: 68.11, lat: 77.16, owner: "yuan_shao", tileset: "Badlands", mission: "청주 평원", strength: "보통", brief: "황하 하류 북안에 펼쳐진 비옥한 평야 도시로, 기주와 청주를 잇는 교통의 결절점입니다. 대병력이 기동하고 도하를 준비하기에 최적의 지리적 여건을 갖춥니다." },
+      { id: "ye", regionId: "han_045", name: "업", lon: 61.47, lat: 74.03, owner: "yuan_shao", tileset: "Badlands", mission: "기주 위군", strength: "높음", brief: "장하와 태행산맥을 등진 기주 위군의 대도시이자 하북 패권의 심장부입니다. 막대한 인구와 군수 물자, 견고한 성곽을 겸비한 북방 제일의 전략 수도입니다." },
+      { id: "beihai", regionId: "han_042", name: "북해", lon: 76.53, lat: 75.91, owner: "yuan_shao", tileset: "Badlands", mission: "청주 북해", strength: "보통", brief: "산동 반도 초입에 위치한 청주의 풍요로운 학문·상업 거점입니다. 해안 어업과 제염업이 발달해 동부 전선의 안정적인 재정과 병참을 뒷받침합니다." },
+      { id: "puyang", regionId: "han_047", name: "복양", lon: 64.97, lat: 73.35, owner: "wei", tileset: "Badlands", mission: "연주 동군", strength: "보통", brief: "황하 중하류 남안의 도하 요충지이자 연주 동군의 중심 도시입니다. 하북과 중원 한복판을 직결하는 대동맥에 자리해 군사적 가치가 매우 높습니다." },
+      { id: "guandu", regionId: "han_062", name: "관도", lon: 62.13, lat: 68.27, owner: "wei", tileset: "Badlands", mission: "연주 진류", strength: "보통", brief: "황하와 탕수 운하가 교차하는 중원 북부의 핵심 수륙 교차로입니다. 평탄한 개활지와 군량 수송로가 맞물려 중원 패권을 가르는 천하의 요충으로 손꼽힙니다." },
+      { id: "xuchang", regionId: "han_074", name: "허창", lon: 58.60, lat: 65.34, owner: "wei", tileset: "Badlands", mission: "예주 영천", strength: "강함", brief: "비옥한 예주 영천 평야 한복판에 자리한 행정·둔전·군사의 대도시입니다. 사통팔달 도로망과 막대한 식량 생산력을 바탕으로 중원 통치의 중추 역할을 합니다." },
+      { id: "luoyang", regionId: "han_065", name: "낙양", lon: 57.51, lat: 67.61, owner: "dong_zhuo", tileset: "Badlands", mission: "사례 하남윤", strength: "높음", brief: "사례 하남윤의 천년 황도이자 천하 정통성의 상징입니다. 숭산과 황하, 8개 관문이 사방을 감싸는 지리적 중심지로 중원 전역에 막강한 위신을 미칩니다." },
+      { id: "changan", regionId: "han_070", name: "장안", lon: 46.73, lat: 65.83, owner: "dong_zhuo", tileset: "Badlands", mission: "사례 경조윤", strength: "높음", brief: "함곡관과 진령산맥으로 둘러싸인 관중 평야의 천혜 요새 도시입니다. 서북 실크로드와 중원을 잇는 관문이자 제국의 옛 서도로서 최고의 방어적 가치를 지닙니다." },
+      { id: "anding", regionId: "han_036", name: "안정", lon: 37.60, lat: 74.11, owner: "ma_teng", tileset: "Badlands", mission: "량주 안정", strength: "보통", brief: "관중 서북부와 량주 고원을 연결하는 황토 고원의 관문 도시입니다. 서북 유목 지대와 내륙을 잇는 군마 보급로가 지나는 핵심 요지입니다." },
+      { id: "xiliang", regionId: "han_024", name: "서량(무위)", lon: 30.84, lat: 79.51, owner: "ma_teng", tileset: "Badlands", mission: "량주 무위", strength: "높음", brief: "하서주랑 초입에 위치한 량주 무위군의 중심 거점입니다. 광활한 초원과 서역 교역로를 배경으로 정예 기병을 육성하는 서북 최강의 군사 기지입니다." },
+      { id: "tianshui", regionId: "han_048", name: "천수", lon: 34.01, lat: 70.33, owner: "ma_teng", tileset: "Badlands", mission: "량주 한양", strength: "보통", brief: "기산과 위수 상류를 끼고 있는 량주 남부의 전략 거점입니다. 한중·관중·량주 세 방면이 맞닿는 삼거리 요충으로 서북 전선의 열쇠로 불립니다." },
+      { id: "xuzhou", regionId: "han_068", name: "서주", lon: 70.09, lat: 66.78, owner: "lu_bu", tileset: "Badlands", mission: "서주 팽성", strength: "보통", brief: "사수와 회수 유역의 풍요로운 곡창 지대를 품은 동부 교통의 중심지입니다. 중원·청주·회남을 잇는 십자로에 놓여 군량과 병력 집결 가치가 뛰어납니다." },
+      { id: "xiapi", regionId: "han_073", name: "하비", lon: 72.62, lat: 63.92, owner: "lu_bu", tileset: "Badlands", mission: "서주 하비", strength: "높음", brief: "사수와 기수가 합류하는 수로 요충에 세워진 견고한 성곽 도시입니다. 강동과 중원 동부 사이의 핵심 관문이자 풍부한 수운 물류를 장악하는 거점입니다." },
+      { id: "wan", regionId: "han_079", name: "완", lon: 53.66, lat: 61.23, owner: "yellow_turbans", tileset: "Badlands", mission: "형주 남양", strength: "보통", brief: "남양 분지의 중심이자 제철·상업이 번성한 대도시입니다. 중원에서 형주로 내려가는 관문 역할을 맡아 남북 왕래의 요충지로 중시됩니다." },
+      { id: "xinya", regionId: "han_079", name: "신야", lon: 55.20, lat: 58.60, owner: "liu_biao", tileset: "Badlands", mission: "형북 전초", strength: "보통", brief: "남양 분지 남단과 양양 사이에 자리한 형주 북방의 아담한 전초 성읍입니다. 완과 양양을 잇는 대로상에 놓여 형주 방어의 완충 지대 역할을 합니다." },
+      { id: "runan", regionId: "han_080", name: "여남", lon: 63.37, lat: 61.76, owner: "yellow_turbans", tileset: "Jungle", mission: "예주 여남", strength: "보통", brief: "예주 남부의 너른 하천 평야에 자리한 인구 밀집 지역입니다. 중원 남쪽 배후와 회남을 잇는 길목으로 식량과 병력 동원 잠재력이 큽니다." },
+      { id: "shouchun", regionId: "han_084", name: "수춘", lon: 70.30, lat: 60.40, owner: "yuan_shu", tileset: "Jungle", mission: "양주 구강", strength: "높음", brief: "회수 남안의 비옥한 평야를 통괄하는 회남 제일의 군사·경제 중심지입니다. 중원에서 장강 유역으로 남하할 때 대군이 집결하는 핵심 병참 기지입니다." },
+      { id: "hefei", regionId: "han_084", name: "합비", lon: 72.20, lat: 58.40, owner: "yuan_shu", tileset: "Jungle", mission: "강동 관문", strength: "높음", brief: "소호 북쪽의 좁은 회랑에 세워진 회남-강동 사이의 철벽 관문 성채입니다. 소수 정예로도 대군을 저지할 수 있는 천연 요새 지형으로 유명합니다." },
+      { id: "lujiang", regionId: "han_087", name: "여강", lon: 66.57, lat: 54.96, owner: "wu", tileset: "Jungle", mission: "양주 여강", strength: "보통", brief: "대별산 남쪽과 장강 북안 사이에 자리한 수군·철강 보급 거점입니다. 합비와 장강 본류를 연결해 도하 작전을 지원하는 전략적 가치가 큽니다." },
+      { id: "shangyong", regionId: "han_078", name: "상용", lon: 48.20, lat: 59.00, owner: "liu_biao", tileset: "Jungle", mission: "한중-형주 통로", strength: "보통", brief: "한수 상류의 험준한 산악 협곡에 자리한 전략 요충입니다. 한중과 형주 양양을 직결하는 산악 회랑을 통제해 두 대륙권의 허리 역할을 합니다." },
+      { id: "xiangyang", regionId: "han_091", name: "양양", lon: 51.60, lat: 55.60, owner: "liu_biao", tileset: "Twilight", mission: "형주 남군 북부", strength: "높음", brief: "한수 남안의 견고한 성곽과 수군 기지를 갖춘 형주 9군의 실질적 심장부입니다. 중원·익주·강동을 모두 조망하는 천하 제일의 전략 요새로 꼽힙니다." },
+      { id: "jiangling", regionId: "han_091", name: "강릉", lon: 51.20, lat: 51.40, owner: "liu_biao", tileset: "Twilight", mission: "형주 남군", strength: "치열", brief: "장강 중류 북안의 최대 수륙 물류항이자 형주 남군의 치소입니다. 익주 삼협과 장강 하류를 동시에 제어할 수 있어 사방 세력이 노리는 핵심 요지입니다." },
+      { id: "chibi", regionId: "han_088", name: "적벽", lon: 57.60, lat: 52.30, owner: "wu", flashpoint: true, tileset: "Space Platform", mission: "적벽대전", strength: "최우선 결전", brief: "붉은 절벽이 장강 수면 위로 깎아지른 듯 솟은 수군 전략 요충지입니다. 강폭이 넓어지고 계절풍이 거세게 부는 지형적 특성으로 대함대 결전의 무대가 됩니다." },
+      { id: "jiangxia", regionId: "han_088", name: "강하", lon: 60.40, lat: 54.60, owner: "wu", tileset: "Jungle", mission: "형주 강하", strength: "높음", brief: "장강과 한수가 하나로 합류하는 천연 수군 요새 도시입니다. 형주 동부와 강동 서쪽 국경을 맞대는 수로 관문으로 군선 조선과 보급에 탁월합니다." },
+      { id: "hanzhong", regionId: "han_078", name: "한중", lon: 43.20, lat: 61.30, owner: "liu_zhang", tileset: "Jungle", mission: "익주 한중", strength: "보통", brief: "진령산맥과 대파산맥 사이에 둘러싸인 풍요로운 천연 요새 분지입니다. 파촉의 북쪽 대문이자 관중으로 통하는 험준한 잔도의 출발점입니다." },
+      { id: "chengdu", regionId: "han_082", name: "성도", lon: 27.35, lat: 58.41, owner: "liu_zhang", tileset: "Jungle", mission: "익주 촉군", strength: "강함", brief: "도강언 관개 수로가 적시는 천부의 땅, 익주 파촉의 번영하는 수도입니다. 사방이 험준한 산맥으로 보호되어 장기전을 지탱할 막대한 물자를 생산합니다." },
+      { id: "jiangzhou", regionId: "han_085", name: "강주", lon: 37.50, lat: 52.20, owner: "liu_zhang", tileset: "Jungle", mission: "익주 파군", strength: "보통", brief: "장강과 가릉강이 합류하는 험준한 절벽 위의 수군 거점입니다. 성도와 삼협·영안을 연결하는 익주 동부 수운의 핵심 길목입니다." },
+      { id: "yongan", regionId: "han_085", name: "영안", lon: 42.60, lat: 54.50, owner: "liu_zhang", tileset: "Jungle", mission: "삼협 관문", strength: "높음", brief: "장강 삼협의 깎아지른 협곡 입구를 지키는 백제성 일대의 천험 관문입니다. 형주에서 익주로 진입하는 물길과 산길을 틀어막는 난공불락의 방벽입니다." },
+      { id: "jianning", regionId: "han_101", name: "건녕(장가)", lon: 32.46, lat: 33.99, owner: "liu_zhang", tileset: "Jungle", mission: "익주 장가", strength: "보통", brief: "고원과 깊은 계곡, 울창한 아열대 수림이 어우러진 남중 통치의 중심지입니다. 풍부한 광물과 목재 자원을 품은 익주 남방의 전략 후방입니다." },
+      { id: "yunnan", regionId: "han_104", name: "운남(익주군)", lon: 22.98, lat: 34.25, owner: "liu_zhang", tileset: "Jungle", mission: "서남 변방", strength: "보통", brief: "서남쪽 끝자락의 험준한 고산 협곡과 밀림 지대입니다. 접근로가 좁고 지형이 거칠어 방어 측에 절대적으로 유리한 변방 요새입니다." },
+      { id: "wuling", regionId: "han_095", name: "무릉", lon: 46.43, lat: 44.00, owner: "shu", tileset: "Jungle", mission: "형주 무릉", strength: "보통", brief: "동정호 서쪽의 깊은 산림과 강줄기가 만나는 형남 서부 거점입니다. 익주 남부와 형주 중부를 잇는 산악·수로 통로를 감시합니다." },
+      { id: "lingling", regionId: "han_102", name: "영릉", lon: 51.12, lat: 37.81, owner: "shu", tileset: "Jungle", mission: "형남 영릉", strength: "보통", brief: "상강 상류와 남령 산맥 북쪽에 자리한 형남 서남쪽 관문입니다. 중부 내륙과 최남단 교주 지역을 연결하는 핵심 산악 통로입니다." },
+      { id: "changsha", regionId: "han_097", name: "장사", lon: 56.86, lat: 44.09, owner: "shu", tileset: "Jungle", mission: "형주 장사", strength: "보통", brief: "동정호 남쪽 상강 유역의 비옥한 평야를 품은 형남 4군의 중심 도시입니다. 풍부한 군량과 조선 자원을 갖춘 남방 최고의 보급 기지입니다." },
+      { id: "guiyang", regionId: "han_103", name: "계양", lon: 57.31, lat: 33.82, owner: "shu", tileset: "Jungle", mission: "형남 계양", strength: "보통", brief: "남령 산맥의 험준한 고개를 끼고 형주와 교주 남해를 잇는 광산·교통 거점입니다. 은광과 철광이 풍부해 남부 군수 산업에 기여합니다." },
+      { id: "chaisang", regionId: "han_096", name: "예장(시상)", lon: 65.84, lat: 42.04, owner: "wu", tileset: "Jungle", mission: "양주 예장", strength: "높음", brief: "파양호와 장강이 만나는 광활한 수계에 조성된 강동 최대 수군 훈련 기지입니다. 형주와 건업을 연결하는 중부 수로의 핵심 중계지입니다." },
+      { id: "jianye", regionId: "han_090", name: "건업(단양)", lon: 74.31, lat: 53.42, owner: "wu", tileset: "Jungle", mission: "양주 단양", strength: "강함", brief: "용이 서리고 호랑이가 웅크린 형세로 불리는 장강 하류 강동의 대수도입니다. 넓은 장강을 천연 방벽 삼아 번영하는 동남부 정치·해운의 중심지입니다." },
+      { id: "wujun", regionId: "han_089", name: "오", lon: 79.60, lat: 55.20, owner: "wu", tileset: "Jungle", mission: "양주 오군", strength: "보통", brief: "태호와 운하망이 얽힌 강동 제일의 비옥한 곡창이자 비단·상업 중심지입니다. 막대한 경제력과 수운 인프라로 강동 세력의 국고를 지탱합니다." },
+      { id: "kuaiji", regionId: "han_094", name: "회계", lon: 76.07, lat: 41.32, owner: "wu", tileset: "Jungle", mission: "양주 회계", strength: "보통", brief: "동남 해안과 험준한 산악이 어우러진 강동 남부의 안전한 후방 거점입니다. 대형 선박 건조와 해상 교역이 활발한 해양 전략지입니다." },
+      { id: "guilin", regionId: "han_105", name: "울림(교주)", lon: 41.06, lat: 28.34, owner: "wu", tileset: "Jungle", mission: "교주 울림", strength: "보통", brief: "기암절벽과 아열대 강줄기가 굽이치는 교주 내륙의 천연 요새입니다. 남부 밀림과 형남을 잇는 내륙 수로의 관문 역할을 합니다." },
+      { id: "nanhai", regionId: "han_107", name: "남해", lon: 63.14, lat: 27.77, owner: "wu", tileset: "Jungle", mission: "교주 남해", strength: "보통", brief: "주강 삼각주에 자리한 남방 최대 해상 무역항입니다. 남해 교역을 통한 막대한 부와 풍부한 조선 자원을 지닌 최남단 핵심 거점입니다." },
+      { id: "jiaozhi", regionId: "han_108", name: "교지", lon: 32.30, lat: 21.33, owner: "wu", tileset: "Jungle", mission: "교주 남부", strength: "보통", brief: "후한 최남단 홍강 삼각주의 비옥한 평야에 세워진 교주 통치의 중심지입니다. 온화한 기후와 풍부한 이모작 곡창으로 남방 후방을 지탱합니다." }
     ],
     mapBackdrop: {
       type: "geojson",
       geoKey: "china",
-      excludeIds: ["150000", "220000", "230000", "540000", "630000", "650000", "810000", "820000"],
-      bounds: { minLon: 92.2, maxLon: 126.2, minLat: 18.2, maxLat: 43.8, cosLat: true }
+      bounds: { minLon: 1, maxLon: 99, minLat: 1, maxLat: 99 }
     },
     history: []
   },
@@ -310,32 +507,114 @@ window.SCENARIOS = [
     kind: "generative",
     author: "Jaewon Song (jaewon.song.j1@gmail.com) · Co-developed with Gemini",
     name: "지구 침공 전선",
-    subtitle: "실제 세계 지도 기반 · DRAFT",
-    badge: "DRAFT · 기획",
+    subtitle: "",
+    badge: "",
     status: "draft",
     arc: "작전명: 블루 마블 수호",
     missionCountOptions: [5, 10, 15, 20, "infinite"],
-    description: "25세기 지구 전역에 저그 군체와 프로토스 원정 함대가 동시 강하했다. 실제 세계 지도 위에서 인류 연합(테란)이 주요 거점 도시를 수복하며 반격한다.",
+    description: "25세기 지구 전역에 저그 군체와 프로토스 원정 함대가 동시 강하했다. 저그는 완전 정복을, 테란은 외계 종족 축출과 지구 해방을, 프로토스는 저그 박멸 및 적대 테란 병합 후 인류에게 지구를 반환하는 사명을 걸고 세계 지도 위에서 격돌한다.",
+    raceStorylines: {
+      Zerg: {
+        goalShort: "테란·프로토스 전멸 및 지구 정복",
+        missionDirective: "인류 방위 연합과 프로토스 원정 함대를 모두 전멸시키고 지구 전역을 군체의 영토로 정복하는 침식 공세입니다.",
+        endingTitle: "지구 정복 완료",
+        endingDesc: "인류 방위 연합과 프로토스 원정 함대를 모두 궤멸시켰습니다. 푸른 행성 지구는 이제 완전히 행성 포식 군체의 영토가 되었습니다."
+      },
+      Terran: {
+        goalShort: "외계 종족 축출 및 지구 해방",
+        missionDirective: "지구를 침략한 저그 군체와 프로토스 외계 함대를 모두 몰아내고 인류의 고향 지구를 해방하는 반격 작전입니다.",
+        endingTitle: "지구 해방 완료",
+        endingDesc: "저그 군체와 프로토스 외계 함대를 모두 지구에서 몰아냈습니다. 인류는 스스로의 힘으로 고향 지구의 주권과 자유를 되찾았습니다."
+      },
+      Protoss: {
+        goalShort: "저그 박멸 · 적대 테란 병합 후 지구 반환",
+        missionDirective: "지구 전역의 저그를 완전히 박멸하고, 프로토스에 적대적인 테란 세력을 제압·병합해 질서를 회복한 뒤 인류에게 지구를 돌려주고 떠나기 위한 원정 작전입니다.",
+        vsTerranDirective: "프로토스의 구원 의도를 불신하며 적대하는 테란 거점을 제압해 임시 보호령으로 병합해야 합니다. 저그 박멸 사명을 완수하면 지구는 온전히 인류에게 반환될 것입니다.",
+        vsZergDirective: "인류에게 깨끗한 지구를 되돌려주기 위해 행성을 오염시키는 저그 군체를 뿌리째 박멸하는 정화 작전입니다.",
+        endingTitle: "저그 박멸 완료",
+        endingDesc: "지구 전역의 저그 군체를 남김없이 박멸하고 적대하던 테란 세력까지 모두 제압·병합하여 평화를 되찾았습니다. 사명을 완수한 황금 집행 함대는 정화된 지구를 인류에게 돌려주고 성간 너머로 귀환합니다."
+      }
+    },
+    // Keep small foothold factions (1-2 cities) compact on the world map so Zerg/Protoss start as authentic beachheads
+    compactFootholdFactions: ["zerg_swarm", "protoss_exped"],
+    // When playing Terran or Protoss, Zerg is ALWAYS the final mission enemy (never eradicate Zerg first then fight Terran/Protoss alone)
+    finalBossFactionId: "zerg_swarm",
+    // Phased global events: At ~1/3 progress, Protoss arrives from orbit proclaiming planetary purification!
+    historicalEvents: [
+      {
+        id: "earth_protoss_arrival",
+        minProgress: 0.30,
+        title: "황금 집행 함대(프로토스) 궤도 강림 — 행성 정화 선포",
+        arrivals: [
+          { factionId: "protoss_exped", preferredNodes: ["cairo", "sydney"], count: 2 }
+        ]
+      }
+    ],
+    // Race-specific initial Earth territory layouts:
+    // - Zerg: starts from a tiny 1-city spore foothold (Singapore), NO Protoss yet — Protoss arrives at ~1/3!
+    // - Terran: Zerg already dominates most of Earth (9 cities), Terran clings to 3 strongholds, NO Protoss yet — Protoss arrives at ~1/3 (ally -> conflict)!
+    // - Protoss: arrives in a compact 1-city beachhead (Cairo) while Zerg holds most of Earth and Terran resists in 3 strongholds!
+    initialLayoutsByRace: {
+      Zerg: {
+        nodeOwners: {
+          singapore: "zerg_swarm",
+          la: "earth_un", dc: "earth_un", saopaulo: "earth_un", london: "earth_un",
+          moscow: "earth_un", beijing: "earth_un", seoul: "earth_un", tokyo: "earth_un",
+          cairo: "earth_un", delhi: "earth_un", sydney: "earth_un"
+        },
+        flashpointId: "beijing"
+      },
+      Terran: {
+        nodeOwners: {
+          seoul: "earth_un", tokyo: "earth_un", dc: "earth_un",
+          la: "zerg_swarm", saopaulo: "zerg_swarm", london: "zerg_swarm",
+          moscow: "zerg_swarm", delhi: "zerg_swarm", beijing: "zerg_swarm",
+          singapore: "zerg_swarm", cairo: "zerg_swarm", sydney: "zerg_swarm"
+        },
+        flashpointId: "beijing"
+      },
+      Protoss: {
+        nodeOwners: {
+          cairo: "protoss_exped",
+          seoul: "earth_un", tokyo: "earth_un", dc: "earth_un",
+          la: "zerg_swarm", saopaulo: "zerg_swarm", london: "zerg_swarm",
+          moscow: "zerg_swarm", delhi: "zerg_swarm", beijing: "zerg_swarm",
+          singapore: "zerg_swarm", sydney: "zerg_swarm"
+        },
+        flashpointId: "delhi"
+      }
+    },
     playerFactionId: "earth_un",
     factions: [
       { id: "earth_un", name: "지구 방위 연합", race: "Terran", color: "#3b82f6", power: 45, status: "대륙 방어선", leader: "연합 사령관" },
       { id: "zerg_swarm", name: "행성 포식 군체", race: "Zerg", color: "#a855f7", power: 45, status: "유라시아·남미 침투", leader: "정신체 카르온" },
       { id: "protoss_exped", name: "황금 집행 함대", race: "Protoss", color: "#f59e0b", power: 35, status: "아프리카·호주 정화", leader: "집행관 아르타" }
     ],
-    // ISO-3 country code -> controlling faction
+    // Vectorized directly from scenarios/earth_invasion/reference/world_map.jpg (166 regions)
     territoryMap: {
       // Earth UN (Terran): North America, Western Europe, Korea, Japan
-      "USA": "earth_un", "CAN": "earth_un", "MEX": "earth_un",
-      "GBR": "earth_un", "FRA": "earth_un", "DEU": "earth_un", "ESP": "earth_un", "ITA": "earth_un", "POL": "earth_un", "UKR": "earth_un", "SWE": "earth_un", "NOR": "earth_un", "FIN": "earth_un",
-      "KOR": "earth_un", "JPN": "earth_un", "TWN": "earth_un",
+      "wld_001": "earth_un", "wld_002": "earth_un", "wld_007": "earth_un", "wld_008": "earth_un", "wld_010": "earth_un",
+      "wld_011": "earth_un", "wld_037": "earth_un", "wld_076": "earth_un",
+      "wld_013": "earth_un", "wld_014": "earth_un", "wld_015": "earth_un", "wld_016": "earth_un", "wld_018": "earth_un",
+      "wld_023": "earth_un", "wld_027": "earth_un", "wld_028": "earth_un", "wld_029": "earth_un", "wld_031": "earth_un",
+      "wld_033": "earth_un", "wld_043": "earth_un", "wld_051": "earth_un", "wld_057": "earth_un",
+      "wld_060": "earth_un", "wld_063": "earth_un", "wld_049": "earth_un", "wld_070": "earth_un",
       // Zerg Swarm: Russia, China, Southeast Asia, South America
-      "RUS": "zerg_swarm", "CHN": "zerg_swarm", "MNG": "zerg_swarm", "KAZ": "zerg_swarm", "PRK": "zerg_swarm",
-      "VNM": "zerg_swarm", "THA": "zerg_swarm", "IDN": "zerg_swarm", "MYS": "zerg_swarm", "PHL": "zerg_swarm",
-      "BRA": "zerg_swarm", "ARG": "zerg_swarm", "COL": "zerg_swarm", "PER": "zerg_swarm", "CHL": "zerg_swarm", "VEN": "zerg_swarm",
+      "wld_004": "zerg_swarm", "wld_026": "zerg_swarm", "wld_030": "zerg_swarm", "wld_032": "zerg_swarm", "wld_054": "zerg_swarm",
+      "wld_084": "zerg_swarm", "wld_093": "zerg_swarm", "wld_095": "zerg_swarm", "wld_097": "zerg_swarm", "wld_098": "zerg_swarm",
+      "wld_109": "zerg_swarm", "wld_126": "zerg_swarm", "wld_128": "zerg_swarm", "wld_134": "zerg_swarm",
+      "wld_114": "zerg_swarm", "wld_115": "zerg_swarm", "wld_131": "zerg_swarm", "wld_139": "zerg_swarm",
+      "wld_147": "zerg_swarm", "wld_156": "zerg_swarm", "wld_157": "zerg_swarm",
       // Protoss Expedition: India, Middle East, Africa, Australia
-      "IND": "protoss_exped", "PAK": "protoss_exped", "IRN": "protoss_exped", "SAU": "protoss_exped", "TUR": "protoss_exped", "IRQ": "protoss_exped",
-      "EGY": "protoss_exped", "ZAF": "protoss_exped", "NGA": "protoss_exped", "ETH": "protoss_exped", "DZA": "protoss_exped", "LBY": "protoss_exped", "SDN": "protoss_exped", "COD": "protoss_exped", "AGO": "protoss_exped", "KEN": "protoss_exped", "TZA": "protoss_exped", "MAR": "protoss_exped",
-      "AUS": "protoss_exped", "NZL": "protoss_exped"
+      "wld_056": "protoss_exped", "wld_062": "protoss_exped", "wld_064": "protoss_exped", "wld_066": "protoss_exped",
+      "wld_069": "protoss_exped", "wld_072": "protoss_exped", "wld_077": "protoss_exped", "wld_099": "protoss_exped",
+      "wld_067": "protoss_exped", "wld_071": "protoss_exped", "wld_074": "protoss_exped", "wld_078": "protoss_exped",
+      "wld_086": "protoss_exped", "wld_088": "protoss_exped", "wld_091": "protoss_exped", "wld_092": "protoss_exped",
+      "wld_094": "protoss_exped", "wld_108": "protoss_exped", "wld_110": "protoss_exped", "wld_113": "protoss_exped",
+      "wld_117": "protoss_exped", "wld_130": "protoss_exped", "wld_132": "protoss_exped", "wld_141": "protoss_exped",
+      "wld_144": "protoss_exped", "wld_146": "protoss_exped", "wld_148": "protoss_exped", "wld_151": "protoss_exped",
+      "wld_152": "protoss_exped", "wld_153": "protoss_exped", "wld_154": "protoss_exped", "wld_158": "protoss_exped",
+      "wld_143": "protoss_exped", "wld_149": "protoss_exped", "wld_161": "protoss_exped"
     },
     heroes: [
       { id: "cmd_earth", name: "연합 사령관", title: "지구 방위 사령부 (Terran)", race: "Terran", status: "Alive", level: 1, xp: 0, nextXp: 100, hp: 220, armor: 2, damage: 22, avatar: "E" },
@@ -352,27 +631,27 @@ window.SCENARIOS = [
       ["london", "moscow"], ["london", "cairo"],
       ["moscow", "beijing"], ["cairo", "delhi"],
       ["beijing", "seoul"], ["seoul", "tokyo"],
-      ["beijing", "delhi"], ["delhi", "singapore"],
+      ["beijing", "delhi"], ["beijing", "singapore"], ["delhi", "singapore"],
       ["singapore", "sydney"], ["la", "tokyo"]
     ],
     nodes: [
-      { id: "la", name: "로스앤젤레스", lon: -118.2, lat: 34.0, owner: "earth_un", tileset: "Badlands", mission: "태평양 사령부", strength: "높음" },
-      { id: "dc", name: "워싱턴 D.C.", lon: -77.0, lat: 38.9, owner: "earth_un", tileset: "Space Platform", mission: "연합 수도", strength: "강함" },
-      { id: "saopaulo", name: "상파울루", lon: -46.6, lat: -23.5, owner: "zerg_swarm", tileset: "Jungle", mission: "남미 군체 둥지", strength: "높음" },
-      { id: "london", name: "런던", lon: -0.1, lat: 51.5, owner: "earth_un", tileset: "Badlands", mission: "유럽 방어 거점", strength: "높음" },
-      { id: "moscow", name: "모스크바", lon: 37.6, lat: 55.7, owner: "zerg_swarm", tileset: "Ice", mission: "북방 저그 전선", strength: "매우 높음" },
-      { id: "cairo", name: "카이로", lon: 31.2, lat: 30.0, owner: "protoss_exped", tileset: "Desert", mission: "프로토스 관문", strength: "높음" },
-      { id: "delhi", name: "뉴델리", lon: 77.2, lat: 28.6, owner: "protoss_exped", tileset: "Ashworld", mission: "남아시아 거점", strength: "높음" },
-      { id: "beijing", name: "베이징", lon: 116.4, lat: 39.9, owner: "zerg_swarm", tileset: "Twilight", mission: "동아시아 주둥지", strength: "매우 높음" },
-      { id: "seoul", name: "서울", lon: 127.0, lat: 37.5, owner: "earth_un", flashpoint: true, tileset: "Badlands", mission: "1차 방어 결전지 (예정)", strength: "최우선 사수" },
-      { id: "tokyo", name: "도쿄", lon: 139.7, lat: 35.7, owner: "earth_un", tileset: "Space Platform", mission: "태평양 최전선", strength: "보통" },
-      { id: "singapore", name: "싱가포르", lon: 103.8, lat: 1.3, owner: "zerg_swarm", tileset: "Jungle", mission: "해상 통로", strength: "보통" },
-      { id: "sydney", name: "시드니", lon: 151.2, lat: -33.9, owner: "protoss_exped", tileset: "Desert", mission: "남반구 교두보", strength: "높음" }
+      { id: "la", regionId: "wld_037", name: "로스앤젤레스", lon: 8.60, lat: 33.40, owner: "earth_un", tileset: "Badlands", mission: "태평양 사령부", strength: "높음", brief: "북미 서해안의 거대 항공우주 산업 단지와 태평양 해군 항만이 집결한 대도시입니다. 태평양 전역으로 향하는 보급선과 위성 통신망의 서쪽 관문입니다." },
+      { id: "dc", regionId: "wld_037", name: "워싱턴 D.C.", lon: 18.80, lat: 34.10, owner: "earth_un", tileset: "Space Platform", mission: "연합 수도", strength: "강함", brief: "북미 동부 해안의 행정·지휘 중추이자 대서양 방위망의 심장부입니다. 범지구 전략 통신망과 궤도 방어 포대 통제 시설이 밀집한 핵심 수도입니다." },
+      { id: "saopaulo", regionId: "wld_131", name: "상파울루", lon: 27.20, lat: 11.60, owner: "zerg_swarm", tileset: "Jungle", mission: "남미 군체 둥지", strength: "높음", brief: "남미 최대의 메갈로폴리스이자 풍부한 열대 생물 자원과 산업 인프라가 공존하는 고원 도시입니다. 남대서양과 남미 대륙 전체를 관할하는 핵심 거점입니다." },
+      { id: "london", regionId: "wld_023", name: "런던", lon: 42.34, lat: 38.80, owner: "earth_un", tileset: "Badlands", mission: "유럽 방어 거점", strength: "높음", brief: "대서양과 유럽 대륙을 잇는 해상·항공 물류의 중심지입니다. 촘촘한 방공망과 금융·산업 시설이 집약되어 서유럽 전역의 지휘 거점 가치를 지닙니다." },
+      { id: "moscow", regionId: "wld_004", name: "모스크바", lon: 54.40, lat: 40.30, owner: "zerg_swarm", tileset: "Ice", mission: "북방 저그 전선", strength: "매우 높음", brief: "광활한 유라시아 북방 평원의 철도·에너지 수송망이 모이는 대륙 중심 도시입니다. 혹독한 한랭 기후와 거대한 중공업 단지가 특징적인 전략 요충입니다." },
+      { id: "cairo", regionId: "wld_078", name: "카이로", lon: 51.94, lat: 30.60, owner: "protoss_exped", tileset: "Desert", mission: "프로토스 관문", strength: "높음", brief: "나일강 삼각주와 수에즈 운하를 끼고 유럽·아시아·아프리카 세 대륙을 연결하는 관문입니다. 전 세계 해상 보급로의 목줄을 쥔 지정학적 핵심지입니다." },
+      { id: "delhi", regionId: "wld_072", name: "뉴델리", lon: 66.80, lat: 29.40, owner: "protoss_exped", tileset: "Ashworld", mission: "남아시아 거점", strength: "높음", brief: "인도 아대륙 북부 평야의 행정·군사 중심지이자 방대한 인구와 공업 역량을 지닌 대도시입니다. 중동과 동아시아를 잇는 육상 대동맥의 요충입니다." },
+      { id: "beijing", regionId: "wld_030", name: "베이징", lon: 76.20, lat: 34.80, owner: "zerg_swarm", tileset: "Twilight", mission: "동아시아 주둥지", strength: "매우 높음", brief: "화북 평원 북단에 자리한 동아시아 최대 규모의 정치·교통·군수 허브입니다. 유라시아 동부와 한반도·태평양을 연결하는 대륙 전략의 중심축입니다." },
+      { id: "seoul", regionId: "wld_063", name: "서울", lon: 81.36, lat: 33.40, owner: "earth_un", flashpoint: true, tileset: "Badlands", mission: "1차 방어 결전지", strength: "최우선 사수", brief: "첨단 반도체·방산 산업과 험준한 산악 방어선이 어우러진 한반도의 핵심 메갈로폴리스입니다. 유라시아 대륙과 태평양 해역을 잇는 동아시아 최요충지입니다." },
+      { id: "tokyo", regionId: "wld_060", name: "도쿄", lon: 84.80, lat: 33.20, owner: "earth_un", tileset: "Space Platform", mission: "태평양 최전선", strength: "보통", brief: "서태평양 최대 규모의 첨단 조선·항공 인프라와 심해 항만을 갖춘 해양 대도시입니다. 북미와 동아시아를 잇는 태평양 보급선의 핵심 중계 거점입니다." },
+      { id: "singapore", regionId: "wld_126", name: "싱가포르", lon: 75.50, lat: 21.11, owner: "zerg_swarm", tileset: "Jungle", mission: "해상 통로", strength: "보통", brief: "말라카 해협 최남단에서 인도양과 남중국해를 가르는 세계 최대 해상 관문입니다. 전 지구적 해운 물류와 에너지 수송로가 집중되는 전략적 목줄입니다." },
+      { id: "sydney", regionId: "wld_149", name: "시드니", lon: 88.80, lat: 7.90, owner: "protoss_exped", tileset: "Desert", mission: "남반구 교두보", strength: "높음", brief: "천연 양항과 남반구 최대 우주 추적·통신 기지를 품은 오세아니아의 중심 도시입니다. 남태평양 전역의 궤도 감시와 후방 보급을 뒷받침하는 핵심 거점입니다." }
     ],
     mapBackdrop: {
       type: "geojson",
       geoKey: "world",
-      bounds: { minLon: -140, maxLon: 165, minLat: -48, maxLat: 70 }
+      bounds: { minLon: 0, maxLon: 100, minLat: 0, maxLat: 48.3 }
     },
     history: []
   }

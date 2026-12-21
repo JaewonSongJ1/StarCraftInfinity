@@ -1,5 +1,6 @@
 # Build & runtime caches
 work/
+dist/
 **/bin/
 **/obj/
 *.pdb
@@ -11,6 +12,7 @@ output/
 campaign/replays/*.rep
 campaign/replays/*.analysis.json
 campaign/settings.json
+campaign/live_battlefield.json
 campaign/generated_specs/
 
 # Copyrighted Blizzard reference assets (never commit)
@@ -21,7 +23,11 @@ __pycache__/
 *.py[cod]
 .venv/
 
-# OS / Editor
+# OS / Editor / Local scratch inbox & private TODO
+inbox.md
+TODO_Private.md
+TODO_PRIVATE.md
+*.lnk
 .DS_Store
 Thumbs.db
 .vscode/

@@ -4,155 +4,352 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>StarCraft Infinity</title>
-  <link rel="icon" type="image/png" href="assets/icon.png" />
+  <link rel="icon" type="image/png" href="assets/branding/icon.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Orbitron:wght@800;900&display=swap" />
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
-  <!-- Clean Original Space Backdrop (No Blizzard assets) -->
+  <!-- Dynamic Stage Backdrop: Deep Space -> Orbital Planet -> Faction Planet Surface -->
   <div class="space-bg" aria-hidden="true"></div>
+  <div class="backdrop-stage" id="backdropStage" aria-hidden="true">
+    <div class="bg-layer" id="bgLayerA"></div>
+    <div class="bg-layer" id="bgLayerB"></div>
+    <div class="bg-vignette" id="bgVignette"></div>
+  </div>
 
-  <!-- Global Audio Controls (BGM & SFX) + Debug Mode Badge -->
+  <!-- Top-Right Global Controls (BGM/SFX Toggles + Splash Language Dropdown) -->
   <div class="sound-controls">
-    <span class="debug-badge" id="debugModeBadge" hidden>디버깅 모드</span>
-    <button type="button" class="sound-toggle" id="btnBgmToggle" aria-label="Toggle BGM">
+    <button type="button" class="sound-toggle" id="btnTopBgmToggle" aria-label="Toggle BGM">
       <span class="sound-dot"></span>
-      <span id="bgmToggleLabel">BGM ON</span>
+      <span id="topBgmToggleLabel">BGM ON</span>
     </button>
-    <button type="button" class="sound-toggle" id="btnSfxToggle" aria-label="Toggle SFX">
+    <button type="button" class="sound-toggle" id="btnTopSfxToggle" aria-label="Toggle SFX">
       <span class="sound-dot"></span>
-      <span id="sfxToggleLabel">SFX ON</span>
+      <span id="topSfxToggleLabel">효과음 ON</span>
     </button>
+    <div class="lang-dropdown" id="splashLangDropdown">
+      <button type="button" class="sound-toggle lang-dropdown-trigger" id="btnSplashLang" aria-haspopup="listbox" aria-expanded="false">
+        <span id="splashLangLabel">한국어</span>
+        <span class="lang-caret">▾</span>
+      </button>
+      <div class="lang-dropdown-menu" id="splashLangMenu" role="listbox" hidden>
+        <button type="button" class="lang-option active" data-lang="ko" role="option" aria-selected="true">
+          <span>한국어</span>
+          <span class="lang-tag">koKR</span>
+        </button>
+        <button type="button" class="lang-option" data-lang="en" role="option" aria-selected="false">
+          <span>English</span>
+          <span class="lang-tag">enUS</span>
+        </button>
+      </div>
+    </div>
   </div>
 
   <!-- 1. OPENING SPLASH -->
   <section id="screen-splash" class="screen active">
+    <canvas id="splashAuraCanvas" class="splash-aura-canvas" aria-hidden="true"></canvas>
     <div class="splash-inner">
-      <img class="splash-icon" src="assets/icon.png" alt="StarCraft Infinity" />
-      <div class="splash-kicker">SINGLE-PLAYER DYNAMIC CAMPAIGN</div>
-      <h1 class="splash-title">STARCRAFT <span>INFINITY</span></h1>
+      <img class="splash-icon" src="assets/branding/icon.png" alt="StarCraft Infinity" />
+      <h1 class="splash-title" aria-label="StarCraft Infinity">
+        <span class="sc-logo-mask" role="img" aria-label="StarCraft"></span>
+        <span class="sc-infinity-word">INFINITY</span>
+      </h1>
       <div class="splash-sub" data-i18n="splash_sub">시작하려면 클릭하세요</div>
-      <div class="lang-switch" id="langSwitch" role="group" aria-label="Language">
-        <button type="button" class="lang-btn active" data-lang="ko">한국어</button>
-        <button type="button" class="lang-btn" data-lang="en">English</button>
+    </div>
+  </section>
+
+  <!-- 2. MAIN MENU (Staggered Asymmetric Mechanical Bridge Layout) -->
+  <section id="screen-menu" class="screen mech-screen">
+    <div class="menu-stage">
+      <div class="menu-grid-asym">
+        <!-- Top-Left (Dominant Hero Button): Scenario Select -->
+        <div class="mech-rig mech-from-left menu-slot-play">
+          <div class="mech-arm arm-left" aria-hidden="true">
+            <span class="arm-piston"></span>
+            <span class="arm-clamp"></span>
+          </div>
+          <button type="button" class="mech-panel mech-panel-hero primary" id="btnMenuScenarios">
+            <span class="mech-rivets" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+            <span class="mech-scanline" aria-hidden="true"></span>
+            <span class="mech-panel-top">
+              <span class="mech-led"></span>
+              <span class="mech-code">SYS-01 // CAMPAIGN OPS</span>
+            </span>
+            <span class="hero-archive-emblem" aria-hidden="true">
+              <svg viewBox="0 0 36 36" width="32" height="32" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <!-- Tactical Scenario Data-Slate / Campaign Archive Disk -->
+                <path d="M7 5h16l6 6v20a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z" fill="rgba(109,255,92,0.08)" />
+                <path d="M23 5v6h6" />
+                <circle cx="17" cy="21" r="6" />
+                <circle cx="17" cy="21" r="2" fill="currentColor" />
+                <line x1="10" y1="10" x2="18" y2="10" />
+                <line x1="10" y1="13" x2="15" y2="13" />
+              </svg>
+            </span>
+            <span class="mech-panel-title" data-i18n="menu_scenarios">시나리오 선택</span>
+            <span class="mech-panel-sub" data-i18n="menu_scenarios_sub">동적 캠페인 작전 개시</span>
+            <span class="big-key">[S]</span>
+          </button>
+        </div>
+
+        <!-- Top-Right (Tall Vertical Non-Interactive Holographic Billboard): StarCraft Infinity -->
+        <div class="mech-rig mech-from-right mech-delay-1 menu-slot-billboard">
+          <div class="mech-billboard" aria-label="StarCraft Infinity">
+            <span class="billboard-rail top" aria-hidden="true"></span>
+            <span class="billboard-rail bottom" aria-hidden="true"></span>
+            <span class="billboard-sheen" aria-hidden="true"></span>
+            <div class="billboard-tag">ORBITAL COMMAND NETWORK</div>
+            <img class="menu-logo-lg" src="assets/branding/icon.png" alt="StarCraft Infinity" />
+            <div class="billboard-wordmark-wrap">
+              <span class="sc-logo-mask billboard-logo" role="img" aria-label="StarCraft"></span>
+              <span class="billboard-infinity">INFINITY</span>
+            </div>
+            <div class="billboard-divider" aria-hidden="true"></div>
+            <div class="billboard-caption">DYNAMIC CAMPAIGN ENGINE</div>
+            <div class="menu-version-inline" id="menuVersion">v0.1 · StarCraft Infinity | koKR</div>
+          </div>
+          <div class="mech-arm arm-right" aria-hidden="true">
+            <span class="arm-clamp"></span>
+            <span class="arm-piston"></span>
+          </div>
+        </div>
+
+        <!-- Bottom-Left (Wide Utility Bar): AUX-03 Command Console -->
+        <div class="mech-rig mech-from-left mech-delay-1 menu-slot-console">
+          <div class="mech-arm arm-left" aria-hidden="true">
+            <span class="arm-piston"></span>
+            <span class="arm-clamp"></span>
+          </div>
+          <div class="mech-panel mech-panel-utility">
+            <span class="mech-rivets" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+            <span class="mech-scanline" aria-hidden="true"></span>
+            <div class="mech-utility-head">
+              <span class="mech-led util-led"></span>
+              <span class="mech-code">AUX-03 // COMMAND CONSOLE</span>
+            </div>
+            <div class="menu-secondary-row">
+              <button type="button" class="sc-menu-btn" id="btnMenuAbout"><span data-i18n="menu_about">소개</span> <span class="key">[I]</span></button>
+              <button type="button" class="sc-menu-btn" id="btnMenuSettings"><span data-i18n="menu_settings">환경 설정</span> <span class="key">[O]</span></button>
+              <button type="button" class="sc-menu-btn" id="btnMenuCommunity"><span data-i18n="menu_community">커뮤니티</span> <span class="key">[C]</span></button>
+              <button type="button" class="sc-menu-btn" id="btnMenuDonation"><span data-i18n="menu_donation">도네이션</span> <span class="key">[D]</span></button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Bottom-Right (Compact Intuitive Shutdown/Power Switch): Exit -->
+        <div class="mech-rig mech-from-right mech-delay-2 menu-slot-exit">
+          <button type="button" class="mech-panel mech-panel-exit exit" id="btnMenuExit">
+            <span class="exit-hazard-strip top" aria-hidden="true"></span>
+            <span class="exit-hazard-strip bottom" aria-hidden="true"></span>
+            <span class="exit-switch-body">
+              <span class="exit-power-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round">
+                  <path d="M12 3v8" />
+                  <path d="M17.66 6.34a8 8 0 1 1-11.32 0" />
+                </svg>
+              </span>
+              <span class="exit-copy">
+                <span class="exit-title" data-i18n="menu_exit">나가기</span>
+                <span class="exit-sub" data-i18n="menu_exit_sub">클라이언트 및 서버 종료</span>
+              </span>
+              <span class="big-key">[X]</span>
+            </span>
+          </button>
+          <div class="mech-arm arm-right" aria-hidden="true">
+            <span class="arm-clamp"></span>
+            <span class="arm-piston"></span>
+          </div>
+        </div>
       </div>
     </div>
   </section>
 
-  <!-- 2. MAIN MENU (Clean Two-Primary-Button Layout) -->
-  <section id="screen-menu" class="screen">
-    <div class="menu-layout">
-      <div class="menu-brand">
-        <img class="menu-logo" src="assets/icon.png" alt="" />
-        <span>STARCRAFT <em>INFINITY</em></span>
-      </div>
-
-      <div class="menu-big-row">
-        <button class="sc-big-btn primary" id="btnMenuScenarios">
-          <span data-i18n="menu_scenarios">시나리오 선택</span>
-          <span class="big-key">[S]</span>
-        </button>
-        <button class="sc-big-btn exit" id="btnMenuExit">
-          <span data-i18n="menu_exit">나가기</span>
-          <span class="big-key">[X]</span>
-        </button>
-      </div>
-
-      <div class="menu-secondary-row">
-        <button class="sc-menu-btn" id="btnMenuSettings"><span data-i18n="menu_settings">환경 설정</span> <span class="key">[O]</span></button>
-        <button class="sc-menu-btn" id="btnMenuCommunity"><span data-i18n="menu_community">커뮤니티</span> <span class="key">[C]</span></button>
-        <button class="sc-menu-btn" id="btnMenuDonation"><span data-i18n="menu_donation">도네이션</span> <span class="key">[D]</span></button>
-      </div>
-
-      <div class="menu-version" id="menuVersion">v0.1 · StarCraft Infinity | koKR</div>
-    </div>
-  </section>
-
-  <!-- 3. SCENARIO SELECT -->
-  <section id="screen-select" class="screen">
-    <div class="sc-panel select-panel">
+  <!-- 2.5. ABOUT / INTRODUCTION (3-Page Guided Presentation) -->
+  <section id="screen-about" class="screen mech-screen">
+    <div class="sc-panel about-panel mech-panel mech-from-top">
       <div class="sc-panel-head">
-        <h2 data-i18n="select_title">시나리오 선택</h2>
-        <button class="sc-btn small" id="btnUserDownload" data-i18n="select_download">유저 시나리오 다운로드</button>
+        <h2 data-i18n="about_title">StarCraft Infinity 소개</h2>
+        <span class="about-page-badge" id="aboutPageBadge">1 / 3</span>
       </div>
 
-      <div class="select-grid">
-        <div class="scenario-list" id="scenarioList"></div>
-        <div class="scenario-preview" id="scenarioPreview"></div>
+      <div class="about-body">
+        <div class="about-image-frame">
+          <img id="aboutSlideImg" src="assets/about/slide1.jpg" alt="StarCraft Infinity" />
+        </div>
+        <div class="about-copy">
+          <div class="about-kicker" id="aboutSlideKicker">01 · AI CAMPAIGN</div>
+          <h3 class="about-slide-title" id="aboutSlideTitle"></h3>
+          <p class="about-slide-desc" id="aboutSlideDesc"></p>
+        </div>
+        <div class="about-dots" id="aboutDots" role="tablist" aria-label="Introduction pages">
+          <button type="button" class="about-dot active" data-page="0" aria-label="Page 1"></button>
+          <button type="button" class="about-dot" data-page="1" aria-label="Page 2"></button>
+          <button type="button" class="about-dot" data-page="2" aria-label="Page 3"></button>
+        </div>
       </div>
 
       <div class="sc-panel-foot">
-        <button class="sc-btn" id="btnSelectBack" data-i18n="select_back">뒤로 [Esc]</button>
+        <button class="sc-btn" id="btnAboutMain" data-i18n="about_to_main">메인으로 [Esc]</button>
         <div class="foot-right">
-          <button class="sc-btn" id="btnRefreshScenarios" data-i18n="select_refresh">새로고침</button>
-          <button class="sc-btn primary" id="btnSelectPlay" data-i18n="select_play">플레이 [Enter]</button>
+          <button class="sc-btn" id="btnAboutPrev" data-i18n="about_prev">◀ 이전</button>
+          <button class="sc-btn primary" id="btnAboutNext" data-i18n="about_next">다음 ▶</button>
         </div>
       </div>
     </div>
   </section>
 
-  <!-- 4. SCENARIO INTRO (Opening + 3-Race Select) -->
-  <section id="screen-intro" class="screen">
-    <div class="intro-box">
-      <div class="intro-kicker" id="introArc">EPISODE</div>
-      <h2 class="intro-title" id="introTitle">시나리오 제목</h2>
-      <p class="intro-desc" id="introDesc"></p>
-
-      <div class="race-picker-wrap">
-        <div class="picker-label-row">
-          <div class="race-picker-label" data-i18n="race_select_label">시작 종족 선택</div>
-          <span class="help-tip" tabindex="0" aria-label="Help">?<span class="help-tip-box" data-i18n="race_select_tooltip">시나리오를 시작할 종족을 선택합니다. 종족은 시나리오 진행 중간에도 변경할 수 있습니다.</span></span>
+  <!-- 3. SCENARIO SELECT (Mechanical Multi-Panel Stage + Scrollable List + Map Thumbnail + Separate Download Panel) -->
+  <section id="screen-select" class="screen mech-screen">
+    <div class="select-stage">
+      <!-- Left: Scrollable Scenario List Panel -->
+      <div class="mech-rig mech-from-left select-col-left">
+        <div class="mech-arm arm-left" aria-hidden="true">
+          <span class="arm-piston"></span>
+          <span class="arm-clamp"></span>
         </div>
-        <div class="race-picker" id="racePicker">
-          <button type="button" class="race-card" data-race="Terran">
-            <img src="assets/races/terran.png" alt="Terran" />
-            <span class="race-name">헬리온 개척단</span>
-            <span class="race-sub" data-i18n="race_terran">테란</span>
-          </button>
-          <button type="button" class="race-card" data-race="Zerg">
-            <img src="assets/races/zerg.png" alt="Zerg" />
-            <span class="race-name">칼락스 군체</span>
-            <span class="race-sub" data-i18n="race_zerg">저그</span>
-          </button>
-          <button type="button" class="race-card" data-race="Protoss">
-            <img src="assets/races/protoss.png" alt="Protoss" />
-            <span class="race-name">오린 수호회</span>
-            <span class="race-sub" data-i18n="race_protoss">프로토스</span>
-          </button>
+        <div class="mech-panel select-subpanel">
+          <span class="mech-rivets" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+          <div class="sc-panel-head">
+            <h2 data-i18n="select_title">시나리오 선택</h2>
+            <button class="sc-btn small" id="btnRefreshScenarios" data-i18n="select_refresh">새로고침</button>
+          </div>
+          <div class="scenario-list-scroll">
+            <div class="scenario-list" id="scenarioList"></div>
+          </div>
+          <div class="sc-panel-foot">
+            <button class="sc-btn full" id="btnSelectBack" data-i18n="select_back">뒤로 [Esc]</button>
+          </div>
         </div>
       </div>
 
-      <div class="mission-count-wrap">
-        <div class="picker-label-row">
-          <label class="race-picker-label" for="missionCountSelect" data-i18n="mission_count_label">미션 개수를 선택해 주세요.</label>
-          <span class="help-tip" tabindex="0" aria-label="Help">?<span class="help-tip-box" data-i18n="mission_count_tooltip">시나리오의 엔딩을 보기까지 미션 개수를 선택합니다.</span></span>
+      <!-- Right Column: Preview Panel (Top) + Separate User Scenario Download Panel (Side/Bottom) -->
+      <div class="select-col-right">
+        <div class="mech-rig mech-from-top mech-delay-1 select-preview-rig">
+          <div class="mech-panel select-subpanel select-preview-shell">
+            <span class="mech-rivets" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+            <div class="scenario-preview" id="scenarioPreview"></div>
+            <div class="sc-panel-foot select-play-foot">
+              <button class="sc-btn danger-text select-reset-btn" id="btnSelectReset" data-i18n="select_reset">시나리오 리셋</button>
+              <button class="sc-btn primary select-play-btn" id="btnSelectPlay" data-i18n="select_play">플레이 [Enter]</button>
+            </div>
+          </div>
         </div>
-        <select id="missionCountSelect" class="sc-select"></select>
-        <div class="mission-count-hint" id="missionCountHint"></div>
 
-        <div class="voice-opt-row">
-          <label class="voice-check">
-            <input type="checkbox" id="chkIntroVoice" />
-            <span data-i18n="voice_opt_label">미션 브리핑 음성 생성하기</span>
-          </label>
-          <span class="help-tip" tabindex="0" aria-label="Help">?<span class="help-tip-box" data-i18n="voice_opt_tooltip">인게임 미션 브리핑 창에서 텍스트와 함께 음성을 생성할지 결정하는 옵션입니다. 음성 생성하기를 선택하면 미션 생성 시간이 좀더 걸립니다.</span></span>
+        <div class="mech-rig mech-from-right mech-delay-2 select-download-rig">
+          <button type="button" class="mech-panel mech-download-panel" id="btnUserDownload">
+            <span class="mech-rivets" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+            <span class="mech-scanline" aria-hidden="true"></span>
+            <span class="dl-panel-inner">
+              <span class="dl-meta">
+                <span class="mech-led util-led"></span>
+                <span class="mech-code">EXT-04 // COMMUNITY PACKS</span>
+              </span>
+              <span class="dl-title" data-i18n="select_download">유저 시나리오 다운로드</span>
+              <span class="dl-sub" data-i18n="select_download_sub">커뮤니티 제작 시나리오 팩 내려받기 ↗</span>
+            </span>
+          </button>
+          <div class="mech-arm arm-right" aria-hidden="true">
+            <span class="arm-clamp"></span>
+            <span class="arm-piston"></span>
+          </div>
         </div>
-      </div>
-
-      <div class="intro-actions">
-        <button class="sc-btn primary" id="btnIntroStart" data-i18n="intro_start">작전 개시 ▶</button>
       </div>
     </div>
   </section>
 
-  <!-- 5. WAR ROOM (Left Sidebar: 시나리오 지도 / 영웅) -->
-  <section id="screen-warroom" class="screen">
+  <!-- 4. SCENARIO INTRO (3 Separate Mechanical Panels: Briefing / Race Select / Campaign Settings) -->
+  <section id="screen-intro" class="screen mech-screen">
+    <div class="intro-stage">
+      <!-- Panel 1: Mission Title & Overview -->
+      <div class="mech-rig mech-from-top intro-brief-rig">
+        <div class="mech-panel intro-subpanel intro-brief-panel">
+          <span class="mech-rivets" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+          <span class="mech-scanline" aria-hidden="true"></span>
+          <div class="intro-kicker" id="introArc">EPISODE</div>
+          <h2 class="intro-title" id="introTitle">시나리오 제목</h2>
+          <p class="intro-desc" id="introDesc"></p>
+        </div>
+      </div>
+
+      <!-- Lower Row: Panel 2 (Race Select) + Panel 3 (Campaign Config & Launch) -->
+      <div class="intro-lower-grid">
+        <div class="mech-rig mech-from-left mech-delay-1 race-picker-wrap">
+          <div class="mech-arm arm-left" aria-hidden="true">
+            <span class="arm-piston"></span>
+            <span class="arm-clamp"></span>
+          </div>
+          <div class="mech-panel intro-subpanel">
+            <span class="mech-rivets" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+            <div class="picker-label-row">
+              <div class="race-picker-label" data-i18n="race_select_label">시작 종족 선택</div>
+              <span class="help-tip" tabindex="0" aria-label="Help">?<span class="help-tip-box" data-i18n="race_select_tooltip">시나리오를 시작할 종족을 선택합니다. 종족은 시나리오 진행 중간에도 변경할 수 있습니다.</span></span>
+            </div>
+            <div class="race-picker" id="racePicker">
+              <button type="button" class="race-card" data-race="Terran">
+                <img src="assets/races/terran.png" alt="Terran" />
+                <span class="race-name">헬리온 개척단</span>
+                <span class="race-sub" data-i18n="race_terran">테란</span>
+              </button>
+              <button type="button" class="race-card" data-race="Zerg">
+                <img src="assets/races/zerg.png" alt="Zerg" />
+                <span class="race-name">칼락스 군체</span>
+                <span class="race-sub" data-i18n="race_zerg">저그</span>
+              </button>
+              <button type="button" class="race-card" data-race="Protoss">
+                <img src="assets/races/protoss.png" alt="Protoss" />
+                <span class="race-name">오린 수호회</span>
+                <span class="race-sub" data-i18n="race_protoss">프로토스</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div class="mech-rig mech-from-right mech-delay-2 intro-config-rig">
+          <div class="mech-panel intro-subpanel intro-config-panel">
+            <span class="mech-rivets" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+            <div class="mission-count-wrap">
+              <div class="picker-label-row">
+                <label class="race-picker-label" for="missionCountSelect" data-i18n="mission_count_label">미션 개수를 선택해 주세요.</label>
+                <span class="help-tip" tabindex="0" aria-label="Help">?<span class="help-tip-box" data-i18n="mission_count_tooltip">시나리오의 엔딩을 보기까지 미션 개수를 선택합니다.</span></span>
+              </div>
+              <select id="missionCountSelect" class="sc-select"></select>
+              <div class="mission-count-hint" id="missionCountHint"></div>
+
+              <div class="voice-opt-row">
+                <label class="voice-check">
+                  <input type="checkbox" id="chkIntroVoice" />
+                  <span data-i18n="voice_opt_label">미션 브리핑 음성 생성하기</span>
+                </label>
+                <span class="help-tip" tabindex="0" aria-label="Help">?<span class="help-tip-box" data-i18n="voice_opt_tooltip">인게임 미션 브리핑 창에서 텍스트와 함께 음성을 생성할지 결정하는 옵션입니다. 음성 생성하기를 선택하면 미션 생성 시간이 좀더 걸립니다.</span></span>
+              </div>
+            </div>
+
+            <div class="intro-actions">
+              <button type="button" class="sc-btn" id="btnIntroBack" data-i18n="select_back">뒤로 [Esc]</button>
+              <button type="button" class="sc-btn primary" id="btnIntroStart" data-i18n="intro_start">작전 개시 ▶</button>
+            </div>
+          </div>
+          <div class="mech-arm arm-right" aria-hidden="true">
+            <span class="arm-clamp"></span>
+            <span class="arm-piston"></span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 5. WAR ROOM (4 Mechanical Panels: Left Info / Center Map / Right Inspector / Bottom Mission Progress) -->
+  <section id="screen-warroom" class="screen mech-screen">
     <div class="warroom-layout">
-      <aside class="warroom-sidebar">
+      <aside class="warroom-sidebar mech-from-left">
         <div class="sidebar-brand">
           <div class="sb-kicker">SC INFINITY</div>
           <div class="sb-title" id="wrScenarioTitle">타로스-IV 전선</div>
           <div class="sb-race" id="wrPlayerRace"></div>
           <div class="sb-progress" id="wrMissionProgress"></div>
+          <button type="button" class="sc-btn small full sb-switch-race-btn" id="btnWrSwitchRace" data-i18n="wr_switch_race">플레이 종족 변경</button>
         </div>
 
         <nav class="sidebar-nav">
@@ -163,25 +360,43 @@
 
         <div class="sidebar-foot">
           <button class="sc-btn small full" id="btnWrBack" data-i18n="wr_back">← 시나리오 목록</button>
+          <button class="sc-btn small full" id="btnWrMainMenu" data-i18n="wr_main_menu">← 메인 메뉴</button>
         </div>
       </aside>
 
       <main class="warroom-main">
         <!-- MAP TAB -->
         <div class="wr-view active" id="wr-view-map">
-          <div class="map-frame">
-            <svg id="strategicMap" viewBox="0 0 860 500" xmlns="http://www.w3.org/2000/svg"></svg>
-            <div class="map-inspector" id="mapInspector"></div>
+          <div class="wr-map-grid">
+            <!-- Center Map Panel -->
+            <div class="mech-panel wr-map-panel mech-from-top mech-delay-1">
+              <span class="mech-rivets" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+              <div class="map-viewport" id="mapViewport">
+                <svg id="strategicMap" viewBox="0 0 860 500" xmlns="http://www.w3.org/2000/svg"></svg>
+                <div class="map-zoom-bar" aria-label="Map Zoom Controls">
+                  <button type="button" class="map-zoom-btn" id="btnMapZoomIn" title="확대">+</button>
+                  <div class="map-zoom-slider-wrap">
+                    <input type="range" class="map-zoom-slider" id="mapZoomSlider" min="100" max="320" step="5" value="100" aria-label="지도 확대/축소" />
+                  </div>
+                  <button type="button" class="map-zoom-btn" id="btnMapZoomOut" title="축소">−</button>
+                </div>
+              </div>
+              <div class="map-legend-row">
+                <div class="legend" id="mapLegend"></div>
+                <div class="next-label" id="nextLabel"></div>
+              </div>
+            </div>
+
+            <!-- Right Inspector Panel -->
+            <div class="mech-panel wr-inspector-panel mech-from-right mech-delay-1">
+              <span class="mech-rivets" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+              <div class="map-inspector" id="mapInspector"></div>
+            </div>
           </div>
 
-          <!-- Legend row -->
-          <div class="map-legend-row">
-            <div class="legend" id="mapLegend"></div>
-            <div class="next-label" id="nextLabel"></div>
-          </div>
-
-          <!-- Mission Ready Banner + How-to-Play Tooltip + 2-Step Buttons -->
-          <div class="mission-cta">
+          <!-- Bottom Mission Progress Panel -->
+          <div class="mission-cta mech-panel mech-from-bottom mech-delay-2">
+            <span class="mech-rivets" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
             <div class="mission-cta-body">
               <div class="mission-cta-head">
                 <span class="mission-cta-title" id="missionBannerTitle" data-i18n="mission_banner_title">미션이 생성되었습니다.</span>
@@ -225,19 +440,84 @@
             </div>
           </div>
         </div>
+
+        <!-- MID-CAMPAIGN SWITCH RACE VIEW -->
+        <div class="wr-view" id="wr-view-switch-race">
+          <div class="switch-race-stage">
+            <div class="mech-panel switch-race-panel">
+              <span class="mech-rivets" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+              <span class="mech-scanline" aria-hidden="true"></span>
+              <div class="switch-race-head">
+                <div class="intro-kicker" data-i18n="switch_race_kicker">TACTICAL REASSIGNMENT</div>
+                <h2 class="switch-race-title" data-i18n="wr_switch_race">플레이 종족 변경</h2>
+                <p class="switch-race-note" data-i18n="switch_race_desc">현재 시나리오 진행 상황에서 종족을 바꾸어 플레이하실 수 있습니다.</p>
+                <p class="switch-race-warn" data-i18n="switch_race_reset_warn">종족을 변경하면 미션 진행 개수는 초기화됩니다.</p>
+              </div>
+
+              <div class="switch-race-grid">
+                <div class="switch-box">
+                  <div class="race-picker-label" data-i18n="switch_race_select_label">변경 종족 선택</div>
+                  <div class="race-picker" id="switchRacePicker">
+                    <button type="button" class="race-card" data-race="Terran">
+                      <img src="assets/races/terran.png" alt="Terran" />
+                      <span class="race-name">헬리온 개척단</span>
+                      <span class="race-sub" data-i18n="race_terran">테란</span>
+                    </button>
+                    <button type="button" class="race-card" data-race="Zerg">
+                      <img src="assets/races/zerg.png" alt="Zerg" />
+                      <span class="race-name">칼락스 군체</span>
+                      <span class="race-sub" data-i18n="race_zerg">저그</span>
+                    </button>
+                    <button type="button" class="race-card" data-race="Protoss">
+                      <img src="assets/races/protoss.png" alt="Protoss" />
+                      <span class="race-name">오린 수호회</span>
+                      <span class="race-sub" data-i18n="race_protoss">프로토스</span>
+                    </button>
+                  </div>
+                </div>
+
+                <div class="switch-box">
+                  <div class="picker-label-row">
+                    <label class="race-picker-label" for="switchMissionCountSelect" data-i18n="mission_count_label">미션 개수를 선택해 주세요.</label>
+                    <span class="help-tip" tabindex="0" aria-label="Help">?<span class="help-tip-box" data-i18n="mission_count_tooltip">시나리오의 엔딩을 보기까지 미션 개수를 선택합니다.</span></span>
+                  </div>
+                  <select id="switchMissionCountSelect" class="sc-select"></select>
+                  <div class="mission-count-hint" id="switchMissionCountHint"></div>
+                </div>
+              </div>
+
+              <div class="switch-race-actions">
+                <button type="button" class="sc-btn" id="btnSwitchRaceCancel" data-i18n="btn_cancel">취소</button>
+                <button type="button" class="sc-btn primary" id="btnSwitchRaceApply" data-i18n="switch_race_apply">종족 적용 및 미션 생성 ▶</button>
+              </div>
+            </div>
+          </div>
+        </div>
       </main>
     </div>
   </section>
 
-  <!-- MODAL: Existing Progress Confirmation -->
+  <!-- MODAL: Existing Progress / Completed Scenario Confirmation -->
   <div class="modal-backdrop" id="modalContinue" hidden>
     <div class="sc-modal">
-      <div class="modal-title" data-i18n="continue_title">진행중인 시나리오</div>
-      <p class="modal-text" data-i18n="continue_text">진행중인 시나리오가 있습니다. 계속 진행하시겠습니까?</p>
+      <div class="modal-title" id="continueModalTitle" data-i18n="continue_title">진행중인 시나리오</div>
+      <p class="modal-text" id="continueModalText" data-i18n="continue_text">진행중인 시나리오가 있습니다. 계속 진행하시겠습니까?</p>
       <div class="modal-actions">
         <button class="sc-btn primary" id="btnContinueYes" data-i18n="btn_yes">예</button>
         <button class="sc-btn" id="btnContinueNo" data-i18n="btn_no">아니오</button>
         <button class="sc-btn danger-text" id="btnContinueRestart" data-i18n="btn_restart">처음부터</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: Scenario Reset Confirmation -->
+  <div class="modal-backdrop" id="modalResetScenario" hidden>
+    <div class="sc-modal">
+      <div class="modal-title danger-title" data-i18n="reset_scenario_title">시나리오 리셋</div>
+      <p class="modal-text" id="resetScenarioText">선택한 시나리오의 모든 진행 데이터를 초기화하시겠습니까?</p>
+      <div class="modal-actions">
+        <button class="sc-btn danger-btn" id="btnResetScenarioYes" data-i18n="btn_yes">예</button>
+        <button class="sc-btn" id="btnResetScenarioNo" data-i18n="btn_no">아니오</button>
       </div>
     </div>
   </div>
@@ -254,23 +534,83 @@
     </div>
   </div>
 
-  <!-- MODAL: Settings (StarCraft install / maps / replays paths) -->
+  <!-- MODAL: Settings (Language, StarCraft paths & AI Mission Director) -->
   <div class="modal-backdrop" id="modalSettings" hidden>
-    <div class="sc-modal modal-wide">
+    <div class="sc-modal modal-wide modal-scroll">
       <div class="modal-title" data-i18n="settings_title">환경 설정</div>
       <div class="settings-form">
+        <label class="field">
+          <span data-i18n="settings_lang">언어</span>
+          <select id="cfgLang" class="sc-select field-select">
+            <option value="ko">한국어 (koKR)</option>
+            <option value="en">English (enUS)</option>
+          </select>
+        </label>
+        <div class="field">
+          <span data-i18n="settings_audio">사운드</span>
+          <div class="settings-audio-row">
+            <button type="button" class="sound-toggle" id="btnBgmToggle" aria-label="Toggle BGM">
+              <span class="sound-dot"></span>
+              <span id="bgmToggleLabel">BGM ON</span>
+            </button>
+            <button type="button" class="sound-toggle" id="btnSfxToggle" aria-label="Toggle SFX">
+              <span class="sound-dot"></span>
+              <span id="sfxToggleLabel">효과음 ON</span>
+            </button>
+          </div>
+        </div>
         <label class="field">
           <span data-i18n="settings_install">StarCraft 설치 경로</span>
           <input type="text" id="cfgInstallDir" placeholder="C:\Program Files (x86)\StarCraft" />
         </label>
         <label class="field">
           <span data-i18n="settings_maps">Maps 폴더</span>
-          <input type="text" id="cfgMapsDir" placeholder="C:\Program Files (x86)\StarCraft\Maps" />
+          <input type="text" id="cfgMapsDir" placeholder="Documents\StarCraft\Maps" />
         </label>
         <label class="field">
           <span data-i18n="settings_replays">Replays 폴더</span>
           <input type="text" id="cfgReplaysDir" placeholder="Documents\StarCraft\Maps\Replays" />
         </label>
+
+        <div class="settings-divider">
+          <span data-i18n="settings_ai_section">AI 미션 생성기 (선택 사항)</span>
+        </div>
+
+        <label class="field">
+          <span data-i18n="settings_ai_provider">AI 제공자</span>
+          <select id="cfgAiProvider" class="sc-select field-select">
+            <option value="none" data-i18n="ai_opt_none">사용 안 함 (내장 템플릿)</option>
+            <option value="gemini" data-i18n="ai_opt_gemini">Google Gemini (무료 티어 지원 · 추천)</option>
+            <option value="openai" data-i18n="ai_opt_openai">OpenAI (GPT)</option>
+            <option value="claude" data-i18n="ai_opt_claude">Anthropic Claude</option>
+            <option value="ollama" data-i18n="ai_opt_ollama">Ollama (로컬 LLM · 무료)</option>
+          </select>
+        </label>
+
+        <div id="aiConfigFields" class="ai-config-fields" hidden>
+          <label class="field">
+            <span data-i18n="settings_ai_model">모델명</span>
+            <input type="text" id="cfgAiModel" placeholder="gemini-3.5-flash-lite" />
+            <select id="cfgAiModelList" class="sc-select field-select" hidden></select>
+          </label>
+          <label class="field" id="fieldAiApiKey">
+            <span data-i18n="settings_ai_key">API 키 (로컬 PC에만 저장)</span>
+            <input type="password" id="cfgAiApiKey" autocomplete="off" placeholder="AIza... / sk-..." />
+          </label>
+          <label class="field" id="fieldAiBaseUrl" hidden>
+            <span data-i18n="settings_ai_url">엔드포인트 URL</span>
+            <input type="text" id="cfgAiBaseUrl" placeholder="http://localhost:11434" />
+          </label>
+          <div class="ai-hint" id="aiProviderHint"></div>
+          <div class="ai-test-row">
+            <div class="ai-fetch-group">
+              <button type="button" class="sc-btn small" id="btnFetchAiModels" data-i18n="btn_fetch_models">가능한 모델 불러오기</button>
+              <span class="help-tip" tabindex="0" aria-label="Help">?<span class="help-tip-box align-left" data-i18n="fetch_models_tooltip">현재 입력된 API키로 연결할 수 있는 모델 리스트를 불러옵니다</span></span>
+            </div>
+            <button type="button" class="sc-btn small" id="btnTestAi" data-i18n="btn_test_ai">AI 연결 테스트</button>
+          </div>
+          <div class="ai-test-status" id="aiTestStatus"></div>
+        </div>
       </div>
       <div class="modal-actions">
         <button class="sc-btn" id="btnSettingsReset" data-i18n="btn_reset">기본값</button>
@@ -280,9 +620,43 @@
     </div>
   </div>
 
-  <!-- MODAL: Info / User Scenario Download concept -->
-  <div class="modal-backdrop" id="modalInfo" hidden>
+  <!-- MODAL: Switch Playable Race Confirmation -->
+  <div class="modal-backdrop" id="modalSwitchRaceConfirm" hidden>
     <div class="sc-modal">
+      <div class="modal-title" data-i18n="wr_switch_race">플레이 종족 변경</div>
+      <p class="modal-text" id="switchRaceConfirmText"></p>
+      <div class="modal-actions">
+        <button class="sc-btn primary" id="btnSwitchConfirmYes" data-i18n="btn_yes">예</button>
+        <button class="sc-btn" id="btnSwitchConfirmNo" data-i18n="btn_no">아니오</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: Exit Application Confirmation -->
+  <div class="modal-backdrop" id="modalExitConfirm" hidden>
+    <div class="sc-modal">
+      <div class="modal-title danger-title" data-i18n="exit_confirm_title">프로그램 종료</div>
+      <p class="modal-text" data-i18n="exit_confirm_text">종료하시겠습니까?</p>
+      <div class="modal-actions">
+        <button class="sc-btn danger-btn" id="btnExitYes" data-i18n="btn_yes">예</button>
+        <button class="sc-btn" id="btnExitNo" data-i18n="btn_no">아니오</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- OVERLAY: Shutdown Complete (shown if browser blocks window.close) -->
+  <div class="modal-backdrop" id="shutdownOverlay" hidden>
+    <div class="sc-modal">
+      <div class="modal-title" data-i18n="shutdown_title">StarCraft Infinity 종료됨</div>
+      <p class="modal-text" data-i18n="shutdown_text">클라이언트와 로컬 서버가 종료되었습니다. 이 브라우저 탭을 닫으셔도 됩니다.</p>
+    </div>
+  </div>
+
+  <!-- MODAL: Info / Faction Event Dialog (Supports Zerg / Terran / Protoss Ornate Frames) -->
+  <div class="modal-backdrop" id="modalInfo" hidden>
+    <div class="sc-modal modal-themed" id="infoModalBox">
+      <div class="modal-ornament" id="infoModalOrnament" aria-hidden="true"></div>
+      <div class="modal-faction-emblem" id="infoModalEmblem" hidden></div>
       <div class="modal-title" id="infoTitle" data-i18n="info_title">안내</div>
       <p class="modal-text" id="infoText"></p>
       <div class="modal-actions">
@@ -290,6 +664,12 @@
       </div>
     </div>
   </div>
+
+  <!-- Global Top-Layer Help Tooltip (Never clipped by overflow:hidden panels!) -->
+  <div id="globalHelpTooltip" class="global-help-tooltip" role="tooltip" hidden></div>
+
+  <!-- Bottom-Right Debug Mode Badge -->
+  <span class="debug-badge" id="debugModeBadge" hidden>디버깅 모드</span>
 
   <div class="toast" id="toast"></div>
 

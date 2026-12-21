@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Threading;
@@ -13,54 +14,57 @@ namespace StarCraftInfinityLauncher
         {
             bool debugMode = ParseDebugFlag(args);
             string root = AppDomain.CurrentDomain.BaseDirectory.TrimEnd('\\', '/');
-            string[] candidates = new[]
-            {
-                Path.Combine(root, "work", "build_tool_v21", "ScxTool.exe"),
-                Path.Combine(root, "work", "build_tool_v20", "ScxTool.exe"),
-                Path.Combine(root, "work", "build_tool_v19", "ScxTool.exe"),
-                Path.Combine(root, "work", "build_tool_v18", "ScxTool.exe"),
-                Path.Combine(root, "work", "build_tool_v17", "ScxTool.exe"),
-                Path.Combine(root, "work", "build_tool_v16", "ScxTool.exe"),
-                Path.Combine(root, "work", "build_tool_v15", "ScxTool.exe"),
-                Path.Combine(root, "work", "build_tool_v14", "ScxTool.exe"),
-                Path.Combine(root, "work", "build_tool_v13", "ScxTool.exe"),
-                Path.Combine(root, "work", "build_tool_v12", "ScxTool.exe"),
-                Path.Combine(root, "work", "build_tool_v11", "ScxTool.exe"),
-                Path.Combine(root, "work", "build_tool_v10", "ScxTool.exe"),
-                Path.Combine(root, "work", "build_tool_v9", "ScxTool.exe"),
-                Path.Combine(root, "work", "build_tool_v8", "ScxTool.exe"),
-                Path.Combine(root, "work", "build_tool_v7", "ScxTool.exe"),
-                Path.Combine(root, "work", "build_tool_v6", "ScxTool.exe"),
-                Path.Combine(root, "work", "build_tool_v5", "ScxTool.exe"),
-                Path.Combine(root, "work", "build_tool_v4", "ScxTool.exe"),
-                Path.Combine(root, "work", "build_tool_v3", "ScxTool.exe"),
-                Path.Combine(root, "work", "build_tool_v2", "ScxTool.exe"),
-                Path.Combine(root, "work", "build_tool_latest", "ScxTool.exe"),
-                Path.Combine(root, "work", "build_tool_verify", "ScxTool.exe"),
-                Path.Combine(root, "work", "build_tool", "ScxTool.exe"),
-                Path.Combine(root, "tools", "ScxTool", "bin", "Debug", "net8.0", "ScxTool.exe")
-            };
+            string csprojPath = Path.Combine(root, "tools", "ScxTool", "ScxTool.csproj");
+            bool hasSourceProject = File.Exists(csprojPath);
 
-            string serverExe = null;
-            DateTime bestTime = DateTime.MinValue;
-            foreach (string c in candidates)
+            string serverExe = FindServerExecutable(root, hasSourceProject);
+
+            if (serverExe == null && hasSourceProject)
             {
-                if (File.Exists(c))
+                DialogResult choice = MessageBox.Show(
+                    "서버 실행 파일(ScxTool.exe)이 아직 빌드되지 않았습니다.\n\n" +
+                    "지금 자동으로 빌드(dotnet build)한 뒤 실행할까요?",
+                    "StarCraft Infinity",
+                    MessageBoxButtons.YesNo,
+                    MessageBoxIcon.Question);
+
+                if (choice == DialogResult.Yes)
                 {
-                    string dll = Path.Combine(Path.GetDirectoryName(c), "ScxTool.dll");
-                    DateTime t = File.Exists(dll) ? File.GetLastWriteTimeUtc(dll) : File.GetLastWriteTimeUtc(c);
-                    if (serverExe == null || t > bestTime)
+                    string buildError;
+                    if (TryAutoBuildServer(root, csprojPath, out buildError))
                     {
-                        serverExe = c;
-                        bestTime = t;
+                        serverExe = FindServerExecutable(root, hasSourceProject);
                     }
+                    else
+                    {
+                        MessageBox.Show(
+                            "ScxTool 자동 빌드에 실패했습니다.\n" +
+                            ".NET 8 SDK 이상이 설치되어 있는지 확인한 뒤 아래 명령을 직접 실행해 주세요:\n\n" +
+                            "  dotnet build tools\\ScxTool\\ScxTool.csproj\n\n" +
+                            "상세 오류:\n" + buildError,
+                            "StarCraft Infinity",
+                            MessageBoxButtons.OK,
+                            MessageBoxIcon.Error);
+                        return;
+                    }
+                }
+                else
+                {
+                    return;
                 }
             }
 
             if (serverExe == null)
             {
+                string msg = hasSourceProject
+                    ? "서버 실행 파일(ScxTool.exe)을 찾을 수 없습니다.\n\n" +
+                      "개발 환경에서는 먼저 아래 명령으로 빌드해 주세요:\n" +
+                      "  dotnet build tools\\ScxTool\\ScxTool.csproj"
+                    : "서버 실행 파일(app\\ScxTool.exe)을 찾을 수 없습니다.\n\n" +
+                      "배포 압축 파일(StarCraftInfinity-win-x64.zip)의 전체 폴더를 유지한 상태에서 실행해 주세요.";
+
                 MessageBox.Show(
-                    "서버 실행 파일을 찾을 수 없습니다:\n" + candidates[1],
+                    msg,
                     "StarCraft Infinity",
                     MessageBoxButtons.OK,
                     MessageBoxIcon.Error);
@@ -94,6 +98,99 @@ namespace StarCraftInfinityLauncher
                     "StarCraft Infinity",
                     MessageBoxButtons.OK,
                     MessageBoxIcon.Error);
+            }
+        }
+
+        private static string FindServerExecutable(string root, bool hasSourceProject)
+        {
+            string[] releasePaths = new[]
+            {
+                Path.Combine(root, "app", "ScxTool.exe"),
+                Path.Combine(root, "bin", "ScxTool.exe")
+            };
+
+            if (!hasSourceProject)
+            {
+                foreach (string p in releasePaths)
+                {
+                    if (File.Exists(p)) return p;
+                }
+            }
+
+            var candidates = new List<string>(releasePaths)
+            {
+                Path.Combine(root, "tools", "ScxTool", "bin", "Release", "net8.0", "win-x64", "publish", "ScxTool.exe"),
+                Path.Combine(root, "tools", "ScxTool", "bin", "Release", "net8.0", "ScxTool.exe"),
+                Path.Combine(root, "tools", "ScxTool", "bin", "Debug", "net8.0", "ScxTool.exe")
+            };
+
+            string workDir = Path.Combine(root, "work");
+            if (Directory.Exists(workDir))
+            {
+                try
+                {
+                    foreach (string dir in Directory.GetDirectories(workDir, "build_tool*"))
+                    {
+                        candidates.Add(Path.Combine(dir, "ScxTool.exe"));
+                    }
+                }
+                catch { }
+            }
+
+            string bestExe = null;
+            DateTime bestTime = DateTime.MinValue;
+            foreach (string c in candidates)
+            {
+                if (!File.Exists(c)) continue;
+                string dll = Path.Combine(Path.GetDirectoryName(c), "ScxTool.dll");
+                DateTime t = File.Exists(dll) ? File.GetLastWriteTimeUtc(dll) : File.GetLastWriteTimeUtc(c);
+                if (bestExe == null || t > bestTime)
+                {
+                    bestExe = c;
+                    bestTime = t;
+                }
+            }
+
+            return bestExe;
+        }
+
+        private static bool TryAutoBuildServer(string root, string csprojPath, out string error)
+        {
+            error = "";
+            try
+            {
+                var psi = new ProcessStartInfo
+                {
+                    FileName = "dotnet",
+                    Arguments = "build \"" + csprojPath + "\"",
+                    WorkingDirectory = root,
+                    UseShellExecute = false,
+                    RedirectStandardOutput = true,
+                    RedirectStandardError = true,
+                    CreateNoWindow = true
+                };
+
+                using (var proc = Process.Start(psi))
+                {
+                    if (proc == null)
+                    {
+                        error = "dotnet 프로세스를 시작할 수 없습니다.";
+                        return false;
+                    }
+                    string stdout = proc.StandardOutput.ReadToEnd();
+                    string stderr = proc.StandardError.ReadToEnd();
+                    proc.WaitForExit(120000);
+                    if (proc.ExitCode == 0)
+                        return true;
+
+                    error = string.IsNullOrWhiteSpace(stderr) ? stdout : stderr;
+                    return false;
+                }
+            }
+            catch (Exception ex)
+            {
+                error = ex.Message;
+                return false;
             }
         }
 
