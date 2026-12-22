@@ -34,3 +34,6 @@ TODO_PRIVATE.md
 Thumbs.db
 .vscode/
 .vs/
+
+# Local screenshots for inbox feedback (never commit)
+temp/
