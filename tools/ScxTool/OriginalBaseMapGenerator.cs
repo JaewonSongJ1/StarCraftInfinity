@@ -75,10 +75,9 @@ public static class OriginalBaseMapGenerator
         doc.SetSectionData("IVER", BitConverter.GetBytes((ushort)10));
         doc.SetSectionData("IVE2", BitConverter.GetBytes((ushort)11));
 
-        // 2. VCOD (1040 bytes: 1024-byte table + 16 NOP opcodes 0x08 so hash verifies cleanly without Blizzard table)
-        byte[] vcod = new byte[1040];
-        for (int i = 1024; i < 1040; i++) vcod[i] = 0x08;
-        doc.SetSectionData("VCOD", vcod);
+        // 2. VCOD: the standard verification table. StarCraft will not open a map whose VCOD does not
+        //    verify (T017: an all-zero table made every generated map unplayable).
+        doc.SetSectionData("VCOD", Vcod.Standard());
 
         // 3. IOWN / OWNR / ERA / DIM / SIDE
         doc.SetSectionData("IOWN", new byte[] { 5, 5, 5, 5, 0, 0, 0, 0, 0, 0, 0, 0 });
