@@ -211,16 +211,7 @@ public static class OfficialMapImporter
         m.Tier = Str(item, "tier") ?? "unranked";
         m.SuggestedMissions = (item["suggestedMissions"] as JsonArray)?.Select(x => x?.GetValue<string>() ?? "").Where(s => s.Length > 0).ToList()
                               ?? new List<string>();
-        if (item["starts"] is JsonArray starts)
-            m.Starts = starts.Where(s => s != null).Select(s => new BaseMapCatalog.StartSpot
-            {
-                Slot = Int(s, "slot") ?? 0,
-                XPx = Int(s, "xPx") ?? 0,
-                YPx = Int(s, "yPx") ?? 0,
-                Quadrant = Str(s, "quadrant") ?? "",
-                Minerals = Int(s, "minerals") ?? 0,
-                Gas = Int(s, "gas") ?? 0
-            }).ToList();
+        // Start spots and their count come from the map (BaseMapCatalog.Analyze), not from the list (T029).
         m.FourCorners = Bool(item, "fourCorners");
         m.AllGroundConnected = Bool(item, "allGroundConnected");
         m.EqualMainResources = Bool(item, "equalMainResources");
@@ -253,6 +244,8 @@ public static class OfficialMapImporter
             ushort v = ver != null && ver.Length >= 2 ? BitConverter.ToUInt16(ver, 0) : (ushort)0;
             if (v != 205 && v != 206) return $"Brood War 맵 정보가 아님 (VER {v})";
             title = ReadTitle(doc);
+            string? rich = RichResources(doc);
+            if (rich != null) return rich;
             string? buildError = TryTestBuild(tmp, scratchDir);
             return buildError == null ? null : "시험 미션을 만들 수 없음: " + buildError;
         }
@@ -262,40 +255,63 @@ public static class OfficialMapImporter
         }
     }
 
+    /// <summary>Mineral fields above this hold more than any official map's (189 of 190 are at most 1,600).</summary>
+    public const int MaxAverageMinerals = 3000;
+    /// <summary>Gas per geyser at the start bases above this is a high-resource map.</summary>
+    public const int MaxAverageStartGas = 10000;
+
+    /// <summary>
+    /// "무한·고자원 맵" when the mineral fields hold more than <see cref="MaxAverageMinerals"/> on average
+    /// (mineral walls of 64 or less left out) or the geysers at the playable starts more than
+    /// <see cref="MaxAverageStartGas"/>: a scenario mission on endless resources looks out of place (T030).
+    /// </summary>
+    internal static string? RichResources(ChkDocument doc)
+    {
+        var units = ChkUnit.ParseAll(doc.GetSectionData("UNIT") ?? Array.Empty<byte>());
+        var minerals = units.Where(u => u.UnitId is 176 or 177 or 178 && u.ResourceAmount > 64).ToList();
+        if (minerals.Count > 0)
+        {
+            double avg = minerals.Average(m => (double)m.ResourceAmount);
+            if (avg > MaxAverageMinerals) return $"무한·고자원 맵 (미네랄 덩이당 평균 {MaxAverageMinerals:N0} 초과)";
+        }
+        var starts = MissionSpecBuilder.PlayableStarts(units);
+        var gas = units.Where(u => u.UnitId == 188
+                                   && starts.Any(st => Math.Sqrt(Math.Pow(u.X - st.X, 2) + Math.Pow(u.Y - st.Y, 2)) <= 12 * 32)).ToList();
+        if (gas.Count > 0)
+        {
+            double avg = gas.Average(g => (double)g.ResourceAmount);
+            if (avg > MaxAverageStartGas) return $"무한·고자원 맵 (시작 위치 가스 평균 {MaxAverageStartGas:N0} 초과)";
+        }
+        return null;
+    }
+
     private static void TryDelete(string path)
     {
         try { if (File.Exists(path)) File.Delete(path); } catch { /* temp file */ }
     }
 
-    /// <summary>Builds a small three-player mission on the map; returns null when it worked, else the error.</summary>
+    /// <summary>
+    /// Builds the pool check's mission of every checked type on the map (random corners each time) and checks
+    /// it as check-mission does, terrain included when the tileset files are here (T029): a map with no room
+    /// for a base and its squads near its starts is left out. Returns null when all went well, else the error.
+    /// </summary>
     private static string? TryTestBuild(string mapPath, string scratchDir)
     {
         string outDir = Path.Combine(scratchDir, "build-" + Guid.NewGuid().ToString("N"));
+        var savedOut = Console.Out;
         try
         {
-            var spec = new MissionSpecBuilder.MissionSpec
+            foreach (string type in MissionCheck.CheckedTypes)
             {
-                MissionId = "TEST",
-                Title = "test",
-                Description = "test",
-                OutputFile = "test.scx",
-                MissionType = "annihilation",
-                BaseMap = Path.GetFileName(mapPath),
-                StripResources = true,
-                Objectives = { "test" },
-                Forces = { new() { Name = "A", Allied = true }, new() { Name = "B" }, new() { Name = "C" } },
-                Players =
-                {
-                    new() { Slot = 0, Type = "Human", Race = "Terran", Force = 0, Corner = "Random", Units = { new() { UnitId = 106 }, new() { UnitId = 0, Count = 6 } } },
-                    new() { Slot = 1, Type = "Computer", Race = "Zerg", Force = 1, Corner = "Random", AiScript = "ZMCx", Units = { new() { UnitId = 131 }, new() { UnitId = 37, Count = 6 } } },
-                    new() { Slot = 3, Type = "RescuePassive", Race = "Terran", Force = 0, Corner = "Random", Units = { new() { UnitId = 0, Count = 3 } } }
-                },
-                TypeConfig = { VictoryDestroyOwners = { 1 } }
-            };
-            var (outPath, corners) = MissionSpecBuilder.BuildFromSpec(spec, Path.GetDirectoryName(mapPath)!, outDir, randomizeCorners: true);
-            var check = ChkDocument.Parse(MpqArchive.Open(outPath).ReadFile(@"staredit\scenario.chk"));
-            if (check.GetSectionData("TRIG") == null) return "트리거 섹션 없음";
-            return corners.Count == 3 ? null : "플레이어 위치를 정하지 못함";
+                var spec = MissionCheck.SampleSpec(Path.GetFileName(mapPath), type, $"test_{type}.scx");
+                Console.SetOut(TextWriter.Null); // the builder prints a line per mission
+                var (outPath, corners) = MissionSpecBuilder.BuildFromSpec(spec, Path.GetDirectoryName(mapPath)!, outDir, randomizeCorners: true);
+                Console.SetOut(savedOut);
+                if (corners.Count != spec.Players.Count) return "플레이어 위치를 정하지 못함";
+                var problems = MissionCheck.Problems(outPath, mapPath);
+                if (problems.Count > 0) return $"{type}: " + string.Join("; ", problems.Distinct().Take(3));
+            }
+            return null;
         }
         catch (Exception ex)
         {
@@ -303,6 +319,7 @@ public static class OfficialMapImporter
         }
         finally
         {
+            Console.SetOut(savedOut);
             try { if (Directory.Exists(outDir)) Directory.Delete(outDir, recursive: true); } catch { /* temp */ }
         }
     }

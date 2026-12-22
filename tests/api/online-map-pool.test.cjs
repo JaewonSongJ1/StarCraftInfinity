@@ -217,7 +217,7 @@ test("the upload refuses a map bucket that is public (T024)", { skip: !enabled }
   bucket.public = true;
   const dir = path.join(WS, "..", "pool-c");
   makePool(dir, "(4)Original_Ice.scx", "(4)Pool_Ice_dddddd.scx");
-  await assert.rejects(upload(dir, true), err => err.code === 2 && String(err.stdout).includes("base-maps") /* the console text is CP949 on Windows */);
+  await assert.rejects(upload(dir, true), err => err.code === 2 && String(err.stdout).includes("base-maps") /* ScxTool writes UTF-8 (T029 review) */);
   assert.equal(bucket.objects.size, 0, "something was uploaded to a public bucket");
   bucket.public = false;
 });

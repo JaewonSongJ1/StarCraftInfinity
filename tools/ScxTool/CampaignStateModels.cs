@@ -11,6 +11,8 @@ namespace ScxTool;
 public sealed class ScenarioDefinition
 {
     public string Id { get; set; } = "";
+    /// <summary>Maps sub-folder for this scenario's missions; empty: "SCInfinity_" + the id (T030).</summary>
+    public string? DeployFolder { get; set; }
     public string Kind { get; set; } = "generative";
     public string Author { get; set; } = "";
     public string Name { get; set; } = "";

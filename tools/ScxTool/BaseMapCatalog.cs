@@ -67,6 +67,8 @@ public static class BaseMapCatalog
         /// <summary>Where a community map was published (repository) and its path there (T028).</summary>
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? Origin { get; set; }
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? OriginPath { get; set; }
+        /// <summary>Walkable/buildable tiles (<see cref="PlacementGrid.Encode"/>), when the tileset files were there at import (T029).</summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? Placement { get; set; }
     }
 
     public sealed class StartSpot
@@ -167,6 +169,20 @@ public static class BaseMapCatalog
 
         bool fortress = starts.Any(s => obstacles.Count(o => Dist((o.X, o.Y), (s.X, s.Y)) <= FortressRadius) >= 4);
         entry.Terrain = fortress ? "fortress" : obstacles.Count >= 8 ? "choke" : "open";
+
+        // Start spots read from the map itself, not from a list (T029).
+        entry.Starts = starts.Select(s => new StartSpot
+        {
+            Slot = s.Owner,
+            XPx = s.X,
+            YPx = s.Y,
+            Quadrant = (s.Y < entry.Height * 16 ? "N" : "S") + (s.X < entry.Width * 16 ? "W" : "E"),
+            Minerals = minerals.Count(m => Dist((m.X, m.Y), (s.X, s.Y)) <= StartBaseRadius),
+            Gas = geysers.Count(g => Dist((g.X, g.Y), (s.X, s.Y)) <= StartBaseRadius)
+        }).ToList();
+        if (entry.Starts.Count == 0) entry.Starts = null;
+
+        entry.Placement = PlacementGrid.Compute(doc, PlacementGrid.TilesetDir())?.Encode();
 
         entry.Tags = DeriveTags(entry);
         return entry;

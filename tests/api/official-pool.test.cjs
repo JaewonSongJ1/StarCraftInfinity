@@ -127,7 +127,12 @@ test("import takes exactly the listed maps, checks their SHA-256 and says why it
   assert.equal(jungle.tier, "primary");
   assert.deepEqual(jungle.suggestedMissions, ["annihilation", "resource_quota"]);
   assert.equal(jungle.startLocations, 4);
-  assert.equal(jungle.starts[0].quadrant, "NW");
+  // Start spots come from the map, not from the list (T029): one per corner, each named by where it is.
+  assert.equal(jungle.starts.length, 4);
+  for (const st of jungle.starts)
+    assert.equal(st.quadrant, (st.yPx < jungle.height * 16 ? "N" : "S") + (st.xPx < jungle.width * 16 ? "W" : "E"));
+  assert.deepEqual(jungle.starts.map(st => st.quadrant).sort(), ["NE", "NW", "SE", "SW"]);
+  assert.ok(jungle.starts.every(st => st.minerals >= 4), JSON.stringify(jungle.starts));
   assert.equal(jungle.sha256, sha256(four));
   assert.equal(jungle.listTitle, "(4)정글 맵");
   assert.ok(jungle.title, "a title, the map's own or else the list's");
@@ -191,6 +196,38 @@ test("several lists make one pool, and a map an earlier list brought is not take
   assert.equal(snow.origin, origin.origin);
   assert.equal(snow.originPath, "x/(8)Snow § Field [v2].scx");
   assert.equal(catalog.maps.find(m => m.file.startsWith("(4)Jungle")).origin, undefined);
+});
+
+// T030: maps with endless or very rich resources look out of place in a scenario and are left out.
+test("import leaves out maps with endless resources (minerals above 3,000 a field, start gas above 10,000)", { skip: !enabled }, () => {
+  const dir = path.join(LOCAL_WS, "..", "rich-import");
+  fs.rmSync(dir, { recursive: true, force: true });
+  for (const d of ["resources", "data", "maps"]) fs.mkdirSync(path.join(dir, d), { recursive: true });
+  const paint = (base, name, ...steps) => {
+    const out = path.join(dir, "maps", name);
+    execFileSync("dotnet", [SCXTOOL, "paint-terrain", path.join(REPO_MAPS, base), out, ...steps], { stdio: "pipe" });
+    return fs.readFileSync(out);
+  };
+  const maps = [
+    ["(4)Endless.scx", paint("(4)Original_Jungle.scx", "e.scx", "minerals:5000")],
+    ["(4)Gas.scx", paint("(4)Original_Desert.scx", "g.scx", "gas:20000")],
+    ["(4)Edge.scx", paint("(4)Original_Ice.scx", "x.scx", "minerals:3000", "gas:10000")],
+    ["(4)Plain.scx", paint("(4)Original_Twilight.scx", "p.scx")]
+  ];
+  writeZip(path.join(dir, "resources", "maps.zip"), maps);
+  const list = { version: 1, archiveRoot: "..", entryIndexBase: 0, zipLegacyEncoding: null, maps: maps.map(([name, data], i) => ({
+    title: name, format: "scx", status: "ok", sha256: sha256(data), tier: "community", file: name.replace(".scx", `_${i}${i}${i}${i}${i}${i}${i}${i}${i}${i}.scx`),
+    suggestedMissions: [], source: { archive: "resources/maps.zip", entryIndex: i, entryName: name, origin: "test", originPath: name }
+  })) };
+  const listPath = path.join(dir, "data", "community_maps_distinct.json");
+  fs.writeFileSync(listPath, JSON.stringify(list));
+  const out = path.join(dir, "official");
+  execFileSync("dotnet", [SCXTOOL, "import-official-maps", out, listPath], { stdio: "pipe" });
+  assert.deepEqual(fs.readdirSync(out).filter(f => f.endsWith(".scx")).sort(), ["(4)Edge_2222222222.scx", "(4)Plain_3333333333.scx"]);
+  const report = JSON.parse(fs.readFileSync(path.join(out, "import_report.json"), "utf8"));
+  const why = name => report.Rejected.find(r => r.includes(name)) || "";
+  assert.match(why("Endless"), /무한·고자원 맵 \(미네랄 덩이당 평균 3,000 초과\)/);
+  assert.match(why("Gas"), /무한·고자원 맵 \(시작 위치 가스 평균 10,000 초과\)/);
 });
 
 let proc, B, WS, logFile;
@@ -324,12 +361,11 @@ test("the imported official pool matches its catalog", { skip: !hasRealPool && "
     assert.ok(["primary", "extended", "unranked", "community"].includes(m.tier), `${m.file}: tier ${m.tier}`);
     if (m.tier === "community") assert.ok(m.origin && m.originPath, `${m.file}: community map without its origin`);
     assert.equal(sha256(fs.readFileSync(path.join(REAL_POOL, m.file))), m.sha256, `${m.file}: not the listed file`);
-    // Observer start locations on empty ground (no minerals) are not counted as player starts (T026).
-    // The community list counts starts its own way (a few minerals by an observer spot count as a base,
-    // some maps list fewer starts than they have); ours need 4 mineral fields. Only the official list's
-    // count is compared exactly.
-    if (m.tier === "community") assert.ok(m.startLocations >= 2, `${m.file}: fewer than two player starts`);
-    else assert.equal(m.starts.filter(s => s.minerals > 0).length, m.startLocations, `${m.file}: listed starts with minerals`);
+    // Start spots and their count are read from the map (T029); observer start locations on empty ground
+    // are not player starts (T026).
+    assert.equal(m.starts.length, m.startLocations, `${m.file}: start spots`);
+    // With the tileset files at import every map has its placement grid (T029).
+    assert.match(m.placement || "", /^v1:\d+x\d+:/, `${m.file}: no placement grid`);
   }
 });
 

@@ -1,6 +1,7 @@
 // T018: the local build reads folder settings with environment variables (%USERPROFILE%\...), deploys
 // missions to the Maps folder for any signed-in account, and a reset deletes only the files that
-// scenario deployed; mission file names carry the scenario (T020). Runs its own local server, because it changes settings.json and needs its own
+// scenario deployed. Since T030 each scenario has its own Maps folder (SCInfinity_TarosIV, ...) and files are
+// named EP01_Zerg_Assassination.scx. Runs its own local server, because it changes settings.json and needs its own
 // environment variable (the shared local server is used by other test files at the same time).
 "use strict";
 
@@ -17,7 +18,11 @@ const SCXTOOL = LOCAL_WS ? path.join(LOCAL_WS, "..", "server", "ScxTool.dll") : 
 const enabled = !!LOCAL_WS && fs.existsSync(SCXTOOL);
 const DEV = { "X-User-Id": "devtester" };
 
-let proc, B, WS, home, deployDir;
+let proc, B, WS, home, mapsDir;
+// The scenario's Maps folder (T030). The old shared "deployFolderName" setting below is no longer used.
+const folderOf = { taros_iv: "SCInfinity_TarosIV", earth_invasion: "SCInfinity_EarthInvasion" };
+const dirOf = id => path.join(mapsDir, folderOf[id]);
+let deployDir;
 
 function freePort() {
   return new Promise((resolve, reject) => {
@@ -36,7 +41,8 @@ test.before(async () => {
   // the same way the screen's default "%USERPROFILE%\Documents\StarCraft\Maps" is.
   home = path.join(WS, "profile");
   fs.mkdirSync(path.join(home, "StarCraft", "Maps"), { recursive: true });
-  deployDir = path.join(home, "StarCraft", "Maps", "TestCampaign");
+  mapsDir = path.join(home, "StarCraft", "Maps");
+  deployDir = dirOf("taros_iv");
   fs.mkdirSync(path.join(WS, "campaign"), { recursive: true });
   fs.writeFileSync(path.join(WS, "campaign", "settings.json"), JSON.stringify({
     installDir: "%SCI_T018_HOME%\\StarCraft",
@@ -97,11 +103,11 @@ test("reset deletes only the files that scenario deployed", { skip: !enabled }, 
   const reset = await call(B, "POST", "/api/reset-campaign", { headers: DEV, body: { scenarioId: "taros_iv" } });
   assert.equal(reset.status, 200, reset.text);
   assert.equal(fs.existsSync(path.join(deployDir, taros.fileName)), false, "the reset scenario's mission is still there");
-  assert.ok(fs.existsSync(path.join(deployDir, earth.fileName)), "another scenario's mission was deleted");
+  assert.ok(fs.existsSync(path.join(dirOf("earth_invasion"), earth.fileName)), "another scenario's mission was deleted");
   assert.ok(fs.existsSync(unrelated), "a file the server did not deploy was deleted");
 
   await call(B, "POST", "/api/reset-campaign", { headers: DEV, body: { scenarioId: "earth_invasion" } });
-  assert.equal(fs.existsSync(path.join(deployDir, earth.fileName)), false);
+  assert.equal(fs.existsSync(path.join(dirOf("earth_invasion"), earth.fileName)), false);
   assert.ok(fs.existsSync(unrelated));
 });
 
@@ -115,19 +121,35 @@ function findFile(dir, name) {
   return null;
 }
 
-test("the same first mission in two scenarios gets two files that stay apart (T020)", { skip: !enabled }, async () => {
+test("each scenario gets its own Maps folder and EP01_<race>_<type> names (T030)", { skip: !enabled }, async () => {
   const taros = await start("taros_iv", "Terran");
   const earth = await start("earth_invasion", "Terran");
-  assert.match(taros.fileName, /^TAROS_IV_EP01_M01_Terran_\w+\.scx$/);
-  assert.match(earth.fileName, /^EARTH_INVASION_EP01_M01_Terran_\w+\.scx$/);
-  const tarosFile = path.join(deployDir, taros.fileName);
-  const earthFile = path.join(deployDir, earth.fileName);
+  assert.match(taros.fileName, /^EP01_Terran_[A-Z][A-Za-z]+\.scx$/);
+  assert.match(earth.fileName, /^EP01_Terran_[A-Z][A-Za-z]+\.scx$/);
+  assert.equal(taros.deployFolder, "SCInfinity_TarosIV");
+  assert.equal(earth.deployFolder, "SCInfinity_EarthInvasion");
+  assert.equal(taros.deployPath, path.join(dirOf("taros_iv"), taros.fileName));
+  const tarosFile = path.join(dirOf("taros_iv"), taros.fileName);
+  const earthFile = path.join(dirOf("earth_invasion"), earth.fileName);
   assert.ok(fs.existsSync(tarosFile) && fs.existsSync(earthFile));
+  assert.ok(!fs.existsSync(path.join(mapsDir, "TestCampaign")), "the old shared folder setting was used");
 
-  // Each download still serves its own scenario's mission.
+  // Each download still serves its own scenario's mission, even when both have the same name.
   const dl = await call(B, "GET", taros.downloadUrl, { headers: DEV, raw: true });
   assert.equal(dl.status, 200);
   assert.ok(dl.bytes.equals(fs.readFileSync(tarosFile)));
+  const dlEarth = await call(B, "GET", earth.downloadUrl, { headers: DEV, raw: true });
+  assert.ok(dlEarth.bytes.equals(fs.readFileSync(earthFile)));
+
+  // The scenario list and the scenario state name the folder for the screen.
+  const list = await call(B, "GET", "/api/scenarios", { headers: DEV });
+  for (const sc of list.json.scenarios) {
+    const expected = "SCInfinity_" + sc.id.split("_").map(p => /^(?=[ivxlcdm])m{0,3}(cm|cd|d?c{0,3})(xc|xl|l?x{0,3})(ix|iv|v?i{0,3})$/i.test(p)
+      ? p.toUpperCase() : p[0].toUpperCase() + p.slice(1).toLowerCase()).join("");
+    assert.equal(sc.deployFolder, expected, sc.id);
+  }
+  const st = await call(B, "GET", "/api/scenario-state?scenarioId=earth_invasion", { headers: DEV });
+  assert.equal(st.json.deployFolder, "SCInfinity_EarthInvasion");
 
   await call(B, "POST", "/api/reset-campaign", { headers: DEV, body: { scenarioId: "taros_iv" } });
   assert.equal(fs.existsSync(tarosFile), false);
@@ -136,17 +158,43 @@ test("the same first mission in two scenarios gets two files that stay apart (T0
   assert.equal(fs.existsSync(earthFile), false);
 });
 
-test("a mission saved under the old name (before T020) still downloads", { skip: !enabled }, async () => {
+test("missions saved under the old names (before T020, T020) still download", { skip: !enabled }, async () => {
   const r = await start("taros_iv", "Zerg");
   const stored = findFile(path.join(WS, "campaign"), r.fileName);
   assert.ok(stored, "mission not found in the account's mission store");
-  const oldName = r.fileName.replace(/^TAROS_IV_/, "");
-  fs.copyFileSync(stored, path.join(path.dirname(stored), oldName));
-  const dl = await call(B, "GET", `/api/missions/download?scenarioId=taros_iv&file=${encodeURIComponent(oldName)}`, { headers: DEV, raw: true });
-  assert.equal(dl.status, 200);
-  assert.ok(dl.bytes.equals(fs.readFileSync(stored)));
+  for (const oldName of [r.fileName.replace(/^EP01_/, "EP01_M01_"), r.fileName.replace(/^EP01_/, "TAROS_IV_EP01_M01_")]) {
+    fs.copyFileSync(stored, path.join(path.dirname(stored), oldName));
+    const dl = await call(B, "GET", `/api/missions/download?scenarioId=taros_iv&file=${encodeURIComponent(oldName)}`, { headers: DEV, raw: true });
+    assert.equal(dl.status, 200, oldName);
+    assert.ok(dl.bytes.equals(fs.readFileSync(stored)));
+  }
   const reset = await call(B, "POST", "/api/reset-campaign", { headers: DEV, body: { scenarioId: "taros_iv" } });
   assert.equal(reset.status, 200, reset.text);
+});
+
+test("reset still deletes a scenario's missions deployed to the old shared folder", { skip: !enabled }, async () => {
+  const r = await start("earth_invasion", "Zerg");
+  const oldDir = path.join(mapsDir, "TarosIV_Campaign");
+  fs.mkdirSync(oldDir, { recursive: true });
+  const oldEarth = path.join(oldDir, "EARTH_INVASION_EP01_M01_Zerg_annihilation.scx");
+  const oldTaros = path.join(oldDir, "TAROS_IV_EP01_M01_Zerg_annihilation.scx");
+  fs.writeFileSync(oldEarth, "old earth");
+  fs.writeFileSync(oldTaros, "old taros");
+  // As the deploy record of a build before T030 has them.
+  const logPath = path.join(WS, "campaign", "deployed_missions.json");
+  const log = JSON.parse(fs.readFileSync(logPath, "utf8"));
+  const mine = log.find(e => e.ScenarioId === "earth_invasion" && e.FileName === r.fileName);
+  assert.ok(mine);
+  log.push({ ...mine, DeployDir: oldDir, FileName: path.basename(oldEarth) });
+  log.push({ ...mine, ScenarioId: "taros_iv", DeployDir: oldDir, FileName: path.basename(oldTaros) });
+  fs.writeFileSync(logPath, JSON.stringify(log, null, 2));
+
+  await call(B, "POST", "/api/reset-campaign", { headers: DEV, body: { scenarioId: "earth_invasion" } });
+  assert.equal(fs.existsSync(oldEarth), false, "the old folder's mission of the reset scenario is still there");
+  assert.equal(fs.existsSync(path.join(dirOf("earth_invasion"), r.fileName)), false);
+  assert.ok(fs.existsSync(oldTaros), "another scenario's old mission was deleted");
+  await call(B, "POST", "/api/reset-campaign", { headers: DEV, body: { scenarioId: "taros_iv" } });
+  assert.equal(fs.existsSync(oldTaros), false);
 });
 
 // T018 review: a file name that two scenarios both recorded (possible for files deployed before T020)
@@ -168,17 +216,46 @@ test("reset keeps a file another scenario also recorded under the same name", { 
   assert.equal(fs.existsSync(file), false, "the last scenario that recorded the file did not delete it");
 });
 
-// T020 review: the race change and the next mission name their files the same way as the start.
-test("race change and next mission files carry the scenario mark too", { skip: !enabled }, async () => {
+// The race change and the next mission name their files the same way as the start, in the same folder:
+// a race change keeps the number (no victory yet), the next mission is EP02 (T030).
+test("race change and next mission files are numbered on in the scenario's folder", { skip: !enabled }, async () => {
   await start("taros_iv", "Terran");
   const sw = await call(B, "POST", "/api/switch-race", { headers: DEV, body: { scenarioId: "taros_iv", race: "Protoss", missionLimit: 10 } });
   assert.equal(sw.status, 200, sw.text);
-  assert.match(sw.json.fileName, /^TAROS_IV_SW\d\d_M\d\d_Protoss_\w+\.scx$/);
+  assert.match(sw.json.fileName, /^EP01_Protoss_[A-Z][A-Za-z]+\.scx$/);
+  assert.equal(sw.json.deployFolder, "SCInfinity_TarosIV");
   assert.ok(fs.existsSync(path.join(deployDir, sw.json.fileName)));
 
   const next = await call(B, "POST", "/api/generate-next-mission", { headers: DEV, body: { scenarioId: "taros_iv", missionLimit: 10 } });
   assert.equal(next.status, 200, next.text);
-  assert.match(next.json.fileName, /^TAROS_IV_EP02_M\d\d_Protoss_\w+\.scx$/);
+  assert.match(next.json.fileName, /^EP02_Protoss_[A-Z][A-Za-z]+\.scx$/);
+  assert.equal(next.json.deployFolder, "SCInfinity_TarosIV");
   assert.ok(fs.existsSync(path.join(deployDir, next.json.fileName)));
   await call(B, "POST", "/api/reset-campaign", { headers: DEV, body: { scenarioId: "taros_iv" } });
+  assert.equal(fs.readdirSync(deployDir).filter(f => /^EP\d\d_/.test(f)).length, 0, "the reset left missions in the scenario's folder");
+});
+
+// T030: the number is the mission's place in the campaign: one more than the victories so far, and a race
+// change carries it on.
+test("victories number the next missions EP02, EP03, and a race change carries the number on", { skip: !enabled }, async () => {
+  const first = await start("taros_iv", "Terran");
+  assert.match(first.fileName, /^EP01_Terran_/);
+  const winAndNext = async () => {
+    const qs = new URLSearchParams({ scenarioId: "taros_iv", debugWin: "true", missionLimit: "10" });
+    const win = await call(B, "POST", `/api/complete-mission?${qs}`, { headers: DEV, body: { scenarioId: "taros_iv", outcome: "victory", mode: "analyze", missionLimit: 10 } });
+    assert.equal(win.status, 200, win.text);
+    const st = await call(B, "GET", "/api/scenario-state?scenarioId=taros_iv", { headers: DEV });
+    const nodeId = st.json.worldState.selectedNodeId;
+    const next = await call(B, "POST", "/api/generate-next-mission", { headers: DEV, body: { scenarioId: "taros_iv", nodeId, missionLimit: 10, enableVoice: false } });
+    assert.equal(next.status, 200, next.text);
+    return next.json;
+  };
+  assert.match((await winAndNext()).fileName, /^EP02_Terran_[A-Z][A-Za-z]+\.scx$/);
+  assert.match((await winAndNext()).fileName, /^EP03_Terran_[A-Z][A-Za-z]+\.scx$/);
+  const sw = await call(B, "POST", "/api/switch-race", { headers: DEV, body: { scenarioId: "taros_iv", race: "Zerg", missionLimit: 10 } });
+  assert.equal(sw.status, 200, sw.text);
+  assert.match(sw.json.fileName, /^EP03_Zerg_[A-Z][A-Za-z]+\.scx$/);
+  assert.ok(fs.existsSync(path.join(deployDir, sw.json.fileName)));
+  await call(B, "POST", "/api/reset-campaign", { headers: DEV, body: { scenarioId: "taros_iv" } });
+  assert.equal(fs.readdirSync(deployDir).filter(f => /^EP\d\d_/.test(f)).length, 0);
 });

@@ -96,7 +96,9 @@ test("with a real Maps folder the campaign subfolder is created and nothing is r
   const r = await startCampaign();
   assert.equal(r.mapsDirMissing, false);
   assert.ok(!r.deployWarning, r.deployWarning);
-  assert.ok(fs.existsSync(path.join(sc, "Maps", "TestCampaign", r.fileName)), "mission copied into Maps\\TestCampaign");
+  // The scenario's own folder (T030); the deployFolderName setting is no longer used.
+  assert.equal(r.deployFolder, "SCInfinity_TarosIV");
+  assert.ok(fs.existsSync(path.join(sc, "Maps", "SCInfinity_TarosIV", r.fileName)), "mission copied into Maps\\SCInfinity_TarosIV");
 });
 
 test("online, the server does not claim to know the player's folders", async () => {
