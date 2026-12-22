@@ -821,8 +821,18 @@ public static class CampaignServer
                 : (JsonSerializer.Deserialize<AiMissionDirector.MissionPreviewRequest>(body, ReadJson)
                     ?? new AiMissionDirector.MissionPreviewRequest());
 
-            var aiResPrev = AiRuntimePolicy.Resolve(ctx.Request, settings, userId, consumeQuota: false);
-            var res = AiMissionDirector.TryGenerateMissionPreview(workspaceRoot, aiResPrev.Settings, previewReq);
+            // Same player + same request (city, turn, situation) = the remembered AI answer, with no new AI call.
+            string previewKey = PreviewCache.KeyFor(userId, previewReq);
+            var res = PreviewCache.Get(previewKey);
+            bool fromCache = res != null;
+            string? previewNotice = null;
+            if (res == null)
+            {
+                var aiResPrev = AiRuntimePolicy.ResolvePreview(ctx.Request, settings, userId);
+                previewNotice = aiResPrev.Notice;
+                res = AiMissionDirector.TryGenerateMissionPreview(workspaceRoot, aiResPrev.Settings, previewReq);
+                PreviewCache.Put(previewKey, res);
+            }
             WriteJson(ctx.Response, 200, new
             {
                 ok = true,
@@ -831,7 +841,8 @@ public static class CampaignServer
                 model = res.Model,
                 archetypeLabel = res.ArchetypeLabel,
                 overview = res.Overview,
-                message = res.Note
+                message = previewNotice ?? res.Note,
+                cached = fromCache
             });
             return;
         }

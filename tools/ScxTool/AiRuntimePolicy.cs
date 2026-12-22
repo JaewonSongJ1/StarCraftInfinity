@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Concurrent;
+using System.Linq;
 using System.Net;
 using Microsoft.AspNetCore.Http;
 
@@ -55,16 +56,34 @@ public static class AiRuntimePolicy
         return provider != "none" && (provider == "ollama" || !string.IsNullOrWhiteSpace(key));
     }
 
-    private static string GetClientIp(HttpRequest req)
+    private static bool HasByokHeader(HttpRequest req)
     {
-        // Cloud Run puts the real client first in X-Forwarded-For.
+        string provider = AiMissionDirector.NormalizeProvider(req.Headers["X-AI-Provider"].ToString());
+        return provider != "none" && (provider == "ollama" || !string.IsNullOrWhiteSpace(req.Headers["X-AI-Key"].ToString()));
+    }
+
+    private static int _loggedForwardShape;
+
+    /// <summary>
+    /// The address guest quotas are counted by. Online (behind Cloud Run) it comes from X-Forwarded-For,
+    /// counted from the RIGHT: the caller can put anything at the front of that header, but each proxy we
+    /// trust appends the address it saw. SCX_TRUSTED_PROXY_HOPS = how many trusted proxies append
+    /// (default 1, Cloud Run alone; 2 with a Google load balancer in front). Locally the header is ignored.
+    /// </summary>
+    public static string GetClientIp(HttpRequest req)
+    {
+        string direct = req.HttpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown";
+        if (!CampaignServer.IsOnlineCloudMode) return direct;
+
         string fwd = req.Headers["X-Forwarded-For"].ToString();
-        if (!string.IsNullOrWhiteSpace(fwd))
-        {
-            string first = fwd.Split(',')[0].Trim();
-            if (first.Length > 0 && first.Length <= 64) return first;
-        }
-        return req.HttpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown";
+        if (string.IsNullOrWhiteSpace(fwd)) return direct;
+        var parts = fwd.Split(',').Select(x => x.Trim()).Where(x => x.Length > 0).ToArray();
+        int hops = GetEnvInt("SCX_TRUSTED_PROXY_HOPS", 1);
+        if (System.Threading.Interlocked.Exchange(ref _loggedForwardShape, 1) == 0)
+            Console.WriteLine($"[접속 IP] X-Forwarded-For 값 {parts.Length}개 중 오른쪽에서 {hops}번째를 접속 주소로 씁니다 (SCX_TRUSTED_PROXY_HOPS).");
+        if (parts.Length < hops) return direct;
+        string ip = parts[parts.Length - hops];
+        return ip.Length <= 64 ? ip : direct;
     }
 
     public static EffectiveAiResolution Resolve(
@@ -146,17 +165,9 @@ public static class AiRuntimePolicy
                 globalUsed = after[globalKey];
             }
 
-            string srvProvider = AiMissionDirector.NormalizeProvider(Environment.GetEnvironmentVariable("SERVER_AI_PROVIDER"));
-            string srvModel = (Environment.GetEnvironmentVariable("SERVER_AI_MODEL") ?? "").Trim();
-            var srvSettings = CloneSettings(localSettings);
-            srvSettings.AiProvider = srvProvider;
-            srvSettings.AiModel = string.IsNullOrWhiteSpace(srvModel) ? AiMissionDirector.GetDefaultModel(srvProvider) : srvModel;
-            srvSettings.AiApiKey = (Environment.GetEnvironmentVariable("SERVER_AI_KEY") ?? "").Trim();
-            srvSettings.AiBaseUrl = (Environment.GetEnvironmentVariable("SERVER_AI_BASE_URL") ?? "").Trim();
-
             return new EffectiveAiResolution
             {
-                Settings = srvSettings,
+                Settings = ServerManagedSettings(localSettings),
                 Mode = "server_managed",
                 UserDailyLimit = userLimit,
                 UserUsedToday = userUsed,
@@ -175,6 +186,70 @@ public static class AiRuntimePolicy
             GlobalDailyLimit = globalLimit,
             GlobalUsedToday = globalUsed
         };
+    }
+
+    private static CampaignServer.ServerSettings ServerManagedSettings(CampaignServer.ServerSettings localSettings)
+    {
+        string srvProvider = AiMissionDirector.NormalizeProvider(Environment.GetEnvironmentVariable("SERVER_AI_PROVIDER"));
+        string srvModel = (Environment.GetEnvironmentVariable("SERVER_AI_MODEL") ?? "").Trim();
+        var srvSettings = CloneSettings(localSettings);
+        srvSettings.AiProvider = srvProvider;
+        srvSettings.AiModel = string.IsNullOrWhiteSpace(srvModel) ? AiMissionDirector.GetDefaultModel(srvProvider) : srvModel;
+        srvSettings.AiApiKey = (Environment.GetEnvironmentVariable("SERVER_AI_KEY") ?? "").Trim();
+        srvSettings.AiBaseUrl = (Environment.GetEnvironmentVariable("SERVER_AI_BASE_URL") ?? "").Trim();
+        return srvSettings;
+    }
+
+    // ---------------------------------------------------------------- region preview (T002)
+
+    private static readonly ConcurrentDictionary<string, (long Minute, int Count)> PreviewMinute = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// AI settings for one region preview. Previews have their own limits, separate from missions, and only
+    /// when the server's own AI key pays (a player's own key and local settings are not limited):
+    /// per day 300 per account / 100 per guest IP / 3000 in all, and 10 per minute per account or IP.
+    /// Over a limit the preview falls back to the built-in template (Settings.AiProvider = "none").
+    /// Allowed calls are counted here, before the AI is called.
+    /// </summary>
+    public static EffectiveAiResolution ResolvePreview(HttpRequest req, CampaignServer.ServerSettings localSettings, string userId)
+    {
+        // The player's own key, or local settings: no preview limit (and no need to read mission counts).
+        if (HasByokHeader(req) || !HasServerManagedAi()) return Resolve(req, localSettings, userId, consumeQuota: false);
+
+        string safeUser = LocalFileCampaignStore.SanitizeUserId(userId);
+        bool guest = AuthSessionService.IsGuestUserId(safeUser);
+        string who = guest ? $"ip:{GetClientIp(req)}" : $"u:{safeUser}";
+        string userKey = "preview:" + who, globalKey = "preview:" + GlobalUsageKey;
+        int userLimit = guest ? GetEnvInt("SERVER_AI_PREVIEW_GUEST_DAILY_LIMIT", 100) : GetEnvInt("SERVER_AI_PREVIEW_USER_DAILY_LIMIT", 300);
+        int globalLimit = GetEnvInt("SERVER_AI_PREVIEW_GLOBAL_DAILY_LIMIT", 3000);
+        int perMinute = GetEnvInt("SERVER_AI_PREVIEW_PER_MINUTE", 10);
+        string today = TodayUtcKey();
+
+        string? blocked = null;
+        long minute = DateTime.UtcNow.Ticks / TimeSpan.TicksPerMinute;
+        var slot = PreviewMinute.AddOrUpdate(who, (minute, 1), (_, v) => v.Minute == minute ? (minute, v.Count + 1) : (minute, 1));
+        if (slot.Count > perMinute) blocked = $"미리보기 요청이 너무 잦아 잠시 기본 문구로 보여 드립니다 (1분에 {perMinute}회).";
+        if (PreviewMinute.Count > 10000) // drop old minute slots now and then
+            foreach (var kv in PreviewMinute) if (kv.Value.Minute < minute) PreviewMinute.TryRemove(kv.Key, out _);
+
+        if (blocked == null)
+        {
+            var used = Usage.Get(today, new[] { userKey, globalKey });
+            if (used[userKey] >= userLimit) blocked = $"오늘의 AI 미리보기 한도({userLimit}회)를 다 써서 기본 문구로 보여 드립니다.";
+            else if (used[globalKey] >= globalLimit) blocked = "오늘 서버의 AI 미리보기 예산을 다 써서 기본 문구로 보여 드립니다.";
+        }
+
+        if (blocked != null)
+        {
+            var fallback = CloneSettings(localSettings);
+            fallback.AiProvider = "none";
+            fallback.AiApiKey = "";
+            return new EffectiveAiResolution { Settings = fallback, Mode = "server_quota_fallback", QuotaExceeded = true, Notice = blocked };
+        }
+
+        Usage.Increment(today, new[] { userKey, globalKey });
+        // Counted apart from missions: a used-up mission quota does not stop previews.
+        return new EffectiveAiResolution { Settings = ServerManagedSettings(localSettings), Mode = "server_managed" };
     }
 
     /// <summary>
