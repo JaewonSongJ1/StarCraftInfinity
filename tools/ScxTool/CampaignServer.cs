@@ -121,10 +121,40 @@ public static class CampaignServer
         AiSendMapImage = true
     };
 
+    private static string? _lastBaseMapPool;
+
+    /// <summary>
+    /// The folder missions take their base map from. The official map pool (work/base_maps/official, made by
+    /// "ScxTool import-official-maps", never committed, T021) comes first when it has maps and a catalog;
+    /// otherwise our own original maps (base_maps/original), then the older fallbacks.
+    /// </summary>
     private static (string? BaseMapsDir, List<string> MapFiles, bool IsOriginal) FindBaseMaps(string workspaceRoot, ServerSettings settings)
+    {
+        var found = FindBaseMapsCore(workspaceRoot, settings);
+        string pool = found.BaseMapsDir ?? "(없음)";
+        if (!string.Equals(pool, _lastBaseMapPool, StringComparison.OrdinalIgnoreCase))
+        {
+            _lastBaseMapPool = pool;
+            string kind = found.BaseMapsDir == null ? "기본 맵 없음"
+                : found.BaseMapsDir.EndsWith(Path.Combine("base_maps", OfficialMapImporter.PoolFolderName), StringComparison.OrdinalIgnoreCase) ? "공식 맵 풀"
+                : found.IsOriginal ? "오리지널 맵(예비)" : "기타 폴더";
+            Console.WriteLine($"[맵 풀] {kind}: {pool} ({found.MapFiles.Count}개)");
+        }
+        return found;
+    }
+
+    private static (string? BaseMapsDir, List<string> MapFiles, bool IsOriginal) FindBaseMapsCore(string workspaceRoot, ServerSettings settings)
     {
         string deployName = string.IsNullOrWhiteSpace(settings.DeployFolderName) ? "TarosIV_Campaign" : settings.DeployFolderName;
         string originalDir = Path.Combine(workspaceRoot, "base_maps", "original");
+        string officialDir = Path.Combine(workspaceRoot, "work", "base_maps", OfficialMapImporter.PoolFolderName);
+        if (File.Exists(Path.Combine(officialDir, BaseMapCatalog.CatalogFileName)))
+        {
+            var official = Directory.GetFiles(officialDir, "*.scx", SearchOption.TopDirectoryOnly)
+                .Select(Path.GetFileName).Cast<string>()
+                .OrderBy(n => n, StringComparer.OrdinalIgnoreCase).ToList();
+            if (official.Count > 0) return (officialDir, official, false);
+        }
         string[] candidateDirs =
         {
             originalDir,

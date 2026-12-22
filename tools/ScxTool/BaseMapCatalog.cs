@@ -209,12 +209,22 @@ public static class BaseMapCatalog
         return catalog;
     }
 
-    public static string Write(string dir)
+    public static string Write(string dir) => Write(dir, null, quiet: false);
+
+    /// <summary>
+    /// Writes catalog.json for the maps in a folder. <paramref name="titles"/> (file name → title) fills in
+    /// titles the map's own STRx section does not give (official maps keep theirs in STR).
+    /// </summary>
+    public static string Write(string dir, IReadOnlyDictionary<string, string>? titles, bool quiet)
     {
         var catalog = Build(dir);
+        if (titles != null)
+            foreach (var m in catalog.Maps)
+                if (string.IsNullOrWhiteSpace(m.Title) && titles.TryGetValue(m.File, out var t)) m.Title = t;
         string path = Path.Combine(dir, CatalogFileName);
         File.WriteAllText(path, JsonSerializer.Serialize(catalog, JsonOpts) + "\n", new UTF8Encoding(false));
         Console.WriteLine($"[맵 목록] {catalog.Maps.Count}개 맵을 분석해 {path}에 저장했습니다.");
+        if (quiet) return path;
         foreach (var m in catalog.Maps)
             Console.WriteLine($"  {m.File}: {m.Tileset} {m.Width}x{m.Height}, 시작 위치 {m.StartLocations}, 확장 {m.Expansions}, 장애물 {m.NeutralObstacles}, 태그 [{string.Join(", ", m.Tags)}]");
         return path;

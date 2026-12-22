@@ -69,6 +69,20 @@ class Program
             case "verify":
                 VerifyMap(args[1], verbose: true);
                 return 0;
+            case "import-official-maps":
+            {
+                // ScxTool import-official-maps <outDir> <zip> [zip...]
+                if (args.Length < 3)
+                {
+                    Console.WriteLine("Usage: ScxTool import-official-maps <outDir> <maps.zip> [more.zip ...]");
+                    return 1;
+                }
+                var rep = OfficialMapImporter.Import(args.Skip(2), args[1]);
+                Console.WriteLine($"[공식 맵] 살펴본 맵 {rep.Scanned}개 → 가져온 맵 {rep.Imported}개 ({rep.ImportedBytes / 1024.0 / 1024.0:0.0} MB)");
+                foreach (var kv in rep.RejectedByReason.OrderByDescending(k => k.Value))
+                    Console.WriteLine($"  제외 {kv.Value,4}개: {kv.Key}");
+                return 0;
+            }
             case "dump-chk":
                 File.WriteAllBytes(args[2], MpqArchive.Open(args[1]).ReadFile(@"staredit\scenario.chk"));
                 return 0;
