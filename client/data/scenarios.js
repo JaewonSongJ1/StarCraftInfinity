@@ -134,9 +134,7 @@ window.SCENARIOS = [
     "status": "active",
     "arc": "발카리온 섹터 · 오리온-IX (제1대륙: 여명 협곡 대륙)",
     "missionCountOptions": [
-      "infinite",
-      10,
-      20
+      "infinite"
     ],
     "description": "알려진 은하 항로에서 약 1만 광년 떨어진 미개척 우주 권역 '발카리온 섹터'. 생명체가 거주 가능한 13개 행성과 행성당 1~8개 대륙을 무대로, 한 대륙을 평정하면 다음 대륙과 다음 행성으로 끝없이 뻗어 나가는 광활한 성간 정복 대장정입니다.",
     "playerFactionId": "valk_terran",
@@ -1044,6 +1042,7 @@ window.SCENARIOS = [
         "strategicTags": []
       }
     ],
+    "previewImage": "assets/backgrounds/valkarion_sector_thumb.svg",
     "mapBackdrop": {
       "type": "geojson",
       "geoKey": "taros",
