@@ -38,3 +38,6 @@ Thumbs.db
 # Local screenshots for inbox feedback (never commit)
 temp/
 campaign/campaign_state.json
+
+# Per-task handoff files shared by all agent worktrees (local only)
+handoff/

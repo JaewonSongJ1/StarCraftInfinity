@@ -187,6 +187,7 @@ StarCraftInfinity/
 │  ├─ GLOBAL_CAMPAIGN_RULES.md    # 전 시나리오 공통 캠페인 헌법 (규율·문체·미션 유형 카탈로그)
 │  ├─ BRIEFING_GUIDE.md           # 브리핑·초상화·음성 합성·오리지널 캐릭터 규율
 │  └─ MISSION_TYPES.md            # 미션 유형 정의
+├─ agents/                        # AI 에이전트 역할 지침 (총괄·서버·클라이언트·콘텐츠·디자인·검수)
 ├─ tests/                         # 자동 테스트 (node tests/run.cjs)
 ├─ work/                          # 베이스 공식 맵 추출본, 생성된 .wav 등 작업 디렉토리
 ├─ output/                        # 빌드된 .scx 미션 파일 출력 위치

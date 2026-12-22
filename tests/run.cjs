@@ -23,7 +23,9 @@ const args = new Set(process.argv.slice(2));
 const unitOnly = args.has("--unit");
 const noBuild = args.has("--no-build");
 
-const TMP = path.join(os.tmpdir(), "sci-tests");
+// One temp folder per checkout, so test runs in different git worktrees never collide.
+const ROOT_TAG = require("node:crypto").createHash("sha1").update(ROOT.toLowerCase()).digest("hex").slice(0, 8);
+const TMP = path.join(os.tmpdir(), `sci-tests-${ROOT_TAG}`);
 const SERVER_DIR = path.join(TMP, "server");
 
 function log(msg) { process.stdout.write(`[tests] ${msg}\n`); }
