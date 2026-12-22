@@ -152,6 +152,21 @@ test("a pool map that cannot be downloaded falls back to an original map", { ski
   assert.equal(after.currentMission.baseMap, sw.json.baseMap);
   assert.ok(!after.usedMaps.includes("(4)Pool_Desert_bbbbbb.scx"), JSON.stringify(after.usedMaps));
   assert.equal(after.usedMaps.at(-1), sw.json.baseMap);
+
+  // T025: next missions record the map they really used, and a run of failed downloads does not give
+  // the same stand-in map again while other maps of the tileset remain (6 desert originals).
+  const seen = [sw.json.baseMap];
+  for (let i = 0; i < 3; i++) {
+    const next = await call(B, "POST", "/api/generate-next-mission", { headers: { "X-Guest-Id": r.guest }, body: { scenarioId: SCENARIO, missionLimit: 10 } });
+    assert.equal(next.status, 200, next.text);
+    assert.match(next.json.baseMap, /^\(\d\)Original_Desert/, "next mission still names the map that was not downloaded");
+    const w = savedWorld(r.guest);
+    assert.equal(w.currentMission.baseMap, next.json.baseMap);
+    assert.equal(w.usedMaps.at(-1), next.json.baseMap);
+    assert.ok(!w.usedMaps.includes("(4)Pool_Desert_bbbbbb.scx"), JSON.stringify(w.usedMaps));
+    assert.ok(!seen.slice(-3).includes(next.json.baseMap), `stand-in ${next.json.baseMap} repeats one of ${seen.slice(-3)}`);
+    seen.push(next.json.baseMap);
+  }
 });
 
 test("when the pool is taken out of Storage, missions go back to original maps", { skip: !enabled }, async () => {
@@ -189,5 +204,16 @@ test("the upload refuses a map bucket that is public (T024)", { skip: !enabled }
   makePool(dir, "(4)Original_Ice.scx", "(4)Pool_Ice_dddddd.scx");
   await assert.rejects(upload(dir, true), err => err.code === 2 && String(err.stdout).includes("base-maps") /* the console text is CP949 on Windows */);
   assert.equal(bucket.objects.size, 0, "something was uploaded to a public bucket");
+  bucket.public = false;
+});
+
+test("the upload stops when the bucket answer has no public field (T025)", { skip: !enabled }, async () => {
+  const bucket = fake.buckets.get("base-maps");
+  bucket.objects.clear();
+  bucket.public = undefined; // the fake then answers { id } with no "public"
+  const dir = path.join(WS, "..", "pool-d");
+  makePool(dir, "(4)Original_Ice.scx", "(4)Pool_Ice_eeeeee.scx");
+  await assert.rejects(upload(dir, true), err => err.code === 2 && String(err.stdout).includes("base-maps"));
+  assert.equal(bucket.objects.size, 0, "uploaded although the bucket's visibility was unknown");
   bucket.public = false;
 });

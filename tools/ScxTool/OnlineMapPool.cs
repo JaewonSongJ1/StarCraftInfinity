@@ -176,13 +176,17 @@ public static class OnlineMapPool
             return 1;
         }
         // Tournament maps must never be readable by anyone with the link: refuse a bucket that is public.
-        if (storage.IsBucketPublic(Bucket) == true)
+        var before = storage.BucketVisibility(Bucket);
+        if (before.Exists && before.Public != false)
         {
-            Console.WriteLine($"[맵 풀 올리기] 버킷 {Bucket}이 공개로 설정되어 있어 아무것도 올리지 않았습니다. Supabase에서 비공개로 바꾸거나 지운 뒤 다시 실행하세요.");
+            Console.WriteLine(before.Public == true
+                ? $"[맵 풀 올리기] 버킷 {Bucket}이 공개로 설정되어 있어 아무것도 올리지 않았습니다. Supabase에서 비공개로 바꾸거나 지운 뒤 다시 실행하세요."
+                : $"[맵 풀 올리기] 버킷 {Bucket}의 공개 여부를 알 수 없어(public 필드 없음) 아무것도 올리지 않았습니다.");
             return 2;
         }
         storage.EnsurePrivateBucket(Bucket);
-        if (storage.IsBucketPublic(Bucket) != false)
+        var after = storage.BucketVisibility(Bucket);
+        if (!after.Exists || after.Public != false)
         {
             Console.WriteLine($"[맵 풀 올리기] 버킷 {Bucket}이 비공개인지 확인하지 못해 아무것도 올리지 않았습니다.");
             return 2;

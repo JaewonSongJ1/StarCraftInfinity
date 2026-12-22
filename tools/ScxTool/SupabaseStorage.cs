@@ -68,16 +68,21 @@ public sealed class SupabaseStorage
         EnsuredBuckets[$"{_url}|{bucket}"] = true;
     }
 
-    /// <summary>True or false when the bucket exists (its "public" setting), null when it does not.</summary>
-    public bool? IsBucketPublic(string bucket)
+    /// <summary>
+    /// Whether the bucket exists and its "public" setting. Public is null ("unknown") when the answer has no
+    /// boolean "public" field: callers must not take that for private (T025).
+    /// </summary>
+    public (bool Exists, bool? Public) BucketVisibility(string bucket)
     {
         using var get = Req(HttpMethod.Get, $"bucket/{Uri.EscapeDataString(bucket)}");
         using var res = Http.Send(get);
-        if (res.StatusCode is HttpStatusCode.NotFound or HttpStatusCode.BadRequest) return null;
+        if (res.StatusCode is HttpStatusCode.NotFound or HttpStatusCode.BadRequest) return (false, null);
         if (!res.IsSuccessStatusCode)
             throw new HttpRequestException($"버킷 {bucket} 정보를 읽지 못했습니다 ({(int)res.StatusCode})");
         var node = JsonNode.Parse(res.Content.ReadAsStringAsync().GetAwaiter().GetResult());
-        return node?["public"]?.GetValue<bool>() ?? false;
+        var field = node?["public"];
+        return (true, field != null && field.GetValueKind() is System.Text.Json.JsonValueKind.True or System.Text.Json.JsonValueKind.False
+            ? field.GetValue<bool>() : null);
     }
 
     public void Upload(string bucket, string objectPath, byte[] bytes, string contentType = "application/octet-stream")

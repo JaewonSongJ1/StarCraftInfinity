@@ -309,11 +309,6 @@ public static class CampaignServer
         $"/api/missions/download?scenarioId={Uri.EscapeDataString(StrategicMapEngine.SanitizeId(scenarioId))}&file={Uri.EscapeDataString(Path.GetFileName(fileName))}";
 
     /// <summary>
-    /// Builds a mission .scx in a folder used by this request only (output/building/<random>/), keeps it in
-    /// the player's store, then deletes the build folder. Two players making the same mission number, race
-    /// and type at the same moment no longer write the same file in a shared output/ folder.
-    /// </summary>
-    /// <summary>
     /// After a build: when the picked Storage pool map could not be downloaded and the mission was made on
     /// an original map instead, that map is the one to report, save and remember as used (T024).
     /// </summary>
@@ -329,20 +324,46 @@ public static class CampaignServer
         return spec.BaseMap;
     }
 
+    /// <summary>
+    /// The original map to build on when a Storage pool map could not be downloaded: one with the same
+    /// tileset (catalog first, then the file name), leaving out the last three maps used when another
+    /// choice remains, so a run of failed downloads does not give the same map every time (T025).
+    /// </summary>
+    private static string PickStandInOriginal(string originalDir, string? tileset, IReadOnlyList<string>? recentMaps)
+    {
+        var originals = Directory.Exists(originalDir)
+            ? Directory.GetFiles(originalDir, "*.scx").Select(Path.GetFileName).Cast<string>().OrderBy(n => n, StringComparer.OrdinalIgnoreCase).ToList()
+            : new List<string>();
+        if (originals.Count == 0) return "(debug_mock_map).scx";
+        var catalog = BaseMapCatalog.Load(originalDir);
+        string norm(string? t) => (t ?? "").Trim().ToLowerInvariant().Replace(" ", "").Replace("_", "");
+        var sameTileset = string.IsNullOrWhiteSpace(tileset) ? new List<string>()
+            : originals.Where(f => catalog?.Maps.FirstOrDefault(m => m.File == f) is { } e
+                ? norm(e.Tileset) == norm(tileset)
+                : f.Contains(norm(tileset), StringComparison.OrdinalIgnoreCase)).ToList();
+        var pool = sameTileset.Count > 0 ? sameTileset : originals;
+        var recent = (recentMaps ?? Array.Empty<string>()).TakeLast(3).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var fresh = pool.Where(f => !recent.Contains(f)).ToList();
+        var choices = fresh.Count > 0 ? fresh : pool;
+        return choices[Random.Shared.Next(choices.Count)];
+    }
+
+    /// <summary>
+    /// Builds a mission .scx in a folder used by this request only (output/building/<random>/), keeps it in
+    /// the player's store, then deletes the build folder. Two players making the same mission number, race
+    /// and type at the same moment no longer write the same file in a shared output/ folder.
+    /// </summary>
     private static (Dictionary<int, string> Corners, long Size) BuildAndStoreMission(
         string workspaceRoot, string userId, string scenarioId, MissionSpecBuilder.MissionSpec spec,
-        string baseMapsDir, string? wavDir, string? deployDir, string fileName)
+        string baseMapsDir, string? wavDir, string? deployDir, string fileName, IReadOnlyList<string>? recentMaps = null)
     {
         // A Storage pool map is downloaded the first time it is used. If that fails, the mission is built
         // on one of our original maps with the same tileset instead of failing (T022).
         if (OnlineMapPool.IsCacheDir(workspaceRoot, baseMapsDir) && !OnlineMapPool.EnsureMap(workspaceRoot, spec.BaseMap))
         {
             string originalDir = Path.Combine(workspaceRoot, "base_maps", "original");
-            var originals = Directory.Exists(originalDir)
-                ? Directory.GetFiles(originalDir, "*.scx").Select(Path.GetFileName).Cast<string>().OrderBy(n => n, StringComparer.OrdinalIgnoreCase).ToList()
-                : new List<string>();
             string? tileset = BaseMapCatalog.Load(baseMapsDir)?.Maps.FirstOrDefault(m => m.File == spec.BaseMap)?.Tileset;
-            string stand = PickBaseMapForNode(originals, null, tileset, Random.Shared.Next(1 << 20));
+            string stand = PickStandInOriginal(originalDir, tileset, recentMaps);
             Console.WriteLine($"[맵 풀] {spec.BaseMap}을 받지 못해 오리지널 맵 {stand}로 미션을 만듭니다.");
             spec.BaseMap = stand;
             baseMapsDir = originalDir;
@@ -1613,7 +1634,7 @@ public static class CampaignServer
             {
                 string? safeDeployDir = !IsOnlineCloudMode ? TryEnsureDeployDir(settings, deployDir, out deployWarning) : null;
                 (assignedCorners, scxSizeBytes) = BuildAndStoreMission(
-                    workspaceRoot, userId, scenarioId, spec, baseMapsDir!, wavDir, safeDeployDir, fileName);
+                    workspaceRoot, userId, scenarioId, spec, baseMapsDir!, wavDir, safeDeployDir, fileName, world.UsedMaps);
                 pickedBaseMap = ActualBaseMap(spec, pickedBaseMap, world.UsedMaps, ref baseMapReason);
                 downloadUrl = BuildMissionDownloadUrl(scenarioId, fileName);
             }
@@ -2211,7 +2232,7 @@ public static class CampaignServer
                 swNextStep.Restart();
                 string? safeDeployDir = !IsOnlineCloudMode ? TryEnsureDeployDir(settings, deployDir, out deployWarning) : null;
                 (assignedCorners, scxSizeBytes) = BuildAndStoreMission(
-                    workspaceRoot, userId, scDef.Id, spec, baseMapsDir!, wavDir, safeDeployDir, newFile);
+                    workspaceRoot, userId, scDef.Id, spec, baseMapsDir!, wavDir, safeDeployDir, newFile, world.UsedMaps);
                 nextBaseMap = ActualBaseMap(spec, nextBaseMap, world.UsedMaps, ref baseMapReason);
                 downloadUrl = BuildMissionDownloadUrl(scDef.Id, newFile);
                 nextScxBuildMs = swNextStep.ElapsedMilliseconds;
