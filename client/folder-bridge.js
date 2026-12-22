@@ -81,6 +81,63 @@
     } catch {}
   }
 
+  // Every folder this browser has written missions into, kept as handles so a later reset can tell
+  // whether the folder connected now is really the same folder (two folders can share the name "Maps").
+  const ROOTS_KEY = "written_roots";
+
+  async function idbGet(key) {
+    const db = await openDb();
+    return new Promise((resolve, reject) => {
+      const req = db.transaction(STORE_NAME, "readonly").objectStore(STORE_NAME).get(key);
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    });
+  }
+
+  async function idbPut(key, value) {
+    const db = await openDb();
+    await new Promise((resolve, reject) => {
+      const tx = db.transaction(STORE_NAME, "readwrite");
+      tx.objectStore(STORE_NAME).put(value, key);
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+    });
+  }
+
+  async function sameFolder(a, b) {
+    try { return !!(a && b && typeof a.isSameEntry === "function" && await a.isSameEntry(b)); } catch { return false; }
+  }
+
+  // Key of the connected folder in the saved list, adding it if new. "" if it cannot be saved:
+  // files recorded without a key are never deleted.
+  async function currentRootKey() {
+    if (!dirHandle) return "";
+    try {
+      const list = (await idbGet(ROOTS_KEY)) || [];
+      for (const r of list) {
+        if (await sameFolder(r.handle, dirHandle)) return r.key;
+      }
+      const key = "r" + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+      list.push({ key, handle: dirHandle });
+      await idbPut(ROOTS_KEY, list);
+      return key;
+    } catch {
+      return "";
+    }
+  }
+
+  // For each key: true only if its saved folder is the connected folder; false if not or unknown.
+  async function matchRootKeys(keys) {
+    const out = {};
+    let list = [];
+    try { list = (await idbGet(ROOTS_KEY)) || []; } catch {}
+    for (const key of keys || []) {
+      const r = key ? list.find(x => x.key === key) : null;
+      out[key] = !!(r && dirHandle && await sameFolder(r.handle, dirHandle));
+    }
+    return out;
+  }
+
   async function refreshPermission() {
     if (!dirHandle) {
       permissionState = "none";
@@ -195,11 +252,41 @@
       return {
         ok: true,
         savedPath: `${dirHandle.name}/${safeSub}/${safeFile}`,
-        sizeBytes: buf.byteLength
+        sizeBytes: buf.byteLength,
+        // Exact names written, so the caller can record them and delete only these on reset.
+        rootName: dirHandle.name,
+        rootKey: await currentRootKey(),
+        folder: safeSub,
+        file: safeFile
       };
     } catch (err) {
       return { ok: false, error: err?.message || "로컬 폴더에 .scx 저장 실패" };
     }
+  }
+
+  // Deletes exactly the listed files ({ folder, file } under the connected folder), nothing else.
+  // A file that is already gone counts as removed. Returns { ok, removed: [...], failed: [...] },
+  // or { ok: false, needsReauth: true } / { ok: false, notConnected: true } without touching anything.
+  async function deleteMissionFiles(entries) {
+    if (!dirHandle) return { ok: false, notConnected: true, removed: [], failed: entries || [] };
+    await refreshPermission();
+    if (permissionState !== "granted") {
+      notify();
+      return { ok: false, needsReauth: true, removed: [], failed: entries || [] };
+    }
+    const removed = [];
+    const failed = [];
+    for (const entry of entries || []) {
+      try {
+        const subDir = await dirHandle.getDirectoryHandle(entry.folder, { create: false });
+        await subDir.removeEntry(entry.file);
+        removed.push(entry);
+      } catch (err) {
+        if (err && err.name === "NotFoundError") removed.push(entry); // already gone
+        else failed.push(entry);
+      }
+    }
+    return { ok: failed.length === 0, removed, failed };
   }
 
   function bytesToBase64(bytes) {
@@ -268,6 +355,8 @@
     disconnect,
     getStatus,
     writeMissionScx,
+    deleteMissionFiles,
+    matchRootKeys,
     readLastReplay,
     onChange
   };

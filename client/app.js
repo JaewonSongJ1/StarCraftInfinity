@@ -158,6 +158,13 @@ const I18N = {
     maps_manual_reset_done: "다음 미션 생성 때 Maps 폴더 연결을 다시 묻습니다.",
     maps_local_found: "✓ 이 PC에서 Maps 폴더를 찾았습니다.",
     maps_local_missing: "✕ 이 경로에 Maps 폴더가 없습니다. 폴더를 맞게 지정해야 미션을 만들 수 있습니다.",
+    maps_local_missing_bridge: "ⓘ 미션은 브라우저로 연결한 [{name}] 폴더에 저장됩니다. (위 경로는 서버가 이 PC에서 찾지 못했지만, 연결한 폴더를 쓰므로 미션을 만들 수 있습니다.)",
+    toast_reset_bridge_removed: "시나리오를 초기화하고, 연결한 Maps 폴더에서 이 시나리오의 미션 파일 {n}개를 지웠습니다.",
+    reset_bridge_title: "Maps 폴더의 미션 파일",
+    reset_bridge_needs_reauth: "시나리오는 초기화했지만, 연결한 Maps 폴더의 사용 권한이 만료되어 이 시나리오의 미션 파일 {n}개를 지우지 못했습니다. 환경 설정에서 [권한 재승인]을 누른 뒤 직접 지우거나, 다음 초기화 때 다시 지웁니다.",
+    reset_bridge_partial: "시나리오는 초기화했지만, 이 시나리오의 미션 파일 {n}개는 지우지 못했습니다 (다른 폴더에 저장됐거나 파일을 사용 중). 다음 초기화 때 다시 시도합니다.",
+    reset_bridge_other_folder: "시나리오는 초기화했지만, 지금 연결된 폴더가 이 시나리오의 미션을 저장했던 폴더와 다르거나 같은 폴더인지 확인할 수 없어 미션 파일 {n}개를 지우지 않았습니다. 저장했던 폴더를 다시 연결하면 다음 초기화 때 지웁니다.",
+    reset_bridge_not_connected: "시나리오는 초기화했지만, 이 브라우저가 Maps 폴더에 저장한 이 시나리오의 미션 파일 {n}개는 폴더가 연결되어 있지 않아 지우지 못했습니다. 폴더를 다시 연결하면 다음 초기화 때 지웁니다.",
     mission_count_tooltip: "시나리오의 엔딩을 보기까지 미션 개수를 선택합니다.",
     bgm_on: "BGM ON",
     bgm_off: "BGM OFF",
@@ -377,6 +384,13 @@ const I18N = {
     maps_manual_reset_done: "You will be asked to connect the Maps folder at the next mission.",
     maps_local_found: "✓ Maps folder found on this PC.",
     maps_local_missing: "✕ No Maps folder at this path. Set the correct folder to create missions.",
+    maps_local_missing_bridge: "ⓘ Missions are saved to the folder you connected in the browser [{name}]. (The server could not find the path above on this PC, but missions can still be created because the connected folder is used.)",
+    toast_reset_bridge_removed: "Scenario reset. Deleted {n} mission file(s) of this scenario from the connected Maps folder.",
+    reset_bridge_title: "Mission Files in the Maps Folder",
+    reset_bridge_needs_reauth: "The scenario was reset, but access to the connected Maps folder has expired, so {n} mission file(s) of this scenario were not deleted. Click [Re-authorize] in Settings and delete them yourself, or they will be deleted at the next reset.",
+    reset_bridge_partial: "The scenario was reset, but {n} mission file(s) of this scenario could not be deleted (saved in another folder, or in use). They will be tried again at the next reset.",
+    reset_bridge_other_folder: "The scenario was reset, but {n} mission file(s) were not deleted because the folder connected now is not the folder this scenario's missions were saved to, or it could not be confirmed to be the same folder. Connect that folder again and they will be deleted at the next reset.",
+    reset_bridge_not_connected: "The scenario was reset, but {n} mission file(s) this browser saved for it in the Maps folder were not deleted because the folder is not connected. Connect the folder again and they will be deleted at the next reset.",
     mission_count_tooltip: "Select how many missions to complete before reaching the scenario ending.",
     bgm_on: "BGM ON",
     bgm_off: "BGM OFF",
@@ -4247,6 +4261,8 @@ function syncFolderBridgeUi(status) {
     btnConn.textContent = currentLang === "en" ? "Connect Maps Folder" : "Maps 폴더 연결";
     btnDisc.hidden = true;
   }
+  // The settings line about the server's Maps path depends on whether a folder is connected (T019).
+  syncMapsSettingsExtras();
 }
 
 // --- MAPS FOLDER GATE (T013) ---
@@ -4434,17 +4450,90 @@ function syncMapsSettingsExtras() {
     const show = !isOnlineServerMode() && serverMapsDirExists !== null;
     localEl.hidden = !show;
     if (show) {
+      // A connected browser folder takes over saving, so a missing server path is not a blocker then.
+      const bridge = window.LocalFolderBridge ? window.LocalFolderBridge.getStatus() : null;
+      const bridgeOn = !!(bridge && bridge.connected && serverMapsDirExists === false);
       localEl.classList.toggle("ok", serverMapsDirExists === true);
-      localEl.classList.toggle("missing", serverMapsDirExists === false);
-      localEl.dataset.i18n = serverMapsDirExists ? "maps_local_found" : "maps_local_missing";
-      localEl.textContent = t(localEl.dataset.i18n);
+      localEl.classList.toggle("missing", serverMapsDirExists === false && !bridgeOn);
+      localEl.classList.toggle("info", bridgeOn);
+      localEl.dataset.i18n = serverMapsDirExists ? "maps_local_found" : (bridgeOn ? "maps_local_missing_bridge" : "maps_local_missing");
+      localEl.textContent = t(localEl.dataset.i18n, { name: bridgeOn ? bridge.folderName : "" });
     }
   }
   const manualRow = document.getElementById("mapsManualRow");
   if (manualRow) manualRow.hidden = !(isOnlineServerMode() && isManualMapsMode());
 }
 
-async function tryAutoDeployMissionToLocalFolder(data) {
+// --- FILES THIS BROWSER WROTE INTO THE CONNECTED MAPS FOLDER (T019) ---
+// The deploy folder (e.g. TarosIV_Campaign) is shared by several scenarios and may hold files the
+// player put there, so a reset deletes only the exact files this browser wrote for that scenario.
+// Stored per scenario: [{ root, rootKey, folder, file }]. root is the connected folder's name (for
+// messages only); rootKey points at that folder's handle kept by LocalFolderBridge, so a reset can check
+// with isSameEntry that the folder connected now is the same folder, not just one with the same name.
+const BRIDGE_WRITTEN_KEY = "sc_infinity_bridge_written_v1";
+
+function loadBridgeWrittenMap() {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(BRIDGE_WRITTEN_KEY) || "{}");
+    return parsed && typeof parsed === "object" ? parsed : {};
+  } catch { return {}; }
+}
+
+function saveBridgeWrittenMap(map) {
+  try { localStorage.setItem(BRIDGE_WRITTEN_KEY, JSON.stringify(map)); } catch {}
+}
+
+function sameBridgeFile(a, b) {
+  const sameRoot = a.rootKey || b.rootKey ? a.rootKey === b.rootKey : a.root === b.root;
+  return sameRoot && a.folder === b.folder && a.file.toLowerCase() === b.file.toLowerCase();
+}
+
+function recordBridgeWrittenFile(scenarioId, entry) {
+  if (!scenarioId || !entry || !entry.folder || !entry.file) return;
+  const map = loadBridgeWrittenMap();
+  // The latest write owns the file: if another scenario wrote the same name, it no longer owns it.
+  for (const id of Object.keys(map)) {
+    map[id] = (map[id] || []).filter(e => !sameBridgeFile(e, entry));
+    if (!map[id].length) delete map[id];
+  }
+  (map[scenarioId] = map[scenarioId] || []).push(entry);
+  saveBridgeWrittenMap(map);
+}
+
+// On reset: delete this scenario's recorded files from the connected folder.
+// Returns { status, removed, left } with status "none" (nothing recorded), "done", "partial",
+// "other_folder", "needs_reauth" or "not_connected". Entries not deleted stay recorded, so a later
+// reset can retry.
+async function deleteScenarioBridgeFiles(scenarioId) {
+  const entries = loadBridgeWrittenMap()[scenarioId] || [];
+  if (!entries.length) return { status: "none", removed: 0, left: 0 };
+  const bridge = window.LocalFolderBridge;
+  const st = bridge ? bridge.getStatus() : { connected: false, needsReauth: false };
+  if (!bridge || !bridge.deleteMissionFiles || !bridge.matchRootKeys || (!st.connected && !st.needsReauth)) {
+    return { status: "not_connected", removed: 0, left: entries.length };
+  }
+  if (!st.connected) return { status: "needs_reauth", removed: 0, left: entries.length };
+  // Only files written into the very folder connected now. A folder that merely has the same name,
+  // or a record whose folder cannot be confirmed, is left alone.
+  const match = await bridge.matchRootKeys([...new Set(entries.map(e => e.rootKey || ""))]);
+  const here = entries.filter(e => e.rootKey && match[e.rootKey] === true);
+  const elsewhere = entries.filter(e => !(e.rootKey && match[e.rootKey] === true));
+  if (!here.length) return { status: "other_folder", removed: 0, left: entries.length };
+  const res = await bridge.deleteMissionFiles(here);
+  if (!res || res.needsReauth || res.notConnected) {
+    return { status: res && res.needsReauth ? "needs_reauth" : "not_connected", removed: 0, left: entries.length };
+  }
+  const failed = res.failed || [];
+  const left = elsewhere.concat(failed);
+  const fresh = loadBridgeWrittenMap();
+  if (left.length) fresh[scenarioId] = left;
+  else delete fresh[scenarioId];
+  saveBridgeWrittenMap(fresh);
+  const status = !left.length ? "done" : (failed.length ? "partial" : "other_folder");
+  return { status, removed: (res.removed || []).length, left: left.length };
+}
+
+async function tryAutoDeployMissionToLocalFolder(data, scenarioId = activeScenarioId) {
   if (!data || !data.downloadUrl || !data.fileName) return;
   const st = window.LocalFolderBridge ? window.LocalFolderBridge.getStatus() : { supported: false, connected: false };
   if (st.connected) {
@@ -4454,6 +4543,7 @@ async function tryAutoDeployMissionToLocalFolder(data) {
       data.fileName
     );
     if (res && res.ok) {
+      recordBridgeWrittenFile(scenarioId, { root: res.rootName, rootKey: res.rootKey || "", folder: res.folder, file: res.file });
       toast(`로컬 폴더 자동 저장 완료: ${res.savedPath}`);
       return;
     } else if (res && res.needsReauth) {
@@ -5043,6 +5133,10 @@ async function resetScenarioCompletely(sc, openIntroAfter = false) {
       });
     } catch {}
   }
+  // Files this browser wrote into the connected Maps folder for this scenario (T019).
+  // The reset goes on even if they could not be deleted; the player is told why.
+  let bridgeCleanup = { status: "none", removed: 0, left: 0 };
+  try { bridgeCleanup = await deleteScenarioBridgeFiles(sc.id); } catch {}
   delete progressMap[sc.id];
   saveProgressMap(progressMap);
   delete raceMap[sc.id];
@@ -5064,6 +5158,18 @@ async function resetScenarioCompletely(sc, openIntroAfter = false) {
   } else {
     renderScenarioSelect();
     toast(t("toast_scenario_reset", { name: sc.name }));
+  }
+  if (bridgeCleanup.status === "done") {
+    toast(t("toast_reset_bridge_removed", { n: bridgeCleanup.removed }));
+  } else if (bridgeCleanup.status !== "none") {
+    // A lasting message (not a toast) so the player knows files may be left in the Maps folder.
+    const key = {
+      needs_reauth: "reset_bridge_needs_reauth",
+      partial: "reset_bridge_partial",
+      other_folder: "reset_bridge_other_folder",
+      not_connected: "reset_bridge_not_connected"
+    }[bridgeCleanup.status];
+    if (key) showInfo(t("reset_bridge_title"), t(key, { n: bridgeCleanup.left }));
   }
 }
 
