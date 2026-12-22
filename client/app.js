@@ -13,6 +13,7 @@ const I18N = {
     locale_tag: "koKR",
     fan_badge: "UNOFFICIAL FAN CAMPAIGN ENGINE",
     legal_disclaimer: "본 프로젝트는 Blizzard Entertainment와 무관한 비공식 팬 프로젝트이며, StarCraft의 상표권과 저작권은 Blizzard Entertainment에 있습니다.",
+    ai_disclosure: "본 서비스의 시나리오 분석, 미션 브리핑, 일러스트 등 주요 콘텐츠는 생성형 AI를 활용하여 제작되었습니다.",
     menu_scenarios: "시나리오 선택",
     menu_scenarios_sub: "동적 캠페인 작전 개시",
     menu_exit: "나가기",
@@ -72,8 +73,6 @@ const I18N = {
     effects_heading: "활성 캠페인 효과",
     choices_heading: "플레이어 선택 원장",
     war_history_heading: "전쟁 연대기",
-    settings_ai_vision: "지도 이미지 AI 시각 분석 포함 (Gemini / OpenAI / Claude)",
-    ai_vision_tooltip: "턴 정세 분석 시 현재 전략 지도의 경량 PNG 스냅샷을 함께 첨부해 멀티모달 AI가 대륙·섬 고립·포위 형세를 직관적으로 파악하도록 돕습니다.",
     wr_settings_title: "시나리오 설정",
     voice_opt_label: "미션 브리핑 음성 생성하기",
     voice_opt_tooltip: "인게임 미션 브리핑 창에서 텍스트와 함께 음성을 생성할지 결정하는 옵션입니다. 음성 생성하기를 선택하면 미션 생성 시간이 좀더 걸립니다.",
@@ -161,25 +160,6 @@ const I18N = {
     settings_install: "StarCraft 설치 경로",
     settings_maps: "Maps 폴더",
     settings_replays: "Replays 폴더",
-    settings_ai_section: "AI 미션 생성기 (선택 사항)",
-    settings_ai_provider: "AI 제공자",
-    settings_ai_model: "모델명",
-    settings_ai_key: "API 키 (로컬 PC에만 저장)",
-    settings_ai_url: "엔드포인트 URL",
-    ai_opt_none: "사용 안 함 (내장 템플릿)",
-    ai_opt_gemini: "Google Gemini (무료 티어 지원 · 추천)",
-    ai_opt_openai: "OpenAI (GPT)",
-    ai_opt_claude: "Anthropic Claude",
-    ai_opt_ollama: "Ollama (로컬 LLM · 무료)",
-    ai_hint_gemini: "Google AI Studio(aistudio.google.com)에서 무료 API 키를 발급받을 수 있습니다. 키는 로컬 campaign/settings.json에만 저장됩니다.",
-    ai_hint_openai: "OpenAI 또는 OpenAI 호환 API 키를 입력하세요. 엔드포인트 URL을 비워두면 공식 OpenAI API를 사용합니다.",
-    ai_hint_claude: "Anthropic Console(console.anthropic.com)에서 발급받은 Claude API 키를 입력하세요.",
-    ai_hint_ollama: "로컬 PC에서 실행 중인 Ollama 서버에 연결합니다. API 키 없이 완전 무료·오프라인으로 동작합니다.",
-    btn_test_ai: "AI 연결 테스트",
-    btn_fetch_models: "가능한 모델 불러오기",
-    fetch_models_tooltip: "현재 입력된 API키로 연결할 수 있는 모델 리스트를 불러옵니다",
-    ai_fetching_models: "모델 목록 조회 중...",
-    ai_testing: "연결 확인 중...",
     btn_reset: "기본값",
     btn_cancel: "취소",
     btn_save: "저장",
@@ -227,6 +207,7 @@ const I18N = {
     locale_tag: "enUS",
     fan_badge: "UNOFFICIAL FAN CAMPAIGN ENGINE",
     legal_disclaimer: "This is an unofficial, non-commercial fan project not affiliated with Blizzard Entertainment. StarCraft is a trademark and copyright of Blizzard Entertainment.",
+    ai_disclosure: "Key content in this service, including scenario analysis, mission briefings and illustrations, is created with generative AI.",
     menu_scenarios: "Select Scenario",
     menu_scenarios_sub: "Launch Dynamic Campaign",
     menu_exit: "Exit",
@@ -286,8 +267,6 @@ const I18N = {
     effects_heading: "Active Campaign Effects",
     choices_heading: "Player Choices Ledger",
     war_history_heading: "War Chronicle",
-    settings_ai_vision: "Include Map Image for AI Vision (Gemini / OpenAI / Claude)",
-    ai_vision_tooltip: "Attaches a lightweight PNG snapshot of the strategic map alongside graph topology metrics so multimodal AI models can evaluate islands, encirclements, and fronts visually.",
     wr_settings_title: "Scenario Settings",
     voice_opt_label: "Generate mission briefing voice",
     voice_opt_tooltip: "Controls whether voice audio is generated alongside in-game briefing text. Enabling this increases mission generation time.",
@@ -375,25 +354,6 @@ const I18N = {
     settings_install: "StarCraft Install Path",
     settings_maps: "Maps Folder",
     settings_replays: "Replays Folder",
-    settings_ai_section: "AI Mission Director (Optional)",
-    settings_ai_provider: "AI Provider",
-    settings_ai_model: "Model",
-    settings_ai_key: "API Key (stored locally only)",
-    settings_ai_url: "Endpoint URL",
-    ai_opt_none: "Disabled (Built-in Templates)",
-    ai_opt_gemini: "Google Gemini (Free Tier · Recommended)",
-    ai_opt_openai: "OpenAI (GPT)",
-    ai_opt_claude: "Anthropic Claude",
-    ai_opt_ollama: "Ollama (Local LLM · Free)",
-    ai_hint_gemini: "Get a free API key at Google AI Studio (aistudio.google.com). Stored only in your local campaign/settings.json.",
-    ai_hint_openai: "Enter an OpenAI or OpenAI-compatible API key. Leave Endpoint URL blank for official OpenAI.",
-    ai_hint_claude: "Enter your Claude API key from Anthropic Console (console.anthropic.com).",
-    ai_hint_ollama: "Connects to a local Ollama server on your PC. Free and offline without an API key.",
-    btn_test_ai: "Test AI Connection",
-    btn_fetch_models: "Load Available Models",
-    fetch_models_tooltip: "Loads the list of models accessible with the currently entered API key.",
-    ai_fetching_models: "Fetching models...",
-    ai_testing: "Testing connection...",
     btn_reset: "Reset",
     btn_cancel: "Cancel",
     btn_save: "Save",
@@ -495,7 +455,6 @@ function applyLanguage(lang) {
     renderWarRoom(sc);
     if (activeWrTab === "switch-race") renderSwitchRacePanel(sc);
   }
-  if (typeof updateAiSettingsUi === "function") updateAiSettingsUi(false);
 }
 
 function renderRacePicker(sc) {
@@ -1143,6 +1102,13 @@ function getRaceIcon(race) {
   if (r.includes("terran")) return "assets/races/terran.png";
   if (r.includes("protoss")) return "assets/races/protoss.png";
   return "assets/races/zerg.png";
+}
+
+// Race mark only for a real race; null for neutral / unknown owners (getRaceIcon would fall back to Zerg).
+function getKnownRaceIcon(race) {
+  const r = String(race || "").toLowerCase();
+  if (r.includes("terran") || r.includes("protoss") || r.includes("zerg")) return getRaceIcon(r);
+  return null;
 }
 
 function getRaceLabel(race) {
@@ -2246,17 +2212,21 @@ function buildAttackArrowsSvg(sc, targetNode, posMap, playerFacId) {
     const color = atk.fac.color || "#6dff5c";
     const delay = (idx * 0.32).toFixed(2) + "s";
     const isOriginSelectable = getSelectableNodeIds(sc).has(atk.origin.id);
+    const originIcon = getKnownRaceIcon(atk.fac.race);
+    const oR = 10;
+    const oIcon = oR * 1.38;
 
     return `
       <g class="assault-arrow-unit" data-from="${atk.origin.id}" data-to="${targetNode.id}" data-ox="${oPos.x.toFixed(2)}" data-oy="${oPos.y.toFixed(2)}" data-tx="${targetPos.x.toFixed(2)}" data-ty="${targetPos.y.toFixed(2)}" data-sign="${sign}">
         <!-- Origin city launch halo -->
         <g class="zoom-anchor" data-cx="${oPos.x.toFixed(1)}" data-cy="${oPos.y.toFixed(1)}">
-          <circle cx="${oPos.x.toFixed(1)}" cy="${oPos.y.toFixed(1)}" r="7.5" fill="none" stroke="${color}" stroke-width="2" opacity="0">
-            <animate attributeName="r" values="7;13;17;17;7" keyTimes="${kt}" dur="${dur}" begin="${delay}" repeatCount="indefinite" />
+          <circle cx="${oPos.x.toFixed(1)}" cy="${oPos.y.toFixed(1)}" r="${oR}" fill="none" stroke="${color}" stroke-width="2" opacity="0">
+            <animate attributeName="r" values="${oR};${oR + 6};${oR + 10};${oR + 10};${oR}" keyTimes="${kt}" dur="${dur}" begin="${delay}" repeatCount="indefinite" />
             <animate attributeName="opacity" values="0;0.9;0.15;0;0" keyTimes="${kt}" dur="${dur}" begin="${delay}" repeatCount="indefinite" />
           </circle>
-          ${!isOriginSelectable ? `<circle cx="${oPos.x.toFixed(1)}" cy="${oPos.y.toFixed(1)}" r="6.8" fill="${color}" stroke="#ffffff" stroke-width="1.8" />` : ""}
-          ${!isOriginSelectable ? `<text class="assault-origin-label" x="${oPos.x.toFixed(1)}" y="${(oPos.y + 19).toFixed(1)}" font-size="12.5" font-weight="800" text-anchor="middle" style="paint-order:stroke;stroke:#090b10;stroke-width:3.2px;stroke-linejoin:round;">${atk.origin.name}</text>` : ""}
+          ${!isOriginSelectable ? `<circle class="assault-origin-mark" cx="${oPos.x.toFixed(1)}" cy="${oPos.y.toFixed(1)}" r="${oR}" fill="${originIcon ? "rgba(10, 7, 10, 0.92)" : color}" stroke="${color}" stroke-width="2.2" />` : ""}
+          ${!isOriginSelectable && originIcon ? `<image class="assault-origin-icon" href="${originIcon}" x="${(oPos.x - oIcon / 2).toFixed(1)}" y="${(oPos.y - oIcon / 2).toFixed(1)}" width="${oIcon.toFixed(1)}" height="${oIcon.toFixed(1)}" />` : ""}
+          ${!isOriginSelectable ? `<text class="assault-origin-label" x="${oPos.x.toFixed(1)}" y="${(oPos.y + oR + 15).toFixed(1)}" font-size="12.5" font-weight="800" text-anchor="middle" style="paint-order:stroke;stroke:#090b10;stroke-width:3.2px;stroke-linejoin:round;">${atk.origin.name}</text>` : ""}
         </g>
 
         <!-- Wide soft glowing trail -->
@@ -2364,7 +2334,7 @@ function computeAssaultArcPath(ox, oy, tx, ty, sign, nodeScale) {
   const ux = dx / dist;
   const uy = dy / dist;
   // Scale start/end offsets in exact lockstep with zoom-compensated circle radii so arrows ALWAYS kiss the dots!
-  const startPad = Math.min(7.2 * nodeScale, dist * 0.25);
+  const startPad = Math.min(11 * nodeScale, dist * 0.25);
   const endPad = Math.min(15.5 * nodeScale, dist * 0.32);
   const sx = ox + ux * startPad;
   const sy = oy + uy * startPad;
@@ -2628,7 +2598,6 @@ function renderMap(sc) {
   // Dashed route lines removed for cleaner strategic map readability
   const routesSvg = "";
 
-  const playerRace = getScenarioRace(sc);
   const playerFaction = getFaction(sc, getPlayerFactionId(sc));
   const selectableIds = getSelectableNodeIds(sc);
   if (!selectableIds.has(selectedNodeId)) {
@@ -2654,17 +2623,20 @@ function renderMap(sc) {
     const selected = n.id === selectedNodeId;
     const r = selected ? 14.5 : 12.5;
     const iconSize = r * 1.38;
-    // Show the attacking/playing race icon inside selectable mission city circles!
-    const iconHref = getRaceIcon(playerRace);
+    // Mark = race that currently controls the city; the outer flash ring stays in the player's
+    // color so the city still reads as "attackable".
+    const ownerFac = getFaction(sc, n.owner);
+    const iconHref = getKnownRaceIcon(ownerFac.race);
     const strokeColor = n.isDeepStrike ? "#38bdf8" : playerFaction.color;
+    const coreColor = n.isDeepStrike ? "#38bdf8" : (ownerFac.color || playerFaction.color);
     return `
       <g class="map-node selectable" data-id="${n.id}">
         <g class="zoom-anchor" data-cx="${p.x.toFixed(1)}" data-cy="${p.y.toFixed(1)}">
           <circle class="node-hit" cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${r + 8}" fill="transparent" />
           <circle class="flash-ring" cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${r + 5.5}" fill="none" stroke="${strokeColor}" stroke-width="${selected ? 2.4 : 1.6}" pointer-events="none" />
           ${selected ? `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${r + 4.5}" fill="none" stroke="#ffffff" stroke-width="2" pointer-events="none" />` : ""}
-          <circle class="node-core" cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${r}" fill="rgba(10, 7, 10, 0.92)" stroke="${strokeColor}" stroke-width="2.2" />
-          <image href="${iconHref}" x="${(p.x - iconSize / 2).toFixed(1)}" y="${(p.y - iconSize / 2).toFixed(1)}" width="${iconSize.toFixed(1)}" height="${iconSize.toFixed(1)}" pointer-events="none" />
+          <circle class="node-core" cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${r}" fill="rgba(10, 7, 10, 0.92)" stroke="${coreColor}" stroke-width="2.2" />
+          ${iconHref ? `<image class="node-race-icon" href="${iconHref}" x="${(p.x - iconSize / 2).toFixed(1)}" y="${(p.y - iconSize / 2).toFixed(1)}" width="${iconSize.toFixed(1)}" height="${iconSize.toFixed(1)}" pointer-events="none" />` : ""}
           <text x="${p.x.toFixed(1)}" y="${(p.y + r + 16).toFixed(1)}" fill="${selected ? '#ffffff' : '#f1ede8'}" font-size="${selected ? '13.5' : '12.5'}" font-weight="800" text-anchor="middle" style="paint-order:stroke;stroke:#090b10;stroke-width:3.4px;stroke-linejoin:round;">${n.name}</text>
         </g>
       </g>
@@ -3317,19 +3289,14 @@ function getDiplomacyStatusLabel(status) {
   }
 }
 
+// AI availability as reported by the server (/api/state). The client never holds an AI key:
+// the server answers with its own AI (SERVER_AI_* env vars) or the local settings.json.
+let serverAiInfo = { available: false, provider: "none", sendMapImage: false };
+
+// Per-user API keys (BYOK) are not offered in the UI for now. The server still accepts
+// X-AI-* headers, so a future BYOK option only needs to return them here.
 function getByokRequestHeaders() {
-  const s = loadSettings();
-  const provider = (s && s.aiProvider) ? String(s.aiProvider).trim().toLowerCase() : "none";
-  const key = (s && s.aiApiKey) ? String(s.aiApiKey).trim() : "";
-  if (provider === "none" || (provider !== "ollama" && !key)) return {};
-  const hdrs = {
-    "X-AI-Provider": provider,
-    "X-AI-Model": (s.aiModel || "").trim(),
-    "X-AI-Send-Map-Image": String(s.aiSendMapImage !== false)
-  };
-  if (key) hdrs["X-AI-Key"] = key;
-  if (s.aiBaseUrl) hdrs["X-AI-BaseUrl"] = String(s.aiBaseUrl).trim();
-  return hdrs;
+  return {};
 }
 
 function getAuthRequestHeaders() {
@@ -3342,8 +3309,7 @@ function getApiJsonHeaders() {
 
 function shouldSendMapSnapshot() {
   if (location.protocol === "file:") return false;
-  const s = loadSettings();
-  return !!(s && s.aiProvider && s.aiProvider !== "none" && s.aiProvider !== "ollama" && s.aiSendMapImage !== false);
+  return !!(serverAiInfo.available && serverAiInfo.sendMapImage);
 }
 
 function captureMapSnapshotPng(sc) {
@@ -3750,8 +3716,7 @@ function renderInspectorHtml(sc, node, preview, aiStatus) {
 
 async function fetchAiMissionPreviewIfEnabled(sc, node, basePreview) {
   if (location.protocol === "file:") return;
-  const saved = loadSettings();
-  if (!saved || !saved.aiProvider || saved.aiProvider === "none") return;
+  if (!serverAiInfo.available) return;
 
   const cacheKey = getAiPreviewCacheKey(sc, node, basePreview);
   if (aiPreviewCache.has(cacheKey)) {
@@ -3881,8 +3846,7 @@ function renderInspector(sc) {
     return;
   }
 
-  const saved = loadSettings();
-  const aiEnabled = location.protocol !== "file:" && saved && saved.aiProvider && saved.aiProvider !== "none";
+  const aiEnabled = location.protocol !== "file:" && serverAiInfo.available;
   if (aiEnabled) {
     fetchAiMissionPreviewIfEnabled(sc, node, basePreview);
   } else {
@@ -4005,17 +3969,19 @@ async function syncState() {
         DEFAULT_SETTINGS.mapsDir = data.defaultSettings.mapsDir || DEFAULT_SETTINGS.mapsDir;
         DEFAULT_SETTINGS.replaysDir = data.defaultSettings.replaysDir || DEFAULT_SETTINGS.replaysDir;
       }
+      if (data.ai) {
+        serverAiInfo = {
+          available: !!data.ai.available,
+          provider: data.ai.provider || "none",
+          sendMapImage: !!data.ai.sendMapImage
+        };
+      }
       if (data.settings) {
         const merged = {
           installDir: data.settings.installDir || DEFAULT_SETTINGS.installDir,
           mapsDir: data.settings.mapsDir || DEFAULT_SETTINGS.mapsDir,
           replaysDir: data.settings.replaysDir || DEFAULT_SETTINGS.replaysDir,
-          deployFolderName: data.settings.deployFolderName || "TarosIV_Campaign",
-          aiProvider: data.settings.aiProvider || "none",
-          aiModel: data.settings.aiModel || "",
-          aiApiKey: data.settings.aiApiKey || "",
-          aiBaseUrl: data.settings.aiBaseUrl || "",
-          aiSendMapImage: data.settings.aiSendMapImage !== false
+          deployFolderName: data.settings.deployFolderName || "TarosIV_Campaign"
         };
         try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(merged)); } catch {}
       }
@@ -4613,58 +4579,27 @@ const SETTINGS_KEY = "sc_infinity_settings_v1";
 const DEFAULT_SETTINGS = {
   installDir: "C:\\Program Files (x86)\\StarCraft",
   mapsDir: "%USERPROFILE%\\Documents\\StarCraft\\Maps",
-  replaysDir: "%USERPROFILE%\\Documents\\StarCraft\\Maps\\Replays",
-  aiProvider: "none",
-  aiModel: "",
-  aiApiKey: "",
-  aiBaseUrl: "",
-  aiSendMapImage: true
+  replaysDir: "%USERPROFILE%\\Documents\\StarCraft\\Maps\\Replays"
 };
-
-const AI_DEFAULTS = {
-  gemini: { model: "gemini-3.5-flash-lite", url: "" },
-  openai: { model: "gpt-4o-mini", url: "https://api.openai.com/v1" },
-  claude: { model: "claude-3-5-haiku-latest", url: "" },
-  ollama: { model: "llama3.1", url: "http://localhost:11434" }
-};
+const LEGACY_AI_SETTING_FIELDS = ["aiProvider", "aiModel", "aiApiKey", "aiBaseUrl", "aiSendMapImage"];
 
 function loadSettings() {
   try {
     const raw = localStorage.getItem(SETTINGS_KEY);
-    if (raw) return { ...DEFAULT_SETTINGS, ...JSON.parse(raw) };
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      // Older builds kept a personal AI key here; drop it so it is neither shown nor sent.
+      if (parsed && LEGACY_AI_SETTING_FIELDS.some(k => k in parsed)) {
+        for (const k of LEGACY_AI_SETTING_FIELDS) delete parsed[k];
+        try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(parsed)); } catch {}
+      }
+      return { ...DEFAULT_SETTINGS, ...parsed };
+    }
   } catch {}
   return { ...DEFAULT_SETTINGS };
 }
 
 let settingsInitialLang = currentLang;
-
-function updateAiSettingsUi(fillDefaultModel = false) {
-  const sel = document.getElementById("cfgAiProvider");
-  const fields = document.getElementById("aiConfigFields");
-  const modelEl = document.getElementById("cfgAiModel");
-  const keyField = document.getElementById("fieldAiApiKey");
-  const urlField = document.getElementById("fieldAiBaseUrl");
-  const urlEl = document.getElementById("cfgAiBaseUrl");
-  const hintEl = document.getElementById("aiProviderHint");
-  if (!sel || !fields) return;
-
-  const provider = sel.value || "none";
-  fields.hidden = provider === "none";
-  if (provider === "none") return;
-
-  const def = AI_DEFAULTS[provider] || { model: "", url: "" };
-  if (modelEl) {
-    modelEl.placeholder = def.model;
-    if (fillDefaultModel || !modelEl.value.trim()) modelEl.value = def.model;
-  }
-  if (keyField) keyField.hidden = provider === "ollama";
-  if (urlField) urlField.hidden = !(provider === "ollama" || provider === "openai");
-  if (urlEl) {
-    urlEl.placeholder = def.url || "http://localhost:11434";
-    if (provider === "ollama" && !urlEl.value.trim()) urlEl.value = def.url;
-  }
-  if (hintEl) hintEl.textContent = t(`ai_hint_${provider}`);
-}
 
 function openSettingsModal() {
   const cfg = loadSettings();
@@ -4674,21 +4609,6 @@ function openSettingsModal() {
   document.getElementById("cfgInstallDir").value = cfg.installDir;
   document.getElementById("cfgMapsDir").value = cfg.mapsDir;
   document.getElementById("cfgReplaysDir").value = cfg.replaysDir;
-  const provEl = document.getElementById("cfgAiProvider");
-  if (provEl) provEl.value = cfg.aiProvider || "none";
-  const modelEl = document.getElementById("cfgAiModel");
-  if (modelEl) modelEl.value = cfg.aiModel || "";
-  const keyEl = document.getElementById("cfgAiApiKey");
-  if (keyEl) keyEl.value = cfg.aiApiKey || "";
-  const urlEl = document.getElementById("cfgAiBaseUrl");
-  if (urlEl) urlEl.value = cfg.aiBaseUrl || "";
-  const visionEl = document.getElementById("cfgAiSendMapImage");
-  if (visionEl) visionEl.checked = cfg.aiSendMapImage !== false;
-  const statusEl = document.getElementById("aiTestStatus");
-  if (statusEl) { statusEl.textContent = ""; statusEl.className = "ai-test-status"; }
-  const modelListEl = document.getElementById("cfgAiModelList");
-  if (modelListEl) { modelListEl.hidden = true; modelListEl.innerHTML = ""; }
-  updateAiSettingsUi(false);
   document.getElementById("modalSettings").hidden = false;
 }
 
@@ -4696,106 +4616,6 @@ const cfgLangEl = document.getElementById("cfgLang");
 if (cfgLangEl) {
   cfgLangEl.addEventListener("change", e => {
     applyLanguage(e.target.value);
-  });
-}
-
-const cfgAiProviderEl = document.getElementById("cfgAiProvider");
-if (cfgAiProviderEl) {
-  cfgAiProviderEl.addEventListener("change", () => {
-    const keyEl = document.getElementById("cfgAiApiKey");
-    if (keyEl) keyEl.value = "";
-    const urlEl = document.getElementById("cfgAiBaseUrl");
-    if (urlEl) urlEl.value = "";
-    const statusEl = document.getElementById("aiTestStatus");
-    if (statusEl) { statusEl.textContent = ""; statusEl.className = "ai-test-status"; }
-    const modelListEl = document.getElementById("cfgAiModelList");
-    if (modelListEl) { modelListEl.hidden = true; modelListEl.innerHTML = ""; }
-    updateAiSettingsUi(true);
-  });
-}
-
-const cfgAiModelListEl = document.getElementById("cfgAiModelList");
-if (cfgAiModelListEl) {
-  cfgAiModelListEl.addEventListener("change", e => {
-    const modelEl = document.getElementById("cfgAiModel");
-    if (modelEl && e.target.value) modelEl.value = e.target.value;
-  });
-}
-
-const btnFetchAiModelsEl = document.getElementById("btnFetchAiModels");
-if (btnFetchAiModelsEl) {
-  btnFetchAiModelsEl.addEventListener("click", async () => {
-    const statusEl = document.getElementById("aiTestStatus");
-    if (location.protocol === "file:") {
-      if (statusEl) { statusEl.textContent = t("toast_need_exe"); statusEl.className = "ai-test-status err"; }
-      return;
-    }
-    btnFetchAiModelsEl.disabled = true;
-    if (statusEl) { statusEl.textContent = t("ai_fetching_models"); statusEl.className = "ai-test-status"; }
-    try {
-      const res = await fetch("/api/list-ai-models", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          aiProvider: document.getElementById("cfgAiProvider").value,
-          aiApiKey: document.getElementById("cfgAiApiKey").value.trim(),
-          aiBaseUrl: document.getElementById("cfgAiBaseUrl").value.trim()
-        })
-      });
-      const data = await res.json();
-      if (data.ok && Array.isArray(data.models) && data.models.length > 0 && cfgAiModelListEl) {
-        cfgAiModelListEl.innerHTML = data.models
-          .map(m => `<option value="${m}">${m}</option>`)
-          .join("");
-        cfgAiModelListEl.hidden = false;
-        const modelEl = document.getElementById("cfgAiModel");
-        const cur = modelEl ? modelEl.value.trim() : "";
-        const picked = data.models.includes(cur) ? cur : data.models[0];
-        cfgAiModelListEl.value = picked;
-        if (modelEl) modelEl.value = picked;
-        if (statusEl) { statusEl.textContent = data.message; statusEl.className = "ai-test-status ok"; }
-      } else {
-        if (statusEl) { statusEl.textContent = data.message || "Error"; statusEl.className = "ai-test-status err"; }
-      }
-    } catch {
-      if (statusEl) { statusEl.textContent = t("toast_server_fail"); statusEl.className = "ai-test-status err"; }
-    } finally {
-      btnFetchAiModelsEl.disabled = false;
-    }
-  });
-}
-
-const btnTestAiEl = document.getElementById("btnTestAi");
-if (btnTestAiEl) {
-  btnTestAiEl.addEventListener("click", async () => {
-    const statusEl = document.getElementById("aiTestStatus");
-    if (location.protocol === "file:") {
-      if (statusEl) { statusEl.textContent = t("toast_need_exe"); statusEl.className = "ai-test-status err"; }
-      return;
-    }
-    btnTestAiEl.disabled = true;
-    if (statusEl) { statusEl.textContent = t("ai_testing"); statusEl.className = "ai-test-status"; }
-    try {
-      const res = await fetch("/api/test-ai", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          aiProvider: document.getElementById("cfgAiProvider").value,
-          aiModel: document.getElementById("cfgAiModel").value.trim(),
-          aiApiKey: document.getElementById("cfgAiApiKey").value.trim(),
-          aiBaseUrl: document.getElementById("cfgAiBaseUrl").value.trim()
-        })
-      });
-      const data = await res.json();
-      if (statusEl) {
-        statusEl.textContent = data.message || (data.ok ? "OK" : "Error");
-        statusEl.className = `ai-test-status ${data.ok ? "ok" : "err"}`;
-      }
-    } catch {
-      if (statusEl) { statusEl.textContent = t("toast_server_fail"); statusEl.className = "ai-test-status err"; }
-    } finally {
-      btnTestAiEl.disabled = false;
-    }
   });
 }
 
@@ -4818,17 +4638,6 @@ document.getElementById("btnSettingsReset").addEventListener("click", () => {
   document.getElementById("cfgInstallDir").value = DEFAULT_SETTINGS.installDir;
   document.getElementById("cfgMapsDir").value = DEFAULT_SETTINGS.mapsDir;
   document.getElementById("cfgReplaysDir").value = DEFAULT_SETTINGS.replaysDir;
-  if (cfgAiProviderEl) cfgAiProviderEl.value = "none";
-  document.getElementById("cfgAiModel").value = "";
-  document.getElementById("cfgAiApiKey").value = "";
-  document.getElementById("cfgAiBaseUrl").value = "";
-  const visionElReset = document.getElementById("cfgAiSendMapImage");
-  if (visionElReset) visionElReset.checked = true;
-  const statusEl = document.getElementById("aiTestStatus");
-  if (statusEl) { statusEl.textContent = ""; statusEl.className = "ai-test-status"; }
-  const modelListEl = document.getElementById("cfgAiModelList");
-  if (modelListEl) { modelListEl.hidden = true; modelListEl.innerHTML = ""; }
-  updateAiSettingsUi(false);
 });
 
 document.getElementById("btnSettingsCancel").addEventListener("click", () => {
@@ -4838,16 +4647,10 @@ document.getElementById("btnSettingsCancel").addEventListener("click", () => {
 
 document.getElementById("btnSettingsSave").addEventListener("click", async () => {
   if (cfgLangEl) applyLanguage(cfgLangEl.value);
-  const aiProvider = (document.getElementById("cfgAiProvider")?.value || "none").trim();
   const cfg = {
     installDir: document.getElementById("cfgInstallDir").value.trim() || DEFAULT_SETTINGS.installDir,
     mapsDir: document.getElementById("cfgMapsDir").value.trim() || DEFAULT_SETTINGS.mapsDir,
-    replaysDir: document.getElementById("cfgReplaysDir").value.trim() || DEFAULT_SETTINGS.replaysDir,
-    aiProvider,
-    aiModel: aiProvider === "none" ? "" : (document.getElementById("cfgAiModel")?.value.trim() || ""),
-    aiApiKey: aiProvider === "none" || aiProvider === "ollama" ? "" : (document.getElementById("cfgAiApiKey")?.value.trim() || ""),
-    aiBaseUrl: aiProvider === "ollama" || aiProvider === "openai" ? (document.getElementById("cfgAiBaseUrl")?.value.trim() || "") : "",
-    aiSendMapImage: document.getElementById("cfgAiSendMapImage") ? !!document.getElementById("cfgAiSendMapImage").checked : true
+    replaysDir: document.getElementById("cfgReplaysDir").value.trim() || DEFAULT_SETTINGS.replaysDir
   };
   try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(cfg)); } catch {}
   document.getElementById("modalSettings").hidden = true;

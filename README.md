@@ -119,13 +119,13 @@ dotnet build tools/ScxTool/ScxTool.csproj
 
 완료되면 `dist/StarCraftInfinity-win-x64.zip`이 생성됩니다. (오프라인 환경에서 `.NET 8` 설치 PC용 경량 패키지를 만들려면 `-FrameworkDependent` 옵션을 사용하세요. 이 경우 대상 PC에 **ASP.NET Core Runtime 8**이 설치되어 있어야 합니다.)
 
-### 4. AI 미션 생성기 연결 (선택 사항)
+### 4. AI 미션 생성기
 
-메인 화면 **`환경 설정` → `AI 미션 생성기`** 에서 원하는 LLM 제공자를 선택하면, 각 시나리오의 세계관(`SCENARIO.md`)과 직전 전투 결과를 바탕으로 AI가 미션 제목·설명·인게임 브리핑 대사(한글 자막 + 영어 음성 대본)를 동적으로 생성합니다.
+각 시나리오의 세계관(`SCENARIO.md`)과 직전 전투 결과를 바탕으로 AI가 미션 제목·설명·인게임 브리핑 대사(한글 자막 + 영어 음성 대본)를 동적으로 생성합니다. AI는 **서버가 제공**하며, 사용자가 환경 설정에서 API 키를 입력하는 항목은 없습니다.
 
-- **Google Gemini** *(추천 — Google AI Studio 무료 티어 지원)*: 기본 모델 `gemini-3.5-flash-lite` (환경 설정의 `모델 불러오기`로 사용 가능한 최신 모델 자동 조회 가능)
-- **OpenAI (GPT)** / **Anthropic Claude** / **Ollama (로컬 LLM · 무료 오프라인)** 지원
-- 입력한 API 키는 로컬 PC의 `campaign/settings.json`(Git 제외)에만 저장되며, 미설정 또는 오프라인 상태에서는 시나리오별 내장 템플릿으로 자동 폴백됩니다.
+- **온라인(Cloud Run)**: 서버 환경 변수 `SERVER_AI_PROVIDER` / `SERVER_AI_MODEL` / `SERVER_AI_KEY`로 설정하며, 유저별·전체 일일 한도(`SERVER_AI_USER_DAILY_LIMIT` / `SERVER_AI_GLOBAL_DAILY_LIMIT`)를 넘으면 시나리오별 내장 템플릿으로 자동 전환됩니다. ([배포 가이드](docs/DEPLOY_GUIDE.md))
+- **로컬 실행(`StarCraftInfinity.exe`)**: 같은 `SERVER_AI_*` 환경 변수를 지정하거나, `campaign/settings.json`(Git 제외)의 `aiProvider` / `aiModel` / `aiApiKey` / `aiBaseUrl` 값을 직접 입력합니다. 지원 제공자: Google Gemini(기본 모델 `gemini-3.5-flash-lite`), OpenAI, Anthropic Claude, Ollama(로컬 LLM).
+- API 키는 브라우저로 전달되지 않으며(`/api/state` 응답에서 제외), AI가 설정되지 않았거나 오프라인이면 내장 템플릿으로 자동 폴백됩니다.
 
 ### 5. 브리핑 음성 생성 환경 (선택 사항)
 
@@ -223,6 +223,7 @@ StarCraftInfinity/
   - `tools/ScxTool/NuGet.Config`가 패키지 소스를 비워 두어 자립형(`build-release.ps1` 기본) 빌드에 필요한 런타임 팩을 받지 못하는 문제 정리
 
 ### 장기 로드맵 (Planned — 온라인 기반 단일 아키텍처 일원화)
+- [ ] **사용자 개인 LLM API 키(BYOK) 옵션** — 서버 AI 사용량이 많아질 경우 도입 검토. 서버는 일회성 `X-AI-*` 요청 헤더(저장·로그 없음)를 이미 지원하므로, 클라이언트 `getByokRequestHeaders()`와 설정 UI만 다시 연결하면 됨
 - [ ] **[Section 6] 리플레이 부정 방지 · 업적(Achievements) · 글로벌 랭킹(Leaderboard)**:
   - 리플레이 SHA-256 해시 중복 제출 차단 · 맵 파일명 일치 · 치트 검증, 수집형 업적 시스템 및 시나리오별 랭킹 보드
 - [ ] **[Section 7] 시나리오 팩 제작 도구(Scenario Pack Creator) & 커뮤니티 공유 허브**:

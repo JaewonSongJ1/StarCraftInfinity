@@ -110,7 +110,7 @@ public static class AiRuntimePolicy
                     GlobalDailyLimit = globalLimit,
                     GlobalUsedToday = globalUsed,
                     Notice = userUsed >= userLimit
-                        ? $"오늘의 무료 서버 AI 한도({userLimit}회)에 도달해 내장 템플릿으로 전환되었습니다. 환경 설정에 개인 API 키를 입력하면 제한 없이 계속 이용할 수 있습니다."
+                        ? $"오늘의 무료 서버 AI 한도({userLimit}회)에 도달해 내장 템플릿으로 전환되었습니다. 내일 다시 서버 AI를 이용할 수 있습니다."
                         : "서버 일일 AI 예산 한도에 도달해 내장 템플릿으로 자동 전환되었습니다."
                 };
             }
@@ -150,6 +150,34 @@ public static class AiRuntimePolicy
             GlobalDailyLimit = globalLimit,
             GlobalUsedToday = globalUsed
         };
+    }
+
+    /// <summary>
+    /// What the client needs to know about AI without ever seeing a key:
+    /// whether AI is available (server-managed env vars or local settings.json),
+    /// which provider will answer, and whether map snapshots should be attached.
+    /// </summary>
+    public static (bool Available, string Provider, bool SendMapImage) DescribeAvailability(CampaignServer.ServerSettings localSettings)
+    {
+        string provider = AiMissionDirector.NormalizeProvider(localSettings.AiProvider);
+        bool localReady = provider != "none" && (provider == "ollama" || !string.IsNullOrWhiteSpace(localSettings.AiApiKey));
+        if (!localReady)
+        {
+            provider = HasServerManagedAi()
+                ? AiMissionDirector.NormalizeProvider(Environment.GetEnvironmentVariable("SERVER_AI_PROVIDER"))
+                : "none";
+        }
+        bool available = provider != "none";
+        bool vision = available && provider != "ollama" && localSettings.AiSendMapImage;
+        return (available, provider, vision);
+    }
+
+    /// <summary>Copy of settings safe to send to a browser: the API key is never included.</summary>
+    public static CampaignServer.ServerSettings RedactForClient(CampaignServer.ServerSettings s)
+    {
+        var c = CloneSettings(s);
+        c.AiApiKey = "";
+        return c;
     }
 
     public static void ResetQuotaCountersForTest() => DailyUsage.Clear();

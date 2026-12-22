@@ -686,6 +686,29 @@ public static class CampaignServer
             if (string.IsNullOrWhiteSpace(incoming.ReplaysDir)) incoming.ReplaysDir = GetDefaultReplaysDir();
             if (string.IsNullOrWhiteSpace(incoming.DeployFolderName)) incoming.DeployFolderName = "TarosIV_Campaign";
 
+            // 클라이언트 설정 화면에서 AI 항목이 빠졌으므로, 요청에 AI 필드가 없으면 기존 서버 AI 설정을 유지한다.
+            bool bodyHasAiFields = false;
+            try
+            {
+                using var doc = JsonDocument.Parse(string.IsNullOrWhiteSpace(body) ? "{}" : body);
+                if (doc.RootElement.ValueKind == JsonValueKind.Object)
+                {
+                    foreach (var prop in doc.RootElement.EnumerateObject())
+                    {
+                        if (prop.Name.StartsWith("ai", StringComparison.OrdinalIgnoreCase)) { bodyHasAiFields = true; break; }
+                    }
+                }
+            }
+            catch (JsonException) { }
+            if (!bodyHasAiFields)
+            {
+                incoming.AiProvider = settings.AiProvider;
+                incoming.AiModel = settings.AiModel;
+                incoming.AiApiKey = settings.AiApiKey;
+                incoming.AiBaseUrl = settings.AiBaseUrl;
+                incoming.AiSendMapImage = settings.AiSendMapImage;
+            }
+
             incoming.AiProvider = AiMissionDirector.NormalizeProvider(incoming.AiProvider);
             incoming.AiModel = (incoming.AiModel ?? "").Trim();
             incoming.AiApiKey = (incoming.AiApiKey ?? "").Trim();
@@ -697,7 +720,7 @@ public static class CampaignServer
             WriteJson(ctx.Response, 200, new
             {
                 ok = true,
-                settings = incoming,
+                settings = AiRuntimePolicy.RedactForClient(incoming),
                 defaultSettings = CreateDefaultSettings(),
                 message = "서버 환경 설정이 저장되었습니다."
             });
@@ -874,6 +897,7 @@ public static class CampaignServer
 
         if (method == "GET" && path == "/api/state")
         {
+            var aiInfo = AiRuntimePolicy.DescribeAvailability(settings);
             var stateJson = File.Exists(statePath)
                 ? JsonNode.Parse(File.ReadAllText(statePath, Encoding.UTF8))
                 : new JsonObject();
@@ -886,7 +910,8 @@ public static class CampaignServer
             {
                 ok = true,
                 debug = _debugMode,
-                settings,
+                settings = AiRuntimePolicy.RedactForClient(settings),
+                ai = new { available = aiInfo.Available, provider = aiInfo.Provider, sendMapImage = aiInfo.SendMapImage },
                 defaultSettings = CreateDefaultSettings(),
                 state = stateJson,
                 lastReplay = repInfo == null ? null : new

@@ -545,8 +545,9 @@
           </div>
         </div>
 
-        <footer class="warroom-legal-footer" data-i18n="legal_disclaimer">
-          본 프로젝트는 Blizzard Entertainment와 무관한 비공식 팬 프로젝트이며, StarCraft의 상표권과 저작권은 Blizzard Entertainment에 있습니다.
+        <footer class="warroom-legal-footer">
+          <span class="legal-line" data-i18n="legal_disclaimer">본 프로젝트는 Blizzard Entertainment와 무관한 비공식 팬 프로젝트이며, StarCraft의 상표권과 저작권은 Blizzard Entertainment에 있습니다.</span>
+          <span class="legal-line ai-disclosure-line" data-i18n="ai_disclosure">본 서비스의 시나리오 분석, 미션 브리핑, 일러스트 등 주요 콘텐츠는 생성형 AI를 활용하여 제작되었습니다.</span>
         </footer>
       </main>
     </div>
@@ -653,53 +654,6 @@
           <span data-i18n="settings_replays">Replays 폴더</span>
           <input type="text" id="cfgReplaysDir" placeholder="Documents\StarCraft\Maps\Replays" />
         </label>
-
-        <div class="settings-divider">
-          <span data-i18n="settings_ai_section">AI 미션 생성기 (선택 사항)</span>
-        </div>
-
-        <label class="field">
-          <span data-i18n="settings_ai_provider">AI 제공자</span>
-          <select id="cfgAiProvider" class="sc-select field-select">
-            <option value="none" data-i18n="ai_opt_none">사용 안 함 (내장 템플릿)</option>
-            <option value="gemini" data-i18n="ai_opt_gemini">Google Gemini (무료 티어 지원 · 추천)</option>
-            <option value="openai" data-i18n="ai_opt_openai">OpenAI (GPT)</option>
-            <option value="claude" data-i18n="ai_opt_claude">Anthropic Claude</option>
-            <option value="ollama" data-i18n="ai_opt_ollama">Ollama (로컬 LLM · 무료)</option>
-          </select>
-        </label>
-
-        <div id="aiConfigFields" class="ai-config-fields" hidden>
-          <label class="field">
-            <span data-i18n="settings_ai_model">모델명</span>
-            <input type="text" id="cfgAiModel" placeholder="gemini-3.5-flash-lite" />
-            <select id="cfgAiModelList" class="sc-select field-select" hidden></select>
-          </label>
-          <label class="field" id="fieldAiApiKey">
-            <span data-i18n="settings_ai_key">API 키 (로컬 PC에만 저장)</span>
-            <input type="password" id="cfgAiApiKey" autocomplete="off" placeholder="AIza... / sk-..." />
-          </label>
-          <label class="field" id="fieldAiBaseUrl" hidden>
-            <span data-i18n="settings_ai_url">엔드포인트 URL</span>
-            <input type="text" id="cfgAiBaseUrl" placeholder="http://localhost:11434" />
-          </label>
-          <div class="voice-opt-row left ai-vision-row">
-            <label class="voice-check">
-              <input type="checkbox" id="cfgAiSendMapImage" checked />
-              <span data-i18n="settings_ai_vision">지도 이미지 AI 시각 분석 포함 (Gemini / OpenAI / Claude)</span>
-            </label>
-            <span class="help-tip" tabindex="0" aria-label="Help">?<span class="help-tip-box align-left" data-i18n="ai_vision_tooltip">턴 정세 분석 시 현재 전략 지도의 경량 PNG 스냅샷을 함께 첨부해 멀티모달 AI가 대륙·섬 고립·포위 형세를 직관적으로 파악하도록 돕습니다.</span></span>
-          </div>
-          <div class="ai-hint" id="aiProviderHint"></div>
-          <div class="ai-test-row">
-            <div class="ai-fetch-group">
-              <button type="button" class="sc-btn small" id="btnFetchAiModels" data-i18n="btn_fetch_models">가능한 모델 불러오기</button>
-              <span class="help-tip" tabindex="0" aria-label="Help">?<span class="help-tip-box align-left" data-i18n="fetch_models_tooltip">현재 입력된 API키로 연결할 수 있는 모델 리스트를 불러옵니다</span></span>
-            </div>
-            <button type="button" class="sc-btn small" id="btnTestAi" data-i18n="btn_test_ai">AI 연결 테스트</button>
-          </div>
-          <div class="ai-test-status" id="aiTestStatus"></div>
-        </div>
       </div>
       <div class="modal-actions">
         <button class="sc-btn" id="btnSettingsReset" data-i18n="btn_reset">기본값</button>
@@ -803,8 +757,9 @@
   </div>
 
   <!-- Global Bottom Legal Disclaimer (Always visible at bottom of non-WarRoom screens) -->
-  <footer class="global-legal-footer" id="globalLegalFooter" data-i18n="legal_disclaimer">
-    본 프로젝트는 Blizzard Entertainment와 무관한 비공식 팬 프로젝트이며, StarCraft의 상표권과 저작권은 Blizzard Entertainment에 있습니다.
+  <footer class="global-legal-footer" id="globalLegalFooter">
+    <span class="legal-line" data-i18n="legal_disclaimer">본 프로젝트는 Blizzard Entertainment와 무관한 비공식 팬 프로젝트이며, StarCraft의 상표권과 저작권은 Blizzard Entertainment에 있습니다.</span>
+    <span class="legal-line ai-disclosure-line" data-i18n="ai_disclosure">본 서비스의 시나리오 분석, 미션 브리핑, 일러스트 등 주요 콘텐츠는 생성형 AI를 활용하여 제작되었습니다.</span>
   </footer>
 
   <!-- MODAL: Exit Application Confirmation -->
