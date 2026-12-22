@@ -16,7 +16,16 @@ namespace ScxTool;
 /// </summary>
 public static class AiRuntimePolicy
 {
-    private static readonly ConcurrentDictionary<string, int> DailyUsage = new(StringComparer.OrdinalIgnoreCase);
+    private static readonly MemoryAiUsageStore MemoryUsage = new();
+    private static readonly Lazy<IAiUsageStore> LazyUsage = new(() =>
+        AuthSessionService.IsSupabaseStoreEnabled
+            ? new SupabaseAiUsageStore(AuthSessionService.SupabaseUrl, AuthSessionService.SupabaseServiceRoleKey, MemoryUsage)
+            : MemoryUsage);
+
+    /// <summary>Where daily counts live: the Supabase ai_usage table online, memory otherwise.</summary>
+    public static IAiUsageStore Usage => LazyUsage.Value;
+
+    private const string GlobalUsageKey = "__global__";
 
     public sealed class EffectiveAiResolution
     {
@@ -70,12 +79,9 @@ public static class AiRuntimePolicy
         int globalLimit = GetEnvInt("SERVER_AI_GLOBAL_DAILY_LIMIT", 500);
         // Guests can mint a new id just by clearing storage, so their quota follows the client IP instead.
         string userKey = AuthSessionService.IsGuestUserId(safeUser)
-            ? $"{today}|ip:{GetClientIp(req)}"
-            : $"{today}|u:{safeUser}";
-        string globalKey = $"{today}|__global__";
-
-        int userUsed = DailyUsage.TryGetValue(userKey, out int uu) ? uu : 0;
-        int globalUsed = DailyUsage.TryGetValue(globalKey, out int gu) ? gu : 0;
+            ? $"ip:{GetClientIp(req)}"
+            : $"u:{safeUser}";
+        string globalKey = GlobalUsageKey;
 
         // 1) Check ephemeral BYOK headers first (user's own key -> never stored, never logged, no server quota!)
         string hdrProvider = AiMissionDirector.NormalizeProvider(req.Headers["X-AI-Provider"].ToString());
@@ -85,6 +91,9 @@ public static class AiRuntimePolicy
         string? hdrVision = req.Headers["X-AI-Send-Map-Image"].ToString();
 
         bool hasByokHeader = hdrProvider != "none" && (hdrProvider == "ollama" || !string.IsNullOrWhiteSpace(hdrKey));
+        var counts = Usage.Get(today, new[] { userKey, globalKey });
+        int userUsed = counts[userKey];
+        int globalUsed = counts[globalKey];
         if (hasByokHeader)
         {
             var cloned = CloneSettings(localSettings);
@@ -132,8 +141,9 @@ public static class AiRuntimePolicy
 
             if (consumeQuota)
             {
-                userUsed = DailyUsage.AddOrUpdate(userKey, 1, (_, v) => v + 1);
-                globalUsed = DailyUsage.AddOrUpdate(globalKey, 1, (_, v) => v + 1);
+                var after = Usage.Increment(today, new[] { userKey, globalKey });
+                userUsed = after[userKey];
+                globalUsed = after[globalKey];
             }
 
             string srvProvider = AiMissionDirector.NormalizeProvider(Environment.GetEnvironmentVariable("SERVER_AI_PROVIDER"));
@@ -195,7 +205,7 @@ public static class AiRuntimePolicy
         return c;
     }
 
-    public static void ResetQuotaCountersForTest() => DailyUsage.Clear();
+    public static void ResetQuotaCountersForTest() => MemoryUsage.Clear();
 
     private static CampaignServer.ServerSettings CloneSettings(CampaignServer.ServerSettings s) => new()
     {

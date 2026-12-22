@@ -13,6 +13,18 @@ function startFakeSupabase({ key = "sb_secret_test" } = {}) {
 
   const rows = t => { if (!tables.has(t)) tables.set(t, []); return tables.get(t); };
 
+  // Same behavior as the SQL functions in docs/supabase_schema.sql.
+  rpc.set("increment_ai_usage", ({ p_day, p_keys }) => [...new Set(p_keys)].map(k => {
+    const list = rows("ai_usage");
+    let r = list.find(x => x.day === p_day && x.usage_key === k);
+    if (!r) { r = { day: p_day, usage_key: k, count: 0 }; list.push(r); }
+    r.count += 1;
+    return { usage_key: k, count: r.count };
+  }));
+  rpc.set("get_ai_usage", ({ p_day, p_keys }) => rows("ai_usage")
+    .filter(x => x.day === p_day && p_keys.includes(x.usage_key))
+    .map(x => ({ usage_key: x.usage_key, count: x.count })));
+
   function filtersFrom(url) {
     const f = [];
     for (const [k, v] of url.searchParams) {
