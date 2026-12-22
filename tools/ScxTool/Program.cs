@@ -69,6 +69,9 @@ class Program
             case "verify":
                 VerifyMap(args[1], verbose: true);
                 return 0;
+            case "dump-chk":
+                File.WriteAllBytes(args[2], MpqArchive.Open(args[1]).ReadFile(@"staredit\scenario.chk"));
+                return 0;
             case "inspect-tiles":
                 InspectBaseTiles(args[1]);
                 return 0;
@@ -133,6 +136,19 @@ class Program
         }
     }
 
+    // Short form of one CHK section for comparing map headers: name(length) plus the value for the
+    // version/type sections and a short hash for VCOD.
+    static string SectionSummary(string name, byte[] data)
+    {
+        string label = $"{name.Trim()}({data.Length})";
+        if (name == "TYPE" && data.Length >= 4) return label + "=" + System.Text.Encoding.ASCII.GetString(data, 0, 4);
+        if ((name == "VER " || name == "IVER" || name == "IVE2" || name == "ERA ") && data.Length >= 2)
+            return label + "=" + BitConverter.ToUInt16(data, 0);
+        if (name == "VCOD")
+            return label + "=" + Convert.ToHexString(System.Security.Cryptography.MD5.HashData(data))[..8];
+        return label;
+    }
+
     static void VerifyMap(string path, bool verbose)
     {
         Console.WriteLine($"=== VERIFY: {Path.GetFileName(path)} ({new FileInfo(path).Length} bytes) ===");
@@ -143,6 +159,7 @@ class Program
         byte[] chkBytes = mpq.ReadFile(@"staredit\scenario.chk");
         var doc = ChkDocument.Parse(chkBytes);
         Console.WriteLine($"  CHK parsed OK: {chkBytes.Length} bytes, {doc.Sections.Count} sections");
+        Console.WriteLine("  Sections: " + string.Join(" ", doc.Sections.Select(s => SectionSummary(s.Name, s.Data))));
 
         var strx = StrxTable.Parse(doc.GetSectionData("STRx") ?? Array.Empty<byte>());
         var sprp = doc.GetSectionData("SPRP")!;

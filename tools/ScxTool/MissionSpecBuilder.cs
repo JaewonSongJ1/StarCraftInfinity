@@ -854,6 +854,9 @@ public static class MissionSpecBuilder
 
         doc.SetSectionData("TRIG", ChkTrigger.SerializeAll(triggers));
         doc.SetSectionData("STRx", strx.Serialize());
+        // Always write the standard VCOD, so a mission plays even when its base map was made by an
+        // older generator with an invalid table (T017).
+        doc.SetSectionData("VCOD", Vcod.Standard());
 
         byte[] finalChk = doc.Serialize();
         mpqFiles[@"staredit\scenario.chk"] = finalChk;
