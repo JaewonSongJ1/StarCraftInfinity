@@ -19,6 +19,28 @@ namespace StarCraftInfinityLauncher
 
             string serverExe = FindServerExecutable(root, hasSourceProject);
 
+            // Development checkout: rebuild the server when its source is newer than the built binary,
+            // so the web client (served straight from client/) never runs against a stale server.
+            if (serverExe != null && hasSourceProject && IsServerBuildStale(root, serverExe))
+            {
+                string rebuildError;
+                if (TryAutoBuildServer(root, csprojPath, out rebuildError))
+                {
+                    serverExe = FindServerExecutable(root, hasSourceProject);
+                }
+                else
+                {
+                    DialogResult keepOld = MessageBox.Show(
+                        "서버 소스가 변경되어 자동으로 다시 빌드하려 했지만 실패했습니다.\n" +
+                        "이전 빌드로 계속 실행할까요? (화면과 서버 버전이 맞지 않아 일부 기능이 동작하지 않을 수 있습니다)\n\n" +
+                        "상세 오류:\n" + rebuildError,
+                        "StarCraft Infinity",
+                        MessageBoxButtons.YesNo,
+                        MessageBoxIcon.Warning);
+                    if (keepOld != DialogResult.Yes) return;
+                }
+            }
+
             if (serverExe == null && hasSourceProject)
             {
                 DialogResult choice = MessageBox.Show(
@@ -154,6 +176,32 @@ namespace StarCraftInfinityLauncher
             return bestExe;
         }
 
+        // True when any server source file (tools/ScxTool/*.cs, *.csproj, NuGet.Config; bin/obj excluded)
+        // was modified after the server binary the launcher is about to run.
+        private static bool IsServerBuildStale(string root, string serverExe)
+        {
+            try
+            {
+                string dll = Path.Combine(Path.GetDirectoryName(serverExe), "ScxTool.dll");
+                DateTime builtAt = File.Exists(dll) ? File.GetLastWriteTimeUtc(dll) : File.GetLastWriteTimeUtc(serverExe);
+
+                string srcDir = Path.Combine(root, "tools", "ScxTool");
+                string binDir = Path.Combine(srcDir, "bin") + Path.DirectorySeparatorChar;
+                string objDir = Path.Combine(srcDir, "obj") + Path.DirectorySeparatorChar;
+                foreach (string f in Directory.GetFiles(srcDir, "*", SearchOption.AllDirectories))
+                {
+                    if (f.StartsWith(binDir, StringComparison.OrdinalIgnoreCase) ||
+                        f.StartsWith(objDir, StringComparison.OrdinalIgnoreCase)) continue;
+                    string ext = Path.GetExtension(f).ToLowerInvariant();
+                    bool isSource = ext == ".cs" || ext == ".csproj" ||
+                        string.Equals(Path.GetFileName(f), "NuGet.Config", StringComparison.OrdinalIgnoreCase);
+                    if (isSource && File.GetLastWriteTimeUtc(f) > builtAt) return true;
+                }
+            }
+            catch { }
+            return false;
+        }
+
         private static bool TryAutoBuildServer(string root, string csprojPath, out string error)
         {
             error = "";
@@ -162,7 +210,7 @@ namespace StarCraftInfinityLauncher
                 var psi = new ProcessStartInfo
                 {
                     FileName = "dotnet",
-                    Arguments = "build \"" + csprojPath + "\"",
+                    Arguments = "build \"" + csprojPath + "\" -c Release",
                     WorkingDirectory = root,
                     UseShellExecute = false,
                     RedirectStandardOutput = true,
