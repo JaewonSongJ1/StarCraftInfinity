@@ -1,0 +1,141 @@
+// T022: the online service takes mission maps from the official pool in the private Storage bucket
+// "base-maps". Runs its own online server against the fake Supabase (supabase-fake.cjs). Our own original
+// maps stand in for the tournament maps, which are never on test machines.
+"use strict";
+
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const net = require("node:net");
+const { spawn, execFile } = require("node:child_process");
+const { promisify } = require("node:util");
+const { call, newGuestId } = require("../helpers/api.cjs");
+const { startFakeSupabase } = require("./supabase-fake.cjs");
+
+const ONLINE_WS = process.env.SCI_ONLINE_WS;
+const SCXTOOL = ONLINE_WS ? path.join(ONLINE_WS, "..", "server", "ScxTool.dll") : "";
+const enabled = !!ONLINE_WS && fs.existsSync(SCXTOOL);
+const REPO_MAPS = path.resolve(__dirname, "..", "..", "base_maps", "original");
+const SCENARIO = "taros_iv";
+
+let fake, proc, B, WS, LOG;
+
+function freePort() {
+  return new Promise((resolve, reject) => {
+    const srv = net.createServer();
+    srv.on("error", reject);
+    srv.listen(0, "127.0.0.1", () => { const { port } = srv.address(); srv.close(() => resolve(port)); });
+  });
+}
+
+function cleanEnv() {
+  const env = { ...process.env };
+  for (const k of Object.keys(env)) if (/^(SERVER_AI_|SUPABASE_|SCX_|GEMINI|OPENAI|ANTHROPIC)/i.test(k)) delete env[k];
+  return env;
+}
+
+// A local pool folder like the one import-official-maps makes: one of our maps under a pool name.
+function makePool(dir, source, name) {
+  fs.rmSync(dir, { recursive: true, force: true });
+  fs.mkdirSync(dir, { recursive: true });
+  fs.copyFileSync(path.join(REPO_MAPS, source), path.join(dir, name));
+  const repoCatalog = JSON.parse(fs.readFileSync(path.join(REPO_MAPS, "catalog.json"), "utf8"));
+  const entry = { ...repoCatalog.maps.find(m => m.file === source), file: name };
+  fs.writeFileSync(path.join(dir, "catalog.json"), JSON.stringify({ ...repoCatalog, maps: [entry] }, null, 2));
+}
+
+// Asynchronous on purpose: the fake Supabase answers from this same process.
+async function upload(dir, apply) {
+  const args = [SCXTOOL, "upload-map-pool", dir];
+  if (apply) args.push("--apply");
+  const { stdout } = await promisify(execFile)("dotnet", args, { env: { ...cleanEnv(), SUPABASE_URL: fake.url, SUPABASE_SECRET_KEY: fake.key } });
+  return stdout;
+}
+
+test.before(async () => {
+  if (!enabled) return;
+  fake = await startFakeSupabase();
+  WS = path.join(ONLINE_WS, "..", "ws-mappool");
+  fs.rmSync(WS, { recursive: true, force: true });
+  for (const dir of ["client", "scenarios", "base_maps"]) fs.cpSync(path.join(ONLINE_WS, dir), path.join(WS, dir), { recursive: true });
+  fs.mkdirSync(path.join(WS, "campaign"), { recursive: true });
+  fs.copyFileSync(path.join(ONLINE_WS, "campaign", "settings.json"), path.join(WS, "campaign", "settings.json"));
+
+  const env = { ...cleanEnv(), SCX_ONLINE_MODE: "true", SUPABASE_URL: fake.url, SUPABASE_SECRET_KEY: fake.key,
+    SCX_MAP_POOL_REFRESH_SECONDS: "0", DOTNET_CLI_TELEMETRY_OPTOUT: "1" };
+  const port = await freePort();
+  LOG = path.join(WS, "..", "ws-mappool.log");
+  const log = fs.openSync(LOG, "w");
+  proc = spawn("dotnet", [SCXTOOL, "serve", WS, String(port)], { cwd: WS, env, stdio: ["ignore", log, log], windowsHide: true });
+  B = `http://127.0.0.1:${port}`;
+  const deadline = Date.now() + 60000;
+  while (Date.now() < deadline) {
+    try { if ((await fetch(B + "/health")).ok) return; } catch { /* starting */ }
+    await new Promise(r => setTimeout(r, 300));
+  }
+  throw new Error("map-pool test server did not start");
+});
+
+test.after(async () => {
+  if (proc && proc.exitCode === null) proc.kill();
+  if (fake) await fake.close();
+});
+
+async function mission() {
+  const h = { "X-Guest-Id": newGuestId() };
+  const r = await call(B, "POST", "/api/start-campaign", { headers: h, body: { scenarioId: SCENARIO, race: "Terran", missionLimit: 10 } });
+  assert.equal(r.status, 200, r.text);
+  const dl = await call(B, "GET", r.json.downloadUrl, { headers: h, raw: true });
+  assert.equal(dl.status, 200);
+  return r.json;
+}
+
+const mapGets = name => fake.state.calls.filter(c => c === `GET /storage/v1/object/base-maps/official/${name}`).length;
+const log = () => fs.readFileSync(LOG, "latin1");
+
+// The tests below run in order and build on each other's Storage state.
+test("without a pool in Storage, missions use our original maps", { skip: !enabled }, async () => {
+  const r = await mission();
+  assert.match(r.baseMap, /^\(\d\)Original_/);
+});
+
+test("the upload command only counts files unless --apply is given", { skip: !enabled }, async () => {
+  const dir = path.join(WS, "..", "pool-a");
+  makePool(dir, "(4)Original_Jungle.scx", "(4)Pool_Jungle_aaaaaa.scx");
+  const out = await upload(dir, false);
+  assert.match(out, /1/);
+  assert.equal(fake.buckets.has("base-maps"), false, "check mode created the bucket");
+  await upload(dir, true);
+  assert.equal(fake.buckets.get("base-maps").public, false, "the map bucket must be private");
+  assert.deepEqual([...fake.buckets.get("base-maps").objects.keys()].sort(),
+    ["official/(4)Pool_Jungle_aaaaaa.scx", "official/catalog.json"]);
+});
+
+test("with a pool, missions use it and a map is downloaded once, then read from disk", { skip: !enabled }, async () => {
+  const first = await mission();
+  assert.equal(first.baseMap, "(4)Pool_Jungle_aaaaaa.scx");
+  const second = await mission();
+  assert.equal(second.baseMap, "(4)Pool_Jungle_aaaaaa.scx");
+  assert.equal(mapGets("(4)Pool_Jungle_aaaaaa.scx"), 1, "the map was downloaded more than once");
+  assert.ok(fs.existsSync(path.join(WS, "work", "base_maps", "online-cache", "(4)Pool_Jungle_aaaaaa.scx")));
+  assert.match(log(), /online-cache/);
+});
+
+test("a pool map that cannot be downloaded falls back to an original map", { skip: !enabled }, async () => {
+  const dir = path.join(WS, "..", "pool-b");
+  makePool(dir, "(4)Original_Desert.scx", "(4)Pool_Desert_bbbbbb.scx");
+  await upload(dir, true);
+  fake.buckets.get("base-maps").objects.delete("official/(4)Pool_Desert_bbbbbb.scx");
+  const r = await mission();
+  assert.equal(r.baseMap, "(4)Pool_Desert_bbbbbb.scx", "the picker still chose the pool map");
+  assert.ok(r.scxSizeBytes > 1000, "the mission was not built");
+  assert.match(log(), /\(4\)Pool_Desert_bbbbbb\.scx.*\(\d\)Original_Desert/);
+});
+
+test("when the pool is taken out of Storage, missions go back to original maps", { skip: !enabled }, async () => {
+  fake.buckets.get("base-maps").objects.clear();
+  fs.rmSync(path.join(WS, "work", "base_maps", "online-cache"), { recursive: true, force: true });
+  const r = await mission();
+  assert.match(r.baseMap, /^\(\d\)Original_/);
+});

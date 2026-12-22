@@ -136,6 +136,7 @@ public static class CampaignServer
         {
             _lastBaseMapPool = pool;
             string kind = found.BaseMapsDir == null ? "기본 맵 없음"
+                : OnlineMapPool.IsCacheDir(workspaceRoot, found.BaseMapsDir) ? "Storage 공식 맵 풀"
                 : found.BaseMapsDir.EndsWith(Path.Combine("base_maps", OfficialMapImporter.PoolFolderName), StringComparison.OrdinalIgnoreCase) ? "공식 맵 풀"
                 : found.IsOriginal ? "오리지널 맵(예비)" : "기타 폴더";
             Console.WriteLine($"[맵 풀] {kind}: {pool} ({found.MapFiles.Count}개)");
@@ -147,6 +148,9 @@ public static class CampaignServer
     {
         string deployName = string.IsNullOrWhiteSpace(settings.DeployFolderName) ? "TarosIV_Campaign" : settings.DeployFolderName;
         string originalDir = Path.Combine(workspaceRoot, "base_maps", "original");
+        // Online: the pool in the private Storage bucket (T022); map files come down when first used.
+        if (IsOnlineCloudMode && OnlineMapPool.Files(workspaceRoot) is { Count: > 0 } onlineFiles)
+            return (OnlineMapPool.CacheDir(workspaceRoot), onlineFiles, false);
         string officialDir = Path.Combine(workspaceRoot, "work", "base_maps", OfficialMapImporter.PoolFolderName);
         if (File.Exists(Path.Combine(officialDir, BaseMapCatalog.CatalogFileName)))
         {
@@ -313,6 +317,20 @@ public static class CampaignServer
         string workspaceRoot, string userId, string scenarioId, MissionSpecBuilder.MissionSpec spec,
         string baseMapsDir, string? wavDir, string? deployDir, string fileName)
     {
+        // A Storage pool map is downloaded the first time it is used. If that fails, the mission is built
+        // on one of our original maps with the same tileset instead of failing (T022).
+        if (OnlineMapPool.IsCacheDir(workspaceRoot, baseMapsDir) && !OnlineMapPool.EnsureMap(workspaceRoot, spec.BaseMap))
+        {
+            string originalDir = Path.Combine(workspaceRoot, "base_maps", "original");
+            var originals = Directory.Exists(originalDir)
+                ? Directory.GetFiles(originalDir, "*.scx").Select(Path.GetFileName).Cast<string>().OrderBy(n => n, StringComparer.OrdinalIgnoreCase).ToList()
+                : new List<string>();
+            string? tileset = BaseMapCatalog.Load(baseMapsDir)?.Maps.FirstOrDefault(m => m.File == spec.BaseMap)?.Tileset;
+            string stand = PickBaseMapForNode(originals, null, tileset, Random.Shared.Next(1 << 20));
+            Console.WriteLine($"[맵 풀] {spec.BaseMap}을 받지 못해 오리지널 맵 {stand}로 미션을 만듭니다.");
+            spec.BaseMap = stand;
+            baseMapsDir = originalDir;
+        }
         string buildDir = Path.Combine(workspaceRoot, "output", "building", Guid.NewGuid().ToString("N"));
         try
         {

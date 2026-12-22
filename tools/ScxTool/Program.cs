@@ -52,6 +52,8 @@ class Program
             Console.WriteLine("  ScxTool serve [workspaceRoot] [port]");
             Console.WriteLine("  ScxTool generate-base-maps [outputDir]");
             Console.WriteLine("  ScxTool catalog-base-maps [mapsDir]");
+            Console.WriteLine("  ScxTool import-official-maps <outDir> <maps.zip> [more.zip ...]");
+            Console.WriteLine("  ScxTool upload-map-pool [poolDir] [--apply]");
             Console.WriteLine("  ScxTool preview-base-map <file.scx>");
             Console.WriteLine("  ScxTool inspect <file.scx>");
             Console.WriteLine("  ScxTool verify <file.scx>");
@@ -69,6 +71,11 @@ class Program
             case "verify":
                 VerifyMap(args[1], verbose: true);
                 return 0;
+            case "upload-map-pool":
+                // ScxTool upload-map-pool <poolDir> [--apply]   (check mode unless --apply)
+                return OnlineMapPool.UploadCommand(args.Length >= 2 && !args[1].StartsWith("--") ? args[1]
+                        : Path.Combine(Directory.GetCurrentDirectory(), "work", "base_maps", OfficialMapImporter.PoolFolderName),
+                    args.Contains("--apply"));
             case "import-official-maps":
             {
                 // ScxTool import-official-maps <outDir> <zip> [zip...]
