@@ -1746,14 +1746,35 @@ function ensureSplitRegionOwners(sc) {
   });
 }
 
+// Bounds of the drawn land only, so the minimap fills its frame even when the scenario's
+// map bounds leave wide empty margins (e.g. Three Kingdoms uses 0..99 x 0..99).
+function getFeatureExtentBounds(feats, base) {
+  let minLon = Infinity, maxLon = -Infinity, minLat = Infinity, maxLat = -Infinity;
+  const visit = ring => ring.forEach(([lon, lat]) => {
+    if (lon < minLon) minLon = lon;
+    if (lon > maxLon) maxLon = lon;
+    if (lat < minLat) minLat = lat;
+    if (lat > maxLat) maxLat = lat;
+  });
+  feats.forEach(feat => {
+    const g = feat.geometry;
+    if (!g) return;
+    if (g.type === "Polygon") g.coordinates.forEach(visit);
+    else if (g.type === "MultiPolygon") g.coordinates.forEach(p => p.forEach(visit));
+  });
+  if (!(maxLon > minLon) || !(maxLat > minLat)) return base;
+  return { ...base, minLon, maxLon, minLat, maxLat };
+}
+
 function buildScenarioMapThumbSvg(sc) {
   const isGeo = sc.mapBackdrop && sc.mapBackdrop.type === "geojson" && window.MAP_GEOJSON && window.MAP_GEOJSON[sc.mapBackdrop.geoKey];
   if (!isGeo) return "";
   ensureSplitRegionOwners(sc);
-  const w = 240, h = 138;
-  const project = makeProjector(sc.mapBackdrop.bounds, w, h, 8);
+  // Same aspect as the fixed frame's inner box (.prev-map-thumb-wrap: 220x140 minus border and padding).
+  const w = 206, h = 126;
   const excludeSet = Array.isArray(sc.mapBackdrop.excludeIds) ? new Set(sc.mapBackdrop.excludeIds) : null;
   const feats = getScenarioGeoFeatures(sc).filter(feat => !excludeSet || !excludeSet.has(feat.splitFrom || feat.id));
+  const project = makeProjector(getFeatureExtentBounds(feats, sc.mapBackdrop.bounds), w, h, 6);
   const tMap = sc.territoryMap || {};
 
   const polys = feats.map(feat => {
@@ -1820,7 +1841,7 @@ function renderScenarioSelect() {
         <div class="prev-arc">${sc.arc}</div>
         <div class="prev-title">${sc.name}</div>
       </div>
-      ${thumbSvg ? `<div class="prev-map-thumb-wrap">${thumbSvg}</div>` : ""}
+      <div class="prev-map-thumb-wrap">${thumbSvg}</div>
     </div>
     <p class="prev-desc">${sc.description}</p>
     <div class="prev-meta">
