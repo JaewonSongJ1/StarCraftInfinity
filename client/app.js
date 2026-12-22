@@ -209,6 +209,7 @@ const I18N = {
     toast_need_exe: "StarCraftInfinity.exe 로 실행하면 리플레이 자동 분석 및 다음 미션 생성이 작동합니다.",
     toast_analyzing: "LastReplay.rep 분석 및 승리 여부 확인 중...",
     toast_analyze_fail: "리플레이 분석 실패",
+    toast_next_scenario_missing: "서버에서 이 시나리오({id})를 찾을 수 없어 다음 미션을 만들지 못했습니다. 시나리오 목록을 새로고침한 뒤 다시 시도해 주세요.",
     toast_next_done: "다음 미션 생성 완료!",
     toast_server_fail: "로컬 서버 연결 실패",
     auth_login_title: "계정 로그인 · 클라우드 세이브",
@@ -426,6 +427,7 @@ const I18N = {
     toast_need_exe: "Launch via StarCraftInfinity.exe to enable replay analysis and automatic mission generation.",
     toast_analyzing: "Analyzing LastReplay.rep and verifying victory...",
     toast_analyze_fail: "Replay analysis failed",
+    toast_next_scenario_missing: "The server could not find this scenario ({id}), so the next mission was not created. Refresh the scenario list and try again.",
     toast_next_done: "Next mission generated!",
     toast_server_fail: "Failed to connect to local server",
     auth_login_title: "Sign In · Cloud Save",
@@ -4664,11 +4666,10 @@ async function onNextMission() {
     const data = await res.json();
     if (data && data.perf) console.info("[StarCraft Infinity PERF] generate-next-mission", data.perf);
     if (!res.ok || !data.ok) {
-      // Seamless online fallback: if server cannot find local LastReplay.rep (HTTP 404) and no replay was uploaded yet,
-      // open the .rep file picker directly from '전장 상황 업데이트' so no separate upload button is needed!
-      if (res.status === 404 && !hasUpload && !isDebugMode) {
-        toast("리플레이 파일(LastReplay.rep)을 선택해 주세요. (환경 설정에서 Maps 폴더를 연결하면 자동으로 읽어옵니다)");
-        document.getElementById("inputUploadReplay")?.click();
+      // Generating the next mission reads no replay, so a 404 here is not a missing LastReplay.rep:
+      // the server only answers 404 when it cannot find this scenario's definition.
+      if (res.status === 404) {
+        toast(t("toast_next_scenario_missing", { id: sc.id }));
         return;
       }
       toast(data.error || t("toast_analyze_fail"));
