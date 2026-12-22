@@ -33,7 +33,8 @@ public static class OfficialMapImporter
 
     public sealed class Report
     {
-        public string List { get; set; } = "";
+        /// <summary>Per list, in the order given: how many maps it lists and how many came in from it.</summary>
+        public List<ListCount> Lists { get; set; } = new();
         public int Listed { get; set; }
         public int Imported { get; set; }
         public long ImportedBytes { get; set; }
@@ -41,6 +42,13 @@ public static class OfficialMapImporter
         public Dictionary<string, int> RejectedByReason { get; set; } = new();
         public List<string> Rejected { get; set; } = new();
         public Dictionary<string, string> SourceOf { get; set; } = new();
+    }
+
+    public sealed class ListCount
+    {
+        public string List { get; set; } = "";
+        public int Listed { get; set; }
+        public int Imported { get; set; }
     }
 
     static OfficialMapImporter()
@@ -62,21 +70,17 @@ public static class OfficialMapImporter
     private static bool? Bool(JsonNode? n, string key) => n?[key] is JsonValue v && v.TryGetValue(out bool b) ? b : null;
 
     /// <summary>
-    /// Imports the maps of <paramref name="listPath"/> into <paramref name="outDir"/>, replacing the .scx
-    /// files there, and writes catalog.json (with the list's tier, suggested missions and start locations)
-    /// and import_report.json.
+    /// Imports the maps of one or more lists (official_maps_distinct.json, community_maps_distinct.json, ...)
+    /// into <paramref name="outDir"/> as one pool, replacing the maps of the last import there, and writes
+    /// one catalog.json (with each list's tier, suggested missions, start locations and origin) and
+    /// import_report.json. A map whose SHA-256 or file name an earlier list (or earlier in the same list)
+    /// already brought is left out: the first one stays (T028).
     /// </summary>
-    public static Report ImportFromList(string listPath, string outDir)
-    {
-        listPath = Path.GetFullPath(listPath);
-        var root = JsonNode.Parse(File.ReadAllText(listPath, Encoding.UTF8))
-                   ?? throw new InvalidDataException("empty map list");
-        string archiveRoot = Path.GetFullPath(Path.Combine(Path.GetDirectoryName(listPath)!, Str(root, "archiveRoot") ?? "."));
-        int indexBase = Int(root, "entryIndexBase") ?? 0;
-        Encoding nameEncoding = ZipNameEncoding(Str(root, "zipLegacyEncoding"));
-        var maps = root["maps"] as JsonArray ?? throw new InvalidDataException("the map list has no \"maps\" array");
+    public static Report ImportFromList(string listPath, string outDir) => ImportFromLists(new[] { listPath }, outDir);
 
-        var report = new Report { List = listPath, Listed = maps.Count };
+    public static Report ImportFromLists(IReadOnlyList<string> listPaths, string outDir)
+    {
+        var report = new Report();
         void Reject(string source, string reason)
         {
             report.RejectedByReason[reason] = report.RejectedByReason.GetValueOrDefault(reason) + 1;
@@ -86,9 +90,23 @@ public static class OfficialMapImporter
         string scratch = Path.Combine(Path.GetTempPath(), "sci-official-import-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(scratch);
         var zips = new Dictionary<string, ZipArchive?>(StringComparer.OrdinalIgnoreCase);
-        var accepted = new List<(string File, byte[] Bytes, JsonNode Item, string Source, string Title)>();
+        var accepted = new List<(string File, byte[] Bytes, JsonNode Item, string Source, string Title, string Sha)>();
         try
         {
+          foreach (string rawListPath in listPaths)
+          {
+            string listPath = Path.GetFullPath(rawListPath);
+            var root = JsonNode.Parse(File.ReadAllText(listPath, Encoding.UTF8))
+                       ?? throw new InvalidDataException("empty map list: " + listPath);
+            string archiveRoot = Path.GetFullPath(Path.Combine(Path.GetDirectoryName(listPath)!, Str(root, "archiveRoot") ?? "."));
+            int indexBase = Int(root, "entryIndexBase") ?? 0;
+            Encoding nameEncoding = ZipNameEncoding(Str(root, "zipLegacyEncoding"));
+            var maps = root["maps"] as JsonArray ?? throw new InvalidDataException($"the map list {listPath} has no \"maps\" array");
+            var count = new ListCount { List = listPath, Listed = maps.Count };
+            report.Lists.Add(count);
+            report.Listed += maps.Count;
+            int acceptedBefore = accepted.Count;
+
             foreach (var item in maps)
             {
                 if (item == null) continue;
@@ -98,14 +116,16 @@ public static class OfficialMapImporter
                 string entryName = Str(src, "entryName") ?? "";
                 string source = $"{archive}/{entryName}";
 
-                if (!zips.TryGetValue(archive, out var zip))
+                string zipPath = Path.GetFullPath(Path.Combine(archiveRoot, archive));
+                if (!zips.TryGetValue(zipPath, out var zip))
                 {
-                    string zipPath = Path.GetFullPath(Path.Combine(archiveRoot, archive));
                     try { zip = File.Exists(zipPath) ? ZipFile.Open(zipPath, ZipArchiveMode.Read, nameEncoding) : null; }
                     catch { zip = null; }
-                    zips[archive] = zip;
+                    zips[zipPath] = zip;
                 }
                 if (zip == null) { Reject(source, "zip 파일이 없거나 열리지 않음"); continue; }
+                if (accepted.Any(a => string.Equals(a.File, file, StringComparison.OrdinalIgnoreCase)))
+                { Reject(source, "앞 목록에 같은 파일 이름의 맵이 있음"); continue; }
 
                 string Norm(string s) => s.Replace('\\', '/');
                 int idx = (Int(src, "entryIndex") ?? -1) - indexBase;
@@ -122,17 +142,20 @@ public static class OfficialMapImporter
                 }
                 string sha = Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant();
                 if (!string.Equals(sha, Str(item, "sha256"), StringComparison.OrdinalIgnoreCase)) { Reject(source, "SHA-256이 목록과 다름"); continue; }
+                if (accepted.Any(a => a.Sha == sha)) { Reject(source, "앞 목록에 같은 맵(SHA-256)이 있음"); continue; }
 
                 if (string.Equals(Str(item, "format"), "scm", StringComparison.OrdinalIgnoreCase)
                     || entryName.EndsWith(".scm", StringComparison.OrdinalIgnoreCase))
                 { Reject(source, "오리지널 스타크래프트 맵(.scm)"); continue; }
-                if (!OnlineMapPool.IsSafeMapName(file) || accepted.Any(a => string.Equals(a.File, file, StringComparison.OrdinalIgnoreCase)))
-                { Reject(source, "파일 이름을 쓸 수 없음 (빈 이름, 금지 문자, 중복)"); continue; }
+                if (!OnlineMapPool.IsSafeMapName(file))
+                { Reject(source, "파일 이름을 쓸 수 없음 (빈 이름, 금지 문자)"); continue; }
 
                 string? reason = Evaluate(bytes, scratch, out string mapTitle);
                 if (reason != null) { Reject(source, reason); continue; }
-                accepted.Add((file, bytes, item, source, mapTitle));
+                accepted.Add((file, bytes, item, source, mapTitle, sha));
             }
+            count.Imported = accepted.Count - acceptedBefore;
+          }
 
             Directory.CreateDirectory(outDir);
             // Replace only the maps of the last import (its catalog): any other .scx in the folder stays and
@@ -165,7 +188,7 @@ public static class OfficialMapImporter
                 if (!byFile.TryGetValue(m.File, out var a)) continue;
                 ApplyListInfo(m, a.Item, a.Source, a.Title);
             }
-            catalog.GeneratedBy = "ScxTool import-official-maps (" + Path.GetFileName(listPath) + ")";
+            catalog.GeneratedBy = "ScxTool import-official-maps (" + string.Join(", ", listPaths.Select(Path.GetFileName)) + ")";
             BaseMapCatalog.Save(outDir, catalog);
             File.WriteAllText(Path.Combine(outDir, ReportFileName),
                 JsonSerializer.Serialize(report, new JsonSerializerOptions { WriteIndented = true, Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping }),
@@ -203,6 +226,8 @@ public static class OfficialMapImporter
         m.EqualMainResources = Bool(item, "equalMainResources");
         m.Sha256 = Str(item, "sha256");
         m.Source = source;
+        m.Origin = Str(item["source"], "origin");
+        m.OriginPath = Str(item["source"], "originPath");
     }
 
     /// <summary>Checks one listed map. Returns null when a mission can be built on it, else the reason.</summary>

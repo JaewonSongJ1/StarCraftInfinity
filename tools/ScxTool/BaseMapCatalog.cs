@@ -52,7 +52,7 @@ public static class BaseMapCatalog
         public List<string> Tags { get; set; } = new();
 
         // From the official map list (T021); absent for our own original maps.
-        /// <summary>primary | extended | unranked: picking tries the higher tiers first.</summary>
+        /// <summary>The list's tier (primary, extended, unranked, community). Kept for reference; picking no longer ranks by it (T028).</summary>
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? Tier { get; set; }
         /// <summary>Mission types the list suggests for the map (annihilation, resource_quota, survival, ...).</summary>
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public List<string>? SuggestedMissions { get; set; }
@@ -64,6 +64,9 @@ public static class BaseMapCatalog
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? Sha256 { get; set; }
         /// <summary>Zip and entry the map came from, for the import report and checks.</summary>
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? Source { get; set; }
+        /// <summary>Where a community map was published (repository) and its path there (T028).</summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? Origin { get; set; }
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? OriginPath { get; set; }
     }
 
     public sealed class StartSpot
@@ -75,14 +78,6 @@ public static class BaseMapCatalog
         public int Minerals { get; set; }
         public int Gas { get; set; }
     }
-
-    /// <summary>0 = primary, 1 = extended (and maps without a tier), 2 = unranked.</summary>
-    public static int TierRank(string? tier) => (tier ?? "").Trim().ToLowerInvariant() switch
-    {
-        "primary" => 0,
-        "unranked" => 2,
-        _ => 1
-    };
 
     public sealed class Catalog
     {
@@ -100,6 +95,8 @@ public static class BaseMapCatalog
         public IReadOnlyList<string>? UsedMaps { get; set; }
         public int MinPlayers { get; set; } = 3;
         public int Seed { get; set; }
+        /// <summary>Random source for the official and community pool; Random.Shared when null (tests pass a seeded one).</summary>
+        public Random? Random { get; set; }
     }
 
     public sealed record PickResult(string File, string Reason);
@@ -321,20 +318,12 @@ public static class BaseMapCatalog
         bool playerFilter = candidates.Any(m => m.StartLocations >= req.MinPlayers);
         if (playerFilter) candidates = candidates.Where(m => m.StartLocations >= req.MinPlayers).ToList();
 
-        // Official pool (T021): the highest tier that still has a map not used in the last three missions
-        // is the only one considered; inside it the score below picks as before. Original maps have no
-        // tier and all rank the same.
-        var recentThree = (req.UsedMaps ?? Array.Empty<string>()).TakeLast(3).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        string? tierNote = null;
+        // Official and community pool (maps with a tier, T021/T028): variety first, as the player asked. Every
+        // map that fits the player count and was not used in the last three missions has a chance; a map
+        // suggested for the mission type or of the city's tileset is twice as likely each. Tiers no longer
+        // rank maps. Our original maps (no tier) keep the scoring below.
         if (candidates.Any(m => m.Tier != null))
-        {
-            int? rank = candidates.Where(m => !recentThree.Contains(m.File)).Select(m => (int?)TierRank(m.Tier)).Min();
-            if (rank is int r)
-            {
-                candidates = candidates.Where(m => TierRank(m.Tier) == r).ToList();
-                tierNote = $"{candidates[0].Tier ?? "extended"} 등급";
-            }
-        }
+            return PickForVariety(candidates, req, playerFilter);
 
         var nodeTags = new HashSet<string>(req.NodeTags.Select(t => t.Trim().ToLowerInvariant()));
         if (req.NodeIsIsland) nodeTags.Add("island");
@@ -404,9 +393,39 @@ public static class BaseMapCatalog
 
         var best = candidates.Select(Score).OrderByDescending(x => x.Score).First();
         string reason = best.Why.Count > 0 ? string.Join(", ", best.Why) : "조건이 같은 맵 중 순환 선택";
-        if (tierNote != null) reason = tierNote + " | " + reason;
         if (!playerFilter) reason += $" (시작 위치 {req.MinPlayers}개 이상인 맵이 없어 인원수 조건 무시)";
         return new PickResult(best.Map.File, reason);
+    }
+
+    private static PickResult PickForVariety(List<Entry> candidates, PickRequest req, bool playerFilter)
+    {
+        var recent = (req.UsedMaps ?? Array.Empty<string>()).TakeLast(3).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var fresh = candidates.Where(m => !recent.Contains(m.File)).ToList();
+        var pool = fresh.Count > 0 ? fresh : candidates;
+        string mission = (req.MissionType ?? "").Trim().ToLowerInvariant();
+        string wantTileset = NormTileset(req.Tileset);
+        bool Suggested(Entry m) => mission.Length > 0 && m.SuggestedMissions != null
+                                   && m.SuggestedMissions.Any(s => string.Equals(s, mission, StringComparison.OrdinalIgnoreCase));
+        bool SameTileset(Entry m) => wantTileset.Length > 0 && NormTileset(m.Tileset) == wantTileset;
+        double Weight(Entry m) => (Suggested(m) ? 2 : 1) * (SameTileset(m) ? 2 : 1);
+
+        // Not seeded: the server's seeds follow the mission number, which gave every campaign the same maps.
+        var rng = req.Random ?? Random.Shared;
+        double total = pool.Sum(Weight), roll = rng.NextDouble() * total;
+        Entry chosen = pool[^1];
+        foreach (var m in pool)
+        {
+            roll -= Weight(m);
+            if (roll < 0) { chosen = m; break; }
+        }
+
+        var why = new List<string> { $"다양성 우선 무작위 ({pool.Count}개 후보)" };
+        if (Suggested(chosen)) why.Add("이 미션 종류에 추천된 맵");
+        if (SameTileset(chosen)) why.Add("타일셋 일치");
+        if (fresh.Count == 0) why.Add("후보가 모두 최근 사용 맵");
+        string reason = string.Join(", ", why);
+        if (!playerFilter) reason += $" (시작 위치 {req.MinPlayers}개 이상인 맵이 없어 인원수 조건 무시)";
+        return new PickResult(chosen.File, reason);
     }
 
     private static double Jitter(int seed, string file)
