@@ -148,7 +148,8 @@ public static class VariedBaseMaps
                 Y = (ushort)y,
                 UnitId = id,
                 Owner = 11,
-                ValidProps = 0x0008,
+                ValidProps = ChkUnit.ValidResourceProps,
+                ValidSpecialProps = ChkUnit.ValidResourceSpecialProps,
                 ResourceAmount = amount
             });
             var (hw, hh) = id == OriginalBaseMapGenerator.UnitGeyser ? (64, 32) : (32, 16);

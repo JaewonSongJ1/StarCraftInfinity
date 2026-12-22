@@ -191,7 +191,8 @@ public static class OriginalBaseMapGenerator
                 Y = (ushort)Math.Clamp(y, 96, MapH * 32 - 96),
                 UnitId = unitId,
                 Owner = owner,
-                ValidProps = (ushort)(resAmount > 0 ? 0x0008 : 0x0000),
+                ValidProps = resAmount > 0 ? ChkUnit.ValidResourceProps : (ushort)0,
+                ValidSpecialProps = resAmount > 0 ? ChkUnit.ValidResourceSpecialProps : (ushort)0,
                 ResourceAmount = resAmount
             });
         }

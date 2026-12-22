@@ -1,7 +1,8 @@
 // Map header check (T017): StarCraft refuses a map whose VCOD section does not verify, and showed
 // "이 시나리오는 스타크래프트 확장팩에서 사용 가능합니다" for every generated mission. Every committed base
 // map and every mission the server builds must carry the Brood War type/version sections and the
-// standard VCOD table that official maps carry.
+// standard VCOD table that official maps carry, and resource fields StarCraft reads as non-zero (T023:
+// without the "resource amount is valid" bit 0x10 every mineral field held 0).
 // Uses its own local test account (X-User-Id), so it can run alongside the other local tests.
 "use strict";
 
@@ -50,6 +51,27 @@ function assertBroodWarHeader(scx, label) {
   assert.ok(s.has("STRx"), `${label}: section walk did not reach STRx`);
 }
 
+// Every mineral field (176-178) and geyser (188) has an amount and marks it valid.
+function assertResources(scx, label, { requireSome }) {
+  const unit = chkSections(scx, label).get("UNIT");
+  assert.ok(unit, `${label}: no UNIT`);
+  let count = 0;
+  for (let i = 0; i + 36 <= unit.length; i += 36) {
+    const id = unit.readUInt16LE(i + 8);
+    if (![176, 177, 178, 188].includes(id)) continue;
+    count++;
+    const amount = unit.readUInt32LE(i + 20), valid = unit.readUInt16LE(i + 14);
+    assert.ok(amount > 0, `${label}: resource unit ${id} at #${i / 36} has amount 0`);
+    assert.ok(valid & 0x10, `${label}: resource unit ${id} at #${i / 36} does not mark its amount valid (0x${valid.toString(16)})`);
+  }
+  if (requireSome) assert.ok(count > 0, `${label}: no resources`);
+}
+
+test("every committed base map has minerals and gas StarCraft will read (T023)", () => {
+  const files = fs.readdirSync(REPO_MAPS).filter(f => f.toLowerCase().endsWith(".scx"));
+  for (const f of files) assertResources(fs.readFileSync(path.join(REPO_MAPS, f)), f, { requireSome: true });
+});
+
 test("every committed base map carries the Brood War header and the standard VCOD", () => {
   const files = fs.readdirSync(REPO_MAPS).filter(f => f.toLowerCase().endsWith(".scx"));
   assert.ok(files.length >= 36, `expected the 36 original base maps, found ${files.length}`);
@@ -65,6 +87,7 @@ test("a mission the server builds carries the Brood War header and the standard 
     const dl = await call(B, "GET", r.json.downloadUrl, { headers: USER, raw: true });
     assert.equal(dl.status, 200);
     assertBroodWarHeader(dl.bytes, `mission ${r.json.baseMap}`);
+    assertResources(dl.bytes, `mission ${r.json.baseMap}`, { requireSome: true });
   } finally {
     await call(B, "POST", "/api/reset-campaign", { headers: USER, body: { scenarioId: SCENARIO } });
   }
