@@ -4,6 +4,9 @@
     <TargetFramework>net8.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
-    <ApplicationIcon>..\..\client\assets\branding\icon.ico</ApplicationIcon>
+  </PropertyGroup>
+  <!-- Windows exe icon: only applied when the client asset exists (Docker build stage copies tools/ScxTool only) -->
+  <PropertyGroup Condition="Exists('$(MSBuildProjectDirectory)/../../client/assets/branding/icon.ico')">
+    <ApplicationIcon>$(MSBuildProjectDirectory)/../../client/assets/branding/icon.ico</ApplicationIcon>
   </PropertyGroup>
 </Project>
