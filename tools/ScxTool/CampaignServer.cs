@@ -213,9 +213,20 @@ public static class CampaignServer
         return ms.ToArray();
     }
 
-    private static string? TryEnsureDeployDir(string deployDir, out string? warning)
+    /// <summary>
+    /// The StarCraft campaign folder inside Maps, created if needed. The Maps folder itself is never
+    /// created: if it is missing, StarCraft is not installed there (or the setting is wrong), so the
+    /// mission stays in output/ and the warning says why.
+    /// </summary>
+    private static string? TryEnsureDeployDir(ServerSettings s, string deployDir, out string? warning)
     {
         warning = null;
+        if (!Directory.Exists(s.MapsDir))
+        {
+            warning = $"StarCraft Maps 폴더({s.MapsDir})가 없어 미션을 output 폴더에만 저장했습니다. 환경 설정에서 StarCraft의 Maps 폴더를 지정해 주세요.";
+            Console.WriteLine($"[WARN] {warning}");
+            return null;
+        }
         try
         {
             Directory.CreateDirectory(deployDir);
@@ -439,6 +450,9 @@ public static class CampaignServer
         var settings = LoadSettings(settingsPath);
         string lastReplayPath = GetLastReplayPath(settings);
         string deployDir = GetDeployDir(settings);
+        // Local only: online the server cannot see the player's PC, so these stay null.
+        bool? mapsDirExists = IsOnlineCloudMode ? null : Directory.Exists(settings.MapsDir);
+        bool? installDirExists = IsOnlineCloudMode ? null : Directory.Exists(settings.InstallDir);
 
         // Cloud Run reserves paths ending in "z" (e.g. /healthz), so /health is the public alias.
         if (method == "GET" && (path == "/health" || path == "/healthz"))
@@ -698,7 +712,7 @@ public static class CampaignServer
         if (method == "GET" && path == "/api/settings")
         {
             var safeOut = IsOnlineCloudMode ? CreateDefaultSettings() : settings;
-            WriteJson(ctx.Response, 200, new { ok = true, onlineMode = IsOnlineCloudMode, settings = safeOut, defaultSettings = CreateDefaultSettings() });
+            WriteJson(ctx.Response, 200, new { ok = true, onlineMode = IsOnlineCloudMode, settings = safeOut, defaultSettings = CreateDefaultSettings(), mapsDirExists, installDirExists });
             return;
         }
 
@@ -761,6 +775,8 @@ public static class CampaignServer
                 ok = true,
                 settings = AiRuntimePolicy.RedactForClient(incoming),
                 defaultSettings = CreateDefaultSettings(),
+                mapsDirExists = IsOnlineCloudMode ? (bool?)null : Directory.Exists(incoming.MapsDir),
+                installDirExists = IsOnlineCloudMode ? (bool?)null : Directory.Exists(incoming.InstallDir),
                 message = "서버 환경 설정이 저장되었습니다."
             });
             return;
@@ -970,6 +986,8 @@ public static class CampaignServer
                 settings = AiRuntimePolicy.RedactForClient(settings),
                 ai = new { available = aiInfo.Available, provider = aiInfo.Provider, sendMapImage = aiInfo.SendMapImage },
                 defaultSettings = CreateDefaultSettings(),
+                mapsDirExists,
+                installDirExists,
                 state = stateJson,
                 lastReplay = repInfo == null ? null : new
                 {
@@ -1202,7 +1220,7 @@ public static class CampaignServer
             else
             {
                 swStep.Restart();
-                string? safeDeployDir = (!IsOnlineCloudMode && isLocalUser) ? TryEnsureDeployDir(deployDir, out deployWarning) : null;
+                string? safeDeployDir = (!IsOnlineCloudMode && isLocalUser) ? TryEnsureDeployDir(settings, deployDir, out deployWarning) : null;
                 var (builtPath, corners) = MissionSpecBuilder.BuildFromSpec(
                     spec, baseMapsDir!, Path.Combine(workspaceRoot, "output"),
                     wavDir: wavDir, deployDir: safeDeployDir, randomizeCorners: true);
@@ -1278,6 +1296,7 @@ public static class CampaignServer
                 deployFolder,
                 deployPath = Path.Combine(deployDir, fileName),
                 deployWarning,
+                mapsDirMissing = mapsDirExists == false,
                 startClock = p1Clock,
                 race = playerRace,
                 enableVoice,
@@ -1417,7 +1436,7 @@ public static class CampaignServer
             }
             else
             {
-                string? safeDeployDir = (!IsOnlineCloudMode && isLocalUser) ? TryEnsureDeployDir(deployDir, out deployWarning) : null;
+                string? safeDeployDir = (!IsOnlineCloudMode && isLocalUser) ? TryEnsureDeployDir(settings, deployDir, out deployWarning) : null;
                 var (builtPath, corners) = MissionSpecBuilder.BuildFromSpec(
                     spec, baseMapsDir!, Path.Combine(workspaceRoot, "output"),
                     wavDir: wavDir, deployDir: safeDeployDir, randomizeCorners: true);
@@ -1487,6 +1506,7 @@ public static class CampaignServer
                 scxSizeBytes,
                 deployFolder,
                 deployWarning,
+                mapsDirMissing = mapsDirExists == false,
                 startClock = p1Clock,
                 race = newRace,
                 missionLimit = missionLimitRaw,
@@ -2015,7 +2035,7 @@ public static class CampaignServer
             else
             {
                 swNextStep.Restart();
-                string? safeDeployDir = (!IsOnlineCloudMode && isLocalUser) ? TryEnsureDeployDir(deployDir, out deployWarning) : null;
+                string? safeDeployDir = (!IsOnlineCloudMode && isLocalUser) ? TryEnsureDeployDir(settings, deployDir, out deployWarning) : null;
                 var (builtPath, corners) = MissionSpecBuilder.BuildFromSpec(
                     spec, baseMapsDir!, Path.Combine(workspaceRoot, "output"),
                     wavDir: wavDir, deployDir: safeDeployDir, randomizeCorners: true);
@@ -2087,6 +2107,7 @@ public static class CampaignServer
                 scxSizeBytes,
                 deployFolder = string.IsNullOrWhiteSpace(settings.DeployFolderName) ? "TarosIV_Campaign" : settings.DeployFolderName,
                 deployWarning,
+                mapsDirMissing = mapsDirExists == false,
                 startClock = p1Clock,
                 battleLabel = $"{chosenOffer.MissionTypeLabel} · {chosenOffer.ArchetypeLabel}",
                 message = nextMsg,
