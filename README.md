@@ -109,6 +109,15 @@ dotnet build tools/ScxTool/ScxTool.csproj
 
 > `-debug=true` 모드에서는 기본 `.scx` 맵이나 StarCraft가 설치되지 않은 PC에서도 미션 생성을 시뮬레이션하고, UI의 **`해당 게임 승리`** 버튼으로 리플레이 없이 전체 캠페인 루프를 테스트할 수 있습니다.
 
+**자동 테스트** (Node.js만 필요, 추가 패키지 없음):
+
+```powershell
+node tests/run.cjs          # 전체: 지도·점령 규칙 + 서버 API(로컬/온라인 모드)
+node tests/run.cjs --unit   # 지도·점령 규칙만 (수 초)
+```
+
+> 테스트 서버는 임시 폴더에서 AI 키·Supabase 없이 실행되므로 AI 비용이 들지 않고, 실제 StarCraft Maps 폴더나 캠페인 저장 파일을 건드리지 않습니다. 커밋·배포 전에 실행해 주세요.
+
 ### 3. 배포 패키지(ZIP) 빌드
 
 다른 사용자에게 전달할 자립형(Self-contained) 배포본을 만들려면 아래 스크립트를 실행합니다.
@@ -178,6 +187,7 @@ StarCraftInfinity/
 │  ├─ GLOBAL_CAMPAIGN_RULES.md    # 전 시나리오 공통 캠페인 헌법 (규율·문체·미션 유형 카탈로그)
 │  ├─ BRIEFING_GUIDE.md           # 브리핑·초상화·음성 합성·오리지널 캐릭터 규율
 │  └─ MISSION_TYPES.md            # 미션 유형 정의
+├─ tests/                         # 자동 테스트 (node tests/run.cjs)
 ├─ work/                          # 베이스 공식 맵 추출본, 생성된 .wav 등 작업 디렉토리
 ├─ output/                        # 빌드된 .scx 미션 파일 출력 위치
 └─ StarCraftInfinity.exe          # 원클릭 실행 파일
