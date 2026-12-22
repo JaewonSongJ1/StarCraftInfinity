@@ -19,6 +19,11 @@
       <path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/>
       <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/>
     </symbol>
+    <!-- Generic person silhouette shown for Guest players -->
+    <symbol id="guestSilhouette" viewBox="0 0 24 24">
+      <circle cx="12" cy="8.2" r="4.2" fill="currentColor"/>
+      <path fill="currentColor" d="M3.6 21.2c.7-4.4 4.2-7.4 8.4-7.4s7.7 3 8.4 7.4z"/>
+    </symbol>
   </svg>
   <!-- Dynamic Stage Backdrop: Deep Space -> Orbital Planet -> Faction Planet Surface -->
   <div class="space-bg" aria-hidden="true"></div>
@@ -46,6 +51,9 @@
         </button>
       </div>
     </div>
+    <button type="button" class="profile-avatar-btn" id="btnTopProfile" aria-label="플레이어 프로필" title="Guest" hidden>
+      <span class="profile-avatar" id="topProfileAvatar"></span>
+    </button>
     <button type="button" class="settings-gear-btn" id="btnTopSettings" aria-label="환경 설정" title="환경 설정">
       <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
         <circle cx="12" cy="12" r="3" />
@@ -738,6 +746,34 @@
       </div>
       <div class="modal-actions">
         <button type="button" class="sc-btn" id="btnLoginCancel" data-i18n="btn_close">닫기</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: Player Profile (top-right avatar). Room reserved for future stats:
+       ranking, total play time, completed missions, uploaded scenarios. -->
+  <div class="modal-backdrop" id="modalProfile" hidden>
+    <div class="sc-modal auth-modal">
+      <div class="modal-title" data-i18n="profile_title">플레이어 프로필</div>
+      <div class="player-profile-card">
+        <div class="profile-avatar profile-avatar-xl" id="profileAvatarLg"></div>
+        <div class="account-profile-meta">
+          <div class="account-name" id="profileName">Guest</div>
+          <div class="account-email" id="profileEmail"></div>
+        </div>
+      </div>
+      <!-- Future: player stats grid (ranking, play time, missions, scenarios) -->
+      <div class="player-stats-grid" id="profileStats" hidden></div>
+      <div class="profile-guest-box" id="profileGuestBox">
+        <p class="profile-guest-hint" data-i18n="splash_login_help">로그인을 하면 미션 진행 기록이 서버에 저장됩니다.</p>
+        <button type="button" class="google-signin-btn full" id="btnProfileLogin">
+          <span class="google-g-tile" aria-hidden="true"><svg viewBox="0 0 48 48" width="18" height="18"><use href="#googleGLogo" /></svg></span>
+          <span class="google-signin-label" data-i18n="auth_google_btn">Google 계정으로 로그인</span>
+        </button>
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="sc-btn danger-text" id="btnProfileLogout" data-i18n="auth_logout" hidden>로그아웃</button>
+        <button type="button" class="sc-btn primary" id="btnProfileClose" data-i18n="btn_close">닫기</button>
       </div>
     </div>
   </div>

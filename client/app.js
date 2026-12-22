@@ -215,6 +215,7 @@ const I18N = {
     auth_nickname_label: "사령관 닉네임",
     auth_dev_btn: "테스트 계정으로 로그인",
     auth_logout: "로그아웃",
+    profile_title: "플레이어 프로필",
     splash_login_start: "로그인해서 시작하기",
     splash_login_help: "로그인을 하면 미션 진행 기록이 서버에 저장됩니다.",
     splash_start: "시작하기",
@@ -428,6 +429,7 @@ const I18N = {
     auth_nickname_label: "Commander Nickname",
     auth_dev_btn: "Sign In with Test Account",
     auth_logout: "Sign Out",
+    profile_title: "Player Profile",
     splash_login_start: "Sign in and Start",
     splash_login_help: "Signing in saves your mission progress to the server.",
     splash_start: "Start",
@@ -1485,6 +1487,9 @@ function activateScreenImmediate(name) {
   const legalFooter = document.getElementById("globalLegalFooter");
   if (legalFooter) legalFooter.hidden = (name === "warroom");
 
+  const btnTopProfile = document.getElementById("btnTopProfile");
+  // Hidden on splash (own sign-in UI) and in the war room (would overlap the inspector panel corner).
+  if (btnTopProfile) btnTopProfile.hidden = (name === "splash" || name === "warroom" || location.protocol === "file:");
 
   if (name === "splash") startSplashAura();
   else stopSplashAura();
@@ -5234,11 +5239,57 @@ function setAvatarContent(el, avatarUrl, name) {
   el.appendChild(img);
 }
 
+// Signed-in: profile photo (or initial). Guest: generic person silhouette.
+function renderPlayerAvatar(el, user) {
+  if (!el) return;
+  if (user && user.authenticated) {
+    setAvatarContent(el, user.avatarUrl, user.displayName || user.email || "Commander");
+    return;
+  }
+  el.textContent = "";
+  const svgNs = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(svgNs, "svg");
+  svg.setAttribute("viewBox", "0 0 24 24");
+  svg.setAttribute("aria-hidden", "true");
+  const use = document.createElementNS(svgNs, "use");
+  use.setAttribute("href", "#guestSilhouette");
+  svg.appendChild(use);
+  el.appendChild(svg);
+}
+
+function renderProfileModal(state) {
+  const user = state?.user || null;
+  const authed = !!user?.authenticated;
+  const name = authed ? (user.displayName || user.email || "Commander") : "Guest";
+  renderPlayerAvatar(document.getElementById("profileAvatarLg"), authed ? user : null);
+  document.getElementById("profileName").textContent = name;
+  document.getElementById("profileEmail").textContent = authed ? (user.email || "") : "";
+  document.getElementById("profileGuestBox").hidden = authed;
+  document.getElementById("btnProfileLogout").hidden = !authed;
+  document.getElementById("profileAvatarLg").classList.toggle("signed-in", authed);
+}
+
+function openProfileModal() {
+  if (!window.AuthClient || location.protocol === "file:") return;
+  renderProfileModal(window.AuthClient.getState());
+  document.getElementById("modalProfile").hidden = false;
+}
+
 function syncAuthUi(state) {
   syncOnlineModeUi(state?.onlineMode);
   const user = state?.user || null;
   const authed = !!user?.authenticated;
   const name = authed ? (user.displayName || user.email || "Commander") : "";
+
+  // Top-right avatar: always shows whether you are signed in or playing as Guest.
+  const btnTopProfile = document.getElementById("btnTopProfile");
+  if (btnTopProfile) {
+    renderPlayerAvatar(document.getElementById("topProfileAvatar"), authed ? user : null);
+    btnTopProfile.classList.toggle("signed-in", authed);
+    btnTopProfile.title = authed ? (user.email ? `${name} (${user.email})` : name) : "Guest";
+    btnTopProfile.setAttribute("aria-label", `${t("profile_title")}: ${authed ? name : "Guest"}`);
+  }
+  if (!document.getElementById("modalProfile").hidden) renderProfileModal(state);
 
   // Auth is unavailable when the page is opened as a plain file (no server).
   const authAvailable = location.protocol !== "file:";
@@ -5327,6 +5378,12 @@ const btnLoginGoogleEl = document.getElementById("btnLoginGoogle");
 if (btnLoginGoogleEl) btnLoginGoogleEl.addEventListener("click", () => startLogin({ enterMenuAfter: enterMenuAfterDevLogin }));
 
 document.getElementById("btnSettingsLogin")?.addEventListener("click", () => startLogin());
+document.getElementById("btnTopProfile")?.addEventListener("click", openProfileModal);
+document.getElementById("btnProfileClose")?.addEventListener("click", () => {
+  document.getElementById("modalProfile").hidden = true;
+});
+document.getElementById("btnProfileLogin")?.addEventListener("click", () => startLogin());
+document.getElementById("btnProfileLogout")?.addEventListener("click", () => signOut());
 document.getElementById("btnSettingsLogout")?.addEventListener("click", () => signOut());
 
 const btnLoginDevEl = document.getElementById("btnLoginDev");
@@ -5399,6 +5456,10 @@ document.addEventListener("keydown", e => {
   }
   if (k === "escape" && !document.getElementById("modalExitConfirm").hidden) {
     document.getElementById("btnExitNo").click();
+    return;
+  }
+  if (k === "escape" && !document.getElementById("modalProfile").hidden) {
+    document.getElementById("btnProfileClose").click();
     return;
   }
   if (k === "escape" && !document.getElementById("modalLogin").hidden) {

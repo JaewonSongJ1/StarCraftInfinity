@@ -760,6 +760,116 @@ body {
   transform: rotate(28deg) scale(0.94);
 }
 
+/* Top-right player avatar (always shows signed-in vs Guest) */
+.profile-avatar-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 2px solid rgba(148, 163, 184, 0.55);
+  border-radius: 50%;
+  background: rgba(16, 10, 14, 0.9);
+  cursor: pointer;
+  overflow: hidden;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.55);
+  transition: border-color 0.16s, box-shadow 0.16s, transform 0.16s;
+}
+
+.profile-avatar-btn[hidden] {
+  display: none;
+}
+
+.profile-avatar-btn.signed-in {
+  border-color: var(--sc-green);
+}
+
+.profile-avatar-btn:hover {
+  border-color: #ffffff;
+  box-shadow: 0 0 0 3px rgba(109, 255, 92, 0.28), 0 4px 14px rgba(0, 0, 0, 0.55);
+  transform: scale(1.06);
+}
+
+.profile-avatar-btn:focus-visible {
+  outline: 2px solid var(--sc-green);
+  outline-offset: 2px;
+}
+
+.profile-avatar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  overflow: hidden;
+  background: rgba(109, 255, 92, 0.16);
+  color: var(--sc-green);
+  font-size: 14px;
+  font-weight: 900;
+}
+
+/* Guest silhouette */
+.profile-avatar svg {
+  width: 72%;
+  height: 72%;
+  margin-top: 18%;
+  color: #94a3b8;
+}
+
+.profile-avatar-btn:not(.signed-in) .profile-avatar,
+.profile-avatar-xl:not(.signed-in) {
+  background: rgba(71, 85, 105, 0.35);
+}
+
+.profile-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.profile-avatar-xl {
+  width: 64px;
+  height: 64px;
+  flex-shrink: 0;
+  border: 2px solid rgba(148, 163, 184, 0.55);
+  font-size: 26px;
+}
+
+.profile-avatar-xl.signed-in {
+  border-color: var(--sc-green);
+}
+
+.player-profile-card {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 16px;
+  border-radius: 6px;
+  border: 1px solid rgba(109, 255, 92, 0.3);
+  background: rgba(12, 22, 18, 0.6);
+  margin-bottom: 14px;
+}
+
+.player-stats-grid[hidden],
+.profile-guest-box[hidden] {
+  display: none;
+}
+
+.profile-guest-box {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.profile-guest-hint {
+  margin: 0;
+  font-size: 12.5px;
+  color: #94a3b8;
+}
+
 /* Section 5: Login modal & account section */
 .auth-modal {
   width: min(460px, 92vw);
