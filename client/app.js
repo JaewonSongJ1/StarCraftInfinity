@@ -2211,7 +2211,14 @@ function buildAttackArrowsSvg(sc, targetNode, posMap, playerFacId) {
       ));
 
       if (adjThirdFacIds.length > 0) {
-        adjThirdFacIds.forEach(fid => addAttackerFaction(fid, false));
+        // The generated .scx mission is a 3-player battle (player + target owner + ONE third faction),
+        // so draw only the third faction whose launch city is closest to the target.
+        // (N-way battles with 5-8 player maps are on the README roadmap.)
+        const closestThird = adjThirdFacIds
+          .map(fid => ({ fid, origin: findClosestOriginForFaction(fid) }))
+          .filter(x => x.origin)
+          .sort((a, b) => distSq(posMap[a.origin.id], targetPos) - distSq(posMap[b.origin.id], targetPos))[0];
+        if (closestThird) addAttackerFaction(closestThird.fid, false);
       } else if (thirdRace) {
         const thirdFac = (sc.factions || []).find(f => String(f.race || "").toLowerCase() === thirdRace && f.id !== playerFacId && f.id !== targetNode.owner);
         if (thirdFac) addAttackerFaction(thirdFac.id, false);
