@@ -9,6 +9,9 @@
   const state = {
     initialized: false,
     onlineMode: false,
+    // Where onlineMode came from: "config" (server answered /api/auth/config), "hostname"
+    // (config failed, guessed from the address) or "" (not known yet).
+    modeSource: "",
     supabaseEnabled: false,
     supabaseUrl: "",
     devAuthEnabled: true,
@@ -106,7 +109,24 @@
     return getState();
   }
 
-  async function init() {
+  function isLocalHostname() {
+    const h = window.location.hostname;
+    return h === "localhost" || h === "127.0.0.1";
+  }
+
+  let initPromise = null;
+
+  function init() {
+    if (!initPromise) initPromise = runInit();
+    return initPromise;
+  }
+
+  // Resolves when init() has finished (or right away if it was never started).
+  function whenReady() {
+    return initPromise || Promise.resolve(getState());
+  }
+
+  async function runInit() {
     if (window.location.protocol === "file:") {
       state.initialized = true;
       notify();
@@ -119,13 +139,19 @@
       const cfgRes = await fetch("/api/auth/config");
       const cfg = await cfgRes.json();
       if (cfgRes.ok && cfg.ok) {
-        state.onlineMode = !!cfg.onlineMode || (window.location.hostname !== "localhost" && window.location.hostname !== "127.0.0.1");
+        state.onlineMode = !!cfg.onlineMode || !isLocalHostname();
+        state.modeSource = "config";
         state.supabaseEnabled = !!cfg.supabaseEnabled;
         state.supabaseUrl = cfg.supabaseUrl || "";
         state.devAuthEnabled = !!cfg.devAuthEnabled;
         state.storageProvider = cfg.storageProvider || "local_file";
       }
     } catch {}
+    if (state.modeSource !== "config" && !isLocalHostname()) {
+      // Config failed, but only the local build is opened on localhost: anything else is the online service.
+      state.onlineMode = true;
+      state.modeSource = "hostname";
+    }
 
     await refreshMe();
     state.initialized = true;
@@ -206,6 +232,7 @@
 
   window.AuthClient = {
     init,
+    whenReady,
     refreshMe,
     getState,
     getAuthHeaders,

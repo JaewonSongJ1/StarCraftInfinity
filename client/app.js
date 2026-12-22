@@ -209,6 +209,7 @@ const I18N = {
     toast_need_exe: "StarCraftInfinity.exe 로 실행하면 리플레이 자동 분석 및 다음 미션 생성이 작동합니다.",
     toast_analyzing: "LastReplay.rep 분석 및 승리 여부 확인 중...",
     toast_analyze_fail: "리플레이 분석 실패",
+    toast_checking_server_mode: "서버 연결 방식을 확인하는 중입니다...",
     toast_next_scenario_missing: "서버에서 이 시나리오({id})를 찾을 수 없어 다음 미션을 만들지 못했습니다. 시나리오 목록을 새로고침한 뒤 다시 시도해 주세요.",
     toast_next_done: "다음 미션 생성 완료!",
     toast_server_fail: "로컬 서버 연결 실패",
@@ -427,6 +428,7 @@ const I18N = {
     toast_need_exe: "Launch via StarCraftInfinity.exe to enable replay analysis and automatic mission generation.",
     toast_analyzing: "Analyzing LastReplay.rep and verifying victory...",
     toast_analyze_fail: "Replay analysis failed",
+    toast_checking_server_mode: "Checking how this page is connected to the server...",
     toast_next_scenario_missing: "The server could not find this scenario ({id}), so the next mission was not created. Refresh the scenario list and try again.",
     toast_next_done: "Next mission generated!",
     toast_server_fail: "Failed to connect to local server",
@@ -4097,6 +4099,8 @@ async function syncState() {
       updateActionButtonsUi();
       // T012: the local server says whether its Maps folder exists (null online).
       serverMapsDirExists = typeof data.mapsDirExists === "boolean" ? data.mapsDirExists : null;
+      // The local server always answers true/false here, the online server always null.
+      serverStateMode = typeof data.mapsDirExists === "boolean" ? "local" : "online";
       syncMapsSettingsExtras();
       if (data.defaultSettings) {
         DEFAULT_SETTINGS.installDir = data.defaultSettings.installDir || DEFAULT_SETTINGS.installDir;
@@ -4264,8 +4268,51 @@ function setManualMapsMode(on) {
   syncMapsSettingsExtras();
 }
 
+// Online or local build, from what is known right now: "online", "local" or "unknown".
+// 1) /api/auth/config (AuthClient, modeSource "config"), or its address-based guess when config failed
+//    off localhost (modeSource "hostname"); 2) /api/state: the local server always sends mapsDirExists
+//    as true/false and the online server always sends null (serverStateMode).
+let serverStateMode = ""; // "online" | "local" | "" (no /api/state answer yet)
+
+function getServerModeNow() {
+  const st = window.AuthClient ? window.AuthClient.getState() : null;
+  if (st && st.modeSource) return st.onlineMode ? "online" : "local";
+  if (serverStateMode) return serverStateMode;
+  return "unknown";
+}
+
+// Anything not known to be the local build is treated as online, so the player is asked about the
+// Maps folder and gets the .scx as a download instead of silently getting nothing.
 function isOnlineServerMode() {
-  return !!(window.AuthClient && window.AuthClient.getState().onlineMode);
+  return getServerModeNow() !== "local";
+}
+
+function withTimeout(promise, ms) {
+  return Promise.race([promise, new Promise(resolve => setTimeout(() => resolve(null), ms))]);
+}
+
+// Before generating a mission: if the mode is not known yet (config answer still on its way, or it
+// failed), wait for AuthClient, then ask /api/state once. Still unknown -> "unknown" (handled as online).
+async function resolveServerMode() {
+  let mode = getServerModeNow();
+  if (mode !== "unknown") return mode;
+  toast(t("toast_checking_server_mode"));
+  if (window.AuthClient && window.AuthClient.whenReady) {
+    await withTimeout(window.AuthClient.whenReady(), 4000);
+    mode = getServerModeNow();
+    if (mode !== "unknown") return mode;
+  }
+  try {
+    const res = await withTimeout(fetch("/api/state", { headers: getAuthRequestHeaders() }), 4000);
+    if (res && res.ok) {
+      const data = await res.json();
+      if (data && data.ok) {
+        serverStateMode = typeof data.mapsDirExists === "boolean" ? "local" : "online";
+        serverMapsDirExists = typeof data.mapsDirExists === "boolean" ? data.mapsDirExists : null;
+      }
+    }
+  } catch {}
+  return getServerModeNow();
 }
 
 function isMapsFolderName(name) {
@@ -4322,7 +4369,7 @@ async function ensureMissionFolderReady() {
   const st = bridge ? bridge.getStatus() : { supported: false, connected: false, needsReauth: false };
   if (st.connected) return true;
 
-  if (!isOnlineServerMode()) {
+  if ((await resolveServerMode()) === "local") {
     // Local build: the server deploys straight into its Maps folder, unless that folder is missing.
     if (serverMapsDirExists !== false) return true;
     const choice = await askMapsFolderChoice("local_missing");
