@@ -399,6 +399,8 @@ public sealed class MissionOffer
     public uint SurvivalSeconds { get; set; }
     public uint TargetOre { get; set; }
     public uint TargetGas { get; set; }
+    /// <summary>resource_quota: "minerals", "gas" or "both" (T032); empty for other types and older offers.</summary>
+    public string ResourceFocus { get; set; } = "";
     public string TargetHeroLabel { get; set; } = "";
     public bool IsDeepStrike { get; set; }
 }

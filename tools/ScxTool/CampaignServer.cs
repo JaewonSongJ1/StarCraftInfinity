@@ -2241,6 +2241,18 @@ public static class CampaignServer
                 return;
             }
 
+            // Debug server only (tests): build the chosen city as another mission type, with that type's defaults (T032).
+            string? debugType = _debugMode ? (reqBody?["debugMissionType"]?.GetValue<string>() ?? QueryValue(ctx, "debugMissionType")) : null;
+            if (!string.IsNullOrWhiteSpace(debugType))
+            {
+                string focus = MissionSpecCompiler.NormalizeResourceFocus(reqBody?["debugResourceFocus"]?.GetValue<string>()) ?? MissionSpecCompiler.PickResourceFocus();
+                chosenOffer.MissionType = debugType.Trim().ToLowerInvariant();
+                chosenOffer.MissionTypeLabel = StrategicMapEngine.GetMissionTypeLabelKo(chosenOffer.MissionType);
+                chosenOffer.SurvivalSeconds = TurnDirector.GetDefaultTimerSeconds(chosenOffer.MissionType, chosenOffer.MissionRole);
+                chosenOffer.ResourceFocus = chosenOffer.MissionType == "resource_quota" ? focus : "";
+                (chosenOffer.TargetOre, chosenOffer.TargetGas) = chosenOffer.MissionType == "resource_quota" ? MissionSpecCompiler.ResourceTargets(focus) : (0u, 0u);
+            }
+
             world.SelectedNodeId = chosenOffer.NodeId;
             foreach (var n in world.Nodes) n.Flashpoint = n.Id.Equals(chosenOffer.NodeId, StringComparison.OrdinalIgnoreCase);
 

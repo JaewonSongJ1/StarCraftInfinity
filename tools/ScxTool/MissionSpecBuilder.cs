@@ -94,6 +94,8 @@ public static class MissionSpecBuilder
     {
         public uint TargetOre { get; set; } = 10000;
         public uint TargetGas { get; set; } = 5000;
+        /// <summary>resource_quota: "minerals" (10,000), "gas" (5,000) or "both" (T032), for the briefing to explain.</summary>
+        public string? ResourceFocus { get; set; }
         public uint SurvivalSeconds { get; set; } = 600;
         public int TargetHeroOwner { get; set; } = 1;
         public ushort TargetHeroUnitId { get; set; } = 12;
@@ -251,6 +253,12 @@ public static class MissionSpecBuilder
     /// observers on empty ground; a force placed there had nothing to mine (T026). When fewer than two
     /// starts pass, all of them are used as before.
     /// </summary>
+    /// <summary>
+    /// Countdown triggers also wait this long into the game, so that a countdown the opening trigger has not
+    /// started yet (it reads 0) can never end the mission at once (T032).
+    /// </summary>
+    public const uint CountdownGraceSeconds = 5;
+
     /// <summary>A unit of players 1-8 in a base map that is not a resource or a start location.</summary>
     public static bool IsMapMakersPlayerUnit(ChkUnit u) =>
         u.Owner < 8 && u.UnitId is not (UNIT_START_LOCATION or UNIT_MINERAL_1 or UNIT_MINERAL_2 or UNIT_MINERAL_3 or UNIT_GEYSER);
@@ -790,18 +798,11 @@ public static class MissionSpecBuilder
                         t.Actions.Add(TriggerAction.MinimapPing(CornerToLoc(assignedCorners.GetValueOrDefault(allyPlayer.Slot, "NE"))));
                     t.Actions.Add(TriggerAction.DisplayText((uint)strx.Add($"\x07긴급 구원: \x04{spec.TypeConfig.AllyProtectLabel ?? "동맹 기지"}가 적의 공세를 받고 있습니다! 동맹 본진을 지켜내십시오!")));
                 }
+                // No minimap ping at the enemy: finding the enemy is part of the game (T027). The pings were
+                // never shown before T032 (wrong action number), so this keeps what players saw.
                 if (spec.MissionType == "timed_raid")
                 {
-                    var raidTarget = spec.Players.FirstOrDefault(x => x.Type == "Computer" && x.Force != human.Force);
-                    if (raidTarget != null)
-                        t.Actions.Add(TriggerAction.MinimapPing(CornerToLoc(assignedCorners.GetValueOrDefault(raidTarget.Slot, "NW"))));
                     t.Actions.Add(TriggerAction.DisplayText((uint)strx.Add("\x07신속 기습: \x04적 증원군이 복귀하기 전에 제한 시간 내 적 핵심 기지를 파괴하십시오!")));
-                }
-                if (spec.MissionType == "assassination")
-                {
-                    var targetPlayer = spec.Players.FirstOrDefault(x => x.Slot == spec.TypeConfig.TargetHeroOwner);
-                    if (targetPlayer != null)
-                        t.Actions.Add(TriggerAction.MinimapPing(CornerToLoc(assignedCorners.GetValueOrDefault(targetPlayer.Slot, "NW"))));
                 }
             }
             if (t.Actions.Count > 0) triggers.Add(t);
@@ -848,7 +849,9 @@ public static class MissionSpecBuilder
         {
             case "resource_quota":
                 var twr = new ChkTrigger();
-                twr.Conditions.Add(TriggerCondition.AccumulateAtLeast(humanSlot, 0, spec.TypeConfig.TargetOre));
+                // Only the resources the mission asks for (T032: minerals, gas or both).
+                if (spec.TypeConfig.TargetOre > 0 || spec.TypeConfig.TargetGas == 0)
+                    twr.Conditions.Add(TriggerCondition.AccumulateAtLeast(humanSlot, 0, Math.Max(spec.TypeConfig.TargetOre, 1u)));
                 if (spec.TypeConfig.TargetGas > 0)
                     twr.Conditions.Add(TriggerCondition.AccumulateAtLeast(humanSlot, 1, spec.TypeConfig.TargetGas));
                 twr.Players[humanSlot] = 1;
@@ -875,6 +878,7 @@ public static class MissionSpecBuilder
 
                     var wave1 = new ChkTrigger();
                     wave1.Conditions.Add(TriggerCondition.CountdownTimerAtMost(half));
+                    wave1.Conditions.Add(TriggerCondition.ElapsedTimeAtLeast(CountdownGraceSeconds));
                     wave1.Players[humanSlot] = 1;
                     wave1.Actions.Add(TriggerAction.PlayWav((uint)sWavAlert));
                     wave1.Actions.Add(TriggerAction.DisplayText((uint)strx.Add("\x06전선 경보: \x04적 추가 공세 부대가 전장에 투입되었습니다! 방어선을 유지하십시오!")));
@@ -884,6 +888,7 @@ public static class MissionSpecBuilder
 
                     var wave2 = new ChkTrigger();
                     wave2.Conditions.Add(TriggerCondition.CountdownTimerAtMost(quarter));
+                    wave2.Conditions.Add(TriggerCondition.ElapsedTimeAtLeast(CountdownGraceSeconds));
                     wave2.Players[humanSlot] = 1;
                     wave2.Actions.Add(TriggerAction.PlayWav((uint)sWavAlert));
                     wave2.Actions.Add(TriggerAction.DisplayText((uint)strx.Add("\x07최종 방어: \x04증원 도착이 임박했습니다! 마지막 적 공세를 버텨내십시오!")));
@@ -893,6 +898,7 @@ public static class MissionSpecBuilder
                 }
                 var tws = new ChkTrigger();
                 tws.Conditions.Add(TriggerCondition.CountdownTimerAtMost(0));
+                tws.Conditions.Add(TriggerCondition.ElapsedTimeAtLeast(CountdownGraceSeconds));
                 tws.Players[humanSlot] = 1;
                 tws.Actions.Add(TriggerAction.PlayWav((uint)sWavAlert));
                 tws.Actions.Add(TriggerAction.DisplayText((uint)sWinMsg));
@@ -921,6 +927,7 @@ public static class MissionSpecBuilder
                 {
                     var twAllyHold = new ChkTrigger();
                     twAllyHold.Conditions.Add(TriggerCondition.CountdownTimerAtMost(0));
+                    twAllyHold.Conditions.Add(TriggerCondition.ElapsedTimeAtLeast(CountdownGraceSeconds));
                     twAllyHold.Players[humanSlot] = 1;
                     twAllyHold.Actions.Add(TriggerAction.PlayWav((uint)sWavAlert));
                     twAllyHold.Actions.Add(TriggerAction.DisplayText((uint)strx.Add($"\x07구원 성공: \x04{spec.TypeConfig.AllyProtectLabel ?? "동맹 세력"}이 안전하게 방어선을 안정화했습니다!")));
@@ -962,6 +969,7 @@ public static class MissionSpecBuilder
                 {
                     var tdTimeout = new ChkTrigger();
                     tdTimeout.Conditions.Add(TriggerCondition.CountdownTimerAtMost(0));
+                    tdTimeout.Conditions.Add(TriggerCondition.ElapsedTimeAtLeast(CountdownGraceSeconds));
                     tdTimeout.Players[humanSlot] = 1;
                     tdTimeout.Actions.Add(TriggerAction.PlayWav((uint)sWavAlert));
                     tdTimeout.Actions.Add(TriggerAction.DisplayText((uint)strx.Add("\x06작전 실패: \x04제한 시간이 초과되어 적 본대 증원군이 도착했습니다.")));
