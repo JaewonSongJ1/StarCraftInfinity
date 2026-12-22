@@ -217,7 +217,6 @@ StarCraftInfinity/
 
 ### 진행 중 (In Progress)
 - [ ] **Google Cloud Run 라이브 서비스 연결 마무리** ([배포 가이드](docs/DEPLOY_GUIDE.md)):
-  - Cloud Run 환경 변수 이름 정정 후 `/health`에서 `"storage": "supabase_postgres"`, `"serverManagedAi": true` 확인
   - Supabase `Authentication → URL Configuration`에 서비스 URL 등록 및 `Providers → Google` OAuth 활성화
   - 라이브 체크리스트: Google 로그인 → `Maps 폴더 연결` → 캠페인 시작 → `.scx` 자동 저장 → 새로고침 후 클라우드 세이브 복원
   - 정식 오픈 전 Supabase 프로젝트를 서울 리전으로 이전 (현재 테스트 프로젝트는 `eu-west-1`)
