@@ -226,10 +226,42 @@
     };
   }
 
+  // Folder names: the same rule as the server's ScenarioDeployFolder (T030), so the browser writes into the
+  // folder the local server would use and the screen names the folder the player will find in StarCraft.
+  const DEPLOY_FOLDER_PREFIX = "SCInfinity_";
+  const ROMAN_NUMERAL = /^(?=[ivxlcdm])m{0,3}(cm|cd|d?c{0,3})(xc|xl|l?x{0,3})(ix|iv|v?i{0,3})$/i;
+
+  // One path segment that Windows accepts: characters Windows forbids are dropped, and leading or
+  // trailing dots and spaces trimmed, so "..", "a/../b" or "C:\x" can never leave the Maps folder.
+  function safeFolderName(name) {
+    return String(name || "")
+      .trim()
+      .replace(/[<>:"/\\|?*\u0000-\u001f]/g, "")
+      .replace(/^[.\s]+|[.\s]+$/g, "");
+  }
+
+  // taros_iv → SCInfinity_TarosIV, earth_invasion → SCInfinity_EarthInvasion; a scenario's own
+  // deployFolder wins when it has one.
+  function scenarioDeployFolder(scenarioId, ownFolder) {
+    const own = safeFolderName(ownFolder);
+    if (own) return own;
+    let out = DEPLOY_FOLDER_PREFIX;
+    for (const part of String(scenarioId || "").split(/[_\- ]+/)) {
+      const clean = part.replace(/[^\p{L}\p{Nd}]/gu, "");
+      if (!clean) continue;
+      out += ROMAN_NUMERAL.test(clean) ? clean.toUpperCase() : clean[0].toUpperCase() + clean.slice(1).toLowerCase();
+    }
+    return out === DEPLOY_FOLDER_PREFIX ? DEPLOY_FOLDER_PREFIX + "Campaign" : out;
+  }
+
   async function writeMissionScx(downloadUrl, deployFolderName, fileName) {
     if (!dirHandle || !downloadUrl || !fileName) {
       return { ok: false, skipped: true };
     }
+    // One Maps sub-folder per scenario (T031); never guess a shared folder when none is given.
+    const safeSub = safeFolderName(deployFolderName);
+    const safeFile = String(fileName).replace(/[\\/:*?"<>|]/g, "_");
+    if (!safeSub) return { ok: false, error: "미션 폴더 이름이 없어 Maps 폴더에 저장하지 않았습니다." };
     await refreshPermission();
     if (permissionState !== "granted") {
       notify();
@@ -241,8 +273,6 @@
       if (!res.ok) return { ok: false, error: `미션 파일 다운로드 실패 (HTTP ${res.status})` };
       const buf = await res.arrayBuffer();
 
-      const safeSub = String(deployFolderName || "TarosIV_Campaign").replace(/[\\/:*?"<>|]/g, "_").trim() || "TarosIV_Campaign";
-      const safeFile = String(fileName).replace(/[\\/:*?"<>|]/g, "_");
       const subDir = await dirHandle.getDirectoryHandle(safeSub, { create: true });
       const fileHandle = await subDir.getFileHandle(safeFile, { create: true });
       const writable = await fileHandle.createWritable();
@@ -357,6 +387,8 @@
     writeMissionScx,
     deleteMissionFiles,
     matchRootKeys,
+    scenarioDeployFolder,
+    safeFolderName,
     readLastReplay,
     onChange
   };
