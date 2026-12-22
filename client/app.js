@@ -113,6 +113,7 @@ const I18N = {
     bf_interior_cleanup: "세력권 내부 잔당 소탕",
     bf_border_clash: "접경 지역 공방전",
     bf_three_way: "3종족 교차 결전",
+    map_origin_tip: "공격 출발 도시 (선택 불가)",
     toast_battlefield_updated: "전장 상황이 업데이트되었습니다. 지도에 표시된 전장 중 다음 전장을 선택한 뒤 '다음 미션 생성' 버튼을 눌러주세요.",
     toast_generating: "{race} 미션 생성 중...",
     heroes_title: "영웅 현황",
@@ -307,6 +308,7 @@ const I18N = {
     bf_interior_cleanup: "Interior Remnant Cleanup",
     bf_border_clash: "Border Clash",
     bf_three_way: "3-Way Junction",
+    map_origin_tip: "attack origin (not selectable)",
     toast_battlefield_updated: "Battlefield updated! Click 'Generate Next Mission'.",
     toast_generating: "Generating {race} mission...",
     heroes_title: "Heroes",
@@ -2236,21 +2238,23 @@ function buildAttackArrowsSvg(sc, targetNode, posMap, playerFacId) {
     const delay = (idx * 0.32).toFixed(2) + "s";
     const isOriginSelectable = getSelectableNodeIds(sc).has(atk.origin.id);
     const originIcon = getKnownRaceIcon(atk.fac.race);
-    const oR = 10;
-    const oIcon = oR * 1.38;
+    // Attack origins are a small DIAMOND badge with no pulse, so they never look like the
+    // round, pulsing "selectable next operation" cities.
+    const oR = 11;
+    const oIcon = oR * 1.15;
+    const ox = oPos.x, oy = oPos.y;
+    const diamond = `${ox.toFixed(1)},${(oy - oR).toFixed(1)} ${(ox + oR).toFixed(1)},${oy.toFixed(1)} ${ox.toFixed(1)},${(oy + oR).toFixed(1)} ${(ox - oR).toFixed(1)},${oy.toFixed(1)}`;
+    const originTip = `${atk.origin.name} · ${atk.fac.name} — ${t("map_origin_tip")}`;
 
     return `
       <g class="assault-arrow-unit" data-from="${atk.origin.id}" data-to="${targetNode.id}" data-ox="${oPos.x.toFixed(2)}" data-oy="${oPos.y.toFixed(2)}" data-tx="${targetPos.x.toFixed(2)}" data-ty="${targetPos.y.toFixed(2)}" data-sign="${sign}">
-        <!-- Origin city launch halo -->
-        <g class="zoom-anchor" data-cx="${oPos.x.toFixed(1)}" data-cy="${oPos.y.toFixed(1)}">
-          <circle cx="${oPos.x.toFixed(1)}" cy="${oPos.y.toFixed(1)}" r="${oR}" fill="none" stroke="${color}" stroke-width="2" opacity="0">
-            <animate attributeName="r" values="${oR};${oR + 6};${oR + 10};${oR + 10};${oR}" keyTimes="${kt}" dur="${dur}" begin="${delay}" repeatCount="indefinite" />
-            <animate attributeName="opacity" values="0;0.9;0.15;0;0" keyTimes="${kt}" dur="${dur}" begin="${delay}" repeatCount="indefinite" />
-          </circle>
-          ${!isOriginSelectable ? `<circle class="assault-origin-mark" cx="${oPos.x.toFixed(1)}" cy="${oPos.y.toFixed(1)}" r="${oR}" fill="${originIcon ? "rgba(10, 7, 10, 0.92)" : color}" stroke="${color}" stroke-width="2.2" />` : ""}
-          ${!isOriginSelectable && originIcon ? `<image class="assault-origin-icon" href="${originIcon}" x="${(oPos.x - oIcon / 2).toFixed(1)}" y="${(oPos.y - oIcon / 2).toFixed(1)}" width="${oIcon.toFixed(1)}" height="${oIcon.toFixed(1)}" />` : ""}
-          ${!isOriginSelectable ? `<text class="assault-origin-label" x="${oPos.x.toFixed(1)}" y="${(oPos.y + oR + 15).toFixed(1)}" font-size="12.5" font-weight="800" text-anchor="middle" style="paint-order:stroke;stroke:#090b10;stroke-width:3.2px;stroke-linejoin:round;">${atk.origin.name}</text>` : ""}
-        </g>
+        <!-- Attack origin: static diamond badge (no pulse) -->
+        ${!isOriginSelectable ? `<g class="zoom-anchor assault-origin-badge" pointer-events="visiblePainted" data-cx="${ox.toFixed(1)}" data-cy="${oy.toFixed(1)}">
+          <title>${originTip}</title>
+          <polygon class="assault-origin-mark" points="${diamond}" fill="${originIcon ? "rgba(10, 7, 10, 0.92)" : color}" stroke="${color}" stroke-width="2" stroke-linejoin="round" />
+          ${originIcon ? `<image class="assault-origin-icon" href="${originIcon}" x="${(ox - oIcon / 2).toFixed(1)}" y="${(oy - oIcon / 2).toFixed(1)}" width="${oIcon.toFixed(1)}" height="${oIcon.toFixed(1)}" pointer-events="none" />` : ""}
+          <text class="assault-origin-label" x="${ox.toFixed(1)}" y="${(oy + oR + 13).toFixed(1)}" font-size="11" font-weight="700" text-anchor="middle" pointer-events="none">${atk.origin.name}</text>
+        </g>` : ""}
 
         <!-- Wide soft glowing trail -->
         <path id="${pathId}" class="arrow-stroke-path" data-base-sw="6.0" vector-effect="non-scaling-stroke" d="${d}" pathLength="100" fill="none" stroke="${color}" stroke-width="6.0" stroke-linecap="round" stroke-dasharray="100" stroke-dashoffset="100" opacity="0">
