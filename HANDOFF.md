@@ -13,6 +13,11 @@
    - 원인: `tools/ScxTool/ScxTool.csproj`의 `<ApplicationIcon>..\..\client\assets\branding\icon.ico</ApplicationIcon>`.
      Dockerfile 빌드 단계는 `tools/ScxTool/`만 복사하므로 아이콘 파일이 없어서 `dotnet publish`가 실패했습니다 → `gcr.io/cloud-builders/docker failed: step exited with non-zero status: 1`.
    - 수정: 아이콘 파일이 있을 때만 `ApplicationIcon`을 적용하도록 조건부 처리했습니다. `tools/ScxTool`만 따로 복사한 격리 폴더에서 `dotnet publish` 성공을 확인했습니다.
+1-1. **(해결) 컨테이너 기동 직후 크래시** — Cloud Run 로그: `Unhandled exception. System.ArgumentNullException ... HttpEndPointListener.ProcessAccept ... HttpListener.Start()`.
+   - 원인: .NET 관리형(Linux) `HttpListener`의 레이스 버그. `Start()` 중 이미 대기 중인 TCP 연결(Cloud Run 시작 TCP 프로브)이 있으면 내부 필드 초기화 전에 접근해 예외 발생.
+   - 수정: `CampaignServer.StartListenerWithRetry()` — 실패 시 리스너 폐기 + GC로 고아 소켓 해제 후 재시도. WSL에서 연결 폭주 조건으로 재현(6/6 크래시) → 수정 후 6/6 정상 확인.
+   - 장기적으로는 Kestrel(ASP.NET Core 공유 프레임워크, NuGet 불필요)로 교체하면 근본 해결됨.
+   - 로컬 PC에 `gcloud` CLI 설치 및 로그인 완료(프로젝트 `gen-lang-client-0950029765`). 로그 조회: `gcloud logging read 'resource.type="cloud_run_revision" AND resource.labels.service_name="starcraft-infinity" AND NOT logName:"requests"' --limit 50 --freshness=1h`
 2. **사용자가 할 일**: Cloud Run 콘솔에서 재빌드가 자동으로 돌지 않으면 **Cloud Build → 트리거 → 실행**을 누르거나 서비스 **"새 버전 수정 및 배포"**를 실행합니다.
    - 그래도 실패하면 Cloud Build 로그의 **`Step #0` 위쪽 상세 로그**(dotnet 에러 메시지)를 확인해야 합니다. 맨 아래 한 줄 요약만으로는 원인을 알 수 없습니다.
 3. 배포가 성공하면:

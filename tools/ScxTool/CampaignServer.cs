@@ -289,6 +289,38 @@ public static class CampaignServer
             Console.WriteLine($"[DEBUG {DateTime.Now:HH:mm:ss}] {message}");
     }
 
+    /// <summary>
+    /// Works around a race in the managed (Linux) HttpListener: if a TCP connection is already
+    /// queued when Start() begins accepting, its HttpEndPointListener constructor dereferences a
+    /// not-yet-initialized field and throws ArgumentNullException. Cloud Run's startup TCP probe
+    /// hits exactly that window. On failure, release the half-built socket and try again.
+    /// </summary>
+    private static HttpListener StartListenerWithRetry(string url, int maxAttempts = 50)
+    {
+        for (int attempt = 1; ; attempt++)
+        {
+            var listener = new HttpListener();
+            listener.Prefixes.Add(url);
+            try
+            {
+                listener.Start();
+                if (attempt > 1)
+                    Console.WriteLine($"[startup] HttpListener started on attempt {attempt}.");
+                return listener;
+            }
+            catch (Exception ex) when (attempt < maxAttempts && ex is ArgumentNullException or System.Net.Sockets.SocketException or HttpListenerException)
+            {
+                Console.WriteLine($"[startup] HttpListener.Start failed (attempt {attempt}: {ex.GetType().Name}); retrying.");
+                try { listener.Abort(); } catch { }
+                // The failed endpoint's listening socket is orphaned; finalize it so the port is freed.
+                GC.Collect();
+                GC.WaitForPendingFinalizers();
+                GC.Collect();
+                Thread.Sleep(100);
+            }
+        }
+    }
+
     public static void Run(string workspaceRoot, int port = 5050, bool debugMode = false)
     {
         _debugMode = debugMode;
@@ -309,10 +341,8 @@ public static class CampaignServer
         string bindHost = (Environment.GetEnvironmentVariable("SCX_BIND_HOST") ?? "localhost").Trim();
         if (string.IsNullOrWhiteSpace(bindHost)) bindHost = "localhost";
         string url = $"http://{bindHost}:{port}/";
-        var listener = new HttpListener();
+        var listener = StartListenerWithRetry(url);
         _activeListener = listener;
-        listener.Prefixes.Add(url);
-        listener.Start();
 
         Console.WriteLine($"StarCraft Infinity Server running at {url} (debug={_debugMode}, online={IsOnlineCloudMode}, storage={StrategicMapEngine.GetStore(workspaceRoot).ProviderName}, serverAi={AiRuntimePolicy.HasServerManagedAi()})");
         Console.WriteLine($"  Workspace: {workspaceRoot}");
