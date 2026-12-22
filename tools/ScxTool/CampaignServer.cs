@@ -8,6 +8,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Text.Json.Serialization;
 using System.Text.Json.Serialization.Metadata;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
@@ -46,6 +47,13 @@ public static class CampaignServer
         public string MapsDir { get; set; } = GetDefaultMapsDir();
         public string ReplaysDir { get; set; } = GetDefaultReplaysDir();
         public string DeployFolderName { get; set; } = "TarosIV_Campaign";
+
+        // The folders as paths on this PC: the stored values may hold environment variables such as
+        // %USERPROFILE%\Documents\StarCraft\Maps (the screen's default), which Directory.Exists does not
+        // expand (T018). Use these for every file operation; the stored values stay as the player typed them.
+        [JsonIgnore] public string InstallPath => ExpandPath(InstallDir);
+        [JsonIgnore] public string MapsPath => ExpandPath(MapsDir);
+        [JsonIgnore] public string ReplaysPath => ExpandPath(ReplaysDir);
 
         // AI Mission Director Settings (stored locally in campaign/settings.json)
         public string AiProvider { get; set; } = "none";
@@ -90,6 +98,10 @@ public static class CampaignServer
         return candidates[0];
     }
 
+    /// <summary>Expands environment variables (%USERPROFILE% and the like) in a configured folder.</summary>
+    internal static string ExpandPath(string? dir) =>
+        string.IsNullOrWhiteSpace(dir) ? "" : Environment.ExpandEnvironmentVariables(dir.Trim());
+
     private static string GetDefaultMapsDir() =>
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "StarCraft", "Maps");
 
@@ -118,9 +130,9 @@ public static class CampaignServer
             originalDir,
             Path.Combine(workspaceRoot, "base_maps"),
             Path.Combine(workspaceRoot, "work", "base_maps"),
-            Path.Combine(settings.InstallDir, "Maps", "BroodWar"),
-            Path.Combine(settings.InstallDir, "Maps"),
-            settings.MapsDir
+            Path.Combine(settings.InstallPath, "Maps", "BroodWar"),
+            Path.Combine(settings.InstallPath, "Maps"),
+            settings.MapsPath
         };
 
         foreach (var dir in candidateDirs.Distinct(StringComparer.OrdinalIgnoreCase))
@@ -135,7 +147,7 @@ public static class CampaignServer
                     .OrderBy(n => n, StringComparer.OrdinalIgnoreCase)
                     .ToList();
 
-                if (files.Count == 0 && dir.StartsWith(settings.InstallDir, StringComparison.OrdinalIgnoreCase))
+                if (files.Count == 0 && dir.StartsWith(settings.InstallPath, StringComparison.OrdinalIgnoreCase))
                 {
                     files = Directory.GetFiles(dir, "*.scx", SearchOption.AllDirectories)
                         .Where(p => !p.Contains(Path.DirectorySeparatorChar + deployName + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
@@ -252,6 +264,8 @@ public static class CampaignServer
         {
             var (builtPath, corners) = MissionSpecBuilder.BuildFromSpec(
                 spec, baseMapsDir, buildDir, wavDir: wavDir, deployDir: deployDir, randomizeCorners: true);
+            if (deployDir != null && File.Exists(Path.Combine(deployDir, Path.GetFileName(builtPath))))
+                DeployedMissionLog.Record(workspaceRoot, userId, scenarioId, deployDir, Path.GetFileName(builtPath));
             return (corners, MirrorMissionToScenarioStore(workspaceRoot, userId, scenarioId, builtPath, fileName));
         }
         finally
@@ -289,9 +303,9 @@ public static class CampaignServer
     private static string? TryEnsureDeployDir(ServerSettings s, string deployDir, out string? warning)
     {
         warning = null;
-        if (!Directory.Exists(s.MapsDir))
+        if (!Directory.Exists(s.MapsPath))
         {
-            warning = $"StarCraft Maps 폴더({s.MapsDir})가 없어 미션을 StarCraft에 복사하지 못했습니다 (화면에서 내려받기는 됩니다). 환경 설정에서 StarCraft의 Maps 폴더를 지정해 주세요.";
+            warning = $"StarCraft Maps 폴더({s.MapsPath})가 없어 미션을 StarCraft에 복사하지 못했습니다 (화면에서 내려받기는 됩니다). 환경 설정에서 StarCraft의 Maps 폴더를 지정해 주세요.";
             Console.WriteLine($"[WARN] {warning}");
             return null;
         }
@@ -355,10 +369,10 @@ public static class CampaignServer
     }
 
     private static string GetLastReplayPath(ServerSettings s) =>
-        Path.Combine(s.ReplaysDir, "LastReplay.rep");
+        Path.Combine(s.ReplaysPath, "LastReplay.rep");
 
     private static string GetDeployDir(ServerSettings s) =>
-        Path.Combine(s.MapsDir, string.IsNullOrWhiteSpace(s.DeployFolderName) ? "TarosIV_Campaign" : s.DeployFolderName);
+        Path.Combine(s.MapsPath, string.IsNullOrWhiteSpace(s.DeployFolderName) ? "TarosIV_Campaign" : s.DeployFolderName);
 
     private static bool _debugMode;
     private static WebApplication? _app;
@@ -519,8 +533,8 @@ public static class CampaignServer
         string lastReplayPath = GetLastReplayPath(settings);
         string deployDir = GetDeployDir(settings);
         // Local only: online the server cannot see the player's PC, so these stay null.
-        bool? mapsDirExists = IsOnlineCloudMode ? null : Directory.Exists(settings.MapsDir);
-        bool? installDirExists = IsOnlineCloudMode ? null : Directory.Exists(settings.InstallDir);
+        bool? mapsDirExists = IsOnlineCloudMode ? null : Directory.Exists(settings.MapsPath);
+        bool? installDirExists = IsOnlineCloudMode ? null : Directory.Exists(settings.InstallPath);
 
         // Cloud Run reserves paths ending in "z" (e.g. /healthz), so /health is the public alias.
         if (method == "GET" && (path == "/health" || path == "/healthz"))
@@ -843,8 +857,8 @@ public static class CampaignServer
                 ok = true,
                 settings = AiRuntimePolicy.RedactForClient(incoming),
                 defaultSettings = CreateDefaultSettings(),
-                mapsDirExists = IsOnlineCloudMode ? (bool?)null : Directory.Exists(incoming.MapsDir),
-                installDirExists = IsOnlineCloudMode ? (bool?)null : Directory.Exists(incoming.InstallDir),
+                mapsDirExists = IsOnlineCloudMode ? (bool?)null : Directory.Exists(incoming.MapsPath),
+                installDirExists = IsOnlineCloudMode ? (bool?)null : Directory.Exists(incoming.InstallPath),
                 message = "서버 환경 설정이 저장되었습니다."
             });
             return;
@@ -1111,9 +1125,14 @@ public static class CampaignServer
                     deleted += StrategicMapEngine.ResetScenarioState(workspaceRoot, scDef.Id, userId);
             }
 
+            // Local build, any account: delete only the mission files this account deployed for the
+            // scenario being reset. Other scenarios share the deploy folder (T018).
+            if (!IsOnlineCloudMode)
+                deleted += DeployedMissionLog.DeleteFor(workspaceRoot, userId,
+                    string.IsNullOrWhiteSpace(targetScenarioId) ? null : targetScenarioId);
+
             if (isLocalUser && shouldResetServerFiles)
             {
-                DeletePattern(deployDir, "*.scx");
                 DeletePattern(replaysDir, "*.rep");
                 DeletePattern(replaysDir, "*.analysis.json");
                 DeletePattern(Path.Combine(workspaceRoot, "campaign", "generated_specs"), "*.json");
@@ -1288,7 +1307,7 @@ public static class CampaignServer
             else
             {
                 swStep.Restart();
-                string? safeDeployDir = (!IsOnlineCloudMode && isLocalUser) ? TryEnsureDeployDir(settings, deployDir, out deployWarning) : null;
+                string? safeDeployDir = !IsOnlineCloudMode ? TryEnsureDeployDir(settings, deployDir, out deployWarning) : null;
                 (assignedCorners, scxSizeBytes) = BuildAndStoreMission(
                     workspaceRoot, userId, scenarioId, spec, baseMapsDir!, wavDir, safeDeployDir, fileName);
                 downloadUrl = BuildMissionDownloadUrl(scenarioId, fileName);
@@ -1503,7 +1522,7 @@ public static class CampaignServer
             }
             else
             {
-                string? safeDeployDir = (!IsOnlineCloudMode && isLocalUser) ? TryEnsureDeployDir(settings, deployDir, out deployWarning) : null;
+                string? safeDeployDir = !IsOnlineCloudMode ? TryEnsureDeployDir(settings, deployDir, out deployWarning) : null;
                 (assignedCorners, scxSizeBytes) = BuildAndStoreMission(
                     workspaceRoot, userId, scenarioId, spec, baseMapsDir!, wavDir, safeDeployDir, fileName);
                 downloadUrl = BuildMissionDownloadUrl(scenarioId, fileName);
@@ -2100,7 +2119,7 @@ public static class CampaignServer
             else
             {
                 swNextStep.Restart();
-                string? safeDeployDir = (!IsOnlineCloudMode && isLocalUser) ? TryEnsureDeployDir(settings, deployDir, out deployWarning) : null;
+                string? safeDeployDir = !IsOnlineCloudMode ? TryEnsureDeployDir(settings, deployDir, out deployWarning) : null;
                 (assignedCorners, scxSizeBytes) = BuildAndStoreMission(
                     workspaceRoot, userId, scDef.Id, spec, baseMapsDir!, wavDir, safeDeployDir, newFile);
                 downloadUrl = BuildMissionDownloadUrl(scDef.Id, newFile);

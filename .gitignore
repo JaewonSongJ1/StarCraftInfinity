@@ -41,3 +41,4 @@ campaign/campaign_state.json
 
 # Per-task handoff files shared by all agent worktrees (local only)
 handoff/
+campaign/deployed_missions.json
