@@ -748,12 +748,30 @@ function playPanelSlideSfx(direction = "in") {
   });
 }
 
+// --- SCENARIO MAPS SUB-FOLDER (T031) ---
+// Each scenario has its own Maps sub-folder (SCInfinity_TarosIV …, T030). The server's value wins;
+// before it has answered, the same rule is worked out here (LocalFolderBridge.scenarioDeployFolder).
+const serverDeployFolders = {};
+
+function rememberDeployFolder(scenarioId, folder) {
+  const clean = window.LocalFolderBridge ? window.LocalFolderBridge.safeFolderName(folder) : String(folder || "");
+  if (scenarioId && clean) serverDeployFolders[scenarioId] = clean;
+}
+
+function getScenarioDeployFolder(scOrId) {
+  const id = typeof scOrId === "string" ? scOrId : (scOrId && scOrId.id) || "";
+  if (serverDeployFolders[id]) return serverDeployFolders[id];
+  const sc = typeof scOrId === "object" && scOrId ? scOrId : (window.SCENARIOS || []).find(s => s.id === id);
+  if (window.LocalFolderBridge) return window.LocalFolderBridge.scenarioDeployFolder(id, sc && sc.deployFolder);
+  return (sc && sc.deployFolder) || id;
+}
+
 function updateHowToPlayTooltip(folder, file) {
   const el = document.getElementById("howToPlayTooltip");
   if (!el) return;
   el.textContent = t("how_to_play_tip", {
-    folder: folder || "TarosIV_Campaign",
-    file: file || "EP01_M01_Terran_Landing.scx"
+    folder: folder || getScenarioDeployFolder(activeScenarioId),
+    file: file || "EP01_Terran_Annihilation.scx"
   });
 }
 
@@ -2014,6 +2032,9 @@ function enterWarRoom() {
   selectedNodeId = fp ? fp.id : null;
   resetMapZoom();
   document.getElementById("wrScenarioTitle").textContent = sc.name;
+  // Name this scenario's own Maps folder (T031), not the one of the scenario opened before.
+  const curMission = getServerScenarioBundle(sc.id)?.worldState?.currentMission;
+  updateHowToPlayTooltip(getScenarioDeployFolder(sc), curMission && curMission.fileName);
   if (isScenarioCompleted(sc)) {
     liveCampaignPhase = "ending";
     const endInfo = getScenarioEndingInfo(sc);
@@ -2192,10 +2213,11 @@ async function applySwitchRaceConfirmed() {
         liveCampaignPhase = "ready_to_play";
         if (data.state?.activeHero) liveActiveHero = data.state.activeHero;
         if (pickedTarget && data.fileName) pickedTarget.file = data.fileName;
-        updateHowToPlayTooltip(data.deployFolder || "TarosIV_Campaign", data.fileName);
+        rememberDeployFolder(sc.id, data.deployFolder);
+        updateHowToPlayTooltip(getScenarioDeployFolder(sc), data.fileName);
         document.getElementById("missionBannerText").textContent = t("mission_banner_created");
         toast(data.message || t("toast_next_done"));
-        await tryAutoDeployMissionToLocalFolder(data);
+        await tryAutoDeployMissionToLocalFolder(data, sc.id);
       } else {
         showInfo(t("info_title"), `${data.error || t("toast_server_fail")}\n(HTTP ${res.status})`);
       }
@@ -3536,6 +3558,7 @@ function captureMapSnapshotPng(sc) {
 
 function applyServerScenarioState(sc, payload) {
   if (!sc || !payload) return false;
+  rememberDeployFolder(sc.id, payload.deployFolder);
   const ws = payload.worldState;
   const bundle = {
     worldState: ws || getServerScenarioBundle(sc.id)?.worldState || null,
@@ -3593,8 +3616,9 @@ function applyServerScenarioState(sc, payload) {
   }
   if (ws.selectedNodeId) selectedNodeId = ws.selectedNodeId;
   if (ws.currentMission?.file) {
-    const curFile = ws.currentMission.file.replace(/^output[\\/]/, "");
-    updateHowToPlayTooltip(loadSettings().deployFolderName || "TarosIV_Campaign", curFile);
+    // The bare name the player sees in StarCraft; "file" may be the server's own path.
+    const curFile = ws.currentMission.fileName || ws.currentMission.file.split(/[\\/]/).pop();
+    updateHowToPlayTooltip(getScenarioDeployFolder(sc), curFile);
   }
   saveScenarioMapState(sc);
   return true;
@@ -3608,6 +3632,7 @@ async function fetchServerScenarioState(scenarioId) {
     });
     if (!res.ok) return false;
     const data = await res.json();
+    if (data.ok) rememberDeployFolder(scenarioId, data.deployFolder);
     if (!data.ok || !data.hasProgress || !data.worldState) return false;
     const sc = window.SCENARIOS.find(s => s.id === scenarioId);
     if (!sc) return false;
@@ -3634,6 +3659,7 @@ async function syncServerScenariosSummary(refresh = false) {
       if (s.definition && s.definition.id) {
         canonicalList.push(s.definition);
       }
+      rememberDeployFolder(s.id, s.deployFolder);
       if (s.completed) {
         progressMap[s.id] = "completed";
       } else if (s.hasProgress) {
@@ -4132,8 +4158,7 @@ async function syncState() {
         const merged = {
           installDir: data.settings.installDir || DEFAULT_SETTINGS.installDir,
           mapsDir: data.settings.mapsDir || DEFAULT_SETTINGS.mapsDir,
-          replaysDir: data.settings.replaysDir || DEFAULT_SETTINGS.replaysDir,
-          deployFolderName: data.settings.deployFolderName || "TarosIV_Campaign"
+          replaysDir: data.settings.replaysDir || DEFAULT_SETTINGS.replaysDir
         };
         try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(merged)); } catch {}
       }
@@ -4146,7 +4171,10 @@ async function syncState() {
           const curFile = data.state.currentMission.file.replace(/^output[\\/]/, "");
           const fp = taros.nodes.find(n => n.flashpoint);
           if (fp) fp.file = curFile;
-          updateHowToPlayTooltip(data.settings?.deployFolderName || "TarosIV_Campaign", curFile);
+          // Only while Taros IV is the open scenario: another scenario's help names its own folder.
+          if (activeScenarioId === taros.id) {
+            updateHowToPlayTooltip(getScenarioDeployFolder(taros), data.state.currentMission.fileName || curFile.split(/[\\/]/).pop());
+          }
         }
         if (data.state.campaignProgress?.endingReached && data.state.scenarioId) {
           progressMap[data.state.scenarioId] = "completed";
@@ -4465,8 +4493,9 @@ function syncMapsSettingsExtras() {
 }
 
 // --- FILES THIS BROWSER WROTE INTO THE CONNECTED MAPS FOLDER (T019) ---
-// The deploy folder (e.g. TarosIV_Campaign) is shared by several scenarios and may hold files the
-// player put there, so a reset deletes only the exact files this browser wrote for that scenario.
+// A deploy folder may hold files the player put there (and, before T031, the shared TarosIV_Campaign
+// folder held every scenario's files), so a reset deletes only the exact files this browser wrote for
+// that scenario, in whichever folder they were written to.
 // Stored per scenario: [{ root, rootKey, folder, file }]. root is the connected folder's name (for
 // messages only); rootKey points at that folder's handle kept by LocalFolderBridge, so a reset can check
 // with isSameEntry that the folder connected now is the same folder, not just one with the same name.
@@ -4536,10 +4565,11 @@ async function deleteScenarioBridgeFiles(scenarioId) {
 async function tryAutoDeployMissionToLocalFolder(data, scenarioId = activeScenarioId) {
   if (!data || !data.downloadUrl || !data.fileName) return;
   const st = window.LocalFolderBridge ? window.LocalFolderBridge.getStatus() : { supported: false, connected: false };
+  rememberDeployFolder(scenarioId, data.deployFolder);
   if (st.connected) {
     const res = await window.LocalFolderBridge.writeMissionScx(
       data.downloadUrl,
-      data.deployFolder || "TarosIV_Campaign",
+      getScenarioDeployFolder(scenarioId),
       data.fileName
     );
     if (res && res.ok) {
@@ -4761,7 +4791,7 @@ async function onNextMission() {
     const nextMission = missions[nextIdx];
     document.getElementById("missionBannerText").textContent =
       t("mission_banner_created", {
-        folder: sc.deployFolder || sc.id,
+        folder: getScenarioDeployFolder(sc),
         file: (nextMission && nextMission.file) || `M${nextIdx + 1}.scx`
       });
     toast(t("toast_next_done"));
@@ -4841,10 +4871,11 @@ async function onNextMission() {
     liveCampaignPhase = "ready_to_play";
     sc.nodes.forEach(n => { n.flashpoint = (n.id === (node ? node.id : "")); });
     if (node) selectedNodeId = node.id;
-    updateHowToPlayTooltip(data.deployFolder || "TarosIV_Campaign", data.fileName || "OK");
+    rememberDeployFolder(sc.id, data.deployFolder);
+    updateHowToPlayTooltip(getScenarioDeployFolder(sc), data.fileName || "OK");
     document.getElementById("missionBannerText").textContent = t("mission_banner_created");
     toast(data.message || "미션이 생성되었습니다.");
-    await tryAutoDeployMissionToLocalFolder(data);
+    await tryAutoDeployMissionToLocalFolder(data, sc.id);
     renderWarRoom(sc);
   } catch {
     toast(t("toast_server_fail"));
@@ -5284,7 +5315,7 @@ document.getElementById("btnIntroStart").addEventListener("click", async () => {
     if (missions[0]?.file) {
       document.getElementById("missionBannerText").textContent =
         t("mission_banner_created", {
-          folder: sc.deployFolder || sc.id,
+          folder: getScenarioDeployFolder(sc),
           file: missions[0].file
         });
     }
@@ -5334,10 +5365,11 @@ document.getElementById("btnIntroStart").addEventListener("click", async () => {
         if (data.worldState) applyServerScenarioState(sc, data);
         liveCampaignPhase = "ready_to_play";
         if (data.state?.activeHero) liveActiveHero = data.state.activeHero;
-        updateHowToPlayTooltip(data.deployFolder || "TarosIV_Campaign", data.fileName);
+        rememberDeployFolder(sc.id, data.deployFolder);
+        updateHowToPlayTooltip(getScenarioDeployFolder(sc), data.fileName);
         document.getElementById("missionBannerText").textContent = t("mission_banner_created");
         toast(data.message || t("toast_next_done"));
-        await tryAutoDeployMissionToLocalFolder(data);
+        await tryAutoDeployMissionToLocalFolder(data, sc.id);
       } else {
         showInfo(
           t("info_title"),
@@ -5442,9 +5474,9 @@ document.getElementById("btnConnectMapsFolder")?.addEventListener("click", async
     if (liveCampaignPhase === "ready_to_play" && curMission && curMission.downloadUrl && curMission.fileName) {
       await tryAutoDeployMissionToLocalFolder({
         downloadUrl: curMission.downloadUrl,
-        deployFolder: "TarosIV_Campaign",
+        deployFolder: getScenarioDeployFolder(activeScenarioId),
         fileName: curMission.fileName
-      });
+      }, activeScenarioId);
     }
   } else if (res && !res.cancelled && res.error) {
     toast(res.error);
