@@ -195,11 +195,40 @@
       return {
         ok: true,
         savedPath: `${dirHandle.name}/${safeSub}/${safeFile}`,
-        sizeBytes: buf.byteLength
+        sizeBytes: buf.byteLength,
+        // Exact names written, so the caller can record them and delete only these on reset.
+        rootName: dirHandle.name,
+        folder: safeSub,
+        file: safeFile
       };
     } catch (err) {
       return { ok: false, error: err?.message || "로컬 폴더에 .scx 저장 실패" };
     }
+  }
+
+  // Deletes exactly the listed files ({ folder, file } under the connected folder), nothing else.
+  // A file that is already gone counts as removed. Returns { ok, removed: [...], failed: [...] },
+  // or { ok: false, needsReauth: true } / { ok: false, notConnected: true } without touching anything.
+  async function deleteMissionFiles(entries) {
+    if (!dirHandle) return { ok: false, notConnected: true, removed: [], failed: entries || [] };
+    await refreshPermission();
+    if (permissionState !== "granted") {
+      notify();
+      return { ok: false, needsReauth: true, removed: [], failed: entries || [] };
+    }
+    const removed = [];
+    const failed = [];
+    for (const entry of entries || []) {
+      try {
+        const subDir = await dirHandle.getDirectoryHandle(entry.folder, { create: false });
+        await subDir.removeEntry(entry.file);
+        removed.push(entry);
+      } catch (err) {
+        if (err && err.name === "NotFoundError") removed.push(entry); // already gone
+        else failed.push(entry);
+      }
+    }
+    return { ok: failed.length === 0, removed, failed };
   }
 
   function bytesToBase64(bytes) {
@@ -268,6 +297,7 @@
     disconnect,
     getStatus,
     writeMissionScx,
+    deleteMissionFiles,
     readLastReplay,
     onChange
   };

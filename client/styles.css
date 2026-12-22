@@ -2277,6 +2277,10 @@ body {
   color: #fbbf24;
 }
 
+.maps-local-status.info {
+  color: #93c5fd;
+}
+
 .maps-manual-row {
   display: flex;
   flex-wrap: wrap;
