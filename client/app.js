@@ -208,14 +208,12 @@ const I18N = {
     toast_analyze_fail: "리플레이 분석 실패",
     toast_next_done: "다음 미션 생성 완료!",
     toast_server_fail: "로컬 서버 연결 실패",
-    auth_signin: "로그인",
     auth_login_title: "계정 로그인 · 클라우드 세이브",
     auth_login_desc: "로그인하면 캠페인 진행 상황, 영웅 성장, 전쟁 연대기가 계정별로 안전하게 분리 저장됩니다.",
     auth_google_btn: "Google 계정으로 로그인",
     auth_dev_note: "현재 로컬 서버 모드입니다. 닉네임을 입력해 멀티유저 계정 분리 및 클라우드 세이브 흐름을 바로 테스트할 수 있습니다. (Supabase 환경 변수 연결 시 Google OAuth로 자동 전환)",
     auth_nickname_label: "사령관 닉네임",
     auth_dev_btn: "테스트 계정으로 로그인",
-    auth_profile_title: "사령관 프로필",
     auth_logout: "로그아웃",
     splash_login_start: "로그인해서 시작하기",
     splash_login_help: "로그인을 하면 미션 진행 기록이 서버에 저장됩니다.",
@@ -423,14 +421,12 @@ const I18N = {
     toast_analyze_fail: "Replay analysis failed",
     toast_next_done: "Next mission generated!",
     toast_server_fail: "Failed to connect to local server",
-    auth_signin: "Sign In",
     auth_login_title: "Sign In · Cloud Save",
     auth_login_desc: "Sign in to isolate and save your campaign progress, hero progression, and war chronicles per account.",
     auth_google_btn: "Sign in with Google",
     auth_dev_note: "Running in local server mode. Enter a nickname to test multi-user isolation and cloud save sync immediately. (Automatically switches to Google OAuth when Supabase env vars are configured.)",
     auth_nickname_label: "Commander Nickname",
     auth_dev_btn: "Sign In with Test Account",
-    auth_profile_title: "Commander Profile",
     auth_logout: "Sign Out",
     splash_login_start: "Sign in and Start",
     splash_login_help: "Signing in saves your mission progress to the server.",
@@ -1489,8 +1485,6 @@ function activateScreenImmediate(name) {
   const legalFooter = document.getElementById("globalLegalFooter");
   if (legalFooter) legalFooter.hidden = (name === "warroom");
 
-  const btnTopAuth = document.getElementById("btnTopAuth");
-  if (btnTopAuth) btnTopAuth.hidden = (name === "splash" || name === "warroom" || location.protocol === "file:");
 
   if (name === "splash") startSplashAura();
   else stopSplashAura();
@@ -5242,23 +5236,9 @@ function setAvatarContent(el, avatarUrl, name) {
 
 function syncAuthUi(state) {
   syncOnlineModeUi(state?.onlineMode);
-  const btnTopAuth = document.getElementById("btnTopAuth");
-  const avatarEl = document.getElementById("topAuthAvatar");
-  const labelEl = document.getElementById("topAuthLabel");
-  if (!btnTopAuth || !avatarEl || !labelEl) return;
-
   const user = state?.user || null;
   const authed = !!user?.authenticated;
-  btnTopAuth.classList.toggle("signed-in", authed);
-
   const name = authed ? (user.displayName || user.email || "Commander") : "";
-  if (authed) {
-    labelEl.textContent = name;
-    setAvatarContent(avatarEl, user.avatarUrl, name);
-  } else {
-    avatarEl.textContent = "G";
-    labelEl.textContent = t("auth_signin");
-  }
 
   // Auth is unavailable when the page is opened as a plain file (no server).
   const authAvailable = location.protocol !== "file:";
@@ -5311,27 +5291,8 @@ function startLogin({ enterMenuAfter = false } = {}) {
 
 async function signOut() {
   await window.AuthClient.logout();
-  document.getElementById("modalAccount").hidden = true;
   await refreshAfterAuthChange();
   toast(currentLang === "en" ? "Signed out." : "로그아웃되었습니다.");
-}
-
-function openAccountOrLoginModal() {
-  if (!window.AuthClient || location.protocol === "file:") return;
-  const state = window.AuthClient.getState();
-  const user = state.user;
-  if (user && user.authenticated) {
-    const accAvatar = document.getElementById("accAvatarLg");
-    const accName = document.getElementById("accDisplayName");
-    const accEmail = document.getElementById("accEmail");
-    const name = user.displayName || "Commander";
-    if (accAvatar) setAvatarContent(accAvatar, user.avatarUrl, name);
-    if (accName) accName.textContent = name;
-    if (accEmail) accEmail.textContent = user.email || "";
-    document.getElementById("modalAccount").hidden = false;
-    return;
-  }
-  startLogin();
 }
 
 function openLoginModal() {
@@ -5356,9 +5317,6 @@ async function refreshAfterAuthChange() {
   await syncServerScenariosSummary(true);
   if (activeScreen === "select") renderScenarioSelect();
 }
-
-const btnTopAuthEl = document.getElementById("btnTopAuth");
-if (btnTopAuthEl) btnTopAuthEl.addEventListener("click", openAccountOrLoginModal);
 
 const btnLoginCancelEl = document.getElementById("btnLoginCancel");
 if (btnLoginCancelEl) btnLoginCancelEl.addEventListener("click", () => {
@@ -5389,14 +5347,6 @@ if (btnLoginDevEl) btnLoginDevEl.addEventListener("click", async () => {
     btnLoginDevEl.disabled = false;
   }
 });
-
-const btnAccountCloseEl = document.getElementById("btnAccountClose");
-if (btnAccountCloseEl) btnAccountCloseEl.addEventListener("click", () => {
-  document.getElementById("modalAccount").hidden = true;
-});
-
-const btnAccountLogoutEl = document.getElementById("btnAccountLogout");
-if (btnAccountLogoutEl) btnAccountLogoutEl.addEventListener("click", () => signOut());
 
 if (window.AuthClient) {
   window.AuthClient.onChange(syncAuthUi);
@@ -5453,10 +5403,6 @@ document.addEventListener("keydown", e => {
   }
   if (k === "escape" && !document.getElementById("modalLogin").hidden) {
     document.getElementById("btnLoginCancel").click();
-    return;
-  }
-  if (k === "escape" && !document.getElementById("modalAccount").hidden) {
-    document.getElementById("btnAccountClose").click();
     return;
   }
   if (k === "escape" && !document.getElementById("modalSettings").hidden) {
