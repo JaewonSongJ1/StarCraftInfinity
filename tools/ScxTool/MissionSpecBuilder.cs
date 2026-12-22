@@ -251,6 +251,44 @@ public static class MissionSpecBuilder
     /// observers on empty ground; a force placed there had nothing to mine (T026). When fewer than two
     /// starts pass, all of them are used as before.
     /// </summary>
+    /// <summary>Half width, half height (pixels) and whether it is a building, as unit placement sees it.</summary>
+    public static (int HalfW, int HalfH, bool IsBuilding) Footprint(ushort uid) => uid switch
+    {
+        106 or 131 or 132 or 133 or 154 => (72, 56, true),            // CC / Hatchery / Lair / Hive / Nexus
+        111 or 113 or 114 or 160 or 167 or 166 => (60, 44, true),     // Barracks / Factory / Starport / Gateway / etc.
+        109 or 125 or 135 or 138 or 140 or 142 or 146 or 156 or 162 or 164 => (48, 36, true), // Depot / Bunker / Pool / Pylon / Cannon / Core
+        176 or 177 or 178 => (48, 32, true),                          // Mineral fields
+        188 => (72, 48, true),                                        // Vespene geyser
+        >= 106 and <= 201 => (48, 36, true),                          // other buildings and neutral structures
+        _ => (20, 20, false)                                          // Ground/air units
+    };
+
+    /// <summary>
+    /// Whether the terrain under a unit (walkable) or building (buildable) allows it. Units are checked on the
+    /// middle of their footprint, as a unit stands on its centre; buildings on their whole footprint.
+    /// </summary>
+    public static bool TerrainAllows(PlacementGrid grid, int cx, int cy, int hw, int hh, bool isBuilding) =>
+        isBuilding
+            ? grid.AreaHas(cx - hw, cy - hh, cx + hw, cy + hh, PlacementGrid.Build)
+            : grid.AreaHas(cx - hw / 2, cy - hh / 2, cx + hw / 2, cy + hh / 2, PlacementGrid.Walk);
+
+    /// <summary>
+    /// The base map's placement grid: from the pool's catalog (the server has no tileset files), else computed
+    /// from the tileset files when they are here. Null when neither: then only units and the map edge count.
+    /// </summary>
+    public static PlacementGrid? PlacementFor(ChkDocument doc, string baseMapsDir, string baseMap)
+    {
+        byte[]? dim = doc.GetSectionData("DIM ");
+        int w = dim != null && dim.Length >= 4 ? BitConverter.ToUInt16(dim, 0) : 0;
+        int h = dim != null && dim.Length >= 4 ? BitConverter.ToUInt16(dim, 2) : 0;
+        string? stored = null;
+        try { stored = BaseMapCatalog.Load(baseMapsDir)?.Maps.FirstOrDefault(m => string.Equals(m.File, baseMap, StringComparison.OrdinalIgnoreCase))?.Placement; }
+        catch { /* a broken catalog only loses the grid */ }
+        var grid = PlacementGrid.Decode(stored);
+        if (grid != null && grid.Width == w && grid.Height == h) return grid;
+        return PlacementGrid.Compute(doc, PlacementGrid.TilesetDir());
+    }
+
     public static List<ChkUnit> PlayableStarts(IEnumerable<ChkUnit> units)
     {
         var list = units.ToList();
@@ -532,35 +570,37 @@ public static class MissionSpecBuilder
 
         // Place Start Locations & Units with collision-safe spiral search against minerals, geysers, and already-placed units/buildings
         var occupiedRects = new List<(int Left, int Top, int Right, int Bottom)>();
-        (int HalfW, int HalfH, bool IsBuilding) GetFootprint(ushort uid) => uid switch
-        {
-            106 or 131 or 132 or 133 or 154 => (72, 56, true),            // CC / Hatchery / Lair / Hive / Nexus
-            111 or 113 or 114 or 160 or 167 or 166 => (60, 44, true),     // Barracks / Factory / Starport / Gateway / etc.
-            109 or 125 or 135 or 138 or 140 or 142 or 146 or 156 or 162 or 164 => (48, 36, true), // Depot / Bunker / Pool / Pylon / Cannon / Core
-            176 or 177 or 178 => (48, 32, true),                          // Mineral fields
-            188 => (72, 48, true),                                        // Vespene geyser
-            _ => (20, 20, false)                                          // Ground/air units
-        };
+        // Terrain: units only where they can walk, buildings only where they can be built (T029).
+        var placement = PlacementFor(doc, baseMapsDir, spec.BaseMap);
+        var GetFootprint = Footprint;
         bool IsAreaClear(int cx, int cy, int hw, int hh, bool isBuilding)
         {
             int pad = isBuilding ? 12 : 4;
             int l = cx - hw - pad, r = cx + hw + pad, t = cy - hh - pad, b = cy + hh + pad;
             if (l < 96 || t < 96 || r > mapPxW - 96 || b > mapPxH - 96) return false;
+            if (placement != null && !TerrainAllows(placement, cx, cy, hw, hh, isBuilding)) return false;
             foreach (var o in occupiedRects)
             {
                 if (l < o.Right && r > o.Left && t < o.Bottom && b > o.Top) return false;
             }
             return true;
         }
-        (int X, int Y) FindClearSpot(int desiredX, int desiredY, ushort uid)
+        // Nearest clear spot to the wanted one; failing that, nearest to the player's start location; failing
+        // that too, the wanted spot as before.
+        (int X, int Y) FindClearSpot(int desiredX, int desiredY, ushort uid, (int X, int Y) fallback)
         {
             var (hw, hh, isB) = GetFootprint(uid);
             int sx = Math.Clamp(desiredX, 160, mapPxW - 160);
             int sy = Math.Clamp(desiredY, 160, mapPxH - 160);
+            return SearchAround(sx, sy, hw, hh, isB, 18)
+                ?? SearchAround(Math.Clamp(fallback.X, 160, mapPxW - 160), Math.Clamp(fallback.Y, 160, mapPxH - 160), hw, hh, isB, 40)
+                ?? (sx, sy);
+        }
+        (int X, int Y)? SearchAround(int sx, int sy, int hw, int hh, bool isB, int rings)
+        {
             if (IsAreaClear(sx, sy, hw, hh, isB)) return (sx, sy);
-
             int step = isB ? 32 : 24;
-            for (int ring = 1; ring <= 18; ring++)
+            for (int ring = 1; ring <= rings; ring++)
             {
                 int rad = ring * step;
                 for (int dy = -rad; dy <= rad; dy += step)
@@ -574,7 +614,7 @@ public static class MissionSpecBuilder
                     }
                 }
             }
-            return (sx, sy);
+            return null;
         }
 
         // Seed occupied rects with existing map minerals, geysers, and neutral structures
@@ -586,13 +626,13 @@ public static class MissionSpecBuilder
         }
 
         uint nextSerial = (units.Count > 0 ? units.Max(u => u.Serial) : 1000u) + 1u;
-        void AddUnit(ushort uid, byte owner, int x, int y, bool checkOverlap = true)
+        void AddUnit(ushort uid, byte owner, int x, int y, (int X, int Y) home, bool checkOverlap = true)
         {
             int px = Math.Clamp(x, 96, mapPxW - 96);
             int py = Math.Clamp(y, 96, mapPxH - 96);
             if (checkOverlap && uid != UNIT_START_LOCATION)
             {
-                (px, py) = FindClearSpot(px, py, uid);
+                (px, py) = FindClearSpot(px, py, uid, home);
                 var (hw, hh, _) = GetFootprint(uid);
                 occupiedRects.Add((px - hw, py - hh, px + hw, py + hh));
             }
@@ -615,7 +655,7 @@ public static class MissionSpecBuilder
             var (bx, by) = corners.GetValueOrDefault(actualCorner, corners["SW"]);
             var (dirX, dirY) = CornerDir(bx, by, midX, midY);
             bool flipFromOrig = randomizedSlots.Contains(p.Slot) && actualCorner != "Center";
-            AddUnit(UNIT_START_LOCATION, (byte)p.Slot, bx, by, checkOverlap: false);
+            AddUnit(UNIT_START_LOCATION, (byte)p.Slot, bx, by, (bx, by), checkOverlap: false);
             foreach (var ug in p.Units)
             {
                 int dx = ug.Dx;
@@ -637,7 +677,7 @@ public static class MissionSpecBuilder
                 {
                     int ux = bx + dx + (i % perRow) * ug.SpacingX;
                     int uy = by + dy + (i / perRow) * ug.SpacingY;
-                    AddUnit(ug.UnitId, (byte)p.Slot, ux, uy, checkOverlap: true);
+                    AddUnit(ug.UnitId, (byte)p.Slot, ux, uy, (bx, by), checkOverlap: true);
                 }
             }
         }

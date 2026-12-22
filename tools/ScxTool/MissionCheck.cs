@@ -41,7 +41,8 @@ public static class MissionCheck
     }
 
     /// <summary>Problems a player would see in the mission at <paramref name="scxPath"/>; empty when none.</summary>
-    public static List<string> Problems(string scxPath)
+    /// <param name="baseMapPath">The base map the mission was built on: its own units are the map maker's, not ours, and are not checked for terrain.</param>
+    public static List<string> Problems(string scxPath, string? baseMapPath = null)
     {
         var problems = new List<string>();
         ChkDocument doc;
@@ -78,6 +79,33 @@ public static class MissionCheck
         byte[]? sprp = doc.GetSectionData("SPRP");
         if (sprp == null || sprp.Length < 2) problems.Add("맵 이름(SPRP) 없음");
         else CheckString("맵 이름", BitConverter.ToUInt16(sprp, 0));
+
+        var grid = PlacementGrid.Compute(doc, PlacementGrid.TilesetDir());
+        if (grid != null)
+        {
+            var mapOwn = new HashSet<(ushort, ushort, ushort, byte)>();
+            if (baseMapPath != null)
+                foreach (var u in ChkUnit.ParseAll(ChkDocument.Parse(MpqArchive.Open(baseMapPath).ReadFile(@"staredit\scenario.chk")).GetSectionData("UNIT") ?? Array.Empty<byte>()))
+                    mapOwn.Add((u.UnitId, u.X, u.Y, u.Owner));
+            problems.AddRange(PlacementProblems(doc, grid, mapOwn));
+        }
+        return problems;
+    }
+
+    /// <summary>
+    /// Units of players 1-8 standing where they cannot (T029): a unit whose middle is not on walkable tiles,
+    /// a building not wholly on buildable tiles. Map-owned neutral units are the map's own and not checked.
+    /// </summary>
+    public static List<string> PlacementProblems(ChkDocument doc, PlacementGrid grid, IReadOnlySet<(ushort, ushort, ushort, byte)>? mapOwn = null)
+    {
+        var problems = new List<string>();
+        foreach (var u in ChkUnit.ParseAll(doc.GetSectionData("UNIT") ?? Array.Empty<byte>()))
+        {
+            if (u.Owner >= 8 || u.UnitId == 214 || mapOwn?.Contains((u.UnitId, u.X, u.Y, u.Owner)) == true) continue;
+            var (hw, hh, isB) = MissionSpecBuilder.Footprint(u.UnitId);
+            if (!MissionSpecBuilder.TerrainAllows(grid, u.X, u.Y, hw, hh, isB))
+                problems.Add($"P{u.Owner + 1} 유닛 {u.UnitId}이 ({u.X},{u.Y})에서 {(isB ? "지을 수 없는" : "걸을 수 없는")} 곳에 있음");
+        }
         return problems;
     }
 
@@ -93,7 +121,7 @@ public static class MissionCheck
         OutputFile = outputFile,
         MissionType = missionType,
         BaseMap = baseMap,
-        StripResources = true,
+        StripResources = false,   // the real path keeps the map's resources, which also take room (T029)
         Objectives = { "적 기지를 모두 파괴하십시오." },
         Briefing =
         {
@@ -107,8 +135,22 @@ public static class MissionCheck
         Forces = { new() { Name = "아군", Allied = true }, new() { Name = "적" }, new() { Name = "구조 대상" } },
         Players =
         {
-            new() { Slot = 0, Type = "Human", Race = "Terran", Force = 0, Corner = "Random", Units = { new() { UnitId = 106 }, new() { UnitId = 0, Count = 6 } } },
-            new() { Slot = 1, Type = "Computer", Race = "Zerg", Force = 1, Corner = "Random", AiScript = "ZMCx", Units = { new() { UnitId = 131 }, new() { UnitId = 37, Count = 6 } } },
+            // A base with buildings and squads around it, as generated missions have, so the terrain is put to the test.
+            new() { Slot = 0, Type = "Human", Race = "Terran", Force = 0, Corner = "Random", Units =
+            {
+                new() { UnitId = 106 }, new() { UnitId = 7, Count = 6 },
+                new() { UnitId = 111, Dx = 224, Dy = 0 }, new() { UnitId = 109, Dx = 0, Dy = 224 }, new() { UnitId = 125, Dx = 288, Dy = 288 },
+                new() { UnitId = 0, Count = 12, Dx = 160, Dy = 160, PerRow = 4, SpacingX = 32, SpacingY = 32 },
+                new() { UnitId = 2, Count = 3, Dx = 384, Dy = 192 },
+                new() { UnitId = 1, Count = 2, Dx = 1024, Dy = 1024 }   // an outpost far out: when there is no room there, near the start
+            } },
+            new() { Slot = 1, Type = "Computer", Race = "Zerg", Force = 1, Corner = "Random", AiScript = "ZMCx", Units =
+            {
+                new() { UnitId = 131 }, new() { UnitId = 41, Count = 6 },
+                new() { UnitId = 142, Dx = 224, Dy = 0 }, new() { UnitId = 146, Dx = 288, Dy = 288 },
+                new() { UnitId = 37, Count = 12, Dx = 160, Dy = 160, PerRow = 4, SpacingX = 32, SpacingY = 32 },
+                new() { UnitId = 38, Count = 4, Dx = 384, Dy = 192 }
+            } },
             new() { Slot = 3, Type = "RescuePassive", Race = "Terran", Force = 0, Corner = "Random", Units = { new() { UnitId = 0, Count = 3 } } }
         },
         TypeConfig = { VictoryDestroyOwners = { 1 }, SurvivalSeconds = 300 }
@@ -141,7 +183,7 @@ public static class MissionCheck
                     {
                         var (path, _) = MissionSpecBuilder.BuildFromSpec(SampleSpec(map, type, outName), poolDir, outDir, randomizeCorners: true);
                         Console.SetOut(savedOut);
-                        problems = Problems(path);
+                        problems = Problems(path, Path.Combine(poolDir, map));
                         if (keepDir == null) File.Delete(path);
                     }
                     catch (Exception ex)
@@ -162,6 +204,9 @@ public static class MissionCheck
             Console.SetOut(savedOut);
             if (keepDir == null) try { Directory.Delete(outDir, recursive: true); } catch { /* temp */ }
         }
+        Console.WriteLine(PlacementGrid.TilesetDir() == null
+            ? "[미션 점검] 타일셋 파일이 없어 지형 배치는 점검하지 않았습니다 (SCI_TILESET_DIR 또는 work/tilesets)."
+            : "[미션 점검] 지형 배치 점검 포함");
         Console.WriteLine($"[미션 점검] 맵 {maps.Count}개 × 미션 {CheckedTypes.Length}종 = {built}개 중 문제 {failed}개 (맵 {failedMaps.Count}개)");
         return failed == 0 && maps.Count > 0 ? 0 : 1;
     }

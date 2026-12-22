@@ -127,7 +127,12 @@ test("import takes exactly the listed maps, checks their SHA-256 and says why it
   assert.equal(jungle.tier, "primary");
   assert.deepEqual(jungle.suggestedMissions, ["annihilation", "resource_quota"]);
   assert.equal(jungle.startLocations, 4);
-  assert.equal(jungle.starts[0].quadrant, "NW");
+  // Start spots come from the map, not from the list (T029): one per corner, each named by where it is.
+  assert.equal(jungle.starts.length, 4);
+  for (const st of jungle.starts)
+    assert.equal(st.quadrant, (st.yPx < jungle.height * 16 ? "N" : "S") + (st.xPx < jungle.width * 16 ? "W" : "E"));
+  assert.deepEqual(jungle.starts.map(st => st.quadrant).sort(), ["NE", "NW", "SE", "SW"]);
+  assert.ok(jungle.starts.every(st => st.minerals >= 4), JSON.stringify(jungle.starts));
   assert.equal(jungle.sha256, sha256(four));
   assert.equal(jungle.listTitle, "(4)정글 맵");
   assert.ok(jungle.title, "a title, the map's own or else the list's");
@@ -324,12 +329,11 @@ test("the imported official pool matches its catalog", { skip: !hasRealPool && "
     assert.ok(["primary", "extended", "unranked", "community"].includes(m.tier), `${m.file}: tier ${m.tier}`);
     if (m.tier === "community") assert.ok(m.origin && m.originPath, `${m.file}: community map without its origin`);
     assert.equal(sha256(fs.readFileSync(path.join(REAL_POOL, m.file))), m.sha256, `${m.file}: not the listed file`);
-    // Observer start locations on empty ground (no minerals) are not counted as player starts (T026).
-    // The community list counts starts its own way (a few minerals by an observer spot count as a base,
-    // some maps list fewer starts than they have); ours need 4 mineral fields. Only the official list's
-    // count is compared exactly.
-    if (m.tier === "community") assert.ok(m.startLocations >= 2, `${m.file}: fewer than two player starts`);
-    else assert.equal(m.starts.filter(s => s.minerals > 0).length, m.startLocations, `${m.file}: listed starts with minerals`);
+    // Start spots and their count are read from the map (T029); observer start locations on empty ground
+    // are not player starts (T026).
+    assert.equal(m.starts.length, m.startLocations, `${m.file}: start spots`);
+    // With the tileset files at import every map has its placement grid (T029).
+    assert.match(m.placement || "", /^v1:\d+x\d+:/, `${m.file}: no placement grid`);
   }
 });
 
