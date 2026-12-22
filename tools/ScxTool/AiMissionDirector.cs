@@ -362,6 +362,7 @@ public static class AiMissionDirector
                 6. Keep 'overview' to 2-3 crisp sentences (100-210 Korean characters). Keep 'archetypeLabel' concise (4-12 Korean characters).
                 7. STRICT SPEECH LEVEL (합쇼체 통일): EVERY sentence in 'overview' MUST end in polite formal Korean ('~합니다.', '~입니다.', '~하십시오.', '~바랍니다.'). NEVER mix plain/diary endings ('~한다.', '~된다.', '~이다.', '~있다.', '~하라.').
                 8. NEVER mention official StarCraft canon characters (Raynor, Kerrigan, Zeratul, Mengsk, etc.).
+                9. NEVER say where any force's base or start location is on the battle map: no clock directions ('7시', '11시 방향'), no compass directions for bases ('북서쪽 적 기지'), no coordinates. The player finds the enemy by scouting.
                 """;
 
             var sb = new StringBuilder();
@@ -601,7 +602,8 @@ public static class AiMissionDirector
         5. NEVER use mechanical Korean particle notation like '을(를)', '이(가)', '은(는)', '과(와)'. Write 100% natural Korean grammar.
         6. In 'description', strictly use polite formal Korean endings ('~합니다.', '~입니다.', '~하십시오.') consistently across all sentences — NEVER mix '~한다.' / '~이다.' plain endings.
         7. ONLY when a 'Historical Event Match' field is explicitly provided in the user prompt, weave that exact event name and year into the mission title and briefing. If no 'Historical Event Match' field is provided, NEVER invent or mention unrelated historical events.
-        8. JSON schema:
+        8. NEVER say where any force's base or start location is on the battle map — not in the title, description or briefing lines: no clock directions ('7시', '11시 방향', "7 o'clock"), no compass directions for bases ('북서쪽 적 기지', 'northwest base'), no coordinates. The player finds the enemy by scouting.
+        9. JSON schema:
         {
           "title": "Mission title in Korean (max 34 chars)",
           "description": "2-line Korean tactical overview (max 140 chars)",

@@ -134,6 +134,44 @@ public static class MissionSpecBuilder
         _ => corner
     };
 
+    // "{P1_CLOCK}" tokens of older specs, and clock or compass phrases such as "7시 방향의", "(11시)",
+    // "5 o'clock" or "북서쪽 " that place a force on the map.
+    private static readonly System.Text.RegularExpressions.Regex PositionToken = new(@"\{P\d+_CLOCK\}");
+    private static readonly System.Text.RegularExpressions.Regex PositionPhrase = new(
+        @"\(\s*(?:1[0-2]|[1-9])\s*시\s*\)|(?:1[0-2]|[1-9])\s*시\s*방향(?:의|에서|에|으로|쪽)?|\b(?:1[0-2]|[1-9])\s*o'?clock\b|(?:북서|북동|남서|남동)(?:쪽|방향)(?:의|에서|에|으로)?");
+
+    /// <summary>
+    /// A player-visible text without anything that says where a force starts on the map (T027): the
+    /// player finds the enemy by scouting. Removes the phrases above and tidies the spaces they leave.
+    /// </summary>
+    public static string HidePositions(string text)
+    {
+        if (string.IsNullOrEmpty(text)) return text;
+        string s = PositionPhrase.Replace(PositionToken.Replace(text, ""), "");
+        var lines = s.Split('\n').Select(line =>
+        {
+            string cr = line.EndsWith('\r') ? "\r" : "";
+            string body = System.Text.RegularExpressions.Regex.Replace(line.TrimEnd('\r'), @"[ \t]{2,}", " ");
+            body = System.Text.RegularExpressions.Regex.Replace(body, @"^(\s*[-•]) +", "$1 ").TrimEnd();
+            return body + cr;
+        });
+        return string.Join("\n", lines);
+    }
+
+    /// <summary>Removes position phrases from every text of the spec a player sees in game (T027).</summary>
+    public static void HidePositions(MissionSpec spec)
+    {
+        spec.Title = HidePositions(spec.Title);
+        spec.Description = HidePositions(spec.Description);
+        for (int i = 0; i < spec.Objectives.Count; i++) spec.Objectives[i] = HidePositions(spec.Objectives[i]);
+        foreach (var step in spec.Briefing.Steps) if (step.Subtitle != null) step.Subtitle = HidePositions(step.Subtitle);
+        foreach (var f in spec.Forces) f.Name = HidePositions(f.Name);
+        foreach (var h in spec.Heroes) h.DisplayName = HidePositions(h.DisplayName);
+        foreach (var km in spec.TypeConfig.KillMilestones) km.Message = HidePositions(km.Message);
+        if (spec.TypeConfig.TargetLabel != null) spec.TypeConfig.TargetLabel = HidePositions(spec.TypeConfig.TargetLabel);
+        if (spec.TypeConfig.AllyProtectLabel != null) spec.TypeConfig.AllyProtectLabel = HidePositions(spec.TypeConfig.AllyProtectLabel);
+    }
+
     /// <summary>Direction from a start toward the map middle; unit offsets in a spec point this way.</summary>
     public static (int DirX, int DirY) CornerDir(int x, int y, int midX = 2048, int midY = 2048) =>
         (x < midX ? 1 : -1, y < midY ? 1 : -1);
@@ -297,6 +335,7 @@ public static class MissionSpecBuilder
         string? deployDir = null,
         bool randomizeCorners = false)
     {
+        HidePositions(spec);
         string baseMapPath = Path.Combine(baseMapsDir, spec.BaseMap);
         if (!File.Exists(baseMapPath))
             throw new FileNotFoundException($"Base map not found: {baseMapPath}");
@@ -453,17 +492,8 @@ public static class MissionSpecBuilder
             randomizedSlots.Add(p.Slot);
         }
 
-        // Replace placeholder tokens like {P0_CLOCK} in objectives if present
-        string resolvedObjectivesText = objectivesText;
-        foreach (var kv in assignedCorners)
-        {
-            string clock = CornerToClockLabel(kv.Value);
-            resolvedObjectivesText = resolvedObjectivesText.Replace($"{{P{kv.Key}_CLOCK}}", clock);
-        }
-        if (resolvedObjectivesText != objectivesText)
-        {
-            sObjectives = strx.Add(resolvedObjectivesText);
-        }
+        // Objectives no longer say where each force starts: finding the enemy is part of the game (T027).
+        // {P#_CLOCK} tokens of specs saved before that are removed in HidePositions above.
 
         // MRGN Locations (1=SW, 2=NW, 3=NE, 4=SE, 5=Center) computed from actual base map coordinates
         byte[] mrgn = (byte[])(doc.GetSectionData("MRGN") ?? new byte[5100]).Clone();
