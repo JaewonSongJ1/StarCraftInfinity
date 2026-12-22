@@ -86,8 +86,7 @@ public static class OfficialMapImporter
 
                     if (byTerrain.TryGetValue(cand.TerrainKey, out var kept))
                     {
-                        bool candIsOb = IsObserverCopy(cand.BaseName), keptIsOb = IsObserverCopy(kept.BaseName);
-                        if (keptIsOb && !candIsOb)
+                        if (VariantRank(cand.BaseName) < VariantRank(kept.BaseName))
                         {
                             byTerrain[cand.TerrainKey] = cand;
                             Reject(kept.Source, "같은 지형의 맵이 이미 있음");
@@ -128,21 +127,34 @@ public static class OfficialMapImporter
         }
     }
 
-    private static bool IsObserverCopy(string name) =>
-        name.Contains("(ob)", StringComparison.OrdinalIgnoreCase) || name.Contains("_ob", StringComparison.OrdinalIgnoreCase);
+    // Among maps with the same terrain the plain release wins over its variants: "(Ob)" observer copies and
+    // other suffixes in brackets such as "(Tr)" or "(n)".
+    private static int VariantRank(string name)
+    {
+        string rest = System.Text.RegularExpressions.Regex.Replace(name, @"^\(\d+\)", "");
+        if (rest.Contains("(ob)", StringComparison.OrdinalIgnoreCase)) return 2;
+        return rest.Contains('(') ? 1 : 0;
+    }
+
+    /// <summary>The player count a tournament map's file name declares, "(4)Python" → 4; null when it has none.</summary>
+    public static int? DeclaredPlayers(string name)
+    {
+        var m = System.Text.RegularExpressions.Regex.Match(name, @"^\((\d)\)");
+        return m.Success ? int.Parse(m.Groups[1].Value) : null;
+    }
 
     /// <summary>File name part that is safe on every disk and in Storage object keys: ASCII letters, digits, '.', '-'.</summary>
     public static string AsciiName(string name)
     {
         var sb = new StringBuilder();
-        foreach (char ch in name)
+        // Drop the source's leading "(2)" player count; ours is put in front of the whole name.
+        foreach (char ch in System.Text.RegularExpressions.Regex.Replace(name, @"^\(\d+\)", ""))
         {
             bool ok = ch is >= 'A' and <= 'Z' or >= 'a' and <= 'z' or >= '0' and <= '9' or '.' or '-';
             if (ok) sb.Append(ch);
             else if (sb.Length > 0 && sb[^1] != '_') sb.Append('_');
         }
         string s = sb.ToString().Trim('_', '.');
-        // A leading "(2)"-style player count from the source name is dropped above; ours is added in front.
         if (s.Length > 40) s = s[..40].TrimEnd('_', '.');
         return s.Length == 0 ? "map" : s;
     }
@@ -180,6 +192,10 @@ public static class OfficialMapImporter
             var units = ChkUnit.ParseAll(doc.GetSectionData("UNIT") ?? Array.Empty<byte>());
             int starts = units.Count(u => u.UnitId == 214 && u.Owner < 8);
             if (starts < 2) return (null, "시작 위치가 2개 미만");
+            // Extra start locations beyond the declared player count are observer or referee spots, often
+            // walled off; a mission corner on one of them would strand that player.
+            if (DeclaredPlayers(baseName) is int declared && declared != starts)
+                return (null, "시작 위치 수가 맵 이름의 인원과 다름 (관전자 자리로 보임)");
             int spots = MissionSpecBuilder.ExpansionSpots(units, w * 32, h * 32).Count;
             if (starts + spots < 4) return (null, "시작 위치와 확장 기지를 합쳐 4곳 미만");
 
