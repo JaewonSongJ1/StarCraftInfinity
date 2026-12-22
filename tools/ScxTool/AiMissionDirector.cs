@@ -253,7 +253,7 @@ public static class AiMissionDirector
         }
         catch (Exception ex)
         {
-            Console.WriteLine($"[AI WARN] {provider}/{model} failed: {ex.Message}");
+            Console.WriteLine($"[AI 경고] 미션 브리핑 AI 실패({provider}/{model}) → 내장 템플릿 사용: {ex.Message}");
             return new AiGenerationResult(false, provider, model, null, $"AI 연결 실패({ex.Message}) — 내장 템플릿 사용");
         }
     }
@@ -415,7 +415,7 @@ public static class AiMissionDirector
         }
         catch (Exception ex)
         {
-            Console.WriteLine($"[AI PREVIEW WARN] {provider}/{model}: {ex.Message}");
+            Console.WriteLine($"[AI 경고] 지역 미리보기 AI 실패({provider}/{model}): {ex.Message}");
             return new AiPreviewResult(false, provider, model, null, null, $"AI 프리뷰 실패: {ex.Message}");
         }
     }

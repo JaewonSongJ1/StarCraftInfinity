@@ -782,7 +782,7 @@ public static class MissionSpecBuilder
         if (!string.IsNullOrEmpty(deployDir) && Directory.Exists(deployDir))
             File.Copy(outputMapPath, Path.Combine(deployDir, outName), overwrite: true);
 
-        Console.WriteLine($"[MissionSpecBuilder] Built {spec.MissionId} ({spec.MissionType}) -> {outputMapPath} ({new FileInfo(outputMapPath).Length} bytes)");
+        Console.WriteLine($"[맵 생성] {spec.MissionId}({spec.MissionType}) .scx 생성 완료 → {outputMapPath} ({new FileInfo(outputMapPath).Length:N0} bytes)");
         return (outputMapPath, assignedCorners);
     }
 }

@@ -112,7 +112,7 @@ public static class TurnDirector
             var parsed = JsonSerializer.Deserialize<LlmTurnPlanPayload>(cleaned, ReadJson);
             if (parsed == null || string.IsNullOrWhiteSpace(parsed.WorldSituationSummary))
             {
-                Console.WriteLine($"[TURN DIRECTOR WARN] Empty or malformed JSON from {provider}/{model}, using fallback.");
+                Console.WriteLine($"[AI 경고] 전황 분석 AI({provider}/{model})의 응답 형식이 잘못되어 내장 템플릿 사용");
                 return fallback;
             }
 
@@ -120,7 +120,7 @@ public static class TurnDirector
         }
         catch (Exception ex)
         {
-            Console.WriteLine($"[TURN DIRECTOR WARN] {provider}/{model} failed: {ex.Message} -> falling back.");
+            Console.WriteLine($"[AI 경고] 전황 분석 AI 실패({provider}/{model}) → 내장 템플릿 사용: {ex.Message}");
             return fallback;
         }
     }

@@ -315,6 +315,13 @@ public static class CampaignServer
             Console.WriteLine($"[DEBUG {DateTime.Now:HH:mm:ss}] {message}");
     }
 
+    // Readable values for debug/perf logs (instead of True/False).
+    private static string AiLogLabel(bool usedAi, string? model) =>
+        usedAi ? $"사용({(string.IsNullOrWhiteSpace(model) ? "모델 미상" : model)})" : "미사용(내장 템플릿)";
+
+    private static string MapLogLabel(bool simulated) =>
+        simulated ? "생략(베이스 맵 없음 · 디버그 모의 진행)" : "실제 .scx 생성";
+
     private static string? QueryValue(HttpContext ctx, string key) =>
         ctx.Request.Query.TryGetValue(key, out var v) ? v.ToString() : null;
 
@@ -1159,7 +1166,7 @@ public static class CampaignServer
             if (simulateMapBuild)
             {
                 assignedCorners = CreateSimulatedCorners(spec.Players);
-                DebugLog($"[DEBUG SIM] Skipped .scx build for {missionId} (no base_maps found)");
+                DebugLog($"[디버그 모의] 베이스 맵(base_maps)이 없어 {missionId}의 .scx 생성을 건너뜀");
             }
             else
             {
@@ -1174,7 +1181,7 @@ public static class CampaignServer
                 scxBuildMs = swStep.ElapsedMilliseconds;
             }
             long totalMs = swTotal.ElapsedMilliseconds;
-            Console.WriteLine($"[PERF] POST /api/start-campaign ({scenarioId}) | total={totalMs}ms | turnDirector={turnDirectorMs}ms | aiCompile={aiCompileMs}ms | voice={voiceMs}ms | scxBuild={scxBuildMs}ms | ai={turnPlan.UsedAi || aiResult.UsedAi}({turnPlan.Model})");
+            Console.WriteLine($"[성능] 캠페인 시작 ({scenarioId}) | 총 {totalMs}ms | 전황 분석 AI {turnDirectorMs}ms | 미션 브리핑 AI {aiCompileMs}ms | 음성 {voiceMs}ms | 맵 빌드 {scxBuildMs}ms | AI={AiLogLabel(turnPlan.UsedAi || aiResult.UsedAi, turnPlan.Model)}");
 
             string p1Clock = MissionSpecBuilder.CornerToClockLabel(assignedCorners.GetValueOrDefault(0, "SW"));
             string deployFolder = string.IsNullOrWhiteSpace(settings.DeployFolderName) ? "TarosIV_Campaign" : settings.DeployFolderName;
@@ -1216,7 +1223,7 @@ public static class CampaignServer
             // Sync legacy campaign_state.json for backwards compatibility (local single-user mode only)
             var state = isLocalUser ? SyncLegacyStateJson(statePath, world) : new JsonObject();
 
-            DebugLog($"Mission started: {missionId} | scenario={scenarioId} | type={spec.MissionType} | file={fileName} | start={p1Clock} | race={playerRace} | diff=Tier{compiled.DifficultyTier} | turnAi={turnPlan.UsedAi}({turnPlan.Model}) | simulated={simulateMapBuild}{voiceNote}");
+            DebugLog($"미션 시작: {missionId} | 시나리오={scenarioId} | 미션 유형={spec.MissionType} | 파일={fileName} | 시작 위치={p1Clock} | 종족={playerRace} | 난이도=Tier{compiled.DifficultyTier} | 전황 분석 AI={AiLogLabel(turnPlan.UsedAi, turnPlan.Model)} | 맵={MapLogLabel(simulateMapBuild)}{voiceNote}");
             string startMsg = simulateMapBuild
                 ? (turnPlan.UsedAi || aiResult.UsedAi ? $"미션이 생성되었습니다. (AI: {turnPlan.Model} · 디버그 시뮬레이션)" : "미션이 생성되었습니다. (디버그 시뮬레이션 — 기본 맵 미설치)")
                 : (turnPlan.UsedAi || aiResult.UsedAi ? $"미션이 생성되었습니다. (AI: {turnPlan.Model})" : "미션이 생성되었습니다.");
@@ -1375,7 +1382,7 @@ public static class CampaignServer
             if (simulateMapBuild)
             {
                 assignedCorners = CreateSimulatedCorners(spec.Players);
-                DebugLog($"[DEBUG SIM] Skipped .scx build for race-switch {missionId}");
+                DebugLog($"[디버그 모의] 베이스 맵이 없어 종족 변경 미션 {missionId}의 .scx 생성을 건너뜀");
             }
             else
             {
@@ -1495,7 +1502,7 @@ public static class CampaignServer
                 ["replayFile"] = "(debug simulated)"
             };
             File.WriteAllText(liveBfPathDbg, liveSnapshotDbg.ToJsonString(PrettyJson), Encoding.UTF8);
-            DebugLog($"[DEBUG WIN] Wrote pending live_battlefield.json for {curId} (duration={durationFormatted}, apm={apm}, orders={enemyOrders})");
+            DebugLog($"[디버그 승리] {curId} 승리 결과 기록 (경기 시간={durationFormatted}, APM={apm}, 적 명령 수={enemyOrders}) → '전장 상황 업데이트' 대기");
 
             WriteJson(ctx.Response, 200, new
             {
@@ -1577,7 +1584,7 @@ public static class CampaignServer
                         replaySourceLabel = "debug_simulated";
                         savedRepRel = "(debug simulated)";
                         usedPendingDebugSnapshot = true;
-                        DebugLog($"Consumed pending debug live_battlefield.json for {curId}");
+                        DebugLog($"[디버그 승리] {curId}의 기록된 승리 결과를 전장 상황에 반영");
                     }
                 }
                 catch { }
@@ -1593,7 +1600,7 @@ public static class CampaignServer
                 durationFormatted = $"{Random.Shared.Next(7, 15):D2}:{Random.Shared.Next(0, 60):D2}";
                 replaySourceLabel = "debug_simulated";
                 savedRepRel = "(debug simulated)";
-                DebugLog($"Simulated win applied for {curId}: duration={durationFormatted}, apm={apm}, orders={enemyOrders}");
+                DebugLog($"[디버그 승리] {curId} 모의 승리 적용 (경기 시간={durationFormatted}, APM={apm}, 적 명령 수={enemyOrders})");
             }
             else if (!string.IsNullOrWhiteSpace(uploadedReplayBase64))
             {
@@ -1636,7 +1643,7 @@ public static class CampaignServer
                 durationFormatted = analyzedRep.DurationFormatted;
                 replaySourceLabel = "uploaded_replay";
                 savedRepRel = $"campaign/scenarios/{scenarioId}/replays/{repNum:D2}.rep";
-                DebugLog($"Uploaded replay analyzed for {curId} ({uploadedReplayName}, sha256={analyzedRep.Sha256[..12]}): duration={durationFormatted}, apm={apm}, orders={enemyOrders}");
+                DebugLog($"업로드된 리플레이 분석: {curId} ({uploadedReplayName}, sha256={analyzedRep.Sha256[..12]}) | 경기 시간={durationFormatted}, APM={apm}, 적 명령 수={enemyOrders}");
             }
             else if (!usedPendingDebugSnapshot)
             {
@@ -1679,7 +1686,7 @@ public static class CampaignServer
                 durationFormatted = analyzedRep.DurationFormatted;
                 replaySourceLabel = "replay";
                 savedRepRel = $"campaign/scenarios/{scenarioId}/replays/{repNum:D2}.rep";
-                DebugLog($"Replay analyzed for {curId}: duration={durationFormatted}, apm={apm}, orders={enemyOrders}");
+                DebugLog($"리플레이 분석: {curId} | 경기 시간={durationFormatted}, APM={apm}, 적 명령 수={enemyOrders}");
             }
 
             // Write real-time battlefield snapshot
@@ -1797,7 +1804,7 @@ public static class CampaignServer
 
             var syncedState = isLocalUser ? SyncLegacyStateJson(statePath, world) : new JsonObject();
 
-            DebugLog($"Mission completed: {curId} | scenario={scDef.Id} | turn={world.TurnNumber} | captured=[{string.Join(",", resolution.CapturedNodeNames)}] | aiWars={resolution.AiWarEvents.Count} | offers={turnPlan?.MissionOffers.Count ?? 0} | turnAi={turnPlan?.UsedAi ?? false}");
+            DebugLog($"미션 완료: {curId} | 시나리오={scDef.Id} | 턴={world.TurnNumber} | 점령=[{string.Join(", ", resolution.CapturedNodeNames)}] | 세력 간 교전={resolution.AiWarEvents.Count}건 | 다음 미션 후보={turnPlan?.MissionOffers.Count ?? 0}곳 | 전황 분석 AI={AiLogLabel(turnPlan?.UsedAi ?? false, turnPlan?.Model)}");
 
             WriteJson(ctx.Response, 200, new
             {
@@ -1972,7 +1979,7 @@ public static class CampaignServer
             if (simulateMapBuild)
             {
                 assignedCorners = CreateSimulatedCorners(spec.Players);
-                DebugLog($"[DEBUG SIM] Skipped .scx build for {nextId} ({spec.MissionType})");
+                DebugLog($"[디버그 모의] 베이스 맵이 없어 {nextId}({spec.MissionType})의 .scx 생성을 건너뜀");
             }
             else
             {
@@ -1987,7 +1994,7 @@ public static class CampaignServer
                 nextScxBuildMs = swNextStep.ElapsedMilliseconds;
             }
             long nextTotalMs = swNextTotal.ElapsedMilliseconds;
-            Console.WriteLine($"[PERF] POST /api/generate-next-mission ({scDef.Id}/{nextId}) | total={nextTotalMs}ms | aiCompile={nextAiCompileMs}ms | voice={nextVoiceMs}ms | scxBuild={nextScxBuildMs}ms | ai={aiResult.UsedAi}({aiResult.Model})");
+            Console.WriteLine($"[성능] 다음 미션 생성 ({scDef.Id}/{nextId}) | 총 {nextTotalMs}ms | 미션 브리핑 AI {nextAiCompileMs}ms | 음성 {nextVoiceMs}ms | 맵 빌드 {nextScxBuildMs}ms | AI={AiLogLabel(aiResult.UsedAi, aiResult.Model)}");
 
             string p1Clock = MissionSpecBuilder.CornerToClockLabel(assignedCorners.GetValueOrDefault(0, "SW"));
             world.CampaignPhase = "ready_to_play";
@@ -2025,7 +2032,7 @@ public static class CampaignServer
 
             var syncedState = isLocalUser ? SyncLegacyStateJson(statePath, world) : new JsonObject();
 
-            DebugLog($"Next mission generated: {nextId} | scenario={scDef.Id} | type={spec.MissionType} | file={newFile} | node={chosenOffer.NodeName} | start={p1Clock} | diff=Tier{compiled.DifficultyTier} | ai={aiResult.UsedAi} | simulated={simulateMapBuild}{voiceNote}");
+            DebugLog($"다음 미션 생성: {nextId} | 시나리오={scDef.Id} | 미션 유형={spec.MissionType} | 파일={newFile} | 대상 도시={chosenOffer.NodeName} | 시작 위치={p1Clock} | 난이도=Tier{compiled.DifficultyTier} | 미션 브리핑 AI={AiLogLabel(aiResult.UsedAi, aiResult.Model)} | 맵={MapLogLabel(simulateMapBuild)}{voiceNote}");
             string nextMsg = simulateMapBuild
                 ? (aiResult.UsedAi ? $"미션이 생성되었습니다. ({chosenOffer.MissionTypeLabel} · AI: {aiResult.Model} · 디버그)" : $"미션이 생성되었습니다. ({chosenOffer.MissionTypeLabel} · 디버그 시뮬레이션)")
                 : (aiResult.UsedAi ? $"미션이 생성되었습니다. ({chosenOffer.MissionTypeLabel} · AI: {aiResult.Model})" : $"미션이 생성되었습니다. ({chosenOffer.MissionTypeLabel})");
