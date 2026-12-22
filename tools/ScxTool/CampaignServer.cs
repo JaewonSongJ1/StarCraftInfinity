@@ -384,7 +384,8 @@ public static class CampaignServer
         string lastReplayPath = GetLastReplayPath(settings);
         string deployDir = GetDeployDir(settings);
 
-        if (method == "GET" && path == "/healthz")
+        // Cloud Run reserves paths ending in "z" (e.g. /healthz), so /health is the public alias.
+        if (method == "GET" && (path == "/health" || path == "/healthz"))
         {
             WriteJson(ctx.Response, 200, new
             {

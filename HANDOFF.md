@@ -16,7 +16,7 @@
 2. **사용자가 할 일**: Cloud Run 콘솔에서 재빌드가 자동으로 돌지 않으면 **Cloud Build → 트리거 → 실행**을 누르거나 서비스 **"새 버전 수정 및 배포"**를 실행합니다.
    - 그래도 실패하면 Cloud Build 로그의 **`Step #0` 위쪽 상세 로그**(dotnet 에러 메시지)를 확인해야 합니다. 맨 아래 한 줄 요약만으로는 원인을 알 수 없습니다.
 3. 배포가 성공하면:
-   - `https://<서비스URL>/healthz` → `{"ok":true,"onlineMode":true,"storage":"supabase_postgres",...}`인지 확인합니다.
+   - `https://<서비스URL>/health` (Cloud Run은 `/healthz`를 예약하므로 사용 불가) → `{"ok":true,"onlineMode":true,"storage":"supabase_postgres",...}`인지 확인합니다.
    - Supabase **Authentication → URL Configuration**에서 Site URL과 Redirect URLs에 Cloud Run URL을 등록합니다.
    - Supabase **Authentication → Providers → Google**을 켭니다(Google Cloud Console에서 OAuth Client ID/Secret 발급 필요).
    - Chrome/Edge로 접속해 로그인 → `환경 설정 > Maps 폴더 연결` → 캠페인 시작 → `.scx` 자동 저장 → 새로고침 후 클라우드 세이브 복원까지 확인합니다.
@@ -88,7 +88,7 @@
 - 기존 E2E 스크립트(직전 AI 작업 폴더의 `scratch/`): `e2e_director_test.js`(5058), `e2e_section2_test.js`(5059), `e2e_section4_test.js`(5062), `e2e_section5_test.js`(5063), `e2e_online_mode_test.js`(5064). 다른 PC나 AI 환경에서는 접근할 수 없을 수 있으므로, 필요하면 다시 작성하세요.
 
 ## 6. 주요 API 요약 (`tools/ScxTool/CampaignServer.cs`)
-- 상태: `GET /healthz`, `GET /api/ai-quota`
+- 상태: `GET /health` (별칭 `/healthz`, Cloud Run에서는 `/health`만 동작), `GET /api/ai-quota`
 - 인증: `GET /api/auth/config`, `GET /api/auth/me`, `POST /api/auth/dev-login`, `POST /api/auth/logout`, `POST /api/auth/sync-guest`
 - 캠페인: `GET /api/scenarios`, `GET /api/scenario-state`, `POST /api/start-campaign`, `POST /api/generate-turn-plan`, `POST /api/preview-mission`, `POST /api/generate-next-mission`, `POST /api/complete-mission`, `POST /api/switch-race`, `POST /api/reset-campaign`
 - 파일: `GET /api/missions/download`, `POST /api/analyze-replay`, `GET /api/base-maps`

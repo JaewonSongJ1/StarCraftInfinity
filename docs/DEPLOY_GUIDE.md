@@ -61,7 +61,7 @@ HTTPS 주소 하나로 배포되므로 Chrome/Edge의 **`Maps 폴더 연결`(Fil
 
 ## 4단계: 배포 후 라이브 테스트 체크리스트
 
-1. `https://<your-domain>/healthz` 접속 → `{"ok": true, "status": "healthy", "onlineMode": true, ...}` 확인.
+1. `https://<your-domain>/health` 접속 (Cloud Run은 `z`로 끝나는 경로를 예약하므로 `/healthz` 대신 `/health` 사용) → `{"ok": true, "status": "healthy", "onlineMode": true, ...}` 확인.
 2. Chrome 또는 Edge로 `https://<your-domain>/` 접속:
    - 메인 메뉴에서 `프로그램 종료` 버튼이 숨겨져 있는지 확인.
    - 우측 상단 **`로그인`** 버튼 → Google 로그인(또는 테스트 로그인) 동작 확인.
