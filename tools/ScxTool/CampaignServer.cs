@@ -309,8 +309,8 @@ public static class CampaignServer
         $"/api/missions/download?scenarioId={Uri.EscapeDataString(StrategicMapEngine.SanitizeId(scenarioId))}&file={Uri.EscapeDataString(Path.GetFileName(fileName))}";
 
     /// <summary>
-    /// After a build: when the picked Storage pool map could not be downloaded and the mission was made on
-    /// an original map instead, that map is the one to report, save and remember as used (T024).
+    /// After a build: when the picked map could not be downloaded from the Storage pool or could not be read
+    /// (a protected map), and the mission was made on an original map instead, that map is the one to report, save and remember as used (T024).
     /// </summary>
     private static string ActualBaseMap(MissionSpecBuilder.MissionSpec spec, string picked, List<string>? usedMaps, ref string reason)
     {
@@ -320,7 +320,7 @@ public static class CampaignServer
             usedMaps.RemoveAll(m => string.Equals(m, picked, StringComparison.OrdinalIgnoreCase));
             RememberUsedMap(usedMaps, spec.BaseMap);
         }
-        reason = $"{picked}을 받지 못해 같은 타일셋의 오리지널 맵으로 대체 (원래 이유: {reason})";
+        reason = $"{picked}을 받지 못했거나 읽을 수 없어 같은 타일셋의 오리지널 맵으로 대체 (원래 이유: {reason})";
         return spec.BaseMap;
     }
 
@@ -342,10 +342,30 @@ public static class CampaignServer
                 ? norm(e.Tileset) == norm(tileset)
                 : f.Contains(norm(tileset), StringComparison.OrdinalIgnoreCase)).ToList();
         var pool = sameTileset.Count > 0 ? sameTileset : originals;
-        var recent = (recentMaps ?? Array.Empty<string>()).TakeLast(3).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        // The used-map list also holds pool maps (and the one just picked, which could not be used),
+        // so count only originals: otherwise a slot of the three goes to a map that cannot be chosen here.
+        var recent = (recentMaps ?? Array.Empty<string>())
+            .Where(m => originals.Contains(m, StringComparer.OrdinalIgnoreCase))
+            .TakeLast(3).ToHashSet(StringComparer.OrdinalIgnoreCase);
         var fresh = pool.Where(f => !recent.Contains(f)).ToList();
         var choices = fresh.Count > 0 ? fresh : pool;
         return choices[Random.Shared.Next(choices.Count)];
+    }
+
+    /// <summary>True when the map's archive and scenario.chk can be read; otherwise false and why.</summary>
+    private static bool CanReadBaseMap(string path, out string? error)
+    {
+        try
+        {
+            ChkDocument.Parse(MpqArchive.Open(path).ReadFile(@"staredit\scenario.chk"));
+            error = null;
+            return true;
+        }
+        catch (Exception ex)
+        {
+            error = ex.GetType().Name + ": " + ex.Message;
+            return false;
+        }
     }
 
     /// <summary>
@@ -365,6 +385,18 @@ public static class CampaignServer
             string? tileset = BaseMapCatalog.Load(baseMapsDir)?.Maps.FirstOrDefault(m => m.File == spec.BaseMap)?.Tileset;
             string stand = PickStandInOriginal(originalDir, tileset, recentMaps);
             Console.WriteLine($"[맵 풀] {spec.BaseMap}을 받지 못해 오리지널 맵 {stand}로 미션을 만듭니다.");
+            spec.BaseMap = stand;
+            baseMapsDir = originalDir;
+        }
+        // A base map StarCraft opens but our reader cannot (protected maps with bogus header or CHK section
+        // sizes, such as Arcadia II 2.02) would end the request with a 500. Build on a stand-in instead.
+        if (!CanReadBaseMap(Path.Combine(baseMapsDir, spec.BaseMap), out string? readError))
+        {
+            string originalDir = Path.Combine(workspaceRoot, "base_maps", "original");
+            string? tileset = BaseMapCatalog.Load(baseMapsDir)?.Maps.FirstOrDefault(m => m.File == spec.BaseMap)?.Tileset;
+            var avoid = (recentMaps ?? Array.Empty<string>()).Append(spec.BaseMap).ToList();
+            string stand = PickStandInOriginal(originalDir, tileset, avoid);
+            Console.WriteLine($"[맵 선택] 기본 맵 {spec.BaseMap}을 읽을 수 없어({readError}) 오리지널 맵 {stand}로 미션을 만듭니다.");
             spec.BaseMap = stand;
             baseMapsDir = originalDir;
         }

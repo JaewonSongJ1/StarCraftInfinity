@@ -98,6 +98,8 @@ async function startServer() {
   WS = path.join(LOCAL_WS, "..", "ws-official");
   fs.rmSync(WS, { recursive: true, force: true });
   for (const dir of ["client", "scenarios", "base_maps"]) fs.cpSync(path.join(LOCAL_WS, dir), path.join(WS, dir), { recursive: true });
+  // map-pick.test.cjs rewrites ws-local's original catalog for a moment while it runs; take the repo's.
+  fs.copyFileSync(path.join(REPO_MAPS, "catalog.json"), path.join(WS, "base_maps", "original", "catalog.json"));
   // A small stand-in pool: three of our own maps under new names, with their catalog entries.
   const pool = path.join(WS, "work", "base_maps", "official");
   fs.mkdirSync(pool, { recursive: true });
@@ -161,4 +163,31 @@ test("the imported official pool matches its catalog", { skip: !hasRealPool && "
     assert.ok(m.startLocations >= 2 && m.startLocations <= 8, `${m.file}: ${m.startLocations} start locations`);
     assert.match(m.file, /^\(\d\)[A-Za-z0-9._-]+_[0-9a-f]{6}\.scx$/, "file names stay ASCII for Storage keys");
   }
+});
+
+// A protected map that StarCraft opens but our reader cannot (bogus CHK section size, like Arcadia II
+// 2.02) must not end mission making with a 500: an original map of the same tileset stands in.
+test("an unreadable pool map gives way to an original map instead of a 500", { skip: !enabled }, async () => {
+  assert.ok(B, "the pool server from the test above is not running");
+  const pool = path.join(WS, "work", "base_maps", "official");
+  const catalog = JSON.parse(fs.readFileSync(path.join(pool, "catalog.json"), "utf8"));
+  for (const f of fs.readdirSync(pool).filter(f => f.endsWith(".scx"))) fs.rmSync(path.join(pool, f));
+  const bad = "(4)Protected_Map_ffffff.scx";
+  const buf = fs.readFileSync(path.join(REPO_MAPS, "(4)Original_Jungle.scx"));
+  // Our maps keep scenario.chk uncompressed after the 32-byte header: give its last section (STRx) a size
+  // that runs past the end, the way protected maps do.
+  let p = 32;
+  while (p + 8 <= buf.length && buf.toString("latin1", p, p + 4) !== "STRx") p += 8 + buf.readInt32LE(p + 4);
+  assert.equal(buf.toString("latin1", p, p + 4), "STRx");
+  buf.writeInt32LE(0x7ffffff0, p + 4);
+  fs.writeFileSync(path.join(pool, bad), buf);
+  fs.writeFileSync(path.join(pool, "catalog.json"), JSON.stringify({ ...catalog, maps: [{ ...catalog.maps[0], file: bad, tileset: "Jungle" }] }, null, 2));
+
+  await call(B, "POST", "/api/reset-campaign", { headers: USER, body: { scenarioId: "taros_iv" } });
+  const r = await call(B, "POST", "/api/start-campaign", { headers: USER, body: { scenarioId: "taros_iv", race: "Terran", missionLimit: 10 } });
+  assert.equal(r.status, 200, r.text);
+  assert.match(r.json.baseMap, /^\(\d\)Original_Jungle/);
+  assert.match(r.json.baseMapReason, /Protected_Map_ffffff/);
+  assert.ok(r.json.scxSizeBytes > 1000);
+  await call(B, "POST", "/api/reset-campaign", { headers: USER, body: { scenarioId: "taros_iv" } });
 });
