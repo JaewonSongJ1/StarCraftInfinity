@@ -118,7 +118,7 @@ dotnet run --project tools/ScxTool -c Release -- serve . 5061 -debug=true
 - **EUD 금지**: 맵은 순정 `.scx` 기능만 쓴다.
 - **Gemini `thinkingConfig` 금지**: 넣으면 현재 모델이 HTTP 400을 돌려준다.
 - **문구**: "취미"라는 단어를 쓰지 않는다. 법적 고지는 전역 푸터에만 둔다.
-- **기존 게임 자산 금지**: Blizzard의 이미지·음악·맵을 저장소에 넣지 않는다 (`reference/`는 Git 제외).
+- **기존 게임 자산 금지**: Blizzard의 이미지·음악·맵을 저장소에 넣지 않는다 (`reference/`는 Git 제외). 매퍼들이 공개한 대회용 공식 맵은 생성형 맵 엔진이 나올 때까지 미션 기본 맵으로 쓰되, Git에는 넣지 않고 `work/base_maps/`(로컬)와 Supabase Storage(온라인)에만 둔다 (사용자 결정 2026-12-22, 계획 P011).
 - **버전**: `연도.공개릴리즈.웹업로드.로컬업데이트` (`PatchNote.md` 머리말 참고). 총괄만 올린다.
 - **사용자에게 답할 때**: 간결한 한국어로, 쉬운 말로 쓴다.
 - **사용자 확인이 필요한 일**: main push(배포), 파일 대량 삭제, Supabase·Cloud Run 설정 변경, 비용이 드는 작업.
