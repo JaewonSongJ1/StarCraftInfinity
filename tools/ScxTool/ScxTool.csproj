@@ -5,6 +5,10 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
   </PropertyGroup>
+  <!-- Kestrel HTTP server: part of the ASP.NET Core shared framework (ships with the runtime, not a NuGet package) -->
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
   <!-- Windows exe icon: only applied when the client asset exists (Docker build stage copies tools/ScxTool only) -->
   <PropertyGroup Condition="Exists('$(MSBuildProjectDirectory)/../../client/assets/branding/icon.ico')">
     <ApplicationIcon>$(MSBuildProjectDirectory)/../../client/assets/branding/icon.ico</ApplicationIcon>

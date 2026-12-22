@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Concurrent;
 using System.Net;
+using Microsoft.AspNetCore.Http;
 
 namespace ScxTool;
 
@@ -46,7 +47,7 @@ public static class AiRuntimePolicy
     }
 
     public static EffectiveAiResolution Resolve(
-        HttpListenerRequest req,
+        HttpRequest req,
         CampaignServer.ServerSettings localSettings,
         string userId,
         bool consumeQuota = false)
@@ -62,11 +63,11 @@ public static class AiRuntimePolicy
         int globalUsed = DailyUsage.TryGetValue(globalKey, out int gu) ? gu : 0;
 
         // 1) Check ephemeral BYOK headers first (user's own key -> never stored, never logged, no server quota!)
-        string hdrProvider = AiMissionDirector.NormalizeProvider(req.Headers["X-AI-Provider"]);
-        string hdrKey = (req.Headers["X-AI-Key"] ?? "").Trim();
-        string hdrModel = (req.Headers["X-AI-Model"] ?? "").Trim();
-        string hdrBaseUrl = (req.Headers["X-AI-BaseUrl"] ?? "").Trim();
-        string? hdrVision = req.Headers["X-AI-Send-Map-Image"];
+        string hdrProvider = AiMissionDirector.NormalizeProvider(req.Headers["X-AI-Provider"].ToString());
+        string hdrKey = req.Headers["X-AI-Key"].ToString().Trim();
+        string hdrModel = req.Headers["X-AI-Model"].ToString().Trim();
+        string hdrBaseUrl = req.Headers["X-AI-BaseUrl"].ToString().Trim();
+        string? hdrVision = req.Headers["X-AI-Send-Map-Image"].ToString();
 
         bool hasByokHeader = hdrProvider != "none" && (hdrProvider == "ollama" || !string.IsNullOrWhiteSpace(hdrKey));
         if (hasByokHeader)

@@ -117,7 +117,7 @@ dotnet build tools/ScxTool/ScxTool.csproj
 .\scripts\build-release.ps1
 ```
 
-완료되면 `dist/StarCraftInfinity-win-x64.zip`이 생성됩니다. (오프라인 환경에서 `.NET 8` 설치 PC용 경량 패키지를 만들려면 `-FrameworkDependent` 옵션을 사용하세요.)
+완료되면 `dist/StarCraftInfinity-win-x64.zip`이 생성됩니다. (오프라인 환경에서 `.NET 8` 설치 PC용 경량 패키지를 만들려면 `-FrameworkDependent` 옵션을 사용하세요. 이 경우 대상 PC에 **ASP.NET Core Runtime 8**이 설치되어 있어야 합니다.)
 
 ### 4. AI 미션 생성기 연결 (선택 사항)
 
@@ -214,6 +214,14 @@ StarCraftInfinity/
 
 > 완료된 기능 및 패치 이력은 [PatchNote.md](PatchNote.md)에서 별도로 기록·관리합니다.  
 > 온라인 일원화 상세 설계 및 섹션별 테스트 계획은 [docs/ONLINE_ARCHITECTURE_PLAN.md](docs/ONLINE_ARCHITECTURE_PLAN.md)를 참고합니다.
+
+### 진행 중 (In Progress)
+- [ ] **Google Cloud Run 라이브 서비스 연결 마무리** ([배포 가이드](docs/DEPLOY_GUIDE.md)):
+  - Cloud Run 환경 변수 이름 정정 후 `/health`에서 `"storage": "supabase_postgres"`, `"serverManagedAi": true` 확인
+  - Supabase `Authentication → URL Configuration`에 서비스 URL 등록 및 `Providers → Google` OAuth 활성화
+  - 라이브 체크리스트: Google 로그인 → `Maps 폴더 연결` → 캠페인 시작 → `.scx` 자동 저장 → 새로고침 후 클라우드 세이브 복원
+  - 정식 오픈 전 Supabase 프로젝트를 서울 리전으로 이전 (현재 테스트 프로젝트는 `eu-west-1`)
+  - `tools/ScxTool/NuGet.Config`가 패키지 소스를 비워 두어 자립형(`build-release.ps1` 기본) 빌드에 필요한 런타임 팩을 받지 못하는 문제 정리
 
 ### 장기 로드맵 (Planned — 온라인 기반 단일 아키텍처 일원화)
 - [ ] **[Section 6] 리플레이 부정 방지 · 업적(Achievements) · 글로벌 랭킹(Leaderboard)**:

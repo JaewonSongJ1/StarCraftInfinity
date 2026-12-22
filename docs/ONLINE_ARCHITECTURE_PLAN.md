@@ -138,6 +138,7 @@ flowchart LR
      - **초기 기본 모드**: 서버 환경 변수(`SERVER_AI_PROVIDER`, `SERVER_AI_MODEL`, `SERVER_AI_KEY`)로 경량 LLM을 기본 제공하되, **유저별 일일 턴 한도(Rate Limiter) + 일일 글로벌 호출 캡**으로 비용 폭주 원천 차단 (한도 초과 시 내장 무료 템플릿 폴백 또는 개인 키 입력 안내)
      - **성장기 BYOK 확장 모드**: 유저가 개인 API 키를 입력할 경우 브라우저 `localStorage`에만 저장하고 HTTPS 일회성 헤더(`X-AI-Provider`, `X-AI-Model`, `X-AI-Key`)로 전달(서버 DB·로그 절대 미저장)
   4. `ScxTool` 서버 엔진을 경량 `HttpListener`에서 프로덕션 대응 가능한 **ASP.NET Core Minimal API (`Program.cs` `serve` 모드)** + `Dockerfile`로 승격.
+     - ✅ 2026-12-22 완료: Kestrel(`WebApplication`) 호스팅으로 전환. 계기는 Cloud Run 시작 프로브와 관리형 `HttpListener`의 기동 레이스로 인한 컨테이너 크래시 ([PatchNote.md](../PatchNote.md) 참고).
 - **독립 테스트 기준 (Done)**:
   - `userA` / `userB` 2개 계정이 동시에 같은 `earth_invasion` 시나리오를 진행해도 영토·영웅·연대기가 완벽히 격리되는지 자동 E2E 테스트 통과
   - 서버 기본 키 + 일일 Rate Limit 동작 확인 및 개인 BYOK 헤더 우선 적용 + 서버 로그 키 미노출 검증

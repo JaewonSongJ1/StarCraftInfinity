@@ -6,6 +6,7 @@ using System.Net.Http.Headers;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json.Nodes;
+using Microsoft.AspNetCore.Http;
 
 namespace ScxTool;
 
@@ -83,9 +84,9 @@ public static class AuthSessionService
         RevokedDevTokens[clean] = 1;
     }
 
-    public static AuthUser ResolveRequestUser(HttpListenerRequest req)
+    public static AuthUser ResolveRequestUser(HttpRequest req)
     {
-        string? authHeader = req.Headers["Authorization"];
+        string? authHeader = req.Headers.Authorization.ToString();
         if (!string.IsNullOrWhiteSpace(authHeader) && authHeader.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase))
         {
             string token = authHeader["Bearer ".Length..].Trim();
@@ -97,7 +98,7 @@ public static class AuthSessionService
         }
 
         // Backward-compatible X-User-Id header (for local tests / Section 4 harness)
-        string? xuid = req.Headers["X-User-Id"];
+        string? xuid = req.Headers["X-User-Id"].ToString();
         if (!string.IsNullOrWhiteSpace(xuid))
         {
             string safe = LocalFileCampaignStore.SanitizeUserId(xuid);

@@ -9,6 +9,11 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.Json.Serialization.Metadata;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
 
 namespace ScxTool;
 
@@ -161,7 +166,7 @@ public static class CampaignServer
         return allBaseMaps[Math.Abs(fallbackSeed) % allBaseMaps.Count];
     }
 
-    private static string ResolveRequestUserId(HttpListenerRequest req) =>
+    private static string ResolveRequestUserId(HttpRequest req) =>
         AuthSessionService.ResolveRequestUser(req).UserId;
 
     private static string BuildMissionDownloadUrl(string scenarioId, string fileName) =>
@@ -262,7 +267,7 @@ public static class CampaignServer
         Path.Combine(s.MapsDir, string.IsNullOrWhiteSpace(s.DeployFolderName) ? "TarosIV_Campaign" : s.DeployFolderName);
 
     private static bool _debugMode;
-    private static HttpListener? _activeListener;
+    private static WebApplication? _app;
 
     public static bool IsOnlineCloudMode
     {
@@ -289,37 +294,8 @@ public static class CampaignServer
             Console.WriteLine($"[DEBUG {DateTime.Now:HH:mm:ss}] {message}");
     }
 
-    /// <summary>
-    /// Works around a race in the managed (Linux) HttpListener: if a TCP connection is already
-    /// queued when Start() begins accepting, its HttpEndPointListener constructor dereferences a
-    /// not-yet-initialized field and throws ArgumentNullException. Cloud Run's startup TCP probe
-    /// hits exactly that window. On failure, release the half-built socket and try again.
-    /// </summary>
-    private static HttpListener StartListenerWithRetry(string url, int maxAttempts = 50)
-    {
-        for (int attempt = 1; ; attempt++)
-        {
-            var listener = new HttpListener();
-            listener.Prefixes.Add(url);
-            try
-            {
-                listener.Start();
-                if (attempt > 1)
-                    Console.WriteLine($"[startup] HttpListener started on attempt {attempt}.");
-                return listener;
-            }
-            catch (Exception ex) when (attempt < maxAttempts && ex is ArgumentNullException or System.Net.Sockets.SocketException or HttpListenerException)
-            {
-                Console.WriteLine($"[startup] HttpListener.Start failed (attempt {attempt}: {ex.GetType().Name}); retrying.");
-                try { listener.Abort(); } catch { }
-                // The failed endpoint's listening socket is orphaned; finalize it so the port is freed.
-                GC.Collect();
-                GC.WaitForPendingFinalizers();
-                GC.Collect();
-                Thread.Sleep(100);
-            }
-        }
-    }
+    private static string? QueryValue(HttpContext ctx, string key) =>
+        ctx.Request.Query.TryGetValue(key, out var v) ? v.ToString() : null;
 
     public static void Run(string workspaceRoot, int port = 5050, bool debugMode = false)
     {
@@ -340,9 +316,50 @@ public static class CampaignServer
 
         string bindHost = (Environment.GetEnvironmentVariable("SCX_BIND_HOST") ?? "localhost").Trim();
         if (string.IsNullOrWhiteSpace(bindHost)) bindHost = "localhost";
+        bool bindAll = bindHost is "+" or "*" or "0.0.0.0";
         string url = $"http://{bindHost}:{port}/";
-        var listener = StartListenerWithRetry(url);
-        _activeListener = listener;
+
+        // Kestrel (ASP.NET Core shared framework). Replaces System.Net.HttpListener, whose managed
+        // Linux implementation crashes when a connection is already queued during Start()
+        // (e.g. Cloud Run's startup TCP probe).
+        var builder = WebApplication.CreateSlimBuilder(new WebApplicationOptions { ContentRootPath = workspaceRoot });
+        builder.Logging.ClearProviders();
+        builder.Logging.AddSimpleConsole(o => o.SingleLine = true);
+        builder.Logging.SetMinimumLevel(LogLevel.Warning);
+        builder.WebHost.ConfigureKestrel(o =>
+        {
+            o.AddServerHeader = false;
+            // HandleRequest uses synchronous stream I/O; each request already runs on its own thread-pool work item.
+            o.AllowSynchronousIO = true;
+            o.Limits.MaxRequestBodySize = 64L * 1024 * 1024;
+            if (bindAll)
+                o.ListenAnyIP(port);
+            else if (IPAddress.TryParse(bindHost, out var ip))
+                o.Listen(ip, port);
+            else
+                o.ListenLocalhost(port);
+        });
+        var app = builder.Build();
+        _app = app;
+
+        app.Run(ctx =>
+        {
+            try
+            {
+                HandleRequest(ctx, workspaceRoot, webRoot, statePath, settingsPath, replaysDir);
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"[ERR] {ex.Message}");
+                if (!ctx.Response.HasStarted)
+                {
+                    try { WriteJson(ctx.Response, 500, new { ok = false, error = ex.Message }); } catch { }
+                }
+            }
+            return Task.CompletedTask;
+        });
+
+        app.Start();
 
         Console.WriteLine($"StarCraft Infinity Server running at {url} (debug={_debugMode}, online={IsOnlineCloudMode}, storage={StrategicMapEngine.GetStore(workspaceRoot).ProviderName}, serverAi={AiRuntimePolicy.HasServerManagedAi()})");
         Console.WriteLine($"  Workspace: {workspaceRoot}");
@@ -354,57 +371,27 @@ public static class CampaignServer
         }
         Console.WriteLine("Press Ctrl+C to stop.");
 
-        AppDomain.CurrentDomain.ProcessExit += (_, _) =>
-        {
-            try { listener.Stop(); } catch { }
-        };
-
-        while (true)
-        {
-            HttpListenerContext ctx;
-            try
-            {
-                ctx = listener.GetContext();
-            }
-            catch
-            {
-                break;
-            }
-
-            // Handle each HTTP request concurrently so slow AI generation never blocks /healthz or other users
-            System.Threading.Tasks.Task.Run(() =>
-            {
-                try
-                {
-                    HandleRequest(ctx, workspaceRoot, webRoot, statePath, settingsPath, replaysDir);
-                }
-                catch (Exception ex)
-                {
-                    Console.WriteLine($"[ERR] {ex.Message}");
-                    try { WriteJson(ctx.Response, 500, new { ok = false, error = ex.Message }); } catch { }
-                }
-            });
-        }
+        // Blocks until Ctrl+C / SIGTERM (Cloud Run shutdown) or /api/shutdown.
+        app.WaitForShutdown();
     }
 
     private static void HandleRequest(
-        HttpListenerContext ctx,
+        HttpContext ctx,
         string workspaceRoot,
         string webRoot,
         string statePath,
         string settingsPath,
         string replaysDir)
     {
-        string path = ctx.Request.Url?.AbsolutePath ?? "/";
-        string method = ctx.Request.HttpMethod.ToUpperInvariant();
+        string path = ctx.Request.Path.Value ?? "/";
+        string method = ctx.Request.Method.ToUpperInvariant();
 
         if (method == "OPTIONS")
         {
             ctx.Response.StatusCode = 204;
-            ctx.Response.Headers.Add("Access-Control-Allow-Origin", "*");
-            ctx.Response.Headers.Add("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
-            ctx.Response.Headers.Add("Access-Control-Allow-Headers", "Content-Type, Authorization, X-User-Id, X-AI-Provider, X-AI-Model, X-AI-Key, X-AI-BaseUrl");
-            ctx.Response.Close();
+            ctx.Response.Headers.Append("Access-Control-Allow-Origin", "*");
+            ctx.Response.Headers.Append("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
+            ctx.Response.Headers.Append("Access-Control-Allow-Headers", "Content-Type, Authorization, X-User-Id, X-AI-Provider, X-AI-Model, X-AI-Key, X-AI-BaseUrl");
             return;
         }
 
@@ -464,7 +451,7 @@ public static class CampaignServer
                 WriteJson(ctx.Response, 403, new { ok = false, error = "프로덕션 Supabase Auth 모드에서는 로컬 테스트 로그인을 사용할 수 없습니다." });
                 return;
             }
-            using var reader = new StreamReader(ctx.Request.InputStream, Encoding.UTF8);
+            using var reader = new StreamReader(ctx.Request.Body, Encoding.UTF8);
             string body = reader.ReadToEnd();
             var req = string.IsNullOrWhiteSpace(body) ? new JsonObject() : (JsonNode.Parse(body)?.AsObject() ?? new JsonObject());
             string? name = req["displayName"]?.GetValue<string>();
@@ -476,7 +463,7 @@ public static class CampaignServer
 
         if (method == "POST" && path == "/api/auth/logout")
         {
-            string? authHdr = ctx.Request.Headers["Authorization"];
+            string? authHdr = ctx.Request.Headers.Authorization.ToString();
             if (!string.IsNullOrWhiteSpace(authHdr) && authHdr.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase))
                 AuthSessionService.RevokeDevToken(authHdr["Bearer ".Length..].Trim());
             WriteJson(ctx.Response, 200, new { ok = true });
@@ -491,7 +478,7 @@ public static class CampaignServer
                 WriteJson(ctx.Response, 401, new { ok = false, error = "로그인 후 게스트 진행 데이터를 동기화할 수 있습니다." });
                 return;
             }
-            using var reader = new StreamReader(ctx.Request.InputStream, Encoding.UTF8);
+            using var reader = new StreamReader(ctx.Request.Body, Encoding.UTF8);
             string body = reader.ReadToEnd();
             var req = string.IsNullOrWhiteSpace(body) ? new JsonObject() : (JsonNode.Parse(body)?.AsObject() ?? new JsonObject());
             bool overwrite = req["overwrite"]?.GetValue<bool>() ?? false;
@@ -557,8 +544,7 @@ public static class CampaignServer
             System.Threading.Tasks.Task.Run(async () =>
             {
                 await System.Threading.Tasks.Task.Delay(250);
-                try { _activeListener?.Stop(); } catch { }
-                Environment.Exit(0);
+                try { _app?.Lifetime.StopApplication(); } catch { Environment.Exit(0); }
             });
             return;
         }
@@ -579,8 +565,8 @@ public static class CampaignServer
 
         if (method == "GET" && (path == "/api/missions/download" || path.StartsWith("/api/missions/", StringComparison.OrdinalIgnoreCase)))
         {
-            string? dlScenarioId = ctx.Request.QueryString["scenarioId"];
-            string? dlFile = ctx.Request.QueryString["file"];
+            string? dlScenarioId = QueryValue(ctx, "scenarioId");
+            string? dlFile = QueryValue(ctx, "file");
             if (string.IsNullOrWhiteSpace(dlFile) && path.StartsWith("/api/missions/", StringComparison.OrdinalIgnoreCase))
             {
                 var segs = path.Split('/', StringSplitOptions.RemoveEmptyEntries);
@@ -618,12 +604,11 @@ public static class CampaignServer
             string sha256 = Convert.ToHexString(SHA256.HashData(scxBytes)).ToLowerInvariant();
             ctx.Response.StatusCode = 200;
             ctx.Response.ContentType = "application/octet-stream";
-            ctx.Response.AddHeader("Content-Disposition", $"attachment; filename=\"{safeFile}\"");
-            ctx.Response.AddHeader("X-Content-Sha256", sha256);
-            ctx.Response.AddHeader("Cache-Control", "no-store");
-            ctx.Response.ContentLength64 = scxBytes.Length;
-            ctx.Response.OutputStream.Write(scxBytes, 0, scxBytes.Length);
-            ctx.Response.Close();
+            ctx.Response.Headers.Append("Content-Disposition", $"attachment; filename=\"{safeFile}\"");
+            ctx.Response.Headers.Append("X-Content-Sha256", sha256);
+            ctx.Response.Headers.Append("Cache-Control", "no-store");
+            ctx.Response.ContentLength = scxBytes.Length;
+            ctx.Response.Body.Write(scxBytes, 0, scxBytes.Length);
             return;
         }
 
@@ -633,12 +618,12 @@ public static class CampaignServer
             try
             {
                 byte[] repBytes;
-                string repName = ctx.Request.QueryString["fileName"] ?? "uploaded.rep";
+                string repName = QueryValue(ctx, "fileName") ?? "uploaded.rep";
                 string ct = (ctx.Request.ContentType ?? "").ToLowerInvariant();
 
                 if (ct.Contains("application/json"))
                 {
-                    using var reader = new StreamReader(ctx.Request.InputStream, Encoding.UTF8);
+                    using var reader = new StreamReader(ctx.Request.Body, Encoding.UTF8);
                     string body = reader.ReadToEnd();
                     var req = JsonNode.Parse(body)?.AsObject();
                     string? b64 = req?["replayBase64"]?.GetValue<string>();
@@ -658,7 +643,7 @@ public static class CampaignServer
                 }
                 else
                 {
-                    repBytes = ReadRequestBytesLimited(ctx.Request.InputStream, MaxRepBytes);
+                    repBytes = ReadRequestBytesLimited(ctx.Request.Body, MaxRepBytes);
                 }
 
                 var report = ReplayAnalyzer.AnalyzeBytes(repBytes, repName);
@@ -690,7 +675,7 @@ public static class CampaignServer
                 });
                 return;
             }
-            using var reader = new StreamReader(ctx.Request.InputStream, Encoding.UTF8);
+            using var reader = new StreamReader(ctx.Request.Body, Encoding.UTF8);
             string body = reader.ReadToEnd();
             var incoming = JsonSerializer.Deserialize<ServerSettings>(
                 body,
@@ -721,7 +706,7 @@ public static class CampaignServer
 
         if (method == "POST" && path == "/api/test-ai")
         {
-            using var reader = new StreamReader(ctx.Request.InputStream, Encoding.UTF8);
+            using var reader = new StreamReader(ctx.Request.Body, Encoding.UTF8);
             string body = reader.ReadToEnd();
             var probe = string.IsNullOrWhiteSpace(body)
                 ? settings
@@ -741,7 +726,7 @@ public static class CampaignServer
 
         if (method == "POST" && path == "/api/list-ai-models")
         {
-            using var reader = new StreamReader(ctx.Request.InputStream, Encoding.UTF8);
+            using var reader = new StreamReader(ctx.Request.Body, Encoding.UTF8);
             string body = reader.ReadToEnd();
             var probe = string.IsNullOrWhiteSpace(body)
                 ? settings
@@ -760,7 +745,7 @@ public static class CampaignServer
 
         if (method == "POST" && path == "/api/preview-mission")
         {
-            using var reader = new StreamReader(ctx.Request.InputStream, Encoding.UTF8);
+            using var reader = new StreamReader(ctx.Request.Body, Encoding.UTF8);
             string body = reader.ReadToEnd();
             var previewReq = string.IsNullOrWhiteSpace(body)
                 ? new AiMissionDirector.MissionPreviewRequest()
@@ -784,8 +769,8 @@ public static class CampaignServer
 
         if (method == "GET" && path == "/api/scenarios")
         {
-            bool includeFull = string.Equals(ctx.Request.QueryString["full"], "true", StringComparison.OrdinalIgnoreCase);
-            bool refresh = string.Equals(ctx.Request.QueryString["refresh"], "true", StringComparison.OrdinalIgnoreCase);
+            bool includeFull = string.Equals(QueryValue(ctx, "full"), "true", StringComparison.OrdinalIgnoreCase);
+            bool refresh = string.Equals(QueryValue(ctx, "refresh"), "true", StringComparison.OrdinalIgnoreCase);
             var defs = StrategicMapEngine.ListScenarioDefinitions(workspaceRoot, bypassCache: refresh);
             var list = defs.Select(sc =>
             {
@@ -815,7 +800,7 @@ public static class CampaignServer
 
         if (method == "GET" && path == "/api/scenario-state")
         {
-            string scenarioId = StrategicMapEngine.SanitizeId(ctx.Request.QueryString["scenarioId"] ?? "taros_iv");
+            string scenarioId = StrategicMapEngine.SanitizeId(QueryValue(ctx, "scenarioId") ?? "taros_iv");
             var sc = StrategicMapEngine.LoadScenario(workspaceRoot, scenarioId);
             if (sc == null)
             {
@@ -853,7 +838,7 @@ public static class CampaignServer
 
         if (method == "POST" && path == "/api/generate-turn-plan")
         {
-            using var reader = new StreamReader(ctx.Request.InputStream, Encoding.UTF8);
+            using var reader = new StreamReader(ctx.Request.Body, Encoding.UTF8);
             string body = reader.ReadToEnd();
             var req = string.IsNullOrWhiteSpace(body)
                 ? new JsonObject()
@@ -920,7 +905,7 @@ public static class CampaignServer
             string? targetScenarioId = null;
             try
             {
-                using var reader = new StreamReader(ctx.Request.InputStream, Encoding.UTF8);
+                using var reader = new StreamReader(ctx.Request.Body, Encoding.UTF8);
                 string raw = reader.ReadToEnd();
                 if (!string.IsNullOrWhiteSpace(raw))
                 {
@@ -997,7 +982,7 @@ public static class CampaignServer
 
         if (method == "POST" && path == "/api/scenario-settings")
         {
-            using var reader = new StreamReader(ctx.Request.InputStream, Encoding.UTF8);
+            using var reader = new StreamReader(ctx.Request.Body, Encoding.UTF8);
             string body = reader.ReadToEnd();
             var req = string.IsNullOrWhiteSpace(body)
                 ? new JsonObject()
@@ -1021,7 +1006,7 @@ public static class CampaignServer
 
         if (method == "POST" && path == "/api/start-campaign")
         {
-            using var reader = new StreamReader(ctx.Request.InputStream, Encoding.UTF8);
+            using var reader = new StreamReader(ctx.Request.Body, Encoding.UTF8);
             string body = reader.ReadToEnd();
             var req = string.IsNullOrWhiteSpace(body)
                 ? new JsonObject()
@@ -1229,7 +1214,7 @@ public static class CampaignServer
 
         if (method == "POST" && path == "/api/switch-race")
         {
-            using var reader = new StreamReader(ctx.Request.InputStream, Encoding.UTF8);
+            using var reader = new StreamReader(ctx.Request.Body, Encoding.UTF8);
             string body = reader.ReadToEnd();
             var req = string.IsNullOrWhiteSpace(body)
                 ? new JsonObject()
@@ -1480,17 +1465,17 @@ public static class CampaignServer
             JsonObject? reqBody = null;
             try
             {
-                using var reader = new StreamReader(ctx.Request.InputStream, Encoding.UTF8);
+                using var reader = new StreamReader(ctx.Request.Body, Encoding.UTF8);
                 string rawBody = reader.ReadToEnd();
                 if (!string.IsNullOrWhiteSpace(rawBody))
                     reqBody = JsonNode.Parse(rawBody)?.AsObject();
             }
             catch { }
 
-            string outcome = reqBody?["outcome"]?.GetValue<string>() ?? ctx.Request.QueryString["outcome"] ?? "victory";
-            string mode = reqBody?["mode"]?.GetValue<string>() ?? ctx.Request.QueryString["mode"] ?? "analyze";
-            bool debugWin = string.Equals(ctx.Request.QueryString["debugWin"], "true", StringComparison.OrdinalIgnoreCase);
-            string missionLimitRaw = reqBody?["missionLimit"]?.ToString() ?? ctx.Request.QueryString["missionLimit"] ?? "infinite";
+            string outcome = reqBody?["outcome"]?.GetValue<string>() ?? QueryValue(ctx, "outcome") ?? "victory";
+            string mode = reqBody?["mode"]?.GetValue<string>() ?? QueryValue(ctx, "mode") ?? "analyze";
+            bool debugWin = string.Equals(QueryValue(ctx, "debugWin"), "true", StringComparison.OrdinalIgnoreCase);
+            string missionLimitRaw = reqBody?["missionLimit"]?.ToString() ?? QueryValue(ctx, "missionLimit") ?? "infinite";
             string? mapImageBase64 = reqBody?["mapImageBase64"]?.GetValue<string>();
 
             if (debugWin && !_debugMode)
@@ -1504,7 +1489,7 @@ public static class CampaignServer
                 : new JsonObject();
             string scenarioId = StrategicMapEngine.SanitizeId(
                 reqBody?["scenarioId"]?.GetValue<string>()
-                ?? ctx.Request.QueryString["scenarioId"]
+                ?? QueryValue(ctx, "scenarioId")
                 ?? legacyState["scenarioId"]?.GetValue<string>()
                 ?? "taros_iv");
 
@@ -1802,7 +1787,7 @@ public static class CampaignServer
             JsonObject? reqBody = null;
             try
             {
-                using var reader = new StreamReader(ctx.Request.InputStream, Encoding.UTF8);
+                using var reader = new StreamReader(ctx.Request.Body, Encoding.UTF8);
                 string rawBody = reader.ReadToEnd();
                 if (!string.IsNullOrWhiteSpace(rawBody))
                     reqBody = JsonNode.Parse(rawBody)?.AsObject();
@@ -1815,15 +1800,15 @@ public static class CampaignServer
 
             string scenarioId = StrategicMapEngine.SanitizeId(
                 reqBody?["scenarioId"]?.GetValue<string>()
-                ?? ctx.Request.QueryString["scenarioId"]
+                ?? QueryValue(ctx, "scenarioId")
                 ?? legacyState["scenarioId"]?.GetValue<string>()
                 ?? "taros_iv");
 
-            string? reqNodeId = reqBody?["nodeId"]?.GetValue<string>() ?? ctx.Request.QueryString["nodeId"];
-            string missionLimitRaw = reqBody?["missionLimit"]?.ToString() ?? ctx.Request.QueryString["missionLimit"] ?? "10";
+            string? reqNodeId = reqBody?["nodeId"]?.GetValue<string>() ?? QueryValue(ctx, "nodeId");
+            string missionLimitRaw = reqBody?["missionLimit"]?.ToString() ?? QueryValue(ctx, "missionLimit") ?? "10";
             string? enableVoiceQs = reqBody?["enableVoice"] != null
                 ? reqBody["enableVoice"]!.ToString()
-                : ctx.Request.QueryString["enableVoice"];
+                : QueryValue(ctx, "enableVoice");
 
             var scDef = StrategicMapEngine.LoadScenario(workspaceRoot, scenarioId);
             var world = StrategicMapEngine.LoadWorldState(workspaceRoot, scenarioId, userId);
@@ -2040,7 +2025,6 @@ public static class CampaignServer
         if (!fullPath.StartsWith(Path.GetFullPath(webRoot), StringComparison.OrdinalIgnoreCase) || !File.Exists(fullPath))
         {
             ctx.Response.StatusCode = 404;
-            ctx.Response.Close();
             return;
         }
 
@@ -2062,9 +2046,8 @@ public static class CampaignServer
             _ => "application/octet-stream"
         };
         byte[] bytes = File.ReadAllBytes(fullPath);
-        ctx.Response.ContentLength64 = bytes.Length;
-        ctx.Response.OutputStream.Write(bytes, 0, bytes.Length);
-        ctx.Response.Close();
+        ctx.Response.ContentLength = bytes.Length;
+        ctx.Response.Body.Write(bytes, 0, bytes.Length);
     }
 
     private static JsonObject SyncLegacyStateJson(string statePath, CampaignWorldState world)
@@ -2506,14 +2489,13 @@ public static class CampaignServer
         }
     }
 
-    private static void WriteJson(HttpListenerResponse res, int statusCode, object payload)
+    private static void WriteJson(HttpResponse res, int statusCode, object payload)
     {
         res.StatusCode = statusCode;
         res.ContentType = "application/json; charset=utf-8";
-        res.Headers.Add("Access-Control-Allow-Origin", "*");
+        res.Headers.Append("Access-Control-Allow-Origin", "*");
         byte[] bytes = Encoding.UTF8.GetBytes(JsonSerializer.Serialize(payload, PrettyJson));
-        res.ContentLength64 = bytes.Length;
-        res.OutputStream.Write(bytes, 0, bytes.Length);
-        res.Close();
+        res.ContentLength = bytes.Length;
+        res.Body.Write(bytes, 0, bytes.Length);
     }
 }

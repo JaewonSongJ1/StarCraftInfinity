@@ -49,7 +49,7 @@ try {
 
     $csproj = Join-Path $Root "tools\ScxTool\ScxTool.csproj"
     if ($FrameworkDependent) {
-        Write-Host "Mode: Framework-dependent (.NET 8 runtime required on target PC)" -ForegroundColor Yellow
+        Write-Host "Mode: Framework-dependent (ASP.NET Core Runtime 8 required on target PC)" -ForegroundColor Yellow
         dotnet publish $csproj -c Release -o $appDir
     }
     else {

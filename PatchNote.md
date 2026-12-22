@@ -5,6 +5,12 @@
 ---
 
 ## 온라인 아키텍처 전환 마일스톤 (완료)
+- [x] **Google Cloud Run 첫 배포 안정화 · `HttpListener` → Kestrel(ASP.NET Core) 서버 전환**:
+  - Cloud Build 실패 수정: `ScxTool.csproj`의 `ApplicationIcon`을 아이콘 파일이 있을 때만 적용하도록 조건 처리 (Docker 빌드 단계에는 `tools/ScxTool/`만 복사되어 `CS7064`로 실패하던 문제)
+  - 컨테이너 기동 직후 크래시 근본 해결: .NET 관리형(Linux) `HttpListener`는 `Start()` 시점에 이미 대기 중인 TCP 연결(Cloud Run 시작 프로브)이 있으면 내부 `ArgumentNullException`으로 프로세스가 종료되는 버그가 있어, 서버를 **Kestrel**(ASP.NET Core 공유 프레임워크 — NuGet 패키지 아님)로 전환
+  - 기존 API 동작 100% 유지: 구/신 서버 동시 실행 비교 24개 항목(정적 파일·CORS·인증·캠페인 시작·`.scx` 다운로드 SHA-256·리플레이 업로드·초기화) 동일 응답 확인, Linux에서 기동 중 연결 폭주·느린 요청 중 `/health` 응답·동시 50요청·SIGTERM 정상 종료 검증
+  - `GET /health` 추가 (Cloud Run은 `z`로 끝나는 `/healthz` 경로를 예약하므로 공개 상태 확인용; `/healthz`는 로컬 호환용으로 유지)
+  - Docker 런타임 이미지는 기존과 동일(`aspnet:8.0`). `-FrameworkDependent` 배포본은 대상 PC에 **ASP.NET Core Runtime 8**이 필요
 - [x] **[Section 5] 온라인 플랫폼 코어 (Google 로그인 · 클라우드 세이브 · 플레이어 프로필)**:
   - PostgreSQL 클라우드 스키마 및 RLS 보안 정책([docs/supabase_schema.sql](docs/supabase_schema.sql)) 구축 (`profiles`, `campaign_states`, `campaign_choices`, `campaign_chronicles`)
   - 추가 NuGet 패키지 없이 순수 .NET 8 `HttpClient` 기반 `AuthSessionService.cs`(Supabase Auth Google OAuth JWT 검증·5분 캐시 + 로컬 개발용 결정론적 테스트 로그인/로그아웃 토큰 폐기) 및 `SupabaseCampaignStore.cs`(`ICampaignStore` PostgREST JSON 업서트/조회/삭제, 환경변수 감지 시 자동 활성화) 구현
