@@ -157,6 +157,39 @@ public static class CampaignServer
         return (null, new List<string>(), false);
     }
 
+    /// <summary>
+    /// Picks the base map for a mission: from the feature catalog (base_maps/original/catalog.json) when
+    /// there is one, otherwise the older tileset-only rule. Logs which map was chosen and why.
+    /// </summary>
+    private static (string File, string Reason) PickBaseMap(
+        string? baseMapsDir, List<string> allBaseMaps, List<string>? usedMaps,
+        ScenarioNodeDef? node, string? missionType, int seed)
+    {
+        var catalog = BaseMapCatalog.Load(baseMapsDir);
+        if (catalog != null && allBaseMaps.Count > 0)
+        {
+            var picked = BaseMapCatalog.Pick(catalog, allBaseMaps, new BaseMapCatalog.PickRequest
+            {
+                Tileset = node?.Tileset,
+                NodeTags = node?.StrategicTags ?? new List<string>(),
+                NodeIsIsland = node?.IsIsland ?? false,
+                MissionType = missionType,
+                UsedMaps = usedMaps,
+                MinPlayers = 3,
+                Seed = seed
+            });
+            if (picked != null)
+            {
+                Console.WriteLine($"맵 선택: {picked.File} (이유: {picked.Reason} | 도시={node?.Name ?? "?"}, 미션 유형={missionType ?? "?"})");
+                return (picked.File, picked.Reason);
+            }
+        }
+        string file = PickBaseMapForNode(allBaseMaps, usedMaps, node?.Tileset, seed);
+        string reason = catalog == null ? "맵 목록 없음, 타일셋 기준 선택" : "맵 목록에 쓸 수 있는 맵이 없어 타일셋 기준 선택";
+        Console.WriteLine($"맵 선택: {file} (이유: {reason})");
+        return (file, reason);
+    }
+
     private static string PickBaseMapForNode(List<string> allBaseMaps, List<string>? usedMaps, string? desiredTileset, int fallbackSeed)
     {
         if (allBaseMaps.Count == 0) return "(debug_mock_map).scx";
@@ -1146,9 +1179,9 @@ public static class CampaignServer
             foreach (var n in world.Nodes) n.Flashpoint = n.Id.Equals(chosenOffer.NodeId, StringComparison.OrdinalIgnoreCase);
 
             var startNodeDef = scDef.Nodes.FirstOrDefault(n => n.Id.Equals(chosenOffer.NodeId, StringComparison.OrdinalIgnoreCase));
-            string pickedBaseMap = simulateMapBuild
-                ? "(debug_mock_map).scx"
-                : PickBaseMapForNode(allBaseMaps, null, startNodeDef?.Tileset, Random.Shared.Next(allBaseMaps.Count));
+            var (pickedBaseMap, baseMapReason) = simulateMapBuild
+                ? ("(debug_mock_map).scx", "디버그 모의 (맵 없음)")
+                : PickBaseMap(baseMapsDir, allBaseMaps, null, startNodeDef, chosenOffer.MissionType, Random.Shared.Next(1 << 20));
             string missionId = "EP01_M01";
             string fileName = $"{missionId}_{playerRace}_{chosenOffer.MissionType}.scx";
 
@@ -1270,6 +1303,8 @@ public static class CampaignServer
                 fileName,
                 downloadUrl,
                 scxSizeBytes,
+                baseMap = pickedBaseMap,
+                baseMapReason,
                 deployFolder,
                 deployPath = Path.Combine(deployDir, fileName),
                 deployWarning,
@@ -1369,9 +1404,10 @@ public static class CampaignServer
             int switchIndex = world.History.Count + 1;
             string missionId = $"SW{switchIndex:D2}_M01";
             string fileName = $"{missionId}_{newRace}_{chosenOffer.MissionType}.scx";
-            string pickedBaseMap = simulateMapBuild
-                ? "(debug_mock_map).scx"
-                : (allBaseMaps.FirstOrDefault(m => !world.UsedMaps.Contains(m)) ?? allBaseMaps[Random.Shared.Next(allBaseMaps.Count)]);
+            var switchNodeDef = scDef.Nodes.FirstOrDefault(n => n.Id.Equals(chosenOffer.NodeId, StringComparison.OrdinalIgnoreCase));
+            var (pickedBaseMap, baseMapReason) = simulateMapBuild
+                ? ("(debug_mock_map).scx", "디버그 모의 (맵 없음)")
+                : PickBaseMap(baseMapsDir, allBaseMaps, world.UsedMaps, switchNodeDef, chosenOffer.MissionType, switchIndex * 7919 + world.UsedMaps.Count);
             if (!simulateMapBuild && !world.UsedMaps.Contains(pickedBaseMap))
                 world.UsedMaps.Add(pickedBaseMap);
 
@@ -1480,6 +1516,8 @@ public static class CampaignServer
                 fileName,
                 downloadUrl,
                 scxSizeBytes,
+                baseMap = pickedBaseMap,
+                baseMapReason,
                 deployFolder,
                 deployWarning,
                 startClock = p1Clock,
@@ -1950,9 +1988,9 @@ public static class CampaignServer
             string newFile = $"{nextId}_{world.PlayerRace}_{chosenOffer.MissionType}.scx";
 
             var nextNodeDef = scDef.Nodes.FirstOrDefault(n => n.Id.Equals(chosenOffer.NodeId, StringComparison.OrdinalIgnoreCase));
-            string nextBaseMap = simulateMapBuild
-                ? "(debug_mock_map).scx"
-                : PickBaseMapForNode(allBaseMaps, world.UsedMaps, nextNodeDef?.Tileset, nextNum);
+            var (nextBaseMap, baseMapReason) = simulateMapBuild
+                ? ("(debug_mock_map).scx", "디버그 모의 (맵 없음)")
+                : PickBaseMap(baseMapsDir, allBaseMaps, world.UsedMaps, nextNodeDef, chosenOffer.MissionType, nextNum * 7919 + world.UsedMaps.Count);
             if (!simulateMapBuild && !world.UsedMaps.Contains(nextBaseMap))
                 world.UsedMaps.Add(nextBaseMap);
 
@@ -2080,6 +2118,8 @@ public static class CampaignServer
                 fileName = newFile,
                 downloadUrl,
                 scxSizeBytes,
+                baseMap = nextBaseMap,
+                baseMapReason,
                 deployFolder = string.IsNullOrWhiteSpace(settings.DeployFolderName) ? "TarosIV_Campaign" : settings.DeployFolderName,
                 deployWarning,
                 startClock = p1Clock,
