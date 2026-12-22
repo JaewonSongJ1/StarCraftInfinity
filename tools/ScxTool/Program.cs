@@ -29,6 +29,14 @@ class Program
         {
             string outDir = args.Length >= 2 ? args[1] : Path.Combine(Directory.GetCurrentDirectory(), "base_maps", "original");
             OriginalBaseMapGenerator.GenerateAll(outDir);
+            BaseMapCatalog.Write(outDir); // keep the feature catalog in step with the generated maps
+            return 0;
+        }
+
+        if (args.Length >= 1 && args[0] == "catalog-base-maps")
+        {
+            string mapsDir = args.Length >= 2 ? args[1] : Path.Combine(Directory.GetCurrentDirectory(), "base_maps", "original");
+            BaseMapCatalog.Write(mapsDir);
             return 0;
         }
 
@@ -37,6 +45,7 @@ class Program
             Console.WriteLine("Usage:");
             Console.WriteLine("  ScxTool serve [workspaceRoot] [port]");
             Console.WriteLine("  ScxTool generate-base-maps [outputDir]");
+            Console.WriteLine("  ScxTool catalog-base-maps [mapsDir]");
             Console.WriteLine("  ScxTool inspect <file.scx>");
             Console.WriteLine("  ScxTool verify <file.scx>");
             Console.WriteLine("  ScxTool inspect-tiles <file.scx>");

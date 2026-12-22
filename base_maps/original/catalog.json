@@ -1,0 +1,120 @@
+{
+  "version": 1,
+  "generatedBy": "ScxTool catalog-base-maps",
+  "maps": [
+    {
+      "file": "(4)Original_Ashworld.scx",
+      "title": "StarCraft Infinity Original: Ashworld Caldera",
+      "tileset": "Ashworld",
+      "width": 128,
+      "height": 128,
+      "startLocations": 4,
+      "expansions": 6,
+      "mineralFields": 76,
+      "geysers": 10,
+      "totalMinerals": 120000,
+      "neutralObstacles": 0,
+      "terrain": "open",
+      "tags": [
+        "open",
+        "ashworld",
+        "medium"
+      ]
+    },
+    {
+      "file": "(4)Original_Badlands.scx",
+      "title": "StarCraft Infinity Original: Badlands Ridge",
+      "tileset": "Badlands",
+      "width": 128,
+      "height": 128,
+      "startLocations": 4,
+      "expansions": 6,
+      "mineralFields": 76,
+      "geysers": 10,
+      "totalMinerals": 120000,
+      "neutralObstacles": 0,
+      "terrain": "open",
+      "tags": [
+        "open",
+        "badlands",
+        "medium"
+      ]
+    },
+    {
+      "file": "(4)Original_Desert.scx",
+      "title": "StarCraft Infinity Original: Arid Basin",
+      "tileset": "Desert",
+      "width": 128,
+      "height": 128,
+      "startLocations": 4,
+      "expansions": 6,
+      "mineralFields": 76,
+      "geysers": 10,
+      "totalMinerals": 120000,
+      "neutralObstacles": 0,
+      "terrain": "open",
+      "tags": [
+        "open",
+        "desert",
+        "medium"
+      ]
+    },
+    {
+      "file": "(4)Original_Ice.scx",
+      "title": "StarCraft Infinity Original: Glacial Expanse",
+      "tileset": "Ice",
+      "width": 128,
+      "height": 128,
+      "startLocations": 4,
+      "expansions": 6,
+      "mineralFields": 76,
+      "geysers": 10,
+      "totalMinerals": 120000,
+      "neutralObstacles": 0,
+      "terrain": "open",
+      "tags": [
+        "open",
+        "ice",
+        "medium"
+      ]
+    },
+    {
+      "file": "(4)Original_Jungle.scx",
+      "title": "StarCraft Infinity Original: Emerald Jungle",
+      "tileset": "Jungle",
+      "width": 128,
+      "height": 128,
+      "startLocations": 4,
+      "expansions": 6,
+      "mineralFields": 76,
+      "geysers": 10,
+      "totalMinerals": 120000,
+      "neutralObstacles": 0,
+      "terrain": "open",
+      "tags": [
+        "open",
+        "jungle",
+        "medium"
+      ]
+    },
+    {
+      "file": "(4)Original_Twilight.scx",
+      "title": "StarCraft Infinity Original: Twilight Frontier",
+      "tileset": "Twilight",
+      "width": 128,
+      "height": 128,
+      "startLocations": 4,
+      "expansions": 6,
+      "mineralFields": 76,
+      "geysers": 10,
+      "totalMinerals": 120000,
+      "neutralObstacles": 0,
+      "terrain": "open",
+      "tags": [
+        "open",
+        "twilight",
+        "medium"
+      ]
+    }
+  ]
+}
