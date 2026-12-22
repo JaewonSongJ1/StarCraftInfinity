@@ -18,7 +18,7 @@ HTTPS 주소 하나로 배포되므로 Chrome/Edge의 **`Maps 폴더 연결`(Fil
    - Google Cloud Console에서 OAuth 2.0 Client ID 발급 후 Client ID / Secret 입력.
    - **Authentication → URL Configuration**의 **Site URL** 및 **Redirect URLs**에 배포된 서비스 주소(`https://<your-domain>/`)를 추가합니다.
 5. **Storage**: 따로 만들 것이 없습니다. 서버가 처음 미션을 만들 때 비공개 버킷 `missions`를 스스로 만들고, 미션 파일을 `<사용자ID>/<시나리오ID>/<파일명>`에 저장합니다 (시나리오마다 현재 미션 파일 하나만 보관). 서버 인스턴스가 바뀌어도 미션 파일을 다시 내려받을 수 있습니다.
-6. **공식 맵 풀 (선택)**: 공식 맵은 Git에 넣지 않습니다. 로컬에서 `ScxTool import-official-maps work/base_maps/official <zip...>`로 풀을 만들고, `ScxTool upload-map-pool work/base_maps/official`로 올릴 파일 수와 용량을 확인한 뒤, `SUPABASE_URL`·`SUPABASE_SECRET_KEY`를 설정한 상태에서 `--apply`를 붙여 비공개 버킷 `base-maps`의 `official/`에 올립니다. 온라인 서버는 목록을 10분마다(`SCX_MAP_POOL_REFRESH_SECONDS`) 확인하고, 맵 파일은 처음 쓸 때 받아 인스턴스 디스크에 둡니다. 풀이 없거나 받지 못하면 `base_maps/original`로 미션을 만듭니다.
+6. **공식 맵 풀 (선택)**: 공식 맵은 Git에 넣지 않습니다. 로컬에서 `ScxTool import-official-maps work/base_maps/official ../StarCraftInfinity-MapGenerator/data/official_maps_distinct.json`로 목록에 있는 맵만 가져와 풀을 만들고(각 맵의 SHA-256을 확인하고, 미션을 만들 수 없는 맵은 `import_report.json`에 이유와 함께 남깁니다), `ScxTool upload-map-pool work/base_maps/official`로 올릴 파일 수와 용량을 확인한 뒤, `SUPABASE_URL`·`SUPABASE_SECRET_KEY`를 설정한 상태에서 `--apply`를 붙여 비공개 버킷 `base-maps`의 `official/`에 올립니다. 온라인 서버는 목록을 10분마다(`SCX_MAP_POOL_REFRESH_SECONDS`) 확인하고, 맵 파일은 처음 쓸 때 받아 인스턴스 디스크에 둡니다. 풀이 없거나 받지 못하면 `base_maps/original`로 미션을 만듭니다.
 
 > **참고**: Supabase 환경 변수를 넣지 않고 먼저 배포해도 서버는 정상 기동하며, 로컬 테스트 계정 로그인 모드로 바로 웹 동작을 검증할 수 있습니다.
 

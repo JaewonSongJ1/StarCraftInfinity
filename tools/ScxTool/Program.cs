@@ -52,7 +52,7 @@ class Program
             Console.WriteLine("  ScxTool serve [workspaceRoot] [port]");
             Console.WriteLine("  ScxTool generate-base-maps [outputDir]");
             Console.WriteLine("  ScxTool catalog-base-maps [mapsDir]");
-            Console.WriteLine("  ScxTool import-official-maps <outDir> <maps.zip> [more.zip ...]");
+            Console.WriteLine("  ScxTool import-official-maps <outDir> <official_maps_distinct.json>");
             Console.WriteLine("  ScxTool upload-map-pool [poolDir] [--apply]");
             Console.WriteLine("  ScxTool preview-base-map <file.scx>");
             Console.WriteLine("  ScxTool inspect <file.scx>");
@@ -78,14 +78,15 @@ class Program
                     args.Contains("--apply"));
             case "import-official-maps":
             {
-                // ScxTool import-official-maps <outDir> <zip> [zip...]
-                if (args.Length < 3)
+                // ScxTool import-official-maps <outDir> <official_maps_distinct.json>
+                if (args.Length < 3 || !args[2].EndsWith(".json", StringComparison.OrdinalIgnoreCase))
                 {
-                    Console.WriteLine("Usage: ScxTool import-official-maps <outDir> <maps.zip> [more.zip ...]");
+                    Console.WriteLine("Usage: ScxTool import-official-maps <outDir> <official_maps_distinct.json>");
+                    Console.WriteLine("  The list (StarCraftInfinity-MapGenerator/data) names each map's zip, entry and SHA-256; only listed maps go in.");
                     return 1;
                 }
-                var rep = OfficialMapImporter.Import(args.Skip(2), args[1]);
-                Console.WriteLine($"[공식 맵] 살펴본 맵 {rep.Scanned}개 → 가져온 맵 {rep.Imported}개 ({rep.ImportedBytes / 1024.0 / 1024.0:0.0} MB)");
+                var rep = OfficialMapImporter.ImportFromList(args[2], args[1]);
+                Console.WriteLine($"[공식 맵] 목록 {rep.Listed}개 → 가져온 맵 {rep.Imported}개 ({rep.ImportedBytes / 1024.0 / 1024.0:0.0} MB) | 등급 {string.Join(", ", rep.ImportedByTier.Select(k => $"{k.Key} {k.Value}"))}");
                 foreach (var kv in rep.RejectedByReason.OrderByDescending(k => k.Value))
                     Console.WriteLine($"  제외 {kv.Value,4}개: {kv.Key}");
                 return 0;

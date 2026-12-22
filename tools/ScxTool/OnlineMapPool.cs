@@ -103,6 +103,21 @@ public static class OnlineMapPool
         && file.EndsWith(".scx", StringComparison.OrdinalIgnoreCase)
         && file.Length > ".scx".Length;
 
+    /// <summary>
+    /// The object name of a pool map in the bucket. Supabase Storage accepts only ASCII letters, digits and
+    /// a few marks in keys, and the official list keeps Korean names such as "(2)신 추풍령2.1_a93998f146.scx",
+    /// so every other character becomes '_'. The list's names end in a hash, so two maps never share a key.
+    /// The file on disk keeps the list's name; upload and download both go through this.
+    /// </summary>
+    public static string StorageKey(string file)
+    {
+        const string marks = "!-.*'() &$@=;:+,_";
+        var sb = new System.Text.StringBuilder(file.Length);
+        foreach (char ch in file)
+            sb.Append(ch is >= 'A' and <= 'Z' or >= 'a' and <= 'z' or >= '0' and <= '9' || marks.Contains(ch) ? ch : '_');
+        return sb.ToString();
+    }
+
     /// <summary>Makes sure a pool map is on the instance disk, downloading it the first time. False on failure.</summary>
     public static bool EnsureMap(string workspaceRoot, string file)
     {
@@ -116,7 +131,7 @@ public static class OnlineMapPool
             try
             {
                 var storage = Storage();
-                byte[]? bytes = storage?.Download(Bucket, $"{Folder}/{Path.GetFileName(file)}");
+                byte[]? bytes = storage?.Download(Bucket, $"{Folder}/{StorageKey(Path.GetFileName(file))}");
                 if (bytes == null || bytes.Length == 0)
                 {
                     Console.WriteLine($"[맵 풀] Storage에 맵 파일이 없습니다: {file}");
@@ -164,6 +179,12 @@ public static class OnlineMapPool
         var files = (catalog?.Maps ?? new()).Select(m => m.File).Where(f => IsSafeMapName(f) && File.Exists(Path.Combine(poolDir, f))).ToList();
         long bytes = files.Sum(f => new FileInfo(Path.Combine(poolDir, f)).Length) + new FileInfo(catalogPath).Length;
         Console.WriteLine($"[맵 풀 올리기] 버킷 {Bucket}/{Folder}: 맵 {files.Count}개 + catalog.json, 모두 {bytes:N0} bytes ({bytes / 1024.0 / 1024.0:0.0} MB)");
+        var clash = files.GroupBy(StorageKey, StringComparer.OrdinalIgnoreCase).FirstOrDefault(g => g.Count() > 1);
+        if (clash != null)
+        {
+            Console.WriteLine($"[맵 풀 올리기] 맵 {string.Join(", ", clash)}의 Storage 이름이 {clash.Key}로 같아 아무것도 올리지 않았습니다.");
+            return 1;
+        }
         if (!apply)
         {
             Console.WriteLine("[맵 풀 올리기] 확인 모드라 올리지 않았습니다. 올리려면 --apply를 붙이세요.");
@@ -192,7 +213,7 @@ public static class OnlineMapPool
             return 2;
         }
         foreach (var f in files)
-            storage.Upload(Bucket, $"{Folder}/{f}", File.ReadAllBytes(Path.Combine(poolDir, f)));
+            storage.Upload(Bucket, $"{Folder}/{StorageKey(f)}", File.ReadAllBytes(Path.Combine(poolDir, f)));
         // The catalog goes last, so a server never lists a map that is not uploaded yet.
         storage.Upload(Bucket, $"{Folder}/{BaseMapCatalog.CatalogFileName}", File.ReadAllBytes(catalogPath), "application/json");
         Console.WriteLine($"[맵 풀 올리기] {files.Count}개 맵과 목록을 올렸습니다.");

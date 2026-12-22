@@ -169,6 +169,21 @@ test("a pool map that cannot be downloaded falls back to an original map", { ski
   }
 });
 
+// The official list keeps Korean map names; Storage keys take ASCII only, so the object gets '_' for those
+// letters while the catalog and the disk keep the list's name (T021).
+test("a map with a Korean name goes up under an ASCII key and comes back under its own name", { skip: !enabled }, async () => {
+  const dir = path.join(WS, "..", "pool-k");
+  const name = "(4)신 추풍령 2.1_a93998f146.scx";
+  makePool(dir, "(4)Original_Ice.scx", name);
+  await upload(dir, true);
+  const keys = [...fake.buckets.get("base-maps").objects.keys()];
+  assert.ok(keys.includes("official/(4)_ ___ 2.1_a93998f146.scx"), keys.join(", "));
+  assert.ok(keys.every(k => /^[\x20-\x7e]+$/.test(k)), "a key is not ASCII");
+  const r = await mission();
+  assert.equal(r.baseMap, name);
+  assert.ok(fs.existsSync(path.join(WS, "work", "base_maps", "online-cache", name)));
+});
+
 test("when the pool is taken out of Storage, missions go back to original maps", { skip: !enabled }, async () => {
   fake.buckets.get("base-maps").objects.clear();
   fs.rmSync(path.join(WS, "work", "base_maps", "online-cache"), { recursive: true, force: true });

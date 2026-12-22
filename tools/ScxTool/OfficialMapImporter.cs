@@ -6,6 +6,7 @@ using System.Linq;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 
 namespace ScxTool;
 
@@ -14,154 +15,188 @@ namespace ScxTool;
 /// zip files. They are never committed; the pool lives in work/base_maps/official (Git-ignored) locally and
 /// in a private Supabase bucket online (T022).
 ///
-/// A map is kept only when a mission can be built on it:
-///   - a Brood War map (.scx with VER 205/206). .scm (original StarCraft) maps are left out: the missions
-///     use Brood War units and settings.
-///   - the archive and scenario.chk open (protected maps that our reader cannot parse are left out)
-///   - 64 to 256 tiles on each side
-///   - at least 2 start locations, and start locations plus free expansions of at least 4, so every
-///     mission corner (SW, NW, NE, SE) lands on a real base
-///   - a test mission (human, computer and rescue players) builds on it without an error
-/// Maps with the same terrain (tileset, size and tiles), such as the observer "(Ob)" copy of a map, are
-/// kept once; the copy without "(Ob)" wins.
+/// Which maps go in is decided by a list, not here: StarCraftInfinity-MapGenerator's
+/// data/official_maps_distinct.json (one entry per distinct map, with its zip, entry, SHA-256, tier and
+/// suggested mission types). A listed map is still left out, with the reason in import_report.json, when
+///   - its zip or zip entry is missing, or the bytes' SHA-256 differs from the list
+///   - it is an original StarCraft map (.scm): the missions use Brood War units and settings
+///   - its file name is not safe on disk
+///   - the archive or scenario.chk does not open (protected maps that our reader cannot parse)
+///   - it is not a Brood War map (VER 205/206)
+///   - a test mission (human, computer and rescue players) does not build on it
+/// Maps that are not in the list never go in. The zips are only read.
 /// </summary>
 public static class OfficialMapImporter
 {
     public const string PoolFolderName = "official";
+    public const string ReportFileName = "import_report.json";
 
     public sealed class Report
     {
-        public int Scanned { get; set; }
+        public string List { get; set; } = "";
+        public int Listed { get; set; }
         public int Imported { get; set; }
         public long ImportedBytes { get; set; }
+        public Dictionary<string, int> ImportedByTier { get; set; } = new();
         public Dictionary<string, int> RejectedByReason { get; set; } = new();
         public List<string> Rejected { get; set; } = new();
         public Dictionary<string, string> SourceOf { get; set; } = new();
     }
-
-    private sealed record Candidate(string Source, string BaseName, byte[] Bytes, string TerrainKey, int Starts, string Title);
 
     static OfficialMapImporter()
     {
         Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
     }
 
-    public static Report Import(IEnumerable<string> zipPaths, string outDir)
+    /// <summary>"cp949" → code page 949; other names as .NET knows them. UTF-8 when absent.</summary>
+    private static Encoding ZipNameEncoding(string? name)
     {
-        var report = new Report();
-        var byTerrain = new Dictionary<string, Candidate>();
-        string scratch = Path.Combine(Path.GetTempPath(), "sci-official-import-" + Guid.NewGuid().ToString("N"));
-        Directory.CreateDirectory(scratch);
+        if (string.IsNullOrWhiteSpace(name)) return new UTF8Encoding(false);
+        string n = name.Trim().ToLowerInvariant();
+        if (n.StartsWith("cp") && int.TryParse(n[2..], out int cp)) return Encoding.GetEncoding(cp);
+        return Encoding.GetEncoding(n);
+    }
 
+    private static string? Str(JsonNode? n, string key) => n?[key] is JsonValue v && v.TryGetValue(out string? s) ? s : null;
+    private static int? Int(JsonNode? n, string key) => n?[key] is JsonValue v && v.TryGetValue(out int i) ? i : null;
+    private static bool? Bool(JsonNode? n, string key) => n?[key] is JsonValue v && v.TryGetValue(out bool b) ? b : null;
+
+    /// <summary>
+    /// Imports the maps of <paramref name="listPath"/> into <paramref name="outDir"/>, replacing the .scx
+    /// files there, and writes catalog.json (with the list's tier, suggested missions and start locations)
+    /// and import_report.json.
+    /// </summary>
+    public static Report ImportFromList(string listPath, string outDir)
+    {
+        listPath = Path.GetFullPath(listPath);
+        var root = JsonNode.Parse(File.ReadAllText(listPath, Encoding.UTF8))
+                   ?? throw new InvalidDataException("empty map list");
+        string archiveRoot = Path.GetFullPath(Path.Combine(Path.GetDirectoryName(listPath)!, Str(root, "archiveRoot") ?? "."));
+        int indexBase = Int(root, "entryIndexBase") ?? 0;
+        Encoding nameEncoding = ZipNameEncoding(Str(root, "zipLegacyEncoding"));
+        var maps = root["maps"] as JsonArray ?? throw new InvalidDataException("the map list has no \"maps\" array");
+
+        var report = new Report { List = listPath, Listed = maps.Count };
         void Reject(string source, string reason)
         {
             report.RejectedByReason[reason] = report.RejectedByReason.GetValueOrDefault(reason) + 1;
             report.Rejected.Add($"{source} — {reason}");
         }
 
+        string scratch = Path.Combine(Path.GetTempPath(), "sci-official-import-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(scratch);
+        var zips = new Dictionary<string, ZipArchive?>(StringComparer.OrdinalIgnoreCase);
+        var accepted = new List<(string File, byte[] Bytes, JsonNode Item, string Source, string Title)>();
         try
         {
-            foreach (string zipPath in zipPaths)
+            foreach (var item in maps)
             {
-                using var zip = ZipFile.OpenRead(zipPath);
-                foreach (var entry in zip.Entries)
+                if (item == null) continue;
+                string file = Str(item, "file") ?? "";
+                var src = item["source"];
+                string archive = Str(src, "archive") ?? "";
+                string entryName = Str(src, "entryName") ?? "";
+                string source = $"{archive}/{entryName}";
+
+                if (!zips.TryGetValue(archive, out var zip))
                 {
-                    string ext = Path.GetExtension(entry.Name).ToLowerInvariant();
-                    if (ext != ".scx" && ext != ".scm") continue;
-                    report.Scanned++;
-                    string source = Path.GetFileName(zipPath) + "/" + entry.FullName;
-                    if (ext == ".scm") { Reject(source, "오리지널 스타크래프트 맵(.scm)"); continue; }
-
-                    byte[] bytes;
-                    using (var ms = new MemoryStream())
-                    {
-                        using var es = entry.Open();
-                        es.CopyTo(ms);
-                        bytes = ms.ToArray();
-                    }
-
-                    string baseName = Path.GetFileNameWithoutExtension(entry.Name);
-                    var (cand, reason) = Evaluate(source, baseName, bytes, scratch);
-                    if (cand == null) { Reject(source, reason!); continue; }
-
-                    if (byTerrain.TryGetValue(cand.TerrainKey, out var kept))
-                    {
-                        if (VariantRank(cand.BaseName) < VariantRank(kept.BaseName))
-                        {
-                            byTerrain[cand.TerrainKey] = cand;
-                            Reject(kept.Source, "같은 지형의 맵이 이미 있음");
-                        }
-                        else
-                        {
-                            Reject(source, "같은 지형의 맵이 이미 있음");
-                        }
-                        continue;
-                    }
-                    byTerrain[cand.TerrainKey] = cand;
+                    string zipPath = Path.GetFullPath(Path.Combine(archiveRoot, archive));
+                    try { zip = File.Exists(zipPath) ? ZipFile.Open(zipPath, ZipArchiveMode.Read, nameEncoding) : null; }
+                    catch { zip = null; }
+                    zips[archive] = zip;
                 }
+                if (zip == null) { Reject(source, "zip 파일이 없거나 열리지 않음"); continue; }
+
+                string Norm(string s) => s.Replace('\\', '/');
+                int idx = (Int(src, "entryIndex") ?? -1) - indexBase;
+                var entry = idx >= 0 && idx < zip.Entries.Count && Norm(zip.Entries[idx].FullName) == Norm(entryName)
+                    ? zip.Entries[idx]
+                    : zip.Entries.FirstOrDefault(e => Norm(e.FullName) == Norm(entryName));
+                if (entry == null) { Reject(source, "zip 안에서 맵을 찾지 못함"); continue; }
+
+                byte[] bytes;
+                using (var ms = new MemoryStream())
+                {
+                    using (var es = entry.Open()) es.CopyTo(ms);
+                    bytes = ms.ToArray();
+                }
+                string sha = Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant();
+                if (!string.Equals(sha, Str(item, "sha256"), StringComparison.OrdinalIgnoreCase)) { Reject(source, "SHA-256이 목록과 다름"); continue; }
+
+                if (string.Equals(Str(item, "format"), "scm", StringComparison.OrdinalIgnoreCase)
+                    || entryName.EndsWith(".scm", StringComparison.OrdinalIgnoreCase))
+                { Reject(source, "오리지널 스타크래프트 맵(.scm)"); continue; }
+                if (!OnlineMapPool.IsSafeMapName(file) || accepted.Any(a => string.Equals(a.File, file, StringComparison.OrdinalIgnoreCase)))
+                { Reject(source, "파일 이름을 쓸 수 없음 (빈 이름, 금지 문자, 중복)"); continue; }
+
+                string? reason = Evaluate(bytes, scratch, out string mapTitle);
+                if (reason != null) { Reject(source, reason); continue; }
+                accepted.Add((file, bytes, item, source, mapTitle));
             }
 
             Directory.CreateDirectory(outDir);
             foreach (var old in Directory.GetFiles(outDir, "*.scx")) File.Delete(old);
-
-            var titles = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-            foreach (var c in byTerrain.Values.OrderBy(c => c.Source, StringComparer.Ordinal))
+            foreach (var a in accepted)
             {
-                string name = $"({c.Starts}){AsciiName(c.BaseName)}_{c.TerrainKey[..6]}.scx";
-                File.WriteAllBytes(Path.Combine(outDir, name), c.Bytes);
-                titles[name] = string.IsNullOrWhiteSpace(c.Title) ? c.BaseName : c.Title;
-                report.SourceOf[name] = c.Source;
+                File.WriteAllBytes(Path.Combine(outDir, a.File), a.Bytes);
+                report.SourceOf[a.File] = a.Source;
                 report.Imported++;
-                report.ImportedBytes += c.Bytes.Length;
+                report.ImportedBytes += a.Bytes.Length;
+                string tier = Str(a.Item, "tier") ?? "unranked";
+                report.ImportedByTier[tier] = report.ImportedByTier.GetValueOrDefault(tier) + 1;
             }
 
-            BaseMapCatalog.Write(outDir, titles, quiet: true);
-            File.WriteAllText(Path.Combine(outDir, "import_report.json"),
+            var catalog = BaseMapCatalog.Build(outDir);
+            var byFile = accepted.ToDictionary(a => a.File, StringComparer.OrdinalIgnoreCase);
+            foreach (var m in catalog.Maps)
+            {
+                if (!byFile.TryGetValue(m.File, out var a)) continue;
+                ApplyListInfo(m, a.Item, a.Source, a.Title);
+            }
+            catalog.GeneratedBy = "ScxTool import-official-maps (" + Path.GetFileName(listPath) + ")";
+            BaseMapCatalog.Save(outDir, catalog);
+            File.WriteAllText(Path.Combine(outDir, ReportFileName),
                 JsonSerializer.Serialize(report, new JsonSerializerOptions { WriteIndented = true, Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping }),
                 new UTF8Encoding(false));
             return report;
         }
         finally
         {
+            foreach (var z in zips.Values) z?.Dispose();
             try { Directory.Delete(scratch, recursive: true); } catch { /* temp folder, best effort */ }
         }
     }
 
-    // Among maps with the same terrain the plain release wins over its variants: "(Ob)" observer copies and
-    // other suffixes in brackets such as "(Tr)" or "(n)".
-    private static int VariantRank(string name)
+    /// <summary>Copies what the list knows and our reader does not into the catalog entry.</summary>
+    private static void ApplyListInfo(BaseMapCatalog.Entry m, JsonNode item, string source, string mapTitle)
     {
-        string rest = System.Text.RegularExpressions.Regex.Replace(name, @"^\(\d+\)", "");
-        if (rest.Contains("(ob)", StringComparison.OrdinalIgnoreCase)) return 2;
-        return rest.Contains('(') ? 1 : 0;
+        string? listTitle = Str(item, "title");
+        if (string.IsNullOrWhiteSpace(m.Title)) m.Title = !string.IsNullOrWhiteSpace(listTitle) ? listTitle! : mapTitle;
+        m.ListTitle = listTitle;
+        m.Tier = Str(item, "tier") ?? "unranked";
+        m.SuggestedMissions = (item["suggestedMissions"] as JsonArray)?.Select(x => x?.GetValue<string>() ?? "").Where(s => s.Length > 0).ToList()
+                              ?? new List<string>();
+        if (item["starts"] is JsonArray starts)
+            m.Starts = starts.Where(s => s != null).Select(s => new BaseMapCatalog.StartSpot
+            {
+                Slot = Int(s, "slot") ?? 0,
+                XPx = Int(s, "xPx") ?? 0,
+                YPx = Int(s, "yPx") ?? 0,
+                Quadrant = Str(s, "quadrant") ?? "",
+                Minerals = Int(s, "minerals") ?? 0,
+                Gas = Int(s, "gas") ?? 0
+            }).ToList();
+        m.FourCorners = Bool(item, "fourCorners");
+        m.AllGroundConnected = Bool(item, "allGroundConnected");
+        m.EqualMainResources = Bool(item, "equalMainResources");
+        m.Sha256 = Str(item, "sha256");
+        m.Source = source;
     }
 
-    /// <summary>The player count a tournament map's file name declares, "(4)Python" → 4; null when it has none.</summary>
-    public static int? DeclaredPlayers(string name)
+    /// <summary>Checks one listed map. Returns null when a mission can be built on it, else the reason.</summary>
+    private static string? Evaluate(byte[] bytes, string scratchDir, out string title)
     {
-        var m = System.Text.RegularExpressions.Regex.Match(name, @"^\((\d)\)");
-        return m.Success ? int.Parse(m.Groups[1].Value) : null;
-    }
-
-    /// <summary>File name part that is safe on every disk and in Storage object keys: ASCII letters, digits, '.', '-'.</summary>
-    public static string AsciiName(string name)
-    {
-        var sb = new StringBuilder();
-        // Drop the source's leading "(2)" player count; ours is put in front of the whole name.
-        foreach (char ch in System.Text.RegularExpressions.Regex.Replace(name, @"^\(\d+\)", ""))
-        {
-            bool ok = ch is >= 'A' and <= 'Z' or >= 'a' and <= 'z' or >= '0' and <= '9' or '.' or '-';
-            if (ok) sb.Append(ch);
-            else if (sb.Length > 0 && sb[^1] != '_') sb.Append('_');
-        }
-        string s = sb.ToString().Trim('_', '.');
-        if (s.Length > 40) s = s[..40].TrimEnd('_', '.');
-        return s.Length == 0 ? "map" : s;
-    }
-
-    /// <summary>Checks one map. Returns the candidate, or null and the reason it cannot be used.</summary>
-    private static (Candidate? Candidate, string? Reason) Evaluate(string source, string baseName, byte[] bytes, string scratchDir)
-    {
+        title = "";
         ChkDocument doc;
         string tmp = Path.Combine(scratchDir, Guid.NewGuid().ToString("N") + ".scx");
         try
@@ -172,44 +207,17 @@ public static class OfficialMapImporter
         catch
         {
             TryDelete(tmp);
-            return (null, "열 수 없음 (깨졌거나 보호된 맵)");
+            return "열 수 없음 (깨졌거나 보호된 맵)";
         }
 
         try
         {
             byte[]? ver = doc.GetSectionData("VER ");
             ushort v = ver != null && ver.Length >= 2 ? BitConverter.ToUInt16(ver, 0) : (ushort)0;
-            if (v != 205 && v != 206) return (null, $"Brood War 맵 정보가 아님 (VER {v})");
-
-            byte[]? dim = doc.GetSectionData("DIM ");
-            byte[]? era = doc.GetSectionData("ERA ");
-            byte[]? mtxm = doc.GetSectionData("MTXM");
-            if (dim == null || dim.Length < 4 || era == null || era.Length < 2 || mtxm == null)
-                return (null, "필수 섹션 없음 (DIM/ERA/MTXM)");
-            int w = BitConverter.ToUInt16(dim, 0), h = BitConverter.ToUInt16(dim, 2);
-            if (w < 64 || h < 64 || w > 256 || h > 256) return (null, "맵 크기가 64~256 타일 밖");
-
-            var units = ChkUnit.ParseAll(doc.GetSectionData("UNIT") ?? Array.Empty<byte>());
-            int starts = units.Count(u => u.UnitId == 214 && u.Owner < 8);
-            if (starts < 2) return (null, "시작 위치가 2개 미만");
-            // Extra start locations beyond the declared player count are observer or referee spots, often
-            // walled off; a mission corner on one of them would strand that player.
-            if (DeclaredPlayers(baseName) is int declared && declared != starts)
-                return (null, "시작 위치 수가 맵 이름의 인원과 다름 (관전자 자리로 보임)");
-            int spots = MissionSpecBuilder.ExpansionSpots(units, w * 32, h * 32).Count;
-            if (starts + spots < 4) return (null, "시작 위치와 확장 기지를 합쳐 4곳 미만");
-
+            if (v != 205 && v != 206) return $"Brood War 맵 정보가 아님 (VER {v})";
+            title = ReadTitle(doc);
             string? buildError = TryTestBuild(tmp, scratchDir);
-            if (buildError != null) return (null, "시험 미션을 만들 수 없음: " + buildError);
-
-            using var sha = SHA256.Create();
-            byte[] key = new byte[6 + mtxm.Length];
-            BitConverter.GetBytes((ushort)(BitConverter.ToUInt16(era, 0) & 7)).CopyTo(key, 0);
-            dim.AsSpan(0, 4).CopyTo(key.AsSpan(2));
-            mtxm.CopyTo(key, 6);
-            string terrainKey = Convert.ToHexString(sha.ComputeHash(key)).ToLowerInvariant();
-
-            return (new Candidate(source, baseName, bytes, terrainKey, starts, ReadTitle(doc)), null);
+            return buildError == null ? null : "시험 미션을 만들 수 없음: " + buildError;
         }
         finally
         {
