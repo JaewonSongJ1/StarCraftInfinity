@@ -68,6 +68,18 @@ public sealed class SupabaseStorage
         EnsuredBuckets[$"{_url}|{bucket}"] = true;
     }
 
+    /// <summary>True or false when the bucket exists (its "public" setting), null when it does not.</summary>
+    public bool? IsBucketPublic(string bucket)
+    {
+        using var get = Req(HttpMethod.Get, $"bucket/{Uri.EscapeDataString(bucket)}");
+        using var res = Http.Send(get);
+        if (res.StatusCode is HttpStatusCode.NotFound or HttpStatusCode.BadRequest) return null;
+        if (!res.IsSuccessStatusCode)
+            throw new HttpRequestException($"버킷 {bucket} 정보를 읽지 못했습니다 ({(int)res.StatusCode})");
+        var node = JsonNode.Parse(res.Content.ReadAsStringAsync().GetAwaiter().GetResult());
+        return node?["public"]?.GetValue<bool>() ?? false;
+    }
+
     public void Upload(string bucket, string objectPath, byte[] bytes, string contentType = "application/octet-stream")
     {
         var content = new ByteArrayContent(bytes);

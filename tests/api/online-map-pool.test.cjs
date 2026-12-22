@@ -88,7 +88,14 @@ async function mission() {
   assert.equal(r.status, 200, r.text);
   const dl = await call(B, "GET", r.json.downloadUrl, { headers: h, raw: true });
   assert.equal(dl.status, 200);
-  return r.json;
+  return { ...r.json, guest: h["X-Guest-Id"] };
+}
+
+// The saved world state of a guest's campaign (fake campaign_states table).
+function savedWorld(guestId) {
+  const row = (fake.tables.get("campaign_states") || []).find(x => x.user_id === "guest-" + guestId && x.scenario_id === SCENARIO);
+  assert.ok(row, "no saved campaign state");
+  return typeof row.world_state_json === "string" ? JSON.parse(row.world_state_json) : row.world_state_json;
 }
 
 const mapGets = name => fake.state.calls.filter(c => c === `GET /storage/v1/object/base-maps/official/${name}`).length;
@@ -128,9 +135,23 @@ test("a pool map that cannot be downloaded falls back to an original map", { ski
   await upload(dir, true);
   fake.buckets.get("base-maps").objects.delete("official/(4)Pool_Desert_bbbbbb.scx");
   const r = await mission();
-  assert.equal(r.baseMap, "(4)Pool_Desert_bbbbbb.scx", "the picker still chose the pool map");
   assert.ok(r.scxSizeBytes > 1000, "the mission was not built");
   assert.match(log(), /\(4\)Pool_Desert_bbbbbb\.scx.*\(\d\)Original_Desert/);
+  // T024: the response, the saved mission and the used-map list name the map really used.
+  assert.match(r.baseMap, /^\(\d\)Original_Desert/, "the response still names the map that was not downloaded");
+  assert.match(r.baseMapReason, /Pool_Desert_bbbbbb/);
+  const world = savedWorld(r.guest);
+  assert.equal(world.currentMission.baseMap, r.baseMap);
+  assert.deepEqual(world.usedMaps, [r.baseMap]);
+
+  // The race change remembers the map it really used too, and drops the one it could not get.
+  const sw = await call(B, "POST", "/api/switch-race", { headers: { "X-Guest-Id": r.guest }, body: { scenarioId: SCENARIO, race: "Zerg", missionLimit: 10 } });
+  assert.equal(sw.status, 200, sw.text);
+  assert.match(sw.json.baseMap, /^\(\d\)Original_Desert/);
+  const after = savedWorld(r.guest);
+  assert.equal(after.currentMission.baseMap, sw.json.baseMap);
+  assert.ok(!after.usedMaps.includes("(4)Pool_Desert_bbbbbb.scx"), JSON.stringify(after.usedMaps));
+  assert.equal(after.usedMaps.at(-1), sw.json.baseMap);
 });
 
 test("when the pool is taken out of Storage, missions go back to original maps", { skip: !enabled }, async () => {
@@ -138,4 +159,35 @@ test("when the pool is taken out of Storage, missions go back to original maps",
   fs.rmSync(path.join(WS, "work", "base_maps", "online-cache"), { recursive: true, force: true });
   const r = await mission();
   assert.match(r.baseMap, /^\(\d\)Original_/);
+});
+
+test("catalog names that are not plain .scx files are left out of the pool (T024)", { skip: !enabled }, async () => {
+  const repoCatalog = JSON.parse(fs.readFileSync(path.join(REPO_MAPS, "catalog.json"), "utf8"));
+  const base = repoCatalog.maps.find(m => m.file === "(4)Original_Twilight.scx");
+  const bad = [".", "..", "../escape.scx", "sub/inner.scx", "sub\\inner.scx", "C:evil.scx", "notes.txt", ".scx"];
+  const good = "(4)Pool_Twilight_cccccc.scx";
+  const objects = fake.buckets.get("base-maps").objects;
+  objects.clear();
+  fs.rmSync(path.join(WS, "work", "base_maps", "online-cache"), { recursive: true, force: true });
+  objects.set("official/" + good, fs.readFileSync(path.join(REPO_MAPS, "(4)Original_Twilight.scx")));
+  objects.set("official/catalog.json", Buffer.from(JSON.stringify({ ...repoCatalog, maps: [...bad, good].map(file => ({ ...base, file })) })));
+  const before = fake.state.calls.length;
+
+  for (let i = 0; i < 3; i++) assert.equal((await mission()).baseMap, good);
+  const gets = fake.state.calls.slice(before).filter(c => c.startsWith("GET /storage/v1/object/base-maps/"));
+  assert.deepEqual([...new Set(gets)].sort(), ["GET /storage/v1/object/base-maps/official/" + good, "GET /storage/v1/object/base-maps/official/catalog.json"]);
+  const cached = fs.readdirSync(path.join(WS, "work", "base_maps", "online-cache"));
+  assert.ok(!cached.some(f => bad.includes(f) || f === "escape.scx" || f === "inner.scx"), cached.join(", "));
+  assert.ok(!fs.existsSync(path.join(WS, "work", "base_maps", "escape.scx")));
+});
+
+test("the upload refuses a map bucket that is public (T024)", { skip: !enabled }, async () => {
+  const bucket = fake.buckets.get("base-maps");
+  bucket.objects.clear();
+  bucket.public = true;
+  const dir = path.join(WS, "..", "pool-c");
+  makePool(dir, "(4)Original_Ice.scx", "(4)Pool_Ice_dddddd.scx");
+  await assert.rejects(upload(dir, true), err => err.code === 2 && String(err.stdout).includes("base-maps") /* the console text is CP949 on Windows */);
+  assert.equal(bucket.objects.size, 0, "something was uploaded to a public bucket");
+  bucket.public = false;
 });

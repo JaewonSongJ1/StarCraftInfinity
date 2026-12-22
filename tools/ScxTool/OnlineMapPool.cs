@@ -68,8 +68,10 @@ public static class OnlineMapPool
                     return _files = null;
                 }
                 var catalog = JsonSerializer.Deserialize<BaseMapCatalog.Catalog>(raw, new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
-                var files = catalog?.Maps.Select(m => m.File)
-                    .Where(f => !string.IsNullOrWhiteSpace(f) && f == Path.GetFileName(f)).ToList();
+                var all = catalog?.Maps.Select(m => m.File).ToList() ?? new List<string>();
+                var files = all.Where(IsSafeMapName).ToList();
+                if (files.Count < all.Count)
+                    Console.WriteLine($"[맵 풀] 목록에서 쓸 수 없는 파일 이름 {all.Count - files.Count}개를 뺐습니다: {string.Join(", ", all.Where(f => !IsSafeMapName(f)).Take(5))}");
                 if (files == null || files.Count == 0) return _files = null;
                 Directory.CreateDirectory(dir);
                 if (!File.Exists(catalogPath) || !File.ReadAllBytes(catalogPath).AsSpan().SequenceEqual(raw))
@@ -88,9 +90,23 @@ public static class OnlineMapPool
         }
     }
 
+    /// <summary>
+    /// A catalog entry the server will pick and download: a plain ".scx" file name. Never ".", "..", a name
+    /// with a path separator or drive colon, or anything else, so a bad catalog cannot reach outside
+    /// official/ in the bucket or outside the cache folder on disk (T024).
+    /// </summary>
+    public static bool IsSafeMapName(string? file) =>
+        !string.IsNullOrWhiteSpace(file)
+        && file != "." && file != ".."
+        && file.IndexOfAny(new[] { '/', '\\', ':' }) < 0
+        && file.IndexOfAny(Path.GetInvalidFileNameChars()) < 0
+        && file.EndsWith(".scx", StringComparison.OrdinalIgnoreCase)
+        && file.Length > ".scx".Length;
+
     /// <summary>Makes sure a pool map is on the instance disk, downloading it the first time. False on failure.</summary>
     public static bool EnsureMap(string workspaceRoot, string file)
     {
+        if (!IsSafeMapName(file)) return false;
         string dir = CacheDir(workspaceRoot);
         string path = Path.Combine(dir, Path.GetFileName(file));
         if (File.Exists(path)) return true;
@@ -145,7 +161,7 @@ public static class OnlineMapPool
             return 1;
         }
         var catalog = BaseMapCatalog.Load(poolDir);
-        var files = (catalog?.Maps ?? new()).Select(m => m.File).Where(f => File.Exists(Path.Combine(poolDir, f))).ToList();
+        var files = (catalog?.Maps ?? new()).Select(m => m.File).Where(f => IsSafeMapName(f) && File.Exists(Path.Combine(poolDir, f))).ToList();
         long bytes = files.Sum(f => new FileInfo(Path.Combine(poolDir, f)).Length) + new FileInfo(catalogPath).Length;
         Console.WriteLine($"[맵 풀 올리기] 버킷 {Bucket}/{Folder}: 맵 {files.Count}개 + catalog.json, 모두 {bytes:N0} bytes ({bytes / 1024.0 / 1024.0:0.0} MB)");
         if (!apply)
@@ -159,7 +175,18 @@ public static class OnlineMapPool
             Console.WriteLine("[맵 풀 올리기] SUPABASE_URL과 SUPABASE_SECRET_KEY가 필요합니다.");
             return 1;
         }
+        // Tournament maps must never be readable by anyone with the link: refuse a bucket that is public.
+        if (storage.IsBucketPublic(Bucket) == true)
+        {
+            Console.WriteLine($"[맵 풀 올리기] 버킷 {Bucket}이 공개로 설정되어 있어 아무것도 올리지 않았습니다. Supabase에서 비공개로 바꾸거나 지운 뒤 다시 실행하세요.");
+            return 2;
+        }
         storage.EnsurePrivateBucket(Bucket);
+        if (storage.IsBucketPublic(Bucket) != false)
+        {
+            Console.WriteLine($"[맵 풀 올리기] 버킷 {Bucket}이 비공개인지 확인하지 못해 아무것도 올리지 않았습니다.");
+            return 2;
+        }
         foreach (var f in files)
             storage.Upload(Bucket, $"{Folder}/{f}", File.ReadAllBytes(Path.Combine(poolDir, f)));
         // The catalog goes last, so a server never lists a map that is not uploaded yet.

@@ -313,6 +313,22 @@ public static class CampaignServer
     /// the player's store, then deletes the build folder. Two players making the same mission number, race
     /// and type at the same moment no longer write the same file in a shared output/ folder.
     /// </summary>
+    /// <summary>
+    /// After a build: when the picked Storage pool map could not be downloaded and the mission was made on
+    /// an original map instead, that map is the one to report, save and remember as used (T024).
+    /// </summary>
+    private static string ActualBaseMap(MissionSpecBuilder.MissionSpec spec, string picked, List<string>? usedMaps, ref string reason)
+    {
+        if (string.Equals(spec.BaseMap, picked, StringComparison.OrdinalIgnoreCase)) return picked;
+        if (usedMaps != null)
+        {
+            usedMaps.RemoveAll(m => string.Equals(m, picked, StringComparison.OrdinalIgnoreCase));
+            RememberUsedMap(usedMaps, spec.BaseMap);
+        }
+        reason = $"{picked}을 받지 못해 같은 타일셋의 오리지널 맵으로 대체 (원래 이유: {reason})";
+        return spec.BaseMap;
+    }
+
     private static (Dictionary<int, string> Corners, long Size) BuildAndStoreMission(
         string workspaceRoot, string userId, string scenarioId, MissionSpecBuilder.MissionSpec spec,
         string baseMapsDir, string? wavDir, string? deployDir, string fileName)
@@ -1382,6 +1398,7 @@ public static class CampaignServer
                 string? safeDeployDir = !IsOnlineCloudMode ? TryEnsureDeployDir(settings, deployDir, out deployWarning) : null;
                 (assignedCorners, scxSizeBytes) = BuildAndStoreMission(
                     workspaceRoot, userId, scenarioId, spec, baseMapsDir!, wavDir, safeDeployDir, fileName);
+                pickedBaseMap = ActualBaseMap(spec, pickedBaseMap, null, ref baseMapReason);
                 downloadUrl = BuildMissionDownloadUrl(scenarioId, fileName);
                 scxBuildMs = swStep.ElapsedMilliseconds;
             }
@@ -1597,6 +1614,7 @@ public static class CampaignServer
                 string? safeDeployDir = !IsOnlineCloudMode ? TryEnsureDeployDir(settings, deployDir, out deployWarning) : null;
                 (assignedCorners, scxSizeBytes) = BuildAndStoreMission(
                     workspaceRoot, userId, scenarioId, spec, baseMapsDir!, wavDir, safeDeployDir, fileName);
+                pickedBaseMap = ActualBaseMap(spec, pickedBaseMap, world.UsedMaps, ref baseMapReason);
                 downloadUrl = BuildMissionDownloadUrl(scenarioId, fileName);
             }
 
@@ -2194,6 +2212,7 @@ public static class CampaignServer
                 string? safeDeployDir = !IsOnlineCloudMode ? TryEnsureDeployDir(settings, deployDir, out deployWarning) : null;
                 (assignedCorners, scxSizeBytes) = BuildAndStoreMission(
                     workspaceRoot, userId, scDef.Id, spec, baseMapsDir!, wavDir, safeDeployDir, newFile);
+                nextBaseMap = ActualBaseMap(spec, nextBaseMap, world.UsedMaps, ref baseMapReason);
                 downloadUrl = BuildMissionDownloadUrl(scDef.Id, newFile);
                 nextScxBuildMs = swNextStep.ElapsedMilliseconds;
             }
