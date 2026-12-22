@@ -50,7 +50,39 @@ public static class BaseMapCatalog
         /// <summary>open | choke | fortress (island/coastal need terrain analysis, not yet available).</summary>
         public string Terrain { get; set; } = "open";
         public List<string> Tags { get; set; } = new();
+
+        // From the official map list (T021); absent for our own original maps.
+        /// <summary>primary | extended | unranked: picking tries the higher tiers first.</summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? Tier { get; set; }
+        /// <summary>Mission types the list suggests for the map (annihilation, resource_quota, survival, ...).</summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public List<string>? SuggestedMissions { get; set; }
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public List<StartSpot>? Starts { get; set; }
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public bool? FourCorners { get; set; }
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public bool? AllGroundConnected { get; set; }
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public bool? EqualMainResources { get; set; }
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? ListTitle { get; set; }
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? Sha256 { get; set; }
+        /// <summary>Zip and entry the map came from, for the import report and checks.</summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? Source { get; set; }
     }
+
+    public sealed class StartSpot
+    {
+        public int Slot { get; set; }
+        public int XPx { get; set; }
+        public int YPx { get; set; }
+        public string Quadrant { get; set; } = "";
+        public int Minerals { get; set; }
+        public int Gas { get; set; }
+    }
+
+    /// <summary>0 = primary, 1 = extended (and maps without a tier), 2 = unranked.</summary>
+    public static int TierRank(string? tier) => (tier ?? "").Trim().ToLowerInvariant() switch
+    {
+        "primary" => 0,
+        "unranked" => 2,
+        _ => 1
+    };
 
     public sealed class Catalog
     {
@@ -209,14 +241,31 @@ public static class BaseMapCatalog
         return catalog;
     }
 
-    public static string Write(string dir)
+    public static string Write(string dir) => Write(dir, null, quiet: false);
+
+    /// <summary>
+    /// Writes catalog.json for the maps in a folder. <paramref name="titles"/> (file name → title) fills in
+    /// titles the map's own STRx section does not give (official maps keep theirs in STR).
+    /// </summary>
+    public static string Write(string dir, IReadOnlyDictionary<string, string>? titles, bool quiet)
     {
         var catalog = Build(dir);
+        if (titles != null)
+            foreach (var m in catalog.Maps)
+                if (string.IsNullOrWhiteSpace(m.Title) && titles.TryGetValue(m.File, out var t)) m.Title = t;
+        string path = Save(dir, catalog);
+        if (quiet) return path;
+        foreach (var m in catalog.Maps)
+            Console.WriteLine($"  {m.File}: {m.Tileset} {m.Width}x{m.Height}, 시작 위치 {m.StartLocations}, 확장 {m.Expansions}, 장애물 {m.NeutralObstacles}, 태그 [{string.Join(", ", m.Tags)}]");
+        return path;
+    }
+
+    /// <summary>Writes catalog.json into the folder and returns its path.</summary>
+    public static string Save(string dir, Catalog catalog)
+    {
         string path = Path.Combine(dir, CatalogFileName);
         File.WriteAllText(path, JsonSerializer.Serialize(catalog, JsonOpts) + "\n", new UTF8Encoding(false));
         Console.WriteLine($"[맵 목록] {catalog.Maps.Count}개 맵을 분석해 {path}에 저장했습니다.");
-        foreach (var m in catalog.Maps)
-            Console.WriteLine($"  {m.File}: {m.Tileset} {m.Width}x{m.Height}, 시작 위치 {m.StartLocations}, 확장 {m.Expansions}, 장애물 {m.NeutralObstacles}, 태그 [{string.Join(", ", m.Tags)}]");
         return path;
     }
 
@@ -267,6 +316,21 @@ public static class BaseMapCatalog
         bool playerFilter = candidates.Any(m => m.StartLocations >= req.MinPlayers);
         if (playerFilter) candidates = candidates.Where(m => m.StartLocations >= req.MinPlayers).ToList();
 
+        // Official pool (T021): the highest tier that still has a map not used in the last three missions
+        // is the only one considered; inside it the score below picks as before. Original maps have no
+        // tier and all rank the same.
+        var recentThree = (req.UsedMaps ?? Array.Empty<string>()).TakeLast(3).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        string? tierNote = null;
+        if (candidates.Any(m => m.Tier != null))
+        {
+            int? rank = candidates.Where(m => !recentThree.Contains(m.File)).Select(m => (int?)TierRank(m.Tier)).Min();
+            if (rank is int r)
+            {
+                candidates = candidates.Where(m => TierRank(m.Tier) == r).ToList();
+                tierNote = $"{candidates[0].Tier ?? "extended"} 등급";
+            }
+        }
+
         var nodeTags = new HashSet<string>(req.NodeTags.Select(t => t.Trim().ToLowerInvariant()));
         if (req.NodeIsIsland) nodeTags.Add("island");
         string wantTileset = NormTileset(req.Tileset);
@@ -313,6 +377,10 @@ public static class BaseMapCatalog
                     break;
             }
 
+            if (mission.Length > 0 && m.SuggestedMissions != null
+                && m.SuggestedMissions.Any(s => string.Equals(s, mission, StringComparison.OrdinalIgnoreCase)))
+            { score += 10; why.Add("이 미션 종류에 추천된 맵"); }
+
             int lastIdx = -1;
             for (int i = used.Count - 1; i >= 0; i--)
                 if (string.Equals(used[i], m.File, StringComparison.OrdinalIgnoreCase)) { lastIdx = i; break; }
@@ -331,6 +399,7 @@ public static class BaseMapCatalog
 
         var best = candidates.Select(Score).OrderByDescending(x => x.Score).First();
         string reason = best.Why.Count > 0 ? string.Join(", ", best.Why) : "조건이 같은 맵 중 순환 선택";
+        if (tierNote != null) reason = tierNote + " | " + reason;
         if (!playerFilter) reason += $" (시작 위치 {req.MinPlayers}개 이상인 맵이 없어 인원수 조건 무시)";
         return new PickResult(best.Map.File, reason);
     }

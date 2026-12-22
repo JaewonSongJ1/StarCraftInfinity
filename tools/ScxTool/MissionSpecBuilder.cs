@@ -141,10 +141,14 @@ public static class MissionSpecBuilder
     /// <summary>
     /// Maps a base map's start locations to the four corner keys (SW, NW, NE, SE) one to one, choosing the
     /// assignment closest to the real corners. Works for any map size and for 3 to 8 starts. Corners left
-    /// without a start (3-player maps) get a stand-in spot near that corner and are listed in <paramref name="standIns"/>.
+    /// without a start (2- and 3-player maps) get a stand-in spot near that corner and are listed in <paramref name="standIns"/>.
+    /// The stand-in is the free expansion closest to that corner when <paramref name="expansionSpots"/> has one
+    /// (a real base on any map, T021), otherwise a point inset from the corner (fine on our open original maps,
+    /// but on a tournament map it can fall on a cliff or in space).
     /// </summary>
     public static Dictionary<string, (int X, int Y)> MapStartsToCorners(
-        IReadOnlyList<(int X, int Y)> starts, int mapPxW, int mapPxH, out HashSet<string> standIns)
+        IReadOnlyList<(int X, int Y)> starts, int mapPxW, int mapPxH, out HashSet<string> standIns,
+        IReadOnlyList<(int X, int Y)>? expansionSpots = null)
     {
         var ideal = new Dictionary<string, (int X, int Y)>
         {
@@ -182,14 +186,61 @@ public static class MissionSpecBuilder
 
         standIns = new HashSet<string>();
         int insetX = Math.Max(384, mapPxW * 3 / 25), insetY = Math.Max(384, mapPxH * 3 / 25);
+        var freeSpots = (expansionSpots ?? Array.Empty<(int X, int Y)>()).ToList();
         foreach (var key in CornerOrder)
         {
             if (result.ContainsKey(key)) continue;
             var (ix, iy) = ideal[key];
-            result[key] = (ix == 0 ? insetX : mapPxW - insetX, iy == 0 ? insetY : mapPxH - insetY);
+            (int X, int Y) inset = (ix == 0 ? insetX : mapPxW - insetX, iy == 0 ? insetY : mapPxH - insetY);
+            if (freeSpots.Count > 0)
+            {
+                var spot = freeSpots.OrderBy(p => D(p, inset)).First();
+                freeSpots.Remove(spot);
+                result[key] = spot;
+            }
+            else
+            {
+                result[key] = inset;
+            }
             standIns.Add(key);
         }
         return result;
+    }
+
+    /// <summary>
+    /// Where a base could stand at each expansion of a map: mineral fields (more than 64, so not mineral
+    /// walls) grouped within 10 tiles, leaving out the groups at a start location's main base. The spot is
+    /// the group's middle moved 5 tiles toward the map centre, off the mineral line.
+    /// </summary>
+    public static List<(int X, int Y)> ExpansionSpots(IEnumerable<ChkUnit> units, int mapPxW, int mapPxH)
+    {
+        var list = units.ToList();
+        var starts = list.Where(u => u.UnitId == UNIT_START_LOCATION).Select(u => ((int)u.X, (int)u.Y)).ToList();
+        var minerals = list.Where(u => u.UnitId is UNIT_MINERAL_1 or UNIT_MINERAL_2 or UNIT_MINERAL_3 && u.ResourceAmount > 64)
+            .Select(u => ((int)u.X, (int)u.Y)).ToList();
+        double D((int X, int Y) a, (int X, int Y) b) => Math.Sqrt(Math.Pow(a.X - b.X, 2) + Math.Pow(a.Y - b.Y, 2));
+
+        var groups = new List<(double X, double Y, int N)>();
+        foreach (var m in minerals)
+        {
+            int idx = groups.FindIndex(g => D(((int)g.X, (int)g.Y), m) <= 10 * 32);
+            if (idx < 0) { groups.Add((m.Item1, m.Item2, 1)); continue; }
+            var g = groups[idx];
+            groups[idx] = ((g.X * g.N + m.Item1) / (g.N + 1), (g.Y * g.N + m.Item2) / (g.N + 1), g.N + 1);
+        }
+
+        var spots = new List<(int X, int Y)>();
+        int midX = mapPxW / 2, midY = mapPxH / 2;
+        foreach (var g in groups.Where(g => g.N >= 4))
+        {
+            var c = ((int)g.X, (int)g.Y);
+            if (starts.Any(s => D(s, c) <= 12 * 32)) continue;
+            double len = D(c, (midX, midY));
+            int x = len < 1 ? c.Item1 : (int)(c.Item1 + (midX - c.Item1) / len * 160);
+            int y = len < 1 ? c.Item2 : (int)(c.Item2 + (midY - c.Item2) / len * 160);
+            spots.Add((Math.Clamp(x, 64, mapPxW - 64), Math.Clamp(y, 64, mapPxH - 64)));
+        }
+        return spots;
     }
 
     private static IEnumerable<string[]> Combinations(string[] items, int k)
@@ -308,6 +359,11 @@ public static class MissionSpecBuilder
         // Extract Start Locations geometrically from base map
         var units = ChkUnit.ParseAll(doc.GetSectionData("UNIT") ?? Array.Empty<byte>());
         var origStarts = units.Where(u => u.UnitId == UNIT_START_LOCATION).ToList();
+        // Read before resources are stripped: the free expansions stand in for missing corners and the centre.
+        byte[]? dimForSpots = doc.GetSectionData("DIM ");
+        var expansionSpots = ExpansionSpots(units,
+            dimForSpots != null && dimForSpots.Length >= 4 ? BitConverter.ToUInt16(dimForSpots, 0) * 32 : 4096,
+            dimForSpots != null && dimForSpots.Length >= 4 ? BitConverter.ToUInt16(dimForSpots, 2) * 32 : 4096);
         units.RemoveAll(u => u.UnitId == UNIT_START_LOCATION);
         // Base maps from before T023 marked resource amounts as not valid, so StarCraft gave every field 0.
         // Mark them valid; maps that already do (official maps) are left as they are.
@@ -329,8 +385,14 @@ public static class MissionSpecBuilder
         int midX = mapPxW / 2, midY = mapPxH / 2;
 
         var corners = MapStartsToCorners(
-            origStarts.Select(u => ((int)u.X, (int)u.Y)).ToList(), mapPxW, mapPxH, out var standInCorners);
-        corners["Center"] = (midX, midY);
+            origStarts.Select(u => ((int)u.X, (int)u.Y)).ToList(), mapPxW, mapPxH, out var standInCorners, expansionSpots);
+        // The centre of a tournament map can be a cliff or empty space: use the free expansion nearest to it
+        // (within a quarter of the map), otherwise the middle itself as before.
+        var usedSpots = corners.Values.ToHashSet();
+        var centreSpot = expansionSpots.Where(p => !usedSpots.Contains(p))
+            .OrderBy(p => Math.Abs(p.X - midX) + Math.Abs(p.Y - midY)).Cast<(int X, int Y)?>().FirstOrDefault();
+        corners["Center"] = centreSpot is { } cs && Math.Abs(cs.X - midX) + Math.Abs(cs.Y - midY) <= (mapPxW + mapPxH) / 4
+            ? cs : (midX, midY);
 
         // Resolve player corners (supporting "Random" and randomizeCorners=true)
         var assignedCorners = new Dictionary<int, string>();

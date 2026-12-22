@@ -52,6 +52,8 @@ class Program
             Console.WriteLine("  ScxTool serve [workspaceRoot] [port]");
             Console.WriteLine("  ScxTool generate-base-maps [outputDir]");
             Console.WriteLine("  ScxTool catalog-base-maps [mapsDir]");
+            Console.WriteLine("  ScxTool import-official-maps <outDir> <official_maps_distinct.json>");
+            Console.WriteLine("  ScxTool upload-map-pool [poolDir] [--apply]");
             Console.WriteLine("  ScxTool preview-base-map <file.scx>");
             Console.WriteLine("  ScxTool inspect <file.scx>");
             Console.WriteLine("  ScxTool verify <file.scx>");
@@ -69,6 +71,26 @@ class Program
             case "verify":
                 VerifyMap(args[1], verbose: true);
                 return 0;
+            case "upload-map-pool":
+                // ScxTool upload-map-pool <poolDir> [--apply]   (check mode unless --apply)
+                return OnlineMapPool.UploadCommand(args.Length >= 2 && !args[1].StartsWith("--") ? args[1]
+                        : Path.Combine(Directory.GetCurrentDirectory(), "work", "base_maps", OfficialMapImporter.PoolFolderName),
+                    args.Contains("--apply"));
+            case "import-official-maps":
+            {
+                // ScxTool import-official-maps <outDir> <official_maps_distinct.json>
+                if (args.Length < 3 || !args[2].EndsWith(".json", StringComparison.OrdinalIgnoreCase))
+                {
+                    Console.WriteLine("Usage: ScxTool import-official-maps <outDir> <official_maps_distinct.json>");
+                    Console.WriteLine("  The list (StarCraftInfinity-MapGenerator/data) names each map's zip, entry and SHA-256; only listed maps go in.");
+                    return 1;
+                }
+                var rep = OfficialMapImporter.ImportFromList(args[2], args[1]);
+                Console.WriteLine($"[공식 맵] 목록 {rep.Listed}개 → 가져온 맵 {rep.Imported}개 ({rep.ImportedBytes / 1024.0 / 1024.0:0.0} MB) | 등급 {string.Join(", ", rep.ImportedByTier.Select(k => $"{k.Key} {k.Value}"))}");
+                foreach (var kv in rep.RejectedByReason.OrderByDescending(k => k.Value))
+                    Console.WriteLine($"  제외 {kv.Value,4}개: {kv.Key}");
+                return 0;
+            }
             case "dump-chk":
                 File.WriteAllBytes(args[2], MpqArchive.Open(args[1]).ReadFile(@"staredit\scenario.chk"));
                 return 0;

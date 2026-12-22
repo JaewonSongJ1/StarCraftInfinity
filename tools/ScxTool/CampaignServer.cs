@@ -121,10 +121,44 @@ public static class CampaignServer
         AiSendMapImage = true
     };
 
+    private static string? _lastBaseMapPool;
+
+    /// <summary>
+    /// The folder missions take their base map from. The official map pool (work/base_maps/official, made by
+    /// "ScxTool import-official-maps", never committed, T021) comes first when it has maps and a catalog;
+    /// otherwise our own original maps (base_maps/original), then the older fallbacks.
+    /// </summary>
     private static (string? BaseMapsDir, List<string> MapFiles, bool IsOriginal) FindBaseMaps(string workspaceRoot, ServerSettings settings)
+    {
+        var found = FindBaseMapsCore(workspaceRoot, settings);
+        string pool = found.BaseMapsDir ?? "(없음)";
+        if (!string.Equals(pool, _lastBaseMapPool, StringComparison.OrdinalIgnoreCase))
+        {
+            _lastBaseMapPool = pool;
+            string kind = found.BaseMapsDir == null ? "기본 맵 없음"
+                : OnlineMapPool.IsCacheDir(workspaceRoot, found.BaseMapsDir) ? "Storage 공식 맵 풀"
+                : found.BaseMapsDir.EndsWith(Path.Combine("base_maps", OfficialMapImporter.PoolFolderName), StringComparison.OrdinalIgnoreCase) ? "공식 맵 풀"
+                : found.IsOriginal ? "오리지널 맵(예비)" : "기타 폴더";
+            Console.WriteLine($"[맵 풀] {kind}: {pool} ({found.MapFiles.Count}개)");
+        }
+        return found;
+    }
+
+    private static (string? BaseMapsDir, List<string> MapFiles, bool IsOriginal) FindBaseMapsCore(string workspaceRoot, ServerSettings settings)
     {
         string deployName = string.IsNullOrWhiteSpace(settings.DeployFolderName) ? "TarosIV_Campaign" : settings.DeployFolderName;
         string originalDir = Path.Combine(workspaceRoot, "base_maps", "original");
+        // Online: the pool in the private Storage bucket (T022); map files come down when first used.
+        if (IsOnlineCloudMode && OnlineMapPool.Files(workspaceRoot) is { Count: > 0 } onlineFiles)
+            return (OnlineMapPool.CacheDir(workspaceRoot), onlineFiles, false);
+        string officialDir = Path.Combine(workspaceRoot, "work", "base_maps", OfficialMapImporter.PoolFolderName);
+        if (File.Exists(Path.Combine(officialDir, BaseMapCatalog.CatalogFileName)))
+        {
+            var official = Directory.GetFiles(officialDir, "*.scx", SearchOption.TopDirectoryOnly)
+                .Select(Path.GetFileName).Cast<string>()
+                .OrderBy(n => n, StringComparer.OrdinalIgnoreCase).ToList();
+            if (official.Count > 0) return (officialDir, official, false);
+        }
         string[] candidateDirs =
         {
             originalDir,
@@ -275,14 +309,97 @@ public static class CampaignServer
         $"/api/missions/download?scenarioId={Uri.EscapeDataString(StrategicMapEngine.SanitizeId(scenarioId))}&file={Uri.EscapeDataString(Path.GetFileName(fileName))}";
 
     /// <summary>
+    /// After a build: when the picked map could not be downloaded from the Storage pool or could not be read
+    /// (a protected map), and the mission was made on an original map instead, that map is the one to report, save and remember as used (T024).
+    /// </summary>
+    private static string ActualBaseMap(MissionSpecBuilder.MissionSpec spec, string picked, List<string>? usedMaps, ref string reason)
+    {
+        if (string.Equals(spec.BaseMap, picked, StringComparison.OrdinalIgnoreCase)) return picked;
+        if (usedMaps != null)
+        {
+            usedMaps.RemoveAll(m => string.Equals(m, picked, StringComparison.OrdinalIgnoreCase));
+            RememberUsedMap(usedMaps, spec.BaseMap);
+        }
+        reason = $"{picked}을 받지 못했거나 읽을 수 없어 같은 타일셋의 오리지널 맵으로 대체 (원래 이유: {reason})";
+        return spec.BaseMap;
+    }
+
+    /// <summary>
+    /// The original map to build on when a Storage pool map could not be downloaded: one with the same
+    /// tileset (catalog first, then the file name), leaving out the last three maps used when another
+    /// choice remains, so a run of failed downloads does not give the same map every time (T025).
+    /// </summary>
+    private static string PickStandInOriginal(string originalDir, string? tileset, IReadOnlyList<string>? recentMaps)
+    {
+        var originals = Directory.Exists(originalDir)
+            ? Directory.GetFiles(originalDir, "*.scx").Select(Path.GetFileName).Cast<string>().OrderBy(n => n, StringComparer.OrdinalIgnoreCase).ToList()
+            : new List<string>();
+        if (originals.Count == 0) return "(debug_mock_map).scx";
+        var catalog = BaseMapCatalog.Load(originalDir);
+        string norm(string? t) => (t ?? "").Trim().ToLowerInvariant().Replace(" ", "").Replace("_", "");
+        var sameTileset = string.IsNullOrWhiteSpace(tileset) ? new List<string>()
+            : originals.Where(f => catalog?.Maps.FirstOrDefault(m => m.File == f) is { } e
+                ? norm(e.Tileset) == norm(tileset)
+                : f.Contains(norm(tileset), StringComparison.OrdinalIgnoreCase)).ToList();
+        var pool = sameTileset.Count > 0 ? sameTileset : originals;
+        // The used-map list also holds pool maps (and the one just picked, which could not be used),
+        // so count only originals: otherwise a slot of the three goes to a map that cannot be chosen here.
+        var recent = (recentMaps ?? Array.Empty<string>())
+            .Where(m => originals.Contains(m, StringComparer.OrdinalIgnoreCase))
+            .TakeLast(3).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var fresh = pool.Where(f => !recent.Contains(f)).ToList();
+        var choices = fresh.Count > 0 ? fresh : pool;
+        return choices[Random.Shared.Next(choices.Count)];
+    }
+
+    /// <summary>True when the map's archive and scenario.chk can be read; otherwise false and why.</summary>
+    private static bool CanReadBaseMap(string path, out string? error)
+    {
+        try
+        {
+            ChkDocument.Parse(MpqArchive.Open(path).ReadFile(@"staredit\scenario.chk"));
+            error = null;
+            return true;
+        }
+        catch (Exception ex)
+        {
+            error = ex.GetType().Name + ": " + ex.Message;
+            return false;
+        }
+    }
+
+    /// <summary>
     /// Builds a mission .scx in a folder used by this request only (output/building/<random>/), keeps it in
     /// the player's store, then deletes the build folder. Two players making the same mission number, race
     /// and type at the same moment no longer write the same file in a shared output/ folder.
     /// </summary>
     private static (Dictionary<int, string> Corners, long Size) BuildAndStoreMission(
         string workspaceRoot, string userId, string scenarioId, MissionSpecBuilder.MissionSpec spec,
-        string baseMapsDir, string? wavDir, string? deployDir, string fileName)
+        string baseMapsDir, string? wavDir, string? deployDir, string fileName, IReadOnlyList<string>? recentMaps = null)
     {
+        // A Storage pool map is downloaded the first time it is used. If that fails, the mission is built
+        // on one of our original maps with the same tileset instead of failing (T022).
+        if (OnlineMapPool.IsCacheDir(workspaceRoot, baseMapsDir) && !OnlineMapPool.EnsureMap(workspaceRoot, spec.BaseMap))
+        {
+            string originalDir = Path.Combine(workspaceRoot, "base_maps", "original");
+            string? tileset = BaseMapCatalog.Load(baseMapsDir)?.Maps.FirstOrDefault(m => m.File == spec.BaseMap)?.Tileset;
+            string stand = PickStandInOriginal(originalDir, tileset, recentMaps);
+            Console.WriteLine($"[맵 풀] {spec.BaseMap}을 받지 못해 오리지널 맵 {stand}로 미션을 만듭니다.");
+            spec.BaseMap = stand;
+            baseMapsDir = originalDir;
+        }
+        // A base map StarCraft opens but our reader cannot (protected maps with bogus header or CHK section
+        // sizes, such as Arcadia II 2.02) would end the request with a 500. Build on a stand-in instead.
+        if (!CanReadBaseMap(Path.Combine(baseMapsDir, spec.BaseMap), out string? readError))
+        {
+            string originalDir = Path.Combine(workspaceRoot, "base_maps", "original");
+            string? tileset = BaseMapCatalog.Load(baseMapsDir)?.Maps.FirstOrDefault(m => m.File == spec.BaseMap)?.Tileset;
+            var avoid = (recentMaps ?? Array.Empty<string>()).Append(spec.BaseMap).ToList();
+            string stand = PickStandInOriginal(originalDir, tileset, avoid);
+            Console.WriteLine($"[맵 선택] 기본 맵 {spec.BaseMap}을 읽을 수 없어({readError}) 오리지널 맵 {stand}로 미션을 만듭니다.");
+            spec.BaseMap = stand;
+            baseMapsDir = originalDir;
+        }
         string buildDir = Path.Combine(workspaceRoot, "output", "building", Guid.NewGuid().ToString("N"));
         try
         {
@@ -1334,6 +1451,7 @@ public static class CampaignServer
                 string? safeDeployDir = !IsOnlineCloudMode ? TryEnsureDeployDir(settings, deployDir, out deployWarning) : null;
                 (assignedCorners, scxSizeBytes) = BuildAndStoreMission(
                     workspaceRoot, userId, scenarioId, spec, baseMapsDir!, wavDir, safeDeployDir, fileName);
+                pickedBaseMap = ActualBaseMap(spec, pickedBaseMap, null, ref baseMapReason);
                 downloadUrl = BuildMissionDownloadUrl(scenarioId, fileName);
                 scxBuildMs = swStep.ElapsedMilliseconds;
             }
@@ -1548,7 +1666,8 @@ public static class CampaignServer
             {
                 string? safeDeployDir = !IsOnlineCloudMode ? TryEnsureDeployDir(settings, deployDir, out deployWarning) : null;
                 (assignedCorners, scxSizeBytes) = BuildAndStoreMission(
-                    workspaceRoot, userId, scenarioId, spec, baseMapsDir!, wavDir, safeDeployDir, fileName);
+                    workspaceRoot, userId, scenarioId, spec, baseMapsDir!, wavDir, safeDeployDir, fileName, world.UsedMaps);
+                pickedBaseMap = ActualBaseMap(spec, pickedBaseMap, world.UsedMaps, ref baseMapReason);
                 downloadUrl = BuildMissionDownloadUrl(scenarioId, fileName);
             }
 
@@ -2145,7 +2264,8 @@ public static class CampaignServer
                 swNextStep.Restart();
                 string? safeDeployDir = !IsOnlineCloudMode ? TryEnsureDeployDir(settings, deployDir, out deployWarning) : null;
                 (assignedCorners, scxSizeBytes) = BuildAndStoreMission(
-                    workspaceRoot, userId, scDef.Id, spec, baseMapsDir!, wavDir, safeDeployDir, newFile);
+                    workspaceRoot, userId, scDef.Id, spec, baseMapsDir!, wavDir, safeDeployDir, newFile, world.UsedMaps);
+                nextBaseMap = ActualBaseMap(spec, nextBaseMap, world.UsedMaps, ref baseMapReason);
                 downloadUrl = BuildMissionDownloadUrl(scDef.Id, newFile);
                 nextScxBuildMs = swNextStep.ElapsedMilliseconds;
             }
