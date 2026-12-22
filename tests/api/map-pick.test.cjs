@@ -113,6 +113,33 @@ test("the next mission avoids the map just played", async () => {
   });
 });
 
+test("a map is never played twice in a row over a long campaign", async () => {
+  // Two eligible maps: from the third mission on, a reused map must count as "just played" again.
+  await withCatalog(cat => {
+    cat.maps.forEach((m, i) => {
+      m.startLocations = i < 2 ? 4 : 2;
+      m.tileset = "Test";
+      m.tags = ["open"];
+    });
+  }, async () => {
+    const played = [(await startCampaign()).baseMap];
+    for (let n = 2; n <= 5; n++) {
+      const qs = new URLSearchParams({ scenarioId: SCENARIO, debugWin: "true", missionLimit: "10" });
+      const win = await call(B, "POST", `/api/complete-mission?${qs}`, { headers: USER, body: { scenarioId: SCENARIO, outcome: "victory", mode: "analyze", missionLimit: 10 } });
+      assert.equal(win.status, 200, win.text);
+      const st = await call(B, "GET", `/api/scenario-state?scenarioId=${SCENARIO}`, { headers: USER });
+      if (st.json.worldState.endingReached) break;
+      const target = st.json.worldState.selectedNodeId;
+      const nq = new URLSearchParams({ scenarioId: SCENARIO, nodeId: target, missionLimit: "10", enableVoice: "false" });
+      const next = await call(B, "POST", `/api/generate-next-mission?${nq}`, { headers: USER, body: { scenarioId: SCENARIO, nodeId: target, missionLimit: 10, enableVoice: false } });
+      assert.equal(next.status, 200, next.text);
+      played.push(next.json.baseMap);
+    }
+    assert.ok(played.length >= 4, `only ${played.length} missions: ${played}`);
+    for (let i = 1; i < played.length; i++) assert.notEqual(played[i], played[i - 1], `mission ${i + 1} repeated: ${played.join(" > ")}`);
+  });
+});
+
 test("without a catalog the server still picks a map the old way", async () => {
   const original = fs.readFileSync(WS_CATALOG, "utf8");
   fs.rmSync(WS_CATALOG);

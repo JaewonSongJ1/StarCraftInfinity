@@ -190,6 +190,16 @@ public static class CampaignServer
         return (file, reason);
     }
 
+    /// <summary>
+    /// Records a map as the most recent one: a map used again moves to the end, because the picker
+    /// reads the last entry as "the map just played" and the last few as "recently used".
+    /// </summary>
+    private static void RememberUsedMap(List<string> usedMaps, string map)
+    {
+        usedMaps.RemoveAll(m => string.Equals(m, map, StringComparison.OrdinalIgnoreCase));
+        usedMaps.Add(map);
+    }
+
     private static string PickBaseMapForNode(List<string> allBaseMaps, List<string>? usedMaps, string? desiredTileset, int fallbackSeed)
     {
         if (allBaseMaps.Count == 0) return "(debug_mock_map).scx";
@@ -1408,8 +1418,7 @@ public static class CampaignServer
             var (pickedBaseMap, baseMapReason) = simulateMapBuild
                 ? ("(debug_mock_map).scx", "디버그 모의 (맵 없음)")
                 : PickBaseMap(baseMapsDir, allBaseMaps, world.UsedMaps, switchNodeDef, chosenOffer.MissionType, switchIndex * 7919 + world.UsedMaps.Count);
-            if (!simulateMapBuild && !world.UsedMaps.Contains(pickedBaseMap))
-                world.UsedMaps.Add(pickedBaseMap);
+            if (!simulateMapBuild) RememberUsedMap(world.UsedMaps, pickedBaseMap);
 
             var compiled = MissionSpecCompiler.Compile(
                 workspaceRoot, effSwSettings, scDef, world, chosenOffer,
@@ -1991,8 +2000,7 @@ public static class CampaignServer
             var (nextBaseMap, baseMapReason) = simulateMapBuild
                 ? ("(debug_mock_map).scx", "디버그 모의 (맵 없음)")
                 : PickBaseMap(baseMapsDir, allBaseMaps, world.UsedMaps, nextNodeDef, chosenOffer.MissionType, nextNum * 7919 + world.UsedMaps.Count);
-            if (!simulateMapBuild && !world.UsedMaps.Contains(nextBaseMap))
-                world.UsedMaps.Add(nextBaseMap);
+            if (!simulateMapBuild) RememberUsedMap(world.UsedMaps, nextBaseMap);
 
             string prevSummary = "";
             if (chronicle.RecentTurns.Count > 0)
