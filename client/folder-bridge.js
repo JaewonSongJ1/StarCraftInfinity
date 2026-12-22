@@ -179,7 +179,8 @@
       return { ok: false, needsReauth: true };
     }
     try {
-      const res = await fetch(downloadUrl);
+      const authHeaders = window.AuthClient ? window.AuthClient.getAuthHeaders() : {};
+      const res = await fetch(downloadUrl, { headers: authHeaders });
       if (!res.ok) return { ok: false, error: `미션 파일 다운로드 실패 (HTTP ${res.status})` };
       const buf = await res.arrayBuffer();
 

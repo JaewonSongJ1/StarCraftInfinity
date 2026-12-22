@@ -41,11 +41,7 @@ class Program
             Console.WriteLine("  ScxTool verify <file.scx>");
             Console.WriteLine("  ScxTool inspect-tiles <file.scx>");
             Console.WriteLine("  ScxTool analyze-rep <file.rep> [out.json]");
-            Console.WriteLine("  ScxTool build-pilot <base.scx> <output.scx>");
-            Console.WriteLine("  ScxTool build-ep01-m01 <base.scx> <output.scx>");
-            Console.WriteLine("  ScxTool build-ep01-m02 <base.scx> <output.scx>");
-            Console.WriteLine("  ScxTool build-ep01-m03 <base.scx> <output.scx>");
-            Console.WriteLine("  ScxTool build-ep02-m01 <base.scx> <output.scx>");
+            Console.WriteLine("  ScxTool build-spec <MissionSpec.json> [baseMapsDir] [outputDir] [wavDir] [deployDir]");
             return 1;
         }
 
@@ -63,54 +59,6 @@ class Program
             case "analyze-rep":
                 ReplayAnalyzer.PrintAndSave(args[1], args.Length >= 3 ? args[2] : null);
                 return 0;
-            case "build-pilot":
-                if (args.Length < 3)
-                {
-                    Console.WriteLine("Usage: ScxTool build-pilot <base.scx> <output.scx>");
-                    return 1;
-                }
-                PilotMissionBuilder.Build(args[1], args[2]);
-                return 0;
-            case "build-ep01-m01":
-                if (args.Length < 3)
-                {
-                    Console.WriteLine("Usage: ScxTool build-ep01-m01 <base.scx> <output.scx>");
-                    return 1;
-                }
-                Ep01M01Builder.Build(args[1], args[2]);
-                return 0;
-            case "build-ep01-m02":
-                if (args.Length < 3)
-                {
-                    Console.WriteLine("Usage: ScxTool build-ep01-m02 <base.scx> <output.scx>");
-                    return 1;
-                }
-                Ep01M02Builder.Build(args[1], args[2]);
-                return 0;
-            case "build-ep01-m03":
-                if (args.Length < 3)
-                {
-                    Console.WriteLine("Usage: ScxTool build-ep01-m03 <base.scx> <output.scx>");
-                    return 1;
-                }
-                Ep01M03Builder.Build(args[1], args[2]);
-                return 0;
-            case "build-ep02-m01":
-                if (args.Length < 3)
-                {
-                    Console.WriteLine("Usage: ScxTool build-ep02-m01 <base.scx> <output.scx>");
-                    return 1;
-                }
-                Ep02M01Builder.Build(args[1], args[2]);
-                return 0;
-            case "build-ep02-m02":
-                if (args.Length < 4)
-                {
-                    Console.WriteLine("Usage: ScxTool build-ep02-m02 <base.scx> <wavDir> <output.scx>");
-                    return 1;
-                }
-                Ep02M02TacticalBuilder.Build(args[1], args[2], args[3]);
-                return 0;
             case "build-spec":
                 if (args.Length < 2)
                 {
@@ -122,14 +70,6 @@ class Program
                 string? wDir = args.Length >= 5 ? args[4] : null;
                 string? dDir = args.Length >= 6 ? args[5] : null;
                 MissionSpecBuilder.BuildFromFile(args[1], bmDir, oDir, wDir, dDir);
-                return 0;
-            case "build-ep02-m03":
-                if (args.Length < 4)
-                {
-                    Console.WriteLine("Usage: ScxTool build-ep02-m03 <base.scx> <wavDir> <output.scx>");
-                    return 1;
-                }
-                Ep02M03ThreeWayBuilder.Build(args[1], args[2], args[3]);
                 return 0;
             default:
                 Console.WriteLine($"Unknown command: {args[0]}");

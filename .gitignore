@@ -37,3 +37,4 @@ Thumbs.db
 
 # Local screenshots for inbox feedback (never commit)
 temp/
+campaign/campaign_state.json

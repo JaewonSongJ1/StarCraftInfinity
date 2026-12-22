@@ -3988,7 +3988,7 @@ function renderWarRoom(sc) {
 async function syncState() {
   if (location.protocol === "file:") return;
   try {
-    const res = await fetch("/api/state");
+    const res = await fetch("/api/state", { headers: getAuthRequestHeaders() });
     if (!res.ok) return;
     const data = await res.json();
     if (data.ok) {
@@ -4046,7 +4046,7 @@ async function onDebugWin() {
   const btn = document.getElementById("btnDebugWin");
   if (btn) btn.disabled = true;
   try {
-    const res = await fetch("/api/debug-simulate-win", { method: "POST" });
+    const res = await fetch("/api/debug-simulate-win", { method: "POST", headers: getAuthRequestHeaders() });
     const data = await res.json();
     if (data && data.perf) console.info("[StarCraft Infinity PERF] generate-next-mission", data.perf);
     if (!res.ok || !data.ok) {
@@ -4061,20 +4061,35 @@ async function onDebugWin() {
   }
 }
 
-function onDownloadCurrentMission() {
+// Mission files are per account, so the download must carry the auth headers:
+// a plain <a href> link would arrive without them and the server could not find the file.
+async function downloadMissionFile(url, fileName) {
+  const res = await fetch(url, { headers: getAuthRequestHeaders() });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  const blobUrl = URL.createObjectURL(await res.blob());
+  const a = document.createElement("a");
+  a.href = blobUrl;
+  a.download = fileName;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(blobUrl), 10000);
+}
+
+async function onDownloadCurrentMission() {
   const sc = getScenario();
   const curMission = getServerScenarioBundle(sc.id)?.worldState?.currentMission;
   if (!curMission || !curMission.downloadUrl) {
     toast("다운로드할 미션(.scx) 파일이 없습니다.");
     return;
   }
-  const a = document.createElement("a");
-  a.href = curMission.downloadUrl;
-  a.download = curMission.fileName || `${curMission.id || "mission"}.scx`;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  toast(`${a.download} 다운로드를 시작합니다.`);
+  const fileName = curMission.fileName || `${curMission.id || "mission"}.scx`;
+  try {
+    await downloadMissionFile(curMission.downloadUrl, fileName);
+    toast(`${fileName} 다운로드를 시작합니다.`);
+  } catch (e) {
+    toast(`미션 파일 다운로드 실패 (${e.message})`);
+  }
 }
 
 function syncFolderBridgeUi(status) {
@@ -4139,12 +4154,12 @@ async function tryAutoDeployMissionToLocalFolder(data) {
   // If server couldn't deploy directly to a local StarCraft Maps folder (e.g. online server or unconfigured PC),
   // automatically download the generated .scx via the browser as part of mission generation!
   if (data.deployWarning) {
-    const a = document.createElement("a");
-    a.href = data.downloadUrl;
-    a.download = data.fileName;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
+    try {
+      await downloadMissionFile(data.downloadUrl, data.fileName);
+    } catch (e) {
+      toast(`미션 파일 다운로드 실패 (${e.message})`);
+      return;
+    }
     toast(`${data.fileName} 자동 다운로드를 시작합니다. (환경 설정에서 Maps 폴더를 연결하면 자동 저장됩니다)`);
   }
 }
@@ -4799,7 +4814,7 @@ document.getElementById("chkScenarioVoice").addEventListener("change", async e =
     try {
       const res = await fetch("/api/scenario-settings", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: getApiJsonHeaders(),
         body: JSON.stringify({ enableVoice: cfg.enableVoice })
       });
       const data = await res.json();

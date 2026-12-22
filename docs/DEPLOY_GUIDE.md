@@ -23,7 +23,7 @@ HTTPS 주소 하나로 배포되므로 Chrome/Edge의 **`Maps 폴더 연결`(Fil
 
 ## 2단계: 컨테이너 서버 배포 (택 1)
 
-### 옵션 A: Google Cloud Run *(추천 — 서울 리전 · 무료 티어 넉넉)*
+### Google Cloud Run *(추천 — 서울 리전 · 무료 티어 넉넉)*
 
 1. [Google Cloud Console → Cloud Run](https://console.cloud.google.com/run) → **서비스 만들기**.
 2. **저장소에서 지속적으로 배포** 선택 → GitHub `StarCraftInfinity` 저장소 연결 → 빌드 유형 **Dockerfile**(`/Dockerfile`).
@@ -34,12 +34,6 @@ HTTPS 주소 하나로 배포되므로 Chrome/Edge의 **`Maps 폴더 연결`(Fil
    - 메모리: `512 MiB`, CPU: `1`, 최소 인스턴스: `0` (유휴 시 과금 0원)
 4. **변수 및 보안 비밀** 탭에 아래 환경 변수 추가 후 **만들기** 클릭.
    - ⚠️ 변수 **이름** 앞뒤에 공백이 들어가지 않도록 주의하세요. 이름이 `SUPABASE_SECRET_KEY ` 처럼 공백을 포함하면 서버가 인식하지 못해 `/health`의 `storage`가 `local_file`로 표시됩니다.
-
-### 옵션 B: Render *(카드 등록 없이 빠른 테스트 가능)*
-
-1. [Render Dashboard](https://dashboard.render.com/) → **New + → Blueprint** (또는 **Web Service**).
-2. GitHub `StarCraftInfinity` 저장소 선택 시 루트의 [render.yaml](../render.yaml)이 자동 인식됩니다.
-3. 아래 환경 변수(Secret)만 입력하고 **Deploy** 클릭.
 
 ---
 

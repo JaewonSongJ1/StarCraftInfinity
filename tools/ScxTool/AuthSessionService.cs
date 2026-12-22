@@ -84,6 +84,19 @@ public static class AuthSessionService
         RevokedDevTokens[clean] = 1;
     }
 
+    public const string GuestUserPrefix = "guest-";
+
+    public static bool IsGuestUserId(string? userId) =>
+        !string.IsNullOrEmpty(userId) && userId.StartsWith(GuestUserPrefix, StringComparison.Ordinal);
+
+    private static bool IsValidGuestId(string id)
+    {
+        if (id.Length != 32) return false;
+        foreach (char c in id)
+            if (!((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f'))) return false;
+        return true;
+    }
+
     public static AuthUser ResolveRequestUser(HttpRequest req)
     {
         string? authHeader = req.Headers.Authorization.ToString();
@@ -97,17 +110,46 @@ public static class AuthSessionService
             }
         }
 
-        // Backward-compatible X-User-Id header (for local tests / Section 4 harness)
-        string? xuid = req.Headers["X-User-Id"].ToString();
-        if (!string.IsNullOrWhiteSpace(xuid))
+        bool online = CampaignServer.IsOnlineCloudMode;
+
+        // X-User-Id is an unverified test-harness header: honoured only in local mode.
+        // Online it would let anyone impersonate any account, so it is ignored there.
+        if (!online)
         {
-            string safe = LocalFileCampaignStore.SanitizeUserId(xuid);
+            string? xuid = req.Headers["X-User-Id"].ToString();
+            if (!string.IsNullOrWhiteSpace(xuid))
+            {
+                string safe = LocalFileCampaignStore.SanitizeUserId(xuid);
+                return new AuthUser
+                {
+                    Authenticated = safe != LocalFileCampaignStore.DefaultLocalUserId,
+                    UserId = safe,
+                    DisplayName = safe,
+                    Provider = "header"
+                };
+            }
+        }
+        else
+        {
+            // Online guests: each browser sends its own random id, so guests never share one save.
+            string gid = req.Headers["X-Guest-Id"].ToString().Trim().ToLowerInvariant();
+            if (IsValidGuestId(gid))
+            {
+                return new AuthUser
+                {
+                    Authenticated = false,
+                    UserId = GuestUserPrefix + gid,
+                    DisplayName = "게스트",
+                    Provider = "guest"
+                };
+            }
+            // No usable identity online: a throwaway id so nothing lands in the shared "local" save.
             return new AuthUser
             {
-                Authenticated = safe != LocalFileCampaignStore.DefaultLocalUserId,
-                UserId = safe,
-                DisplayName = safe,
-                Provider = "header"
+                Authenticated = false,
+                UserId = GuestUserPrefix + "anon-" + Guid.NewGuid().ToString("N"),
+                DisplayName = "게스트",
+                Provider = "guest"
             };
         }
 

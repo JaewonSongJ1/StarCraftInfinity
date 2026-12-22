@@ -419,12 +419,29 @@ public static class CampaignServer
             ctx.Response.StatusCode = 204;
             ctx.Response.Headers.Append("Access-Control-Allow-Origin", "*");
             ctx.Response.Headers.Append("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
-            ctx.Response.Headers.Append("Access-Control-Allow-Headers", "Content-Type, Authorization, X-User-Id, X-AI-Provider, X-AI-Model, X-AI-Key, X-AI-BaseUrl");
+            ctx.Response.Headers.Append("Access-Control-Allow-Headers", "Content-Type, Authorization, X-User-Id, X-Guest-Id, X-AI-Provider, X-AI-Model, X-AI-Key, X-AI-BaseUrl");
             return;
         }
 
         string userId = ResolveRequestUserId(ctx.Request);
-        bool isLocalUser = userId == LocalFileCampaignStore.DefaultLocalUserId;
+        // Online there is no shared single-player save: every account and guest browser is separate.
+        bool isLocalUser = !IsOnlineCloudMode && userId == LocalFileCampaignStore.DefaultLocalUserId;
+        if (!isLocalUser)
+        {
+            // The legacy campaign_state.json belongs to the local single player only;
+            // anyone else gets a private copy so nobody reads or overwrites another player's state.
+            string legacyDir = Path.Combine(workspaceRoot, "campaign", "users", LocalFileCampaignStore.SanitizeUserId(userId));
+            statePath = Path.Combine(legacyDir, "legacy_state.json");
+        }
+
+        // An online request with no guest id gets a throwaway identity; refuse to save anything under it.
+        if (IsOnlineCloudMode && method == "POST" && path.StartsWith("/api/", StringComparison.Ordinal)
+            && !path.StartsWith("/api/auth/", StringComparison.Ordinal)
+            && userId.StartsWith(AuthSessionService.GuestUserPrefix + "anon-", StringComparison.Ordinal))
+        {
+            WriteJson(ctx.Response, 401, new { ok = false, error = "로그인하거나 게스트 식별자를 보내야 합니다. 페이지를 새로고침해 주세요." });
+            return;
+        }
         var settings = LoadSettings(settingsPath);
         string lastReplayPath = GetLastReplayPath(settings);
         string deployDir = GetDeployDir(settings);
@@ -755,6 +772,13 @@ public static class CampaignServer
             return;
         }
 
+        if (IsOnlineCloudMode && method == "POST" && (path == "/api/test-ai" || path == "/api/list-ai-models"))
+        {
+            // Developer tools: online they would let anyone spend the server AI key or probe other keys.
+            WriteJson(ctx.Response, 403, new { ok = false, error = "온라인 서버에서는 AI 연결 테스트를 사용할 수 없습니다." });
+            return;
+        }
+
         if (method == "POST" && path == "/api/test-ai")
         {
             using var reader = new StreamReader(ctx.Request.Body, Encoding.UTF8);
@@ -1020,6 +1044,7 @@ public static class CampaignServer
                     ["lastTerritoryEvent"] = "reset"
                 };
                 state.Remove("currentMission");
+                Directory.CreateDirectory(Path.GetDirectoryName(statePath)!);
                 File.WriteAllText(statePath, state.ToJsonString(PrettyJson), Encoding.UTF8);
             }
 
@@ -1046,6 +1071,7 @@ public static class CampaignServer
                 ? JsonNode.Parse(File.ReadAllText(statePath, Encoding.UTF8))!.AsObject()
                 : new JsonObject();
             state["enableVoice"] = enableVoice;
+            Directory.CreateDirectory(Path.GetDirectoryName(statePath)!);
             File.WriteAllText(statePath, state.ToJsonString(PrettyJson), Encoding.UTF8);
 
             WriteJson(ctx.Response, 200, new

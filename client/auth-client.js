@@ -54,8 +54,28 @@
     }
   }
 
+  // Random per-browser guest id. Online, the server keeps each guest's campaign separate by it
+  // (local mode ignores it and keeps the single "local" save).
+  const GUEST_ID_KEY = "sci_guest_id";
+  function getGuestId() {
+    try {
+      let id = localStorage.getItem(GUEST_ID_KEY) || "";
+      if (!/^[a-f0-9]{32}$/.test(id)) {
+        const bytes = new Uint8Array(16);
+        crypto.getRandomValues(bytes);
+        id = Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+        localStorage.setItem(GUEST_ID_KEY, id);
+      }
+      return id;
+    } catch {
+      return "";
+    }
+  }
+
   function getAuthHeaders() {
-    return state.token ? { Authorization: `Bearer ${state.token}` } : {};
+    if (state.token) return { Authorization: `Bearer ${state.token}` };
+    const gid = getGuestId();
+    return gid ? { "X-Guest-Id": gid } : {};
   }
 
   function getState() {

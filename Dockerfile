@@ -1,6 +1,6 @@
 # Multi-stage Dockerfile for StarCraft Infinity Online Server
 # Serves both the Web Client (client/) and API Server (ScxTool) from a single HTTPS container.
-# Ready for Google Cloud Run, Render, Railway, and Fly.io (zero StarCraft install required).
+# Ready for Google Cloud Run (zero StarCraft install required).
 
 FROM mcr.microsoft.com/dotnet/sdk:8.0 AS build
 WORKDIR /src

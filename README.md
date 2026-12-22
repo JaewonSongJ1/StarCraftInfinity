@@ -165,7 +165,7 @@ StarCraftInfinity/
 │     └─ requirements.txt
 ├─ campaign/
 │  ├─ scenarios/{id}/             # 시나리오별 서버 정본 상태 (world_state, player_choices, war_chronicle — Git 제외)
-│  ├─ campaign_state.json         # 레거시 호환 요약 상태
+│  ├─ campaign_state.json         # 레거시 호환 요약 상태 (로컬 exe 전용 · Git 제외)
 │  └─ settings.json               # 로컬 StarCraft 경로 및 AI 설정 (Git 제외)
 ├─ scenarios/{id}/
 │  ├─ scenario.json               # 시나리오 정본 데이터 (세력 독트린·외교 초기값·거점 태그·역사 사건)
@@ -176,7 +176,6 @@ StarCraftInfinity/
 ├─ docs/
 │  ├─ assets/banner.jpg           # README 와이드 배너
 │  ├─ GLOBAL_CAMPAIGN_RULES.md    # 전 시나리오 공통 캠페인 헌법 (규율·문체·미션 유형 카탈로그)
-│  ├─ ARCHITECTURE.md             # 엔진-콘텐츠 분리 아키텍처 & 로드맵
 │  ├─ BRIEFING_GUIDE.md           # 브리핑·초상화·음성 합성·오리지널 캐릭터 규율
 │  └─ MISSION_TYPES.md            # 미션 유형 정의
 ├─ work/                          # 베이스 공식 맵 추출본, 생성된 .wav 등 작업 디렉토리
@@ -203,7 +202,6 @@ StarCraftInfinity/
 - [docs/GLOBAL_CAMPAIGN_RULES.md](docs/GLOBAL_CAMPAIGN_RULES.md) — 전 시나리오 공통 캠페인 헌법 · 문체 규율 · 8종 `.scx` 미션 유형 카탈로그
 - [docs/ONLINE_ARCHITECTURE_PLAN.md](docs/ONLINE_ARCHITECTURE_PLAN.md) — 온라인 기반 일원화 종합 아키텍처 · 도네이션/IP 준수 정책 · 섹션별 구현/테스트 로드맵
 - [docs/GENERATIVE_MAP_MODEL_IDEA.md](docs/GENERATIVE_MAP_MODEL_IDEA.md) — 생성형 AI 기반 오리지널 StarCraft 베이스 맵 제작 모델 아이디어 (별도 프로젝트)
-- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — 엔진과 콘텐츠 분리 구조 및 초기 아키텍처
 - [docs/SCENARIO_GUIDE.md](docs/SCENARIO_GUIDE.md) — 시나리오 작성 규약 & `scenario.json` 표준 템플릿
 - [docs/BRIEFING_GUIDE.md](docs/BRIEFING_GUIDE.md) — 미션 브리핑 · 초상화 선택 · 종족별 음성 합성 규율
 - [docs/MISSION_TYPES.md](docs/MISSION_TYPES.md) — 미션 유형 및 난이도 레벨링 규칙
@@ -220,6 +218,8 @@ StarCraftInfinity/
   - Supabase `Authentication → URL Configuration`에 서비스 URL 등록 및 `Providers → Google` OAuth 활성화
   - 라이브 체크리스트: Google 로그인 → `Maps 폴더 연결` → 캠페인 시작 → `.scx` 자동 저장 → 새로고침 후 클라우드 세이브 복원
   - 정식 오픈 전 Supabase 프로젝트를 서울 리전으로 이전 (현재 테스트 프로젝트는 `eu-west-1`)
+  - **공개 오픈 전 필수**: 미션 `.scx` 파일과 서버 AI 일일 사용량이 Cloud Run 인스턴스의 임시 디스크·메모리에만 있어, 인스턴스가 재시작되면 미션 파일이 사라지고 사용량이 초기화됨 → 미션 파일은 Supabase Storage, 사용량은 DB로 이전
+  - 도시 클릭 시 AI 미션 미리보기(`/api/preview-mission`)가 서버 AI를 일일 한도 없이 호출함 → 한도 적용 방식 결정 필요 (미리보기 별도 한도 또는 캐시)
   - `tools/ScxTool/NuGet.Config`가 패키지 소스를 비워 두어 자립형(`build-release.ps1` 기본) 빌드에 필요한 런타임 팩을 받지 못하는 문제 정리
 
 ### 장기 로드맵 (Planned — 온라인 기반 단일 아키텍처 일원화)

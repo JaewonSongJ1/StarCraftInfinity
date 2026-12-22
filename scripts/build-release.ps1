@@ -74,7 +74,6 @@ try {
 
     $campaignOut = Join-Path $stageDir "campaign"
     New-Item -ItemType Directory -Force -Path $campaignOut | Out-Null
-    Copy-Item (Join-Path $Root "campaign\campaign_state.json") (Join-Path $campaignOut "campaign_state.json")
 
     $baseMapsOut = Join-Path $stageDir "base_maps"
     New-Item -ItemType Directory -Force -Path $baseMapsOut | Out-Null

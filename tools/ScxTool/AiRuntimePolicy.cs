@@ -46,6 +46,18 @@ public static class AiRuntimePolicy
         return provider != "none" && (provider == "ollama" || !string.IsNullOrWhiteSpace(key));
     }
 
+    private static string GetClientIp(HttpRequest req)
+    {
+        // Cloud Run puts the real client first in X-Forwarded-For.
+        string fwd = req.Headers["X-Forwarded-For"].ToString();
+        if (!string.IsNullOrWhiteSpace(fwd))
+        {
+            string first = fwd.Split(',')[0].Trim();
+            if (first.Length > 0 && first.Length <= 64) return first;
+        }
+        return req.HttpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown";
+    }
+
     public static EffectiveAiResolution Resolve(
         HttpRequest req,
         CampaignServer.ServerSettings localSettings,
@@ -56,7 +68,10 @@ public static class AiRuntimePolicy
         string today = TodayUtcKey();
         int userLimit = GetEnvInt("SERVER_AI_USER_DAILY_LIMIT", 25);
         int globalLimit = GetEnvInt("SERVER_AI_GLOBAL_DAILY_LIMIT", 500);
-        string userKey = $"{today}|u:{safeUser}";
+        // Guests can mint a new id just by clearing storage, so their quota follows the client IP instead.
+        string userKey = AuthSessionService.IsGuestUserId(safeUser)
+            ? $"{today}|ip:{GetClientIp(req)}"
+            : $"{today}|u:{safeUser}";
         string globalKey = $"{today}|__global__";
 
         int userUsed = DailyUsage.TryGetValue(userKey, out int uu) ? uu : 0;
