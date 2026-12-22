@@ -105,6 +105,17 @@ scenarios/<scenario_id>/
 - [ ] M1 손풀기 이후 `보통 / 어려움 / 극한` 3단 난이도가 유지되는가?
 - [ ] 시작 시 모든 종족의 여유 인구수가 충분히 확보되는가?
 
+### ⑩ 시나리오 선택 화면 표시 (`missionCountOptions`, `mapBackdrop`, `previewImage`)
+이 세 필드는 `scenario.json`과 `client/data/scenarios.js` 두 곳에 같은 값으로 적습니다.
+
+| 필드 | 설명 |
+|---|---|
+| `missionCountOptions` | 고를 수 있는 미션 수. 숫자와 `"infinite"`(무한)를 섞어 쓴다. 예: `[5, 10, 15, 20, "infinite"]`. 값이 하나뿐이면 화면이 선택 상자 대신 그 값으로 고정해 보여 준다 (예: 발카리온 섹터 `["infinite"]`). |
+| `mapBackdrop` | 전쟁 지도(캠페인 화면)의 배경 지도. `type`, `geoKey`, `bounds`(경위도 범위). |
+| `previewImage` *(선택)* | 시나리오 선택 화면 미니맵 자리에 보여 줄 이미지. 경로는 `client/` 기준 (예: `assets/backgrounds/valkarion_sector_thumb.svg`). 없으면 `mapBackdrop`으로 미니맵을 그린다. 전쟁 지도에는 영향이 없다. 이미지 크기·비율·이름 규칙은 [DESIGN_GUIDE.md](DESIGN_GUIDE.md) 6절. |
+
+한 대륙 지도로 보여 주기 어려운 시나리오(여러 행성으로 확장되는 발카리온 섹터 등)는 `previewImage`를 씁니다.
+
 ---
 
 ## 2. `scenario.json` 표준 템플릿
