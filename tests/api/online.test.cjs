@@ -86,3 +86,52 @@ test("remote shutdown is blocked online", async () => {
   const r = await call(B, "POST", "/api/shutdown", { headers: guestA, body: {} });
   assert.equal(r.status, 403);
 });
+
+// ---------------------------------------------------------------- T014: no shared output/ file
+
+// .scx files are written uncompressed, so the CHK sections can be read straight from the bytes.
+function chkSection(buf, tag, accept) {
+  for (let i = buf.indexOf(tag); i >= 0; i = buf.indexOf(tag, i + 1)) {
+    const len = buf.readUInt32LE(i + 4);
+    if (i + 8 + len <= buf.length && accept(len)) return buf.subarray(i + 8, i + 8 + len);
+  }
+  return null;
+}
+
+// Clock label ("7시" ...) of player 1's start location in a mission file.
+function humanStartClock(buf) {
+  const dim = chkSection(buf, "DIM ", len => len === 4);
+  const units = chkSection(buf, "UNIT", len => len > 0 && len % 36 === 0);
+  assert.ok(dim && units, "DIM/UNIT sections not found");
+  const midX = dim.readUInt16LE(0) * 16, midY = dim.readUInt16LE(2) * 16;
+  for (let o = 0; o < units.length; o += 36) {
+    if (units.readUInt16LE(o + 8) !== 214 || units[o + 16] !== 0) continue;
+    const x = units.readUInt16LE(o + 4), y = units.readUInt16LE(o + 6);
+    return x < midX ? (y < midY ? "11시" : "7시") : (y < midY ? "1시" : "5시");
+  }
+  assert.fail("no start location for player 1");
+}
+
+test("players starting the same mission at the same moment each get their own file", async () => {
+  // Same scenario, race and mission number for everyone: before T014 all of them were built as the
+  // same output/<mission>_<race>_<type>.scx and could get each other's map (or a 500).
+  const guests = Array.from({ length: 6 }, () => ({ "X-Guest-Id": newGuestId() }));
+  const started = await Promise.all(guests.map(h =>
+    call(B, "POST", "/api/start-campaign", { headers: h, body: { scenarioId: SCENARIO, race: "Terran", missionLimit: 10 } })));
+  for (const r of started) assert.equal(r.status, 200, r.text);
+
+  for (let i = 0; i < guests.length; i++) {
+    const mission = started[i].json;
+    const dl = await call(B, "GET", mission.downloadUrl, { headers: guests[i], raw: true });
+    assert.equal(dl.status, 200);
+    assert.equal(dl.bytes.length, mission.scxSizeBytes);
+    // The start corner is random per build, so another player's file would usually disagree.
+    assert.equal(humanStartClock(dl.bytes), mission.startClock, `guest ${i + 1} got a file that is not their mission`);
+  }
+
+  const outDir = path.join(WS, "output");
+  const loose = fs.existsSync(outDir) ? fs.readdirSync(outDir).filter(f => f.toLowerCase().endsWith(".scx")) : [];
+  assert.deepEqual(loose, [], "mission files written straight into the shared output/ folder");
+  const building = path.join(outDir, "building");
+  assert.deepEqual(fs.existsSync(building) ? fs.readdirSync(building) : [], [], "build folders left behind");
+});

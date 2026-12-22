@@ -1,7 +1,7 @@
 // Base map pool: the feature catalog (base_maps/original/catalog.json) and mission-aware map picking.
 // Uses its own local test account (X-User-Id) and restores the catalog afterwards, so it can run
-// alongside local.test.cjs against the same local server. It plays Protoss because missions are built
-// into a shared output/ folder under "<mission>_<race>_<type>.scx"; local.test.cjs plays Terran.
+// alongside local.test.cjs against the same local server. Both play Terran: since T014 each mission is
+// built in a folder of its own, so the same mission name at the same moment no longer collides.
 "use strict";
 
 const test = require("node:test");
@@ -36,7 +36,7 @@ async function withCatalog(mutate, fn) {
 
 async function startCampaign() {
   await call(B, "POST", "/api/reset-campaign", { headers: USER, body: { scenarioId: SCENARIO } });
-  const r = await call(B, "POST", "/api/start-campaign", { headers: USER, body: { scenarioId: SCENARIO, race: "Protoss", missionLimit: 10 } });
+  const r = await call(B, "POST", "/api/start-campaign", { headers: USER, body: { scenarioId: SCENARIO, race: "Terran", missionLimit: 10 } });
   assert.equal(r.status, 200, r.text);
   return r.json;
 }
@@ -211,7 +211,7 @@ for (const pick of [
       const r = await startCampaign();
       assert.equal(r.baseMap, target.file);
 
-      const dl = await call(B, "GET", r.downloadUrl, { raw: true });
+      const dl = await call(B, "GET", r.downloadUrl, { headers: USER, raw: true });
       assert.equal(dl.status, 200);
       const out = path.join(WS, "varied-map-check.scx");
       fs.writeFileSync(out, dl.bytes);
