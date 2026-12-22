@@ -2094,7 +2094,7 @@ function closeSwitchRaceView() {
 
 async function applySwitchRaceConfirmed() {
   // Check the Maps folder before anything changes, so cancelling leaves the campaign as it was.
-  if (!(await ensureMissionFolderReady())) return;
+  if (!(await ensureMissionFolderReady(document.getElementById("btnSwitchRaceApply")))) return;
   const sc = getScenario();
   const prevRace = getScenarioRace(sc);
   const newRace = pendingSwitchRace;
@@ -4292,18 +4292,24 @@ function withTimeout(promise, ms) {
 }
 
 // Before generating a mission: if the mode is not known yet (config answer still on its way, or it
-// failed), wait for AuthClient, then ask /api/state once. Still unknown -> "unknown" (handled as online).
+// failed), wait for AuthClient, then ask /api/state once. Both share one time limit, so the whole
+// wait is at most SERVER_MODE_WAIT_MS. Still unknown -> "unknown" (handled as online).
+const SERVER_MODE_WAIT_MS = 5000;
+
 async function resolveServerMode() {
   let mode = getServerModeNow();
   if (mode !== "unknown") return mode;
   toast(t("toast_checking_server_mode"));
+  const deadline = Date.now() + SERVER_MODE_WAIT_MS;
   if (window.AuthClient && window.AuthClient.whenReady) {
-    await withTimeout(window.AuthClient.whenReady(), 4000);
+    await withTimeout(window.AuthClient.whenReady(), Math.max(0, deadline - Date.now()));
     mode = getServerModeNow();
     if (mode !== "unknown") return mode;
   }
+  const left = deadline - Date.now();
+  if (left <= 0) return getServerModeNow();
   try {
-    const res = await withTimeout(fetch("/api/state", { headers: getAuthRequestHeaders() }), 4000);
+    const res = await withTimeout(fetch("/api/state", { headers: getAuthRequestHeaders() }), left);
     if (res && res.ok) {
       const data = await res.json();
       if (data && data.ok) {
@@ -4361,9 +4367,28 @@ function closeMapsGate(choice) {
   if (resolve) resolve(choice);
 }
 
+let missionFolderCheckBusy = false;
+
 // Call right before an AI mission-generation request. Returns true to go ahead, false to stop
 // (nothing has been sent to the server and no local state has changed yet).
-async function ensureMissionFolderReady() {
+// Only one check runs at a time: the check can wait for the server mode (up to ~5 s) or for the
+// player in the Maps dialog, and clicks during that time must not each start their own mission.
+// triggerBtn (the button that started it) is disabled while the check runs and restored after;
+// on true the caller disables it again in the same tick, before its request.
+async function ensureMissionFolderReady(triggerBtn) {
+  if (missionFolderCheckBusy) return false;
+  missionFolderCheckBusy = true;
+  const wasDisabled = triggerBtn ? triggerBtn.disabled : false;
+  if (triggerBtn) triggerBtn.disabled = true;
+  try {
+    return await checkMissionFolderReady();
+  } finally {
+    missionFolderCheckBusy = false;
+    if (triggerBtn) triggerBtn.disabled = wasDisabled;
+  }
+}
+
+async function checkMissionFolderReady() {
   if (location.protocol === "file:") return true;
   const bridge = window.LocalFolderBridge;
   const st = bridge ? bridge.getStatus() : { supported: false, connected: false, needsReauth: false };
@@ -4658,8 +4683,8 @@ async function onNextMission() {
     toast(t("toast_need_exe"));
     return;
   }
-  if (!(await ensureMissionFolderReady())) return;
   const btn = document.getElementById("btnNextMission");
+  if (!(await ensureMissionFolderReady(btn))) return;
   btn.disabled = true;
   showBusyOverlay("미션 생성중...", "선택한 거점의 작전 목표와 스타크래프트 미션(.scx)을 생성하고 있습니다.");
   toast(t("toast_generating", { race: getRaceLabel(getScenarioRace(sc)) }));
@@ -5162,7 +5187,7 @@ document.getElementById("btnIntroStart").addEventListener("click", async () => {
   }
 
   // Check the Maps folder before saving anything, so cancelling leaves no half-started campaign.
-  if (!(await ensureMissionFolderReady())) return;
+  if (!(await ensureMissionFolderReady(btn))) return;
   const limitVal = sel ? sel.value : "10";
   const chkVoice = document.getElementById("chkIntroVoice");
   const enableVoice = !!(chkVoice && chkVoice.checked);
