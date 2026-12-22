@@ -151,3 +151,84 @@ test("without a catalog the server still picks a map the old way", async () => {
     fs.writeFileSync(WS_CATALOG, original);
   }
 });
+
+// ---------------------------------------------------------------- varied map pool (T007)
+
+const LEGACY_MAPS = ["Twilight", "Badlands", "Ashworld", "Jungle", "Desert", "Ice"].map(t => `(4)Original_${t}.scx`);
+// run.cjs builds the server into <tmp>/server next to the workspaces.
+const SCXTOOL = path.join(WS, "..", "server", "ScxTool.dll");
+
+function scxTool(...args) {
+  const { spawnSync } = require("node:child_process");
+  const r = spawnSync("dotnet", [SCXTOOL, ...args], { encoding: "utf8" });
+  assert.equal(r.status, 0, r.stderr || r.stdout);
+  return r.stdout;
+}
+
+// Start-location cells ("S") of `ScxTool preview-base-map`, one cell per 2x2 tiles.
+function previewOf(file) {
+  const lines = scxTool("preview-base-map", file).trimEnd().split(/\r?\n/);
+  const [, w, h] = lines[0].match(/\((\d+)x(\d+),/);
+  const starts = [];
+  lines.slice(1).forEach((row, y) => [...row].forEach((ch, x) => { if (ch === "S") starts.push(`${x},${y}`); }));
+  return { width: Number(w), height: Number(h), starts };
+}
+
+test("the pool has varied maps and keeps the six original file names", () => {
+  const cat = readCatalog(path.join(REPO_MAPS, "catalog.json"));
+  const files = cat.maps.map(m => m.file);
+  for (const f of LEGACY_MAPS) assert.ok(files.includes(f), `missing ${f} (running campaigns point at it)`);
+  assert.ok(cat.maps.length - LEGACY_MAPS.length >= 30, `only ${cat.maps.length - LEGACY_MAPS.length} new maps`);
+
+  const set = key => new Set(cat.maps.map(key));
+  for (const size of [96, 128, 192]) assert.ok(set(m => m.width).has(size), `no ${size}x${size} map`);
+  for (const n of [3, 4]) assert.ok(set(m => m.startLocations).has(n), `no ${n}-start map`);
+  for (const t of ["open", "choke", "fortress"]) assert.ok(set(m => m.terrain).has(t), `no ${t} map`);
+  for (const tag of ["rich", "scarce", "small", "large"]) assert.ok(cat.maps.some(m => m.tags.includes(tag)), `no map tagged ${tag}`);
+  for (const ts of ["Badlands", "Ashworld", "Jungle", "Desert", "Ice", "Twilight"]) {
+    assert.ok(cat.maps.filter(m => m.tileset === ts).length >= 6, `${ts}: fewer than 6 maps`);
+  }
+  // Walls are obstacles, not income: a choke/fortress map has walls, an open one has none.
+  for (const m of cat.maps) {
+    if (m.terrain === "open") assert.equal(m.neutralObstacles, 0, m.file);
+    else assert.ok(m.neutralObstacles >= 8 || m.terrain === "fortress", m.file);
+  }
+});
+
+for (const pick of [
+  { why: "a 3-start small map", match: m => m.startLocations === 3 && m.width === 96 },
+  { why: "a large map", match: m => m.width === 192 && m.startLocations === 4 },
+  { why: "a fortress map", match: m => m.terrain === "fortress" && m.width === 128 }
+]) {
+  test(`missions build on ${pick.why} with one start per player, inside the map`, async () => {
+    if (!fs.existsSync(SCXTOOL)) return; // only under tests/run.cjs
+    let target;
+    await withCatalog(cat => {
+      target = cat.maps.find(pick.match);
+      assert.ok(target, `no catalog map for ${pick.why}`);
+      cat.maps.forEach(m => { if (m !== target) m.startLocations = 2; });
+    }, async () => {
+      const r = await startCampaign();
+      assert.equal(r.baseMap, target.file);
+
+      const dl = await call(B, "GET", r.downloadUrl, { raw: true });
+      assert.equal(dl.status, 200);
+      const out = path.join(WS, "varied-map-check.scx");
+      fs.writeFileSync(out, dl.bytes);
+      try {
+        const players = (scxTool("verify", out).match(/Owner +[0-7]: .*id214x1/g) || []).length;
+        assert.ok(players >= 3, `start locations for ${players} players`);
+
+        const mission = previewOf(out);
+        const base = previewOf(path.join(REPO_MAPS, target.file));
+        assert.equal(mission.width, target.width, "mission keeps the base map size");
+        assert.equal(new Set(mission.starts).size, players, `two players share a start: ${mission.starts}`);
+        // Players with a base take the map's real start locations before any stand-in spot is used.
+        const onReal = mission.starts.filter(s => base.starts.includes(s)).length;
+        assert.equal(onReal, Math.min(players, base.starts.length), `real starts used: ${onReal}`);
+      } finally {
+        fs.rmSync(out, { force: true });
+      }
+    });
+  });
+}

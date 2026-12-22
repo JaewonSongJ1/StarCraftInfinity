@@ -33,6 +33,12 @@ class Program
             return 0;
         }
 
+        if (args.Length >= 2 && args[0] == "preview-base-map")
+        {
+            Console.Write(VariedBaseMaps.Render(args[1]));
+            return 0;
+        }
+
         if (args.Length >= 1 && args[0] == "catalog-base-maps")
         {
             string mapsDir = args.Length >= 2 ? args[1] : Path.Combine(Directory.GetCurrentDirectory(), "base_maps", "original");
@@ -46,6 +52,7 @@ class Program
             Console.WriteLine("  ScxTool serve [workspaceRoot] [port]");
             Console.WriteLine("  ScxTool generate-base-maps [outputDir]");
             Console.WriteLine("  ScxTool catalog-base-maps [mapsDir]");
+            Console.WriteLine("  ScxTool preview-base-map <file.scx>");
             Console.WriteLine("  ScxTool inspect <file.scx>");
             Console.WriteLine("  ScxTool verify <file.scx>");
             Console.WriteLine("  ScxTool inspect-tiles <file.scx>");

@@ -134,8 +134,82 @@ public static class MissionSpecBuilder
         _ => corner
     };
 
-    public static (int DirX, int DirY) CornerDir(int x, int y) =>
-        (x < 2048 ? 1 : -1, y < 2048 ? 1 : -1);
+    /// <summary>Direction from a start toward the map middle; unit offsets in a spec point this way.</summary>
+    public static (int DirX, int DirY) CornerDir(int x, int y, int midX = 2048, int midY = 2048) =>
+        (x < midX ? 1 : -1, y < midY ? 1 : -1);
+
+    /// <summary>
+    /// Maps a base map's start locations to the four corner keys (SW, NW, NE, SE) one to one, choosing the
+    /// assignment closest to the real corners. Works for any map size and for 3 to 8 starts. Corners left
+    /// without a start (3-player maps) get a stand-in spot near that corner and are listed in <paramref name="standIns"/>.
+    /// </summary>
+    public static Dictionary<string, (int X, int Y)> MapStartsToCorners(
+        IReadOnlyList<(int X, int Y)> starts, int mapPxW, int mapPxH, out HashSet<string> standIns)
+    {
+        var ideal = new Dictionary<string, (int X, int Y)>
+        {
+            ["SW"] = (0, mapPxH), ["NW"] = (0, 0), ["NE"] = (mapPxW, 0), ["SE"] = (mapPxW, mapPxH)
+        };
+        double D((int X, int Y) a, (int X, int Y) b) => Math.Sqrt(Math.Pow(a.X - b.X, 2) + Math.Pow(a.Y - b.Y, 2));
+
+        // Try every way to give distinct starts to the corners (at most 8P4 = 1680 for 8 starts).
+        int n = Math.Min(starts.Count, 8);
+        int slots = Math.Min(n, 4);
+        int[]? best = null;
+        string[]? bestSet = null;
+        double bestCost = double.MaxValue;
+        var cornerSets = slots == 4
+            ? new List<string[]> { CornerOrder }
+            : Combinations(CornerOrder, slots).ToList();
+        foreach (var cornerSet in cornerSets)
+        {
+            foreach (var perm in Permutations(Enumerable.Range(0, n).ToArray(), slots))
+            {
+                double cost = 0;
+                for (int i = 0; i < slots; i++) cost += D(starts[perm[i]], ideal[cornerSet[i]]);
+                if (cost < bestCost)
+                {
+                    bestCost = cost;
+                    best = perm;
+                    bestSet = cornerSet;
+                }
+            }
+        }
+
+        var result = new Dictionary<string, (int X, int Y)>();
+        if (best != null)
+            for (int i = 0; i < slots; i++) result[bestSet![i]] = starts[best[i]];
+
+        standIns = new HashSet<string>();
+        int insetX = Math.Max(384, mapPxW * 3 / 25), insetY = Math.Max(384, mapPxH * 3 / 25);
+        foreach (var key in CornerOrder)
+        {
+            if (result.ContainsKey(key)) continue;
+            var (ix, iy) = ideal[key];
+            result[key] = (ix == 0 ? insetX : mapPxW - insetX, iy == 0 ? insetY : mapPxH - insetY);
+            standIns.Add(key);
+        }
+        return result;
+    }
+
+    private static IEnumerable<string[]> Combinations(string[] items, int k)
+    {
+        if (k == 0) { yield return Array.Empty<string>(); yield break; }
+        for (int i = 0; i <= items.Length - k; i++)
+            foreach (var rest in Combinations(items[(i + 1)..], k - 1))
+                yield return new[] { items[i] }.Concat(rest).ToArray();
+    }
+
+    private static IEnumerable<int[]> Permutations(int[] items, int k)
+    {
+        if (k == 0) { yield return Array.Empty<int>(); yield break; }
+        for (int i = 0; i < items.Length; i++)
+        {
+            var rest = items.Where((_, j) => j != i).ToArray();
+            foreach (var tail in Permutations(rest, k - 1))
+                yield return new[] { items[i] }.Concat(tail).ToArray();
+        }
+    }
 
     public static string BuildFromFile(string specPath, string baseMapsDir, string outputDir, string? wavDir = null, string? deployDir = null, bool randomizeCorners = false)
     {
@@ -236,16 +310,21 @@ public static class MissionSpecBuilder
         var origStarts = units.Where(u => u.UnitId == UNIT_START_LOCATION).ToList();
         units.RemoveAll(u => u.UnitId == UNIT_START_LOCATION);
         if (spec.StripResources)
-            units.RemoveAll(u => u.UnitId is UNIT_MINERAL_1 or UNIT_MINERAL_2 or UNIT_MINERAL_3 or UNIT_GEYSER);
-
-        var corners = new Dictionary<string, (int X, int Y)>
         {
-            ["SW"] = origStarts.OrderBy(u => u.X - u.Y).Select(u => ((int)u.X, (int)u.Y)).First(),
-            ["NW"] = origStarts.OrderBy(u => u.X + u.Y).Select(u => ((int)u.X, (int)u.Y)).First(),
-            ["NE"] = origStarts.OrderByDescending(u => u.X - u.Y).Select(u => ((int)u.X, (int)u.Y)).First(),
-            ["SE"] = origStarts.OrderByDescending(u => u.X + u.Y).Select(u => ((int)u.X, (int)u.Y)).First(),
-            ["Center"] = (2048, 2048)
-        };
+            // Mineral walls (tiny amounts) are terrain, not income: they stay.
+            units.RemoveAll(u => u.UnitId == UNIT_GEYSER
+                                 || ((u.UnitId is UNIT_MINERAL_1 or UNIT_MINERAL_2 or UNIT_MINERAL_3) && u.ResourceAmount > 64));
+        }
+
+        // Map size from DIM (tiles x 32 px); base maps come in 96, 128 and 192 tiles.
+        byte[]? dimSec = doc.GetSectionData("DIM ");
+        int mapPxW = dimSec != null && dimSec.Length >= 4 ? BitConverter.ToUInt16(dimSec, 0) * 32 : 4096;
+        int mapPxH = dimSec != null && dimSec.Length >= 4 ? BitConverter.ToUInt16(dimSec, 2) * 32 : 4096;
+        int midX = mapPxW / 2, midY = mapPxH / 2;
+
+        var corners = MapStartsToCorners(
+            origStarts.Select(u => ((int)u.X, (int)u.Y)).ToList(), mapPxW, mapPxH, out var standInCorners);
+        corners["Center"] = (midX, midY);
 
         // Resolve player corners (supporting "Random" and randomizeCorners=true)
         var assignedCorners = new Dictionary<int, string>();
@@ -263,14 +342,17 @@ public static class MissionSpecBuilder
             }
         }
 
+        // Real start locations first; corners that only have a stand-in spot (3-player maps) go last,
+        // and the players that need a base (human and computer) pick before the rescue squad.
         var availableCorners = CornerOrder
             .Where(c => !takenCorners.Contains(c))
-            .OrderBy(_ => Random.Shared.Next())
+            .OrderBy(c => standInCorners.Contains(c) ? 1 : 0)
+            .ThenBy(_ => Random.Shared.Next())
             .ToList();
 
         int availIdx = 0;
         var randomizedSlots = new HashSet<int>();
-        foreach (var p in spec.Players)
+        foreach (var p in spec.Players.OrderBy(p => p.Type == "RescuePassive" ? 1 : 0))
         {
             if (assignedCorners.ContainsKey(p.Slot)) continue;
             string picked = availIdx < availableCorners.Count
@@ -309,17 +391,17 @@ public static class MissionSpecBuilder
             var (cx, cy) = corners[cornerKey];
             SetLoc(
                 loc1Based,
-                (uint)Math.Clamp(cx - 384, 0, 4096),
-                (uint)Math.Clamp(cy - 384, 0, 4096),
-                (uint)Math.Clamp(cx + 384, 0, 4096),
-                (uint)Math.Clamp(cy + 384, 0, 4096),
+                (uint)Math.Clamp(cx - 384, 0, mapPxW),
+                (uint)Math.Clamp(cy - 384, 0, mapPxH),
+                (uint)Math.Clamp(cx + 384, 0, mapPxW),
+                (uint)Math.Clamp(cy + 384, 0, mapPxH),
                 name);
         }
         SetCornerLoc(1, "SW", "Sector_SW");
         SetCornerLoc(2, "NW", "Sector_NW");
         SetCornerLoc(3, "NE", "Sector_NE");
         SetCornerLoc(4, "SE", "Sector_SE");
-        SetLoc(5, 1792, 1792, 2304, 2304, "Sector_Center");
+        SetLoc(5, (uint)(midX - 256), (uint)(midY - 256), (uint)(midX + 256), (uint)(midY + 256), "Sector_Center");
         doc.SetSectionData("MRGN", mrgn);
 
         uint CornerToLoc(string c) => c switch
@@ -342,7 +424,7 @@ public static class MissionSpecBuilder
         {
             int pad = isBuilding ? 12 : 4;
             int l = cx - hw - pad, r = cx + hw + pad, t = cy - hh - pad, b = cy + hh + pad;
-            if (l < 96 || t < 96 || r > 4000 || b > 4000) return false;
+            if (l < 96 || t < 96 || r > mapPxW - 96 || b > mapPxH - 96) return false;
             foreach (var o in occupiedRects)
             {
                 if (l < o.Right && r > o.Left && t < o.Bottom && b > o.Top) return false;
@@ -352,8 +434,8 @@ public static class MissionSpecBuilder
         (int X, int Y) FindClearSpot(int desiredX, int desiredY, ushort uid)
         {
             var (hw, hh, isB) = GetFootprint(uid);
-            int sx = Math.Clamp(desiredX, 160, 3936);
-            int sy = Math.Clamp(desiredY, 160, 3936);
+            int sx = Math.Clamp(desiredX, 160, mapPxW - 160);
+            int sy = Math.Clamp(desiredY, 160, mapPxH - 160);
             if (IsAreaClear(sx, sy, hw, hh, isB)) return (sx, sy);
 
             int step = isB ? 32 : 24;
@@ -385,8 +467,8 @@ public static class MissionSpecBuilder
         uint nextSerial = (units.Count > 0 ? units.Max(u => u.Serial) : 1000u) + 1u;
         void AddUnit(ushort uid, byte owner, int x, int y, bool checkOverlap = true)
         {
-            int px = Math.Clamp(x, 96, 4000);
-            int py = Math.Clamp(y, 96, 4000);
+            int px = Math.Clamp(x, 96, mapPxW - 96);
+            int py = Math.Clamp(y, 96, mapPxH - 96);
             if (checkOverlap && uid != UNIT_START_LOCATION)
             {
                 (px, py) = FindClearSpot(px, py, uid);
@@ -410,7 +492,7 @@ public static class MissionSpecBuilder
         {
             string actualCorner = assignedCorners.GetValueOrDefault(p.Slot, "SW");
             var (bx, by) = corners.GetValueOrDefault(actualCorner, corners["SW"]);
-            var (dirX, dirY) = CornerDir(bx, by);
+            var (dirX, dirY) = CornerDir(bx, by, midX, midY);
             bool flipFromOrig = randomizedSlots.Contains(p.Slot) && actualCorner != "Center";
             AddUnit(UNIT_START_LOCATION, (byte)p.Slot, bx, by, checkOverlap: false);
             foreach (var ug in p.Units)
@@ -419,7 +501,7 @@ public static class MissionSpecBuilder
                 int dy = ug.Dy;
                 if (flipFromOrig && !string.Equals(p.Corner, "Random", StringComparison.OrdinalIgnoreCase) && corners.TryGetValue(p.Corner, out var origPos))
                 {
-                    var (odx, ody) = CornerDir(origPos.X, origPos.Y);
+                    var (odx, ody) = CornerDir(origPos.X, origPos.Y, midX, midY);
                     if (odx != dirX) dx = -dx;
                     if (ody != dirY) dy = -dy;
                 }
