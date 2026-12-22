@@ -137,6 +137,27 @@ const I18N = {
     race_protoss: "프로토스",
     mission_count_label: "미션 개수를 선택해 주세요.",
     mission_count_locked_label: "이 시나리오의 미션 개수는 정해져 있습니다.",
+    settings_required: "필수",
+    maps_gate_title: "StarCraft Maps 폴더 연결",
+    maps_gate_title_local: "StarCraft Maps 폴더를 찾을 수 없음",
+    maps_gate_text_connect: "미션을 만들기 전에 이 PC에 StarCraft가 있는지 확인해 주세요. StarCraft의 Maps 폴더(보통 문서\\StarCraft\\Maps)를 연결하면 미션(.scx)이 바로 저장되고 리플레이도 자동으로 읽어 옵니다. StarCraft가 없는 PC라면 수동으로 진행할 수 있습니다. 이때 .scx가 다운로드되므로 StarCraft가 있는 PC의 Maps 폴더로 직접 옮기고, 리플레이도 직접 올려야 합니다.",
+    maps_gate_text_reauth: "연결해 둔 Maps 폴더의 사용 권한이 만료되었습니다. 권한을 다시 허용하면 미션(.scx)이 바로 저장됩니다. 수동으로 진행할 수도 있습니다 (.scx 다운로드 후 직접 옮기기).",
+    maps_gate_text_unsupported: "이 브라우저는 Maps 폴더 연결을 지원하지 않습니다 (Chrome·Edge에서 지원). 수동으로 진행하면 미션(.scx)이 다운로드되므로 StarCraft의 Maps 폴더로 직접 옮기고, 게임을 마친 뒤 리플레이(LastReplay.rep)를 직접 올려 주세요.",
+    maps_gate_text_local_missing: "환경 설정의 Maps 폴더가 이 PC에 없습니다. StarCraft가 설치되어 있다면 환경 설정에서 Maps 폴더 경로를 맞게 고쳐 주세요. 폴더가 준비될 때까지 미션을 만들지 않습니다.",
+    maps_gate_not_maps_warn: "연결한 폴더 이름이 '{name}'입니다. StarCraft의 Maps 폴더가 맞나요? 다른 폴더에 저장하면 게임에서 미션이 보이지 않을 수 있습니다.",
+    maps_gate_btn_connect: "Maps 폴더 연결",
+    maps_gate_btn_reauth: "권한 다시 허용",
+    maps_gate_btn_repick: "다른 폴더 선택",
+    maps_gate_btn_continue: "이 폴더로 진행",
+    maps_gate_btn_settings: "환경 설정 열기",
+    maps_gate_btn_manual: "이 PC는 수동으로 진행",
+    maps_gate_manual_set: "이 브라우저는 수동 진행으로 설정했습니다. 환경 설정에서 되돌릴 수 있습니다.",
+    maps_gate_connected: "Maps 폴더 [{name}] 연결 완료. 미션을 생성합니다.",
+    maps_manual_on: "이 브라우저는 수동 진행으로 설정되어 있습니다 (.scx를 직접 Maps 폴더로 옮김).",
+    maps_manual_reset: "다시 묻기",
+    maps_manual_reset_done: "다음 미션 생성 때 Maps 폴더 연결을 다시 묻습니다.",
+    maps_local_found: "✓ 이 PC에서 Maps 폴더를 찾았습니다.",
+    maps_local_missing: "✕ 이 경로에 Maps 폴더가 없습니다. 폴더를 맞게 지정해야 미션을 만들 수 있습니다.",
     mission_count_tooltip: "시나리오의 엔딩을 보기까지 미션 개수를 선택합니다.",
     bgm_on: "BGM ON",
     bgm_off: "BGM OFF",
@@ -333,6 +354,27 @@ const I18N = {
     race_protoss: "Protoss",
     mission_count_label: "Select number of missions.",
     mission_count_locked_label: "This scenario has a set number of missions.",
+    settings_required: "Required",
+    maps_gate_title: "Connect StarCraft Maps Folder",
+    maps_gate_title_local: "StarCraft Maps Folder Not Found",
+    maps_gate_text_connect: "Before creating a mission, check that StarCraft is installed on this PC. Connect StarCraft's Maps folder (usually Documents\\StarCraft\\Maps) and missions (.scx) are saved there directly and replays are read automatically. On a PC without StarCraft you can continue manually: the .scx is downloaded, you move it into the Maps folder on a PC with StarCraft, and you upload the replay yourself.",
+    maps_gate_text_reauth: "Access to the connected Maps folder has expired. Allow it again and missions (.scx) are saved there directly. You can also continue manually (download the .scx and move it yourself).",
+    maps_gate_text_unsupported: "This browser cannot connect a Maps folder (Chrome and Edge can). If you continue manually, the mission (.scx) is downloaded: move it into StarCraft's Maps folder, and after the game upload the replay (LastReplay.rep) yourself.",
+    maps_gate_text_local_missing: "The Maps folder in Settings does not exist on this PC. If StarCraft is installed, correct the Maps folder path in Settings. Missions are not created until the folder is found.",
+    maps_gate_not_maps_warn: "The connected folder is named '{name}'. Is it StarCraft's Maps folder? Missions saved elsewhere may not appear in the game.",
+    maps_gate_btn_connect: "Connect Maps Folder",
+    maps_gate_btn_reauth: "Allow Again",
+    maps_gate_btn_repick: "Choose Another Folder",
+    maps_gate_btn_continue: "Use This Folder",
+    maps_gate_btn_settings: "Open Settings",
+    maps_gate_btn_manual: "Continue Manually on This PC",
+    maps_gate_manual_set: "This browser is set to manual mode. You can change it in Settings.",
+    maps_gate_connected: "Maps folder [{name}] connected. Creating the mission.",
+    maps_manual_on: "This browser is set to manual mode (you move each .scx into the Maps folder yourself).",
+    maps_manual_reset: "Ask Again",
+    maps_manual_reset_done: "You will be asked to connect the Maps folder at the next mission.",
+    maps_local_found: "✓ Maps folder found on this PC.",
+    maps_local_missing: "✕ No Maps folder at this path. Set the correct folder to create missions.",
     mission_count_tooltip: "Select how many missions to complete before reaching the scenario ending.",
     bgm_on: "BGM ON",
     bgm_off: "BGM OFF",
@@ -446,6 +488,8 @@ function applyLanguage(lang) {
   if (ver) ver.textContent = `v${window.SCI_VERSION || "0.0.0"} · StarCraft Infinity | ${t("locale_tag")}`;
   if (typeof updateSoundToggleUi === "function") updateSoundToggleUi();
   if (window.AuthClient) syncAuthUi(window.AuthClient.getState());
+  // The Maps folder status line is built in code, so rebuild it in the new language.
+  if (typeof syncFolderBridgeUi === "function" && window.LocalFolderBridge) syncFolderBridgeUi();
 
   if (activeScreen === "about") renderAboutPage();
   else if (activeScreen === "select") renderScenarioSelect();
@@ -2045,6 +2089,8 @@ function closeSwitchRaceView() {
 }
 
 async function applySwitchRaceConfirmed() {
+  // Check the Maps folder before anything changes, so cancelling leaves the campaign as it was.
+  if (!(await ensureMissionFolderReady())) return;
   const sc = getScenario();
   const prevRace = getScenarioRace(sc);
   const newRace = pendingSwitchRace;
@@ -4047,6 +4093,9 @@ async function syncState() {
       const dbgBadge = document.getElementById("debugModeBadge");
       if (dbgBadge) dbgBadge.hidden = !isDebugMode;
       updateActionButtonsUi();
+      // T012: the local server says whether its Maps folder exists (null online).
+      serverMapsDirExists = typeof data.mapsDirExists === "boolean" ? data.mapsDirExists : null;
+      syncMapsSettingsExtras();
       if (data.defaultSettings) {
         DEFAULT_SETTINGS.installDir = data.defaultSettings.installDir || DEFAULT_SETTINGS.installDir;
         DEFAULT_SETTINGS.mapsDir = data.defaultSettings.mapsDir || DEFAULT_SETTINGS.mapsDir;
@@ -4151,7 +4200,15 @@ function syncFolderBridgeUi(status) {
   if (!bar || !stEl || !btnConn || !btnDisc) return;
 
   const s = status || (window.LocalFolderBridge ? window.LocalFolderBridge.getStatus() : { supported: false });
-  bar.classList.remove("connected", "reauth");
+  bar.classList.remove("connected", "reauth", "not-maps");
+  // Warn (without blocking) when the connected folder is not named "Maps".
+  const notMapsEl = document.getElementById("folderBridgeNotMaps");
+  const notMaps = !!(s.supported && s.folderName && !isMapsFolderName(s.folderName));
+  if (notMapsEl) {
+    notMapsEl.hidden = !notMaps;
+    if (notMaps) notMapsEl.textContent = t("maps_gate_not_maps_warn", { name: s.folderName });
+  }
+  if (notMaps) bar.classList.add("not-maps");
 
   if (!s.supported) {
     stEl.textContent = currentLang === "en"
@@ -4186,6 +4243,133 @@ function syncFolderBridgeUi(status) {
   }
 }
 
+// --- MAPS FOLDER GATE (T013) ---
+// AI mission generation needs somewhere for the .scx to go. Local build: the server writes into its
+// configured Maps folder (T012 reports whether that folder exists). Online: the browser writes into the
+// Maps folder the player connected here, or the player chose to move files by hand on this browser.
+const MANUAL_MAPS_KEY = "sc_infinity_manual_maps_v1";
+let serverMapsDirExists = null; // true/false from the local server; null online or unknown
+
+function isManualMapsMode() {
+  try { return localStorage.getItem(MANUAL_MAPS_KEY) === "1"; } catch { return false; }
+}
+
+function setManualMapsMode(on) {
+  try {
+    if (on) localStorage.setItem(MANUAL_MAPS_KEY, "1");
+    else localStorage.removeItem(MANUAL_MAPS_KEY);
+  } catch {}
+  syncMapsSettingsExtras();
+}
+
+function isOnlineServerMode() {
+  return !!(window.AuthClient && window.AuthClient.getState().onlineMode);
+}
+
+function isMapsFolderName(name) {
+  return String(name || "").trim().toLowerCase() === "maps";
+}
+
+let mapsGateResolve = null;
+
+function setI18nText(el, key, vars) {
+  if (!el) return;
+  if (vars) delete el.dataset.i18n; // texts with values are not re-applied by a language switch
+  else el.dataset.i18n = key;
+  el.textContent = t(key, vars);
+}
+
+// Shows the Maps folder dialog. mode: "connect" | "reauth" | "unsupported" | "local_missing" | "not_maps".
+// Resolves with "connect", "manual", "settings", "continue" or "cancel".
+function askMapsFolderChoice(mode, folderName = "") {
+  const modal = document.getElementById("modalMapsGate");
+  if (!modal) return Promise.resolve("cancel");
+  const textKey = {
+    connect: "maps_gate_text_connect",
+    reauth: "maps_gate_text_reauth",
+    unsupported: "maps_gate_text_unsupported",
+    local_missing: "maps_gate_text_local_missing",
+    not_maps: "maps_gate_not_maps_warn"
+  }[mode] || "maps_gate_text_connect";
+  setI18nText(document.getElementById("mapsGateText"), textKey, mode === "not_maps" ? { name: folderName } : null);
+  setI18nText(document.getElementById("mapsGateTitle"), mode === "local_missing" ? "maps_gate_title_local" : "maps_gate_title");
+  const btnConnect = document.getElementById("btnMapsGateConnect");
+  btnConnect.hidden = !(mode === "connect" || mode === "reauth" || mode === "not_maps");
+  setI18nText(btnConnect, mode === "reauth" ? "maps_gate_btn_reauth" : (mode === "not_maps" ? "maps_gate_btn_repick" : "maps_gate_btn_connect"));
+  document.getElementById("btnMapsGateManual").hidden = !(mode === "connect" || mode === "reauth" || mode === "unsupported");
+  document.getElementById("btnMapsGateSettings").hidden = mode !== "local_missing";
+  document.getElementById("btnMapsGateContinue").hidden = mode !== "not_maps";
+  if (mapsGateResolve) mapsGateResolve("cancel");
+  modal.hidden = false;
+  return new Promise(resolve => { mapsGateResolve = resolve; });
+}
+
+function closeMapsGate(choice) {
+  const modal = document.getElementById("modalMapsGate");
+  if (modal) modal.hidden = true;
+  const resolve = mapsGateResolve;
+  mapsGateResolve = null;
+  if (resolve) resolve(choice);
+}
+
+// Call right before an AI mission-generation request. Returns true to go ahead, false to stop
+// (nothing has been sent to the server and no local state has changed yet).
+async function ensureMissionFolderReady() {
+  if (location.protocol === "file:") return true;
+  const bridge = window.LocalFolderBridge;
+  const st = bridge ? bridge.getStatus() : { supported: false, connected: false, needsReauth: false };
+  if (st.connected) return true;
+
+  if (!isOnlineServerMode()) {
+    // Local build: the server deploys straight into its Maps folder, unless that folder is missing.
+    if (serverMapsDirExists !== false) return true;
+    const choice = await askMapsFolderChoice("local_missing");
+    if (choice === "settings") openSettingsModal();
+    return false;
+  }
+
+  if (isManualMapsMode()) return true;
+  const mode = !st.supported ? "unsupported" : (st.needsReauth ? "reauth" : "connect");
+  const choice = await askMapsFolderChoice(mode);
+  if (choice === "manual") {
+    setManualMapsMode(true);
+    toast(t("maps_gate_manual_set"));
+    return true;
+  }
+  if (choice !== "connect" || !bridge) return false;
+  let res = st.needsReauth ? await bridge.reauthorize() : await bridge.connect();
+  // A folder not named "Maps" is only a warning: the player may continue or pick again.
+  while (res && res.ok && !isMapsFolderName(res.folderName)) {
+    const again = await askMapsFolderChoice("not_maps", res.folderName);
+    if (again === "continue") break;
+    if (again !== "connect") return false;
+    res = await bridge.connect();
+  }
+  if (res && res.ok) {
+    toast(t("maps_gate_connected", { name: res.folderName }));
+    return true;
+  }
+  if (res && !res.cancelled && res.error) toast(res.error);
+  return false;
+}
+
+// Settings extras around the Maps folder: local folder check result and the manual-mode switch.
+function syncMapsSettingsExtras() {
+  const localEl = document.getElementById("mapsDirLocalStatus");
+  if (localEl) {
+    const show = !isOnlineServerMode() && serverMapsDirExists !== null;
+    localEl.hidden = !show;
+    if (show) {
+      localEl.classList.toggle("ok", serverMapsDirExists === true);
+      localEl.classList.toggle("missing", serverMapsDirExists === false);
+      localEl.dataset.i18n = serverMapsDirExists ? "maps_local_found" : "maps_local_missing";
+      localEl.textContent = t(localEl.dataset.i18n);
+    }
+  }
+  const manualRow = document.getElementById("mapsManualRow");
+  if (manualRow) manualRow.hidden = !(isOnlineServerMode() && isManualMapsMode());
+}
+
 async function tryAutoDeployMissionToLocalFolder(data) {
   if (!data || !data.downloadUrl || !data.fileName) return;
   const st = window.LocalFolderBridge ? window.LocalFolderBridge.getStatus() : { supported: false, connected: false };
@@ -4204,7 +4388,8 @@ async function tryAutoDeployMissionToLocalFolder(data) {
   }
   // If server couldn't deploy directly to a local StarCraft Maps folder (e.g. online server or unconfigured PC),
   // automatically download the generated .scx via the browser as part of mission generation!
-  if (data.deployWarning) {
+  // Online the server never deploys and sends no deployWarning, so the online case is checked too.
+  if (data.deployWarning || data.mapsDirMissing || isOnlineServerMode()) {
     try {
       await downloadMissionFile(data.downloadUrl, data.fileName);
     } catch (e) {
@@ -4424,6 +4609,7 @@ async function onNextMission() {
     toast(t("toast_need_exe"));
     return;
   }
+  if (!(await ensureMissionFolderReady())) return;
   const btn = document.getElementById("btnNextMission");
   btn.disabled = true;
   showBusyOverlay("미션 생성중...", "선택한 거점의 작전 목표와 스타크래프트 미션(.scx)을 생성하고 있습니다.");
@@ -4707,6 +4893,7 @@ function openSettingsModal() {
   document.getElementById("cfgInstallDir").value = cfg.installDir;
   document.getElementById("cfgMapsDir").value = cfg.mapsDir;
   document.getElementById("cfgReplaysDir").value = cfg.replaysDir;
+  syncMapsSettingsExtras();
   document.getElementById("modalSettings").hidden = false;
 }
 
@@ -4760,7 +4947,12 @@ document.getElementById("btnSettingsSave").addEventListener("click", async () =>
         body: JSON.stringify(cfg)
       });
       const data = await res.json();
+      if (typeof data.mapsDirExists === "boolean") {
+        serverMapsDirExists = data.mapsDirExists;
+        syncMapsSettingsExtras();
+      }
       toast(data.ok ? (data.message || t("toast_settings_saved")) : (data.error || t("toast_settings_save_fail")));
+      if (data.ok && data.mapsDirExists === false) toast(t("maps_local_missing"));
       return;
     } catch {}
   }
@@ -4921,6 +5113,8 @@ document.getElementById("btnIntroStart").addEventListener("click", async () => {
     return;
   }
 
+  // Check the Maps folder before saving anything, so cancelling leaves no half-started campaign.
+  if (!(await ensureMissionFolderReady())) return;
   const limitVal = sel ? sel.value : "10";
   const chkVoice = document.getElementById("chkIntroVoice");
   const enableVoice = !!(chkVoice && chkVoice.checked);
@@ -5077,6 +5271,15 @@ document.getElementById("btnConnectMapsFolder")?.addEventListener("click", async
     toast(res.error);
   }
 });
+document.getElementById("btnMapsGateConnect")?.addEventListener("click", () => closeMapsGate("connect"));
+document.getElementById("btnMapsGateContinue")?.addEventListener("click", () => closeMapsGate("continue"));
+document.getElementById("btnMapsGateSettings")?.addEventListener("click", () => closeMapsGate("settings"));
+document.getElementById("btnMapsGateManual")?.addEventListener("click", () => closeMapsGate("manual"));
+document.getElementById("btnMapsGateCancel")?.addEventListener("click", () => closeMapsGate("cancel"));
+document.getElementById("btnMapsManualReset")?.addEventListener("click", () => {
+  setManualMapsMode(false);
+  toast(t("maps_manual_reset_done"));
+});
 document.getElementById("btnDisconnectMapsFolder")?.addEventListener("click", async () => {
   if (!window.LocalFolderBridge) return;
   await window.LocalFolderBridge.disconnect();
@@ -5121,6 +5324,7 @@ function syncOnlineModeUi(isOnline) {
   if (fieldReplays) fieldReplays.hidden = online;
   const cfgMapsInput = document.getElementById("cfgMapsDir");
   if (cfgMapsInput) cfgMapsInput.hidden = online;
+  syncMapsSettingsExtras();
 }
 
 // Renders a profile photo (e.g. Google avatar) or the name's initial into an avatar element.
@@ -5331,6 +5535,10 @@ document.getElementById("btnInfoClose").addEventListener("click", () => {
 // Keyboard shortcuts matching StarCraft menu!
 document.addEventListener("keydown", e => {
   const k = e.key.toLowerCase();
+  if (k === "escape" && !document.getElementById("modalMapsGate").hidden) {
+    document.getElementById("btnMapsGateCancel").click();
+    return;
+  }
   if (k === "escape" && !document.getElementById("modalResetScenario").hidden) {
     document.getElementById("btnResetScenarioNo").click();
     return;

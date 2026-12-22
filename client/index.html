@@ -644,13 +644,22 @@
           <input type="text" id="cfgInstallDir" placeholder="C:\Program Files (x86)\StarCraft" />
         </label>
         <div class="field" id="fieldMapsDir">
-          <span data-i18n="settings_maps">Maps 폴더</span>
+          <span class="field-label-row">
+            <span data-i18n="settings_maps">Maps 폴더</span>
+            <span class="required-chip" data-i18n="settings_required">필수</span>
+          </span>
           <input type="text" id="cfgMapsDir" placeholder="Documents\StarCraft\Maps" />
+          <div class="maps-local-status" id="mapsDirLocalStatus" hidden></div>
           <div class="folder-bridge-bar" id="folderBridgeBar">
             <span class="fb-dot" id="folderBridgeDot" aria-hidden="true"></span>
             <span class="fb-status" id="folderBridgeStatus">브라우저 Maps 폴더 미연결</span>
             <button type="button" class="fb-btn" id="btnConnectMapsFolder">Maps 폴더 연결</button>
             <button type="button" class="fb-btn ghost" id="btnDisconnectMapsFolder" hidden>연결 해제</button>
+          </div>
+          <div class="fb-not-maps" id="folderBridgeNotMaps" hidden></div>
+          <div class="maps-manual-row" id="mapsManualRow" hidden>
+            <span data-i18n="maps_manual_on">이 브라우저는 수동 진행으로 설정되어 있습니다 (.scx를 직접 Maps 폴더로 옮김).</span>
+            <button type="button" class="fb-btn ghost" id="btnMapsManualReset" data-i18n="maps_manual_reset">다시 묻기</button>
           </div>
         </div>
         <label class="field" id="fieldReplaysDir">
@@ -662,6 +671,21 @@
         <button class="sc-btn" id="btnSettingsReset" data-i18n="btn_reset">기본값</button>
         <button class="sc-btn" id="btnSettingsCancel" data-i18n="btn_cancel">취소</button>
         <button class="sc-btn primary" id="btnSettingsSave" data-i18n="btn_save">저장</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: Maps folder check before AI mission generation (T013) -->
+  <div class="modal-backdrop" id="modalMapsGate" hidden>
+    <div class="sc-modal maps-gate-modal">
+      <div class="modal-title" id="mapsGateTitle" data-i18n="maps_gate_title">StarCraft Maps 폴더 연결</div>
+      <p class="modal-text" id="mapsGateText"></p>
+      <div class="modal-actions">
+        <button type="button" class="sc-btn primary" id="btnMapsGateConnect" data-i18n="maps_gate_btn_connect">Maps 폴더 연결</button>
+        <button type="button" class="sc-btn primary" id="btnMapsGateContinue" data-i18n="maps_gate_btn_continue" hidden>이 폴더로 진행</button>
+        <button type="button" class="sc-btn primary" id="btnMapsGateSettings" data-i18n="maps_gate_btn_settings" hidden>환경 설정 열기</button>
+        <button type="button" class="sc-btn" id="btnMapsGateManual" data-i18n="maps_gate_btn_manual">이 PC는 수동으로 진행</button>
+        <button type="button" class="sc-btn" id="btnMapsGateCancel" data-i18n="btn_cancel">취소</button>
       </div>
     </div>
   </div>
