@@ -148,3 +148,37 @@ test("a mission saved under the old name (before T020) still downloads", { skip:
   const reset = await call(B, "POST", "/api/reset-campaign", { headers: DEV, body: { scenarioId: "taros_iv" } });
   assert.equal(reset.status, 200, reset.text);
 });
+
+// T018 review: a file name that two scenarios both recorded (possible for files deployed before T020)
+// now holds the other scenario's mission, so resetting one scenario must leave it in place.
+test("reset keeps a file another scenario also recorded under the same name", { skip: !enabled }, async () => {
+  const taros = await start("taros_iv", "Terran");
+  const file = path.join(deployDir, taros.fileName);
+  assert.ok(fs.existsSync(file));
+  const logPath = path.join(WS, "campaign", "deployed_missions.json");
+  const log = JSON.parse(fs.readFileSync(logPath, "utf8"));
+  const mine = log.find(e => e.FileName === taros.fileName && e.ScenarioId === "taros_iv");
+  assert.ok(mine, "the deploy record does not list the mission");
+  log.push({ ...mine, ScenarioId: "earth_invasion" });
+  fs.writeFileSync(logPath, JSON.stringify(log, null, 2));
+
+  await call(B, "POST", "/api/reset-campaign", { headers: DEV, body: { scenarioId: "taros_iv" } });
+  assert.ok(fs.existsSync(file), "a file another scenario recorded was deleted");
+  await call(B, "POST", "/api/reset-campaign", { headers: DEV, body: { scenarioId: "earth_invasion" } });
+  assert.equal(fs.existsSync(file), false, "the last scenario that recorded the file did not delete it");
+});
+
+// T020 review: the race change and the next mission name their files the same way as the start.
+test("race change and next mission files carry the scenario mark too", { skip: !enabled }, async () => {
+  await start("taros_iv", "Terran");
+  const sw = await call(B, "POST", "/api/switch-race", { headers: DEV, body: { scenarioId: "taros_iv", race: "Protoss", missionLimit: 10 } });
+  assert.equal(sw.status, 200, sw.text);
+  assert.match(sw.json.fileName, /^TAROS_IV_SW\d\d_M\d\d_Protoss_\w+\.scx$/);
+  assert.ok(fs.existsSync(path.join(deployDir, sw.json.fileName)));
+
+  const next = await call(B, "POST", "/api/generate-next-mission", { headers: DEV, body: { scenarioId: "taros_iv", missionLimit: 10 } });
+  assert.equal(next.status, 200, next.text);
+  assert.match(next.json.fileName, /^TAROS_IV_EP02_M\d\d_Protoss_\w+\.scx$/);
+  assert.ok(fs.existsSync(path.join(deployDir, next.json.fileName)));
+  await call(B, "POST", "/api/reset-campaign", { headers: DEV, body: { scenarioId: "taros_iv" } });
+});

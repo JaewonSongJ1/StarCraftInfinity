@@ -309,6 +309,12 @@ public static class MissionSpecBuilder
         var units = ChkUnit.ParseAll(doc.GetSectionData("UNIT") ?? Array.Empty<byte>());
         var origStarts = units.Where(u => u.UnitId == UNIT_START_LOCATION).ToList();
         units.RemoveAll(u => u.UnitId == UNIT_START_LOCATION);
+        // Base maps from before T023 marked resource amounts as not valid, so StarCraft gave every field 0.
+        // Mark them valid; maps that already do (official maps) are left as they are.
+        foreach (var u in units)
+            if (u.UnitId is UNIT_MINERAL_1 or UNIT_MINERAL_2 or UNIT_MINERAL_3 or UNIT_GEYSER
+                && u.ResourceAmount > 0 && (u.ValidProps & 0x0010) == 0)
+                u.ValidProps = (ushort)((u.ValidProps & ~0x0008) | ChkUnit.ValidResourceProps);
         if (spec.StripResources)
         {
             // Mineral walls (tiny amounts) are terrain, not income: they stay.

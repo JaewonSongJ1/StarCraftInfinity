@@ -195,6 +195,12 @@ public class StrxTable
 
 public class ChkUnit
 {
+    // UNIT "valid properties" bits: 0x01 owner, 0x02 HP, 0x04 shields, 0x08 energy, 0x10 resource amount,
+    // 0x20 hangar. StarCraft ignores a resource amount without 0x10 and the field holds 0 minerals (T023).
+    // Official maps write resources as 0x12 with valid special properties 0x18; we write the same.
+    public const ushort ValidResourceProps = 0x0012;
+    public const ushort ValidResourceSpecialProps = 0x0018;
+
     public uint Serial;
     public ushort X;
     public ushort Y;
