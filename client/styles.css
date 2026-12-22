@@ -2531,7 +2531,12 @@ body {
   align-items: start;
 }
 
+/* The minimap frame keeps one size for every scenario; the map is fitted inside it. */
 .prev-map-thumb-wrap {
+  width: 220px;
+  height: 140px;
+  justify-self: end;
+  overflow: hidden;
   border: 1px solid var(--border-bright);
   border-radius: 5px;
   background: #090d14;
@@ -2541,7 +2546,7 @@ body {
 
 .preview-map-thumb {
   width: 100%;
-  height: 126px;
+  height: 100%;
   display: block;
 }
 
@@ -2622,6 +2627,8 @@ body {
   font-size: 14px;
   line-height: 1.65;
   color: #d8cfc9;
+  /* Reserve three lines so a shorter description does not shrink the panel. */
+  min-height: calc(1.65em * 3);
 }
 
 .prev-meta {
@@ -4320,6 +4327,10 @@ body {
   .intro-lower-grid,
   .prev-head-row {
     grid-template-columns: 1fr;
+  }
+
+  .prev-map-thumb-wrap {
+    justify-self: start;
   }
 }
 
