@@ -407,6 +407,8 @@ public static class TurnDirector
                 : fbOffer.DiplomacyTargetFactionId;
             int dipDelta = Math.Clamp(lo.DiplomacyDelta != 0 ? lo.DiplomacyDelta : fbOffer.DiplomacyDelta, -45, 45);
 
+            string aiFocus = mType != "resource_quota" ? ""
+                : fbOffer.ResourceFocus is { Length: > 0 } ff ? ff : MissionSpecCompiler.PickResourceFocus();
             var offer = new MissionOffer
             {
                 NodeId = cand.NodeId,
@@ -437,8 +439,9 @@ public static class TurnDirector
                 HistoricalEventTitle = fbOffer.HistoricalEventTitle,
                 HistoricalEventSummary = fbOffer.HistoricalEventSummary,
                 SurvivalSeconds = GetDefaultTimerSeconds(mType, cand.MissionRole),
-                TargetOre = mType == "resource_quota" ? 3500u : 0u,
-                TargetGas = mType == "resource_quota" ? 1500u : 0u,
+                ResourceFocus = aiFocus,
+                TargetOre = mType == "resource_quota" ? MissionSpecCompiler.ResourceTargets(aiFocus).Ore : 0u,
+                TargetGas = mType == "resource_quota" ? MissionSpecCompiler.ResourceTargets(aiFocus).Gas : 0u,
                 TargetHeroLabel = SanitizeKoreanText(AiMissionDirector.CleanSingleLine(lo.TargetHeroLabel, 28) ?? fbOffer.TargetHeroLabel),
                 IsDeepStrike = cand.IsDeepStrike
             };
@@ -446,6 +449,7 @@ public static class TurnDirector
             plan.MissionOffers.Add(offer);
         }
 
+        EnforceMissionMix(sc, world, report, plan);
         return plan;
     }
 
@@ -552,6 +556,9 @@ public static class TurnDirector
         };
 
         var usedNonAnnihilation = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        // The type the player just won is not offered again right away, unless it is annihilation (T032).
+        if (LastPlayedType(world) is { } lastType && !lastType.Equals("annihilation", StringComparison.OrdinalIgnoreCase))
+            usedNonAnnihilation.Add(lastType);
         for (int i = 0; i < report.Candidates.Count; i++)
         {
             var cand = report.Candidates[i];
@@ -561,7 +568,45 @@ public static class TurnDirector
             plan.MissionOffers.Add(offer);
         }
 
+        EnforceMissionMix(sc, world, report, plan);
         return plan;
+    }
+
+    /// <summary>The mission type of the last mission the player won, or null.</summary>
+    internal static string? LastPlayedType(CampaignWorldState world) =>
+        world.History.LastOrDefault(h => h.Outcome.StartsWith("승리", StringComparison.Ordinal))?.MissionType;
+
+    // Which other types stay when there are too many: story-made choices first, assassination last.
+    private static readonly string[] KeepOrder =
+        { "ally_rescue_defense", "three_way_choice", "timed_raid", "resource_quota", "survival", "commando", "assassination" };
+
+    /// <summary>
+    /// Mission mix of one turn (T032), for AI and rule-based offers alike: annihilation is at least half of the
+    /// offers (the others share at most offers/2, rounded down), and the type the player just won is not
+    /// offered again unless it is annihilation. An offer over the limit becomes the rule-based annihilation
+    /// offer for the same city.
+    /// </summary>
+    internal static void EnforceMissionMix(ScenarioDefinition sc, CampaignWorldState world, MapSituationReport report, TurnPlan plan)
+    {
+        string? last = LastPlayedType(world);
+        if (string.Equals(last, "annihilation", StringComparison.OrdinalIgnoreCase)) last = null;
+        int budget = plan.MissionOffers.Count / 2;
+        var others = plan.MissionOffers
+            .Select((o, i) => (Offer: o, Index: i))
+            .Where(x => !x.Offer.MissionType.Equals("annihilation", StringComparison.OrdinalIgnoreCase))
+            .OrderBy(x => Array.IndexOf(KeepOrder, x.Offer.MissionType) is int k && k >= 0 ? k : KeepOrder.Length)
+            .ThenBy(x => x.Index)
+            .ToList();
+        int kept = 0;
+        foreach (var (offer, index) in others)
+        {
+            bool repeat = last != null && offer.MissionType.Equals(last, StringComparison.OrdinalIgnoreCase);
+            if (!repeat && kept < budget) { kept++; continue; }
+            var cand = report.Candidates.FirstOrDefault(c => c.NodeId.Equals(offer.NodeId, StringComparison.OrdinalIgnoreCase));
+            if (cand == null) continue;
+            var noOthers = new HashSet<string>(ValidMissionTypes, StringComparer.OrdinalIgnoreCase);
+            plan.MissionOffers[index] = BuildFallbackOfferForCandidate(sc, world, report, cand, null, noOthers, index);
+        }
     }
 
     private static MissionOffer BuildFallbackOfferForCandidate(
@@ -721,7 +766,7 @@ public static class TurnDirector
             && world.PlayerRace.Equals("Protoss", StringComparison.OrdinalIgnoreCase)
             && cand.OwnerRace.Equals("Terran", StringComparison.OrdinalIgnoreCase))
         {
-            missionType = candIndex % 2 == 0 ? "assassination" : "annihilation";
+            missionType = "annihilation"; // T032: was every other offer an assassination
             archetypeId = "rogue_terran_pacification";
             archetypeLabel = "반란·강경 테란 제압";
             tone = "warn";
@@ -757,6 +802,8 @@ public static class TurnDirector
             overview = $"{AiMissionDirector.KoJosa(elimNames, "은/는")} 전장에서 완전히 정리되었고, 이제 {report.AliveEnemyFactions[0]}만 남았습니다. {overview}";
         }
 
+        string resourceFocus = missionType == "resource_quota" ? MissionSpecCompiler.PickResourceFocus() : "";
+
         string title = !string.IsNullOrWhiteSpace(cand.MatchedHistoricalEventTitle)
             ? $"{cand.MatchedHistoricalEventTitle}: {cand.Name}"
             : $"{cand.Name} {StrategicMapEngine.GetMissionTypeLabelKo(missionType)}";
@@ -791,8 +838,9 @@ public static class TurnDirector
             HistoricalEventTitle = cand.MatchedHistoricalEventTitle ?? "",
             HistoricalEventSummary = cand.MatchedHistoricalEventSummary ?? "",
             SurvivalSeconds = GetDefaultTimerSeconds(missionType, cand.MissionRole),
-            TargetOre = missionType == "resource_quota" ? 3500u : 0u,
-            TargetGas = missionType == "resource_quota" ? 1500u : 0u,
+            ResourceFocus = resourceFocus,
+            TargetOre = missionType == "resource_quota" ? MissionSpecCompiler.ResourceTargets(resourceFocus).Ore : 0u,
+            TargetGas = missionType == "resource_quota" ? MissionSpecCompiler.ResourceTargets(resourceFocus).Gas : 0u,
             TargetHeroLabel = targetHeroLabel,
             IsDeepStrike = cand.IsDeepStrike
         };
@@ -829,9 +877,10 @@ public static class TurnDirector
         return raw;
     }
 
-    private static uint GetDefaultTimerSeconds(string missionType, string missionRole) => missionType switch
+    internal static uint GetDefaultTimerSeconds(string missionType, string missionRole) => missionType switch
     {
-        "survival" => missionRole == "climax" ? 600u : 480u,
+        // T032: 20 minutes; the climax holds for 25 (within 15-30).
+        "survival" => missionRole == "climax" ? 1500u : MissionSpecCompiler.DefaultSurvivalSeconds,
         "timed_raid" => missionRole == "climax" ? 900u : 720u,
         "ally_rescue_defense" => 660u,
         _ => 0u

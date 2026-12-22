@@ -424,7 +424,8 @@ public struct TriggerAction
         return BitConverter.ToUInt32(b, 0);
     }
 
-    // --- Standard TRIG Actions ---
+    // --- Standard TRIG Actions --- (ids as StarCraft numbers them: 14 Set Countdown Timer, 27 is Set Score,
+    // 28 Minimap Ping, 31 Unmute Unit Speech, 41 Set Next Scenario, 57 Set Alliance Status; T032)
     public static TriggerAction Victory() => new() { ActionType = 1 };
     public static TriggerAction Defeat() => new() { ActionType = 2 };
     public static TriggerAction Wait(uint ms) => new() { Time = ms, ActionType = 4 };
@@ -437,13 +438,13 @@ public struct TriggerAction
     public static TriggerAction SetResources(uint player, uint amount, ushort resType /* 0=Ore,1=Gas,2=Both */, byte modifier = 7 /* SetTo */)
         => new() { FirstGroup = player, SecondGroup = amount, UnitType = resType, ActionType = 26, Number = modifier };
     public static TriggerAction SetAllianceStatus(uint targetPlayer, ushort status /* 0=Enemy,1=Ally,2=AlliedVictory */)
-        => new() { FirstGroup = targetPlayer, UnitType = status, ActionType = 41 };
+        => new() { FirstGroup = targetPlayer, UnitType = status, ActionType = 57 };
     public static TriggerAction CreateUnits(uint player, ushort unitType, byte count, uint loc1Based)
         => new() { SourceLocation = loc1Based, FirstGroup = player, UnitType = unitType, ActionType = 44, Number = count };
     public static TriggerAction MinimapPing(uint loc1Based)
-        => new() { SourceLocation = loc1Based, ActionType = 31 };
+        => new() { SourceLocation = loc1Based, ActionType = 28 };
     public static TriggerAction SetCountdownTimer(uint seconds, byte modifier = 7 /* SetTo */)
-        => new() { Time = seconds, ActionType = 27, Number = modifier };
+        => new() { Time = seconds, ActionType = 14, Number = modifier };
     public static TriggerAction PreserveTrigger()
         => new() { ActionType = 3 };
 

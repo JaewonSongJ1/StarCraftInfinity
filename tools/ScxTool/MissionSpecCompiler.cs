@@ -35,6 +35,30 @@ public static class MissionSpecCompiler
         uint PlayerStartOre,
         uint PlayerStartGas);
 
+    /// <summary>Survival holds 20 minutes by default (T032).</summary>
+    public const uint DefaultSurvivalSeconds = 1200;
+    public const uint ResourceQuotaMinerals = 10000;
+    public const uint ResourceQuotaGas = 5000;
+    public static readonly string[] ResourceFocuses = { "minerals", "gas", "both" };
+
+    /// <summary>The allied support squad comes in missions 1-2 of the campaign (across race changes), or with an effect that grants it.</summary>
+    public const int SupportSquadMissions = 2;
+    public static bool HasSupportSquad(CampaignWorldState world, bool effectGrantsIt) =>
+        effectGrantsIt || CampaignServer.EpisodeNumber(world) <= SupportSquadMissions;
+
+    public static string PickResourceFocus() => ResourceFocuses[Random.Shared.Next(ResourceFocuses.Length)];
+
+    public static string? NormalizeResourceFocus(string? focus) =>
+        ResourceFocuses.FirstOrDefault(f => string.Equals(f, focus?.Trim(), StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>Minerals and gas to gather for a resource quota mission of this focus.</summary>
+    public static (uint Ore, uint Gas) ResourceTargets(string? focus) => NormalizeResourceFocus(focus) switch
+    {
+        "gas" => (0u, ResourceQuotaGas),
+        "both" => (ResourceQuotaMinerals, ResourceQuotaGas),
+        _ => (ResourceQuotaMinerals, 0u)
+    };
+
     public static DifficultyProfile ComputeDifficultyProfile(int missionNum, int? missionLimit, string missionRole = "normal")
     {
         if (missionNum <= 1)
@@ -235,8 +259,10 @@ public static class MissionSpecCompiler
             victoryOwners.Add(2);
         }
 
-        // Slot 3: RescuePassive Allied Support Squad (enhanced if active effect grants extra rescue!)
-        players.Add(new MissionSpecBuilder.PlayerSpec
+        // Slot 3: RescuePassive allied support squad, only in the first two missions of the campaign or when
+        // an active effect grants reinforcements (T032: later on players do not need it).
+        bool supportSquad = HasSupportSquad(world, extraRescue);
+        if (supportSquad) players.Add(new MissionSpecBuilder.PlayerSpec
         {
             Slot = 3,
             Type = "RescuePassive",
@@ -248,9 +274,13 @@ public static class MissionSpecCompiler
         });
 
         // Build Crisp Objectives (<= 6 lines per GLOBAL_CAMPAIGN_RULES!)
-        uint timerSec = offer.SurvivalSeconds > 0 ? offer.SurvivalSeconds : (mType == "survival" ? 480u : mType == "timed_raid" ? 720u : mType == "ally_rescue_defense" ? 660u : 0u);
-        uint targetOre = offer.TargetOre > 0 ? offer.TargetOre : 3500u;
-        uint targetGas = offer.TargetGas > 0 ? offer.TargetGas : 1500u;
+        uint timerSec = offer.SurvivalSeconds > 0 ? offer.SurvivalSeconds : (mType == "survival" ? DefaultSurvivalSeconds : mType == "timed_raid" ? 720u : mType == "ally_rescue_defense" ? 660u : 0u);
+        // Survival holds 15-30 minutes (T032); offers saved before with 8-10 minutes get the default.
+        if (mType == "survival" && (timerSec < 900u || timerSec > 1800u)) timerSec = DefaultSurvivalSeconds;
+        // Resource quota (T032): 10,000 minerals, 5,000 gas, or both. Offers saved before (3,500/1,500) count as both.
+        string resourceFocus = NormalizeResourceFocus(offer.ResourceFocus)
+            ?? (offer.TargetOre > 0 && offer.TargetGas > 0 ? "both" : offer.TargetGas > 0 ? "gas" : "minerals");
+        var (targetOre, targetGas) = ResourceTargets(resourceFocus);
 
         var objectives = new List<string> { "[주 목표]" };
         string primarySummary;
@@ -270,8 +300,14 @@ public static class MissionSpecCompiler
                 primarySummary = $"{timerSec / 60}분 거점 사수 ({offer.NodeName})";
                 break;
             case "resource_quota":
-                objectives.Add($"- 미네랄 {targetOre} · 가스 {targetGas} 확보");
-                primarySummary = $"미네랄 {targetOre} / 가스 {targetGas} 채취";
+                string want = resourceFocus switch
+                {
+                    "gas" => $"가스 {targetGas:N0}",
+                    "both" => $"미네랄 {targetOre:N0} · 가스 {targetGas:N0}",
+                    _ => $"미네랄 {targetOre:N0}"
+                };
+                objectives.Add($"- {want} 확보");
+                primarySummary = $"{want} 확보";
                 break;
             case "assassination":
                 objectives.Add($"- 적 표적 [{targetBossName}] 제거");
@@ -398,12 +434,13 @@ public static class MissionSpecCompiler
             },
             TypeConfig = new MissionSpecBuilder.TypeConfigSpec
             {
-                RescuePlayerSlot = 3,
+                RescuePlayerSlot = supportSquad ? 3 : -1,
                 AllyProtectSlot = allyProtectSlot,
                 AllyProtectLabel = allyDisplayName,
                 SurvivalSeconds = timerSec,
                 TargetOre = targetOre,
                 TargetGas = targetGas,
+                ResourceFocus = mType == "resource_quota" ? resourceFocus : null,
                 TargetHeroOwner = 1,
                 TargetHeroUnitId = targetBossUid,
                 TargetLabel = targetBossName,

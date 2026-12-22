@@ -76,6 +76,8 @@ public static class MissionCheck
             if (a.Type == BrPlayWav) CheckString("브리핑 소리", a.Wav);
         }
 
+        problems.AddRange(StartProblems(doc));
+
         byte[]? sprp = doc.GetSectionData("SPRP");
         if (sprp == null || sprp.Length < 2) problems.Add("맵 이름(SPRP) 없음");
         else CheckString("맵 이름", BitConverter.ToUInt16(sprp, 0));
@@ -109,6 +111,120 @@ public static class MissionCheck
             var (hw, hh, isB) = MissionSpecBuilder.Footprint(u.UnitId);
             if (!MissionSpecBuilder.TerrainAllows(grid, u.X, u.Y, hw, hh, isB))
                 problems.Add($"P{u.Owner + 1} 유닛 {u.UnitId}이 ({u.X},{u.Y})에서 {(isB ? "지을 수 없는" : "걸을 수 없는")} 곳에 있음");
+        }
+        return problems;
+    }
+
+    // ---- the mission a few seconds in, before the player has done anything (T032) ----
+
+    /// <summary>Seconds into the game the start check looks at.</summary>
+    public const uint StartCheckSeconds = 10;
+
+    private sealed record Cond(byte Type, byte Comparison, uint Group, uint Amount, ushort Unit, byte Resource);
+    private sealed record Act(byte Type, uint Time, uint First, uint Second, ushort Unit, byte Number);
+    private sealed record Trig(List<Cond> Conds, List<Act> Acts, bool[] Players);
+
+    private static List<Trig> ReadFullTriggers(byte[]? data)
+    {
+        var all = new List<Trig>();
+        if (data == null) return all;
+        for (int t = 0; t + 2400 <= data.Length; t += 2400)
+        {
+            var conds = new List<Cond>();
+            for (int i = 0; i < 16; i++)
+            {
+                int o = t + i * 20;
+                byte type = data[o + 15];
+                if (type == 0) continue;
+                conds.Add(new Cond(type, data[o + 14], BitConverter.ToUInt32(data, o + 4), BitConverter.ToUInt32(data, o + 8),
+                    BitConverter.ToUInt16(data, o + 12), data[o + 16]));
+            }
+            var acts = new List<Act>();
+            for (int i = 0; i < 64; i++)
+            {
+                int o = t + 320 + i * 32;
+                byte type = data[o + 26];
+                if (type == 0) continue;
+                acts.Add(new Act(type, BitConverter.ToUInt32(data, o + 12), BitConverter.ToUInt32(data, o + 16),
+                    BitConverter.ToUInt32(data, o + 20), BitConverter.ToUInt16(data, o + 24), data[o + 27]));
+            }
+            var players = new bool[28];
+            for (int p = 0; p < 28; p++) players[p] = data[t + 2372 + p] != 0;
+            all.Add(new Trig(conds, acts, players));
+        }
+        return all;
+    }
+
+    /// <summary>
+    /// Victory or defeat triggers that already hold <see cref="StartCheckSeconds"/> seconds in, before the
+    /// player did anything: a survival mission whose countdown never started won at once (T032).
+    /// Conditions it cannot judge without playing (bring, kills, …) count as not met.
+    /// </summary>
+    public static List<string> StartProblems(ChkDocument doc)
+    {
+        var problems = new List<string>();
+        var trigs = ReadFullTriggers(doc.GetSectionData("TRIG"));
+        var units = ChkUnit.ParseAll(doc.GetSectionData("UNIT") ?? Array.Empty<byte>());
+
+        // What the opening (Always-only) triggers set: the countdown and each player's resources.
+        uint? countdown = null;
+        var ore = new uint[8];
+        var gas = new uint[8];
+        foreach (var t in trigs.Where(t => t.Conds.All(c => c.Type == 22)))
+            foreach (var a in t.Acts)
+            {
+                if (a.Type == 14 && a.Number == 7) countdown = a.Time;
+                if (a.Type == 26 && a.Number == 7 && a.First < 8)
+                {
+                    if (a.Unit is 0 or 2) ore[a.First] = a.Second;
+                    if (a.Unit is 1 or 2) gas[a.First] = a.Second;
+                }
+            }
+        long timerNow = countdown.HasValue ? Math.Max(0, (long)countdown.Value - StartCheckSeconds) : 0;
+
+        static bool Compare(long value, byte comparison, long amount) => comparison switch
+        {
+            0 => value >= amount,
+            1 => value <= amount,
+            10 => value == amount,
+            _ => false
+        };
+        static bool IsBuilding(ushort id) => id is >= 106 and <= 201 and not (176 or 177 or 178 or 188);
+        long Count(uint player, ushort unit) => units.Count(u => u.Owner == player && unit switch
+        {
+            229 => true,                     // any unit
+            230 => !IsBuilding(u.UnitId),    // men
+            231 => IsBuilding(u.UnitId),     // buildings
+            _ => u.UnitId == unit
+        });
+
+        for (int i = 0; i < trigs.Count; i++)
+        {
+            var t = trigs[i];
+            bool victory = t.Acts.Any(a => a.Type == 1), defeat = t.Acts.Any(a => a.Type == 2);
+            if (!victory && !defeat) continue;
+            int owner = Array.FindIndex(t.Players, p => p);
+            bool AllMet() => t.Conds.Count > 0 && t.Conds.All(c =>
+            {
+                uint player = c.Group == 13 && owner is >= 0 and < 8 ? (uint)owner : c.Group;
+                return c.Type switch
+                {
+                    22 => true,                                                    // always
+                    12 => Compare(StartCheckSeconds, c.Comparison, c.Amount),      // elapsed time
+                    1 => Compare(timerNow, c.Comparison, c.Amount),               // countdown timer
+                    2 => player < 8 && Compare(Count(player, c.Unit), c.Comparison, c.Amount), // command
+                    4 => player < 8 && Compare(c.Resource switch                   // accumulate
+                    {
+                        0 => ore[player],
+                        1 => gas[player],
+                        _ => (long)ore[player] + gas[player]
+                    }, c.Comparison, c.Amount),
+                    _ => false
+                };
+            });
+            if (AllMet())
+                problems.Add($"트리거 {i + 1}: 시작 {StartCheckSeconds}초 만에 {(victory ? "승리" : "패배")} 조건이 이미 참"
+                             + (countdown.HasValue ? "" : " (카운트다운 설정 없음)"));
         }
         return problems;
     }
