@@ -4,4 +4,4 @@
 //   WEB     = bumped on every push / web (Cloud Run) upload
 //   LOCAL   = bumped on every local update before a push; dropped when pushing (26.0.1.5 -> push -> 26.0.2)
 // The server reads this file for /health, and PatchNote.md headings use the same number.
-window.SCI_VERSION = "26.0.2.7";
+window.SCI_VERSION = "26.0.2.12";
