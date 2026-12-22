@@ -1,20 +1,29 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Text;
 
 namespace ScxTool;
 
 /// <summary>
 /// Generates 100% original, Blizzard-asset-free StarCraft: Brood War / Remastered (VER 206 / STRx)
-/// 128x128 4-player base .scx maps across multiple tilesets so both local StarCraft-less PCs
+/// base .scx maps (the six legacy 128x128 arenas plus the varied set in VariedBaseMaps) across multiple tilesets so both local StarCraft-less PCs
 /// and online cloud servers can compile real .scx missions cleanly without bundling official maps.
 /// </summary>
 public static class OriginalBaseMapGenerator
 {
-    public record BaseMapPreset(string FileName, ushort EraId, string TilesetName, string MapTitle, string Description, int Seed);
+    /// <param name="Size">Map width and height in tiles (96, 128 or 192).</param>
+    /// <param name="Layout">legacy (the first six maps, kept byte-for-byte) | corners | pinwheel | triangle | sides | close</param>
+    /// <param name="Resources">scarce | standard | rich</param>
+    /// <param name="Obstacles">none | choke | fortress (mineral walls; see <see cref="WallMineralAmount"/>)</param>
+    public record BaseMapPreset(string FileName, ushort EraId, string TilesetName, string MapTitle, string Description, int Seed,
+        int Size = 128, string Layout = "legacy", string Resources = "standard", string Obstacles = "none");
 
-    public static readonly BaseMapPreset[] Presets =
+    /// <summary>Mineral fields holding this little are walls, not income. The catalog counts them as obstacles.</summary>
+    public const uint WallMineralAmount = 8;
+
+    public static readonly BaseMapPreset[] LegacyPresets =
     {
         new("(4)Original_Twilight.scx",  7, "Twilight", "StarCraft Infinity Original: Twilight Frontier",  "100% Original 4-player tactical arena (Twilight).",  107),
         new("(4)Original_Badlands.scx",  0, "Badlands", "StarCraft Infinity Original: Badlands Ridge",     "100% Original 4-player tactical arena (Badlands).",  100),
@@ -24,13 +33,13 @@ public static class OriginalBaseMapGenerator
         new("(4)Original_Ice.scx",       6, "Ice",      "StarCraft Infinity Original: Glacial Expanse",    "100% Original 4-player tactical arena (Ice).",       106)
     };
 
-    private const int MapW = 128;
-    private const int MapH = 128;
-    private const ushort UnitMineral1 = 176;
-    private const ushort UnitMineral2 = 177;
-    private const ushort UnitMineral3 = 178;
-    private const ushort UnitGeyser = 188;
-    private const ushort UnitStartLocation = 214;
+    public static readonly BaseMapPreset[] Presets = LegacyPresets.Concat(VariedBaseMaps.BuildPresets()).ToArray();
+
+    internal const ushort UnitMineral1 = 176;
+    internal const ushort UnitMineral2 = 177;
+    internal const ushort UnitMineral3 = 178;
+    internal const ushort UnitGeyser = 188;
+    internal const ushort UnitStartLocation = 214;
 
     public static List<string> GenerateAll(string outputDir)
     {
@@ -49,6 +58,7 @@ public static class OriginalBaseMapGenerator
 
     public static byte[] BuildBaseMapBytes(BaseMapPreset preset)
     {
+        int MapW = preset.Size, MapH = preset.Size;
         var doc = new ChkDocument();
         var strx = new StrxTable();
         int sName = strx.Add(preset.MapTitle);
@@ -115,7 +125,7 @@ public static class OriginalBaseMapGenerator
         doc.SetSectionData("TECx", BuildDefaultTecx());
 
         // 7. UNIT (4 balanced corner Start Locations + Mains + Naturals + Center Expansions)
-        var units = BuildBalancedUnits(rng);
+        var units = preset.Layout == "legacy" ? BuildBalancedUnits(rng) : VariedBaseMaps.BuildUnits(preset);
         doc.SetSectionData("UNIT", ChkUnit.SerializeAll(units));
 
         doc.SetSectionData("THG2", Array.Empty<byte>());
@@ -169,6 +179,7 @@ public static class OriginalBaseMapGenerator
 
     private static List<ChkUnit> BuildBalancedUnits(Random rng)
     {
+        const int MapW = 128, MapH = 128;
         var units = new List<ChkUnit>();
         uint serial = 1;
 

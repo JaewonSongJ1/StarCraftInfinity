@@ -148,7 +148,9 @@ public static class CampaignServer
                 {
                     var fourPlayer = files.Where(f => Path.GetFileName(f).StartsWith("(4)", StringComparison.OrdinalIgnoreCase)).ToList();
                     bool isOrig = string.Equals(Path.GetFullPath(dir), Path.GetFullPath(originalDir), StringComparison.OrdinalIgnoreCase);
-                    return (dir, fourPlayer.Count > 0 ? fourPlayer : files, isOrig);
+                    // Our own pool keeps every map (3-player ones too; the catalog filters by start count).
+                    // Other folders, such as an install's Maps folder, stay limited to "(4)" maps.
+                    return (dir, isOrig || fourPlayer.Count == 0 ? files : fourPlayer, isOrig);
                 }
             }
             catch { }

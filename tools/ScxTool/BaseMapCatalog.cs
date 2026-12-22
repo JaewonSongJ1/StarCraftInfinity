@@ -30,6 +30,9 @@ public static class BaseMapCatalog
     // Pixel distances (1 tile = 32 px).
     private const int ResourceClusterRadius = 10 * 32;
     private const int StartBaseRadius = 12 * 32;
+    private const int FortressRadius = 15 * 32;
+    // Mineral fields this small are walls (OriginalBaseMapGenerator.WallMineralAmount): obstacles, not income.
+    private const uint WallMineralMax = 64;
 
     public sealed class Entry
     {
@@ -115,10 +118,12 @@ public static class BaseMapCatalog
 
         var units = ChkUnit.ParseAll(doc.GetSectionData("UNIT") ?? Array.Empty<byte>());
         var starts = units.Where(u => u.UnitId == UnitStartLocation).ToList();
-        var minerals = units.Where(u => u.UnitId is UnitMineral1 or UnitMineral2 or UnitMineral3).ToList();
+        bool IsMineral(ChkUnit u) => u.UnitId is UnitMineral1 or UnitMineral2 or UnitMineral3;
+        var minerals = units.Where(u => IsMineral(u) && u.ResourceAmount > WallMineralMax).ToList();
         var geysers = units.Where(u => u.UnitId == UnitGeyser).ToList();
         var obstacles = units.Where(u => u.Owner == OwnerNeutral
-                                         && u.UnitId is not (UnitMineral1 or UnitMineral2 or UnitMineral3 or UnitGeyser or UnitStartLocation)).ToList();
+                                         && (IsMineral(u) ? u.ResourceAmount <= WallMineralMax
+                                                          : u.UnitId is not (UnitGeyser or UnitStartLocation))).ToList();
 
         entry.StartLocations = starts.Count;
         entry.MineralFields = minerals.Count;
@@ -130,7 +135,7 @@ public static class BaseMapCatalog
         var clusters = ClusterPoints(minerals.Select(m => (m.X, m.Y)).ToList(), ResourceClusterRadius);
         entry.Expansions = clusters.Count(c => !starts.Any(s => Dist(c, (s.X, s.Y)) <= StartBaseRadius));
 
-        bool fortress = starts.Any(s => obstacles.Count(o => Dist((o.X, o.Y), (s.X, s.Y)) <= StartBaseRadius) >= 4);
+        bool fortress = starts.Any(s => obstacles.Count(o => Dist((o.X, o.Y), (s.X, s.Y)) <= FortressRadius) >= 4);
         entry.Terrain = fortress ? "fortress" : obstacles.Count >= 8 ? "choke" : "open";
 
         entry.Tags = DeriveTags(entry);

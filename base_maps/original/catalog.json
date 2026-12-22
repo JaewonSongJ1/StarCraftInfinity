@@ -3,6 +3,129 @@
   "generatedBy": "ScxTool catalog-base-maps",
   "maps": [
     {
+      "file": "(3)Original_Ashworld_Triangle96.scx",
+      "title": "StarCraft Infinity Original: Ashworld Caldera Triangle 96",
+      "tileset": "Ashworld",
+      "width": 96,
+      "height": 96,
+      "startLocations": 3,
+      "expansions": 7,
+      "mineralFields": 80,
+      "geysers": 10,
+      "totalMinerals": 151000,
+      "neutralObstacles": 36,
+      "terrain": "choke",
+      "tags": [
+        "choke",
+        "ashworld",
+        "small",
+        "rich",
+        "many_expansions"
+      ]
+    },
+    {
+      "file": "(3)Original_Badlands_Triangle192.scx",
+      "title": "StarCraft Infinity Original: Badlands Ridge Triangle 192",
+      "tileset": "Badlands",
+      "width": 192,
+      "height": 192,
+      "startLocations": 3,
+      "expansions": 7,
+      "mineralFields": 80,
+      "geysers": 10,
+      "totalMinerals": 151000,
+      "neutralObstacles": 56,
+      "terrain": "fortress",
+      "tags": [
+        "fortress",
+        "badlands",
+        "choke",
+        "large",
+        "rich",
+        "many_expansions"
+      ]
+    },
+    {
+      "file": "(3)Original_Desert_Triangle128.scx",
+      "title": "StarCraft Infinity Original: Desert Dunes Triangle 128",
+      "tileset": "Desert",
+      "width": 128,
+      "height": 128,
+      "startLocations": 3,
+      "expansions": 4,
+      "mineralFields": 56,
+      "geysers": 7,
+      "totalMinerals": 88000,
+      "neutralObstacles": 50,
+      "terrain": "fortress",
+      "tags": [
+        "fortress",
+        "desert",
+        "choke",
+        "medium"
+      ]
+    },
+    {
+      "file": "(3)Original_Ice_Triangle192.scx",
+      "title": "StarCraft Infinity Original: Ice Glacier Triangle 192",
+      "tileset": "Ice",
+      "width": 192,
+      "height": 192,
+      "startLocations": 3,
+      "expansions": 4,
+      "mineralFields": 56,
+      "geysers": 7,
+      "totalMinerals": 88000,
+      "neutralObstacles": 56,
+      "terrain": "fortress",
+      "tags": [
+        "fortress",
+        "ice",
+        "choke",
+        "large"
+      ]
+    },
+    {
+      "file": "(3)Original_Jungle_Triangle128.scx",
+      "title": "StarCraft Infinity Original: Jungle Canopy Triangle 128",
+      "tileset": "Jungle",
+      "width": 128,
+      "height": 128,
+      "startLocations": 3,
+      "expansions": 7,
+      "mineralFields": 80,
+      "geysers": 10,
+      "totalMinerals": 151000,
+      "neutralObstacles": 81,
+      "terrain": "choke",
+      "tags": [
+        "choke",
+        "jungle",
+        "medium",
+        "rich",
+        "many_expansions"
+      ]
+    },
+    {
+      "file": "(3)Original_Twilight_Triangle96.scx",
+      "title": "StarCraft Infinity Original: Twilight Dusk Triangle 96",
+      "tileset": "Twilight",
+      "width": 96,
+      "height": 96,
+      "startLocations": 3,
+      "expansions": 4,
+      "mineralFields": 56,
+      "geysers": 7,
+      "totalMinerals": 88000,
+      "neutralObstacles": 57,
+      "terrain": "choke",
+      "tags": [
+        "choke",
+        "twilight",
+        "small"
+      ]
+    },
+    {
       "file": "(4)Original_Ashworld.scx",
       "title": "StarCraft Infinity Original: Ashworld Caldera",
       "tileset": "Ashworld",
@@ -19,6 +142,86 @@
         "open",
         "ashworld",
         "medium"
+      ]
+    },
+    {
+      "file": "(4)Original_Ashworld_Close192.scx",
+      "title": "StarCraft Infinity Original: Ashworld Caldera Close 192",
+      "tileset": "Ashworld",
+      "width": 192,
+      "height": 192,
+      "startLocations": 4,
+      "expansions": 5,
+      "mineralFields": 72,
+      "geysers": 9,
+      "totalMinerals": 112000,
+      "neutralObstacles": 0,
+      "terrain": "open",
+      "tags": [
+        "open",
+        "ashworld",
+        "large"
+      ]
+    },
+    {
+      "file": "(4)Original_Ashworld_Corners96.scx",
+      "title": "StarCraft Infinity Original: Ashworld Caldera Corners 96",
+      "tileset": "Ashworld",
+      "width": 96,
+      "height": 96,
+      "startLocations": 4,
+      "expansions": 9,
+      "mineralFields": 104,
+      "geysers": 13,
+      "totalMinerals": 196000,
+      "neutralObstacles": 58,
+      "terrain": "choke",
+      "tags": [
+        "choke",
+        "ashworld",
+        "small",
+        "rich",
+        "many_expansions"
+      ]
+    },
+    {
+      "file": "(4)Original_Ashworld_Pinwheel192.scx",
+      "title": "StarCraft Infinity Original: Ashworld Caldera Pinwheel 192",
+      "tileset": "Ashworld",
+      "width": 192,
+      "height": 192,
+      "startLocations": 4,
+      "expansions": 5,
+      "mineralFields": 72,
+      "geysers": 9,
+      "totalMinerals": 112000,
+      "neutralObstacles": 0,
+      "terrain": "open",
+      "tags": [
+        "open",
+        "ashworld",
+        "large"
+      ]
+    },
+    {
+      "file": "(4)Original_Ashworld_Sides128.scx",
+      "title": "StarCraft Infinity Original: Ashworld Caldera Sides 128",
+      "tileset": "Ashworld",
+      "width": 128,
+      "height": 128,
+      "startLocations": 4,
+      "expansions": 4,
+      "mineralFields": 52,
+      "geysers": 8,
+      "totalMinerals": 48000,
+      "neutralObstacles": 80,
+      "terrain": "fortress",
+      "tags": [
+        "fortress",
+        "ashworld",
+        "choke",
+        "medium",
+        "scarce"
       ]
     },
     {
@@ -41,6 +244,84 @@
       ]
     },
     {
+      "file": "(4)Original_Badlands_Close128.scx",
+      "title": "StarCraft Infinity Original: Badlands Ridge Close 128",
+      "tileset": "Badlands",
+      "width": 128,
+      "height": 128,
+      "startLocations": 4,
+      "expansions": 5,
+      "mineralFields": 72,
+      "geysers": 9,
+      "totalMinerals": 112000,
+      "neutralObstacles": 64,
+      "terrain": "choke",
+      "tags": [
+        "choke",
+        "badlands",
+        "medium"
+      ]
+    },
+    {
+      "file": "(4)Original_Badlands_Corners96.scx",
+      "title": "StarCraft Infinity Original: Badlands Ridge Corners 96",
+      "tileset": "Badlands",
+      "width": 96,
+      "height": 96,
+      "startLocations": 4,
+      "expansions": 4,
+      "mineralFields": 52,
+      "geysers": 8,
+      "totalMinerals": 48000,
+      "neutralObstacles": 0,
+      "terrain": "open",
+      "tags": [
+        "open",
+        "badlands",
+        "small",
+        "scarce"
+      ]
+    },
+    {
+      "file": "(4)Original_Badlands_Pinwheel128.scx",
+      "title": "StarCraft Infinity Original: Badlands Ridge Pinwheel 128",
+      "tileset": "Badlands",
+      "width": 128,
+      "height": 128,
+      "startLocations": 4,
+      "expansions": 5,
+      "mineralFields": 72,
+      "geysers": 9,
+      "totalMinerals": 112000,
+      "neutralObstacles": 95,
+      "terrain": "choke",
+      "tags": [
+        "choke",
+        "badlands",
+        "medium"
+      ]
+    },
+    {
+      "file": "(4)Original_Badlands_Sides96.scx",
+      "title": "StarCraft Infinity Original: Badlands Ridge Sides 96",
+      "tileset": "Badlands",
+      "width": 96,
+      "height": 96,
+      "startLocations": 4,
+      "expansions": 4,
+      "mineralFields": 52,
+      "geysers": 8,
+      "totalMinerals": 48000,
+      "neutralObstacles": 0,
+      "terrain": "open",
+      "tags": [
+        "open",
+        "badlands",
+        "small",
+        "scarce"
+      ]
+    },
+    {
       "file": "(4)Original_Desert.scx",
       "title": "StarCraft Infinity Original: Arid Basin",
       "tileset": "Desert",
@@ -57,6 +338,87 @@
         "open",
         "desert",
         "medium"
+      ]
+    },
+    {
+      "file": "(4)Original_Desert_Close128.scx",
+      "title": "StarCraft Infinity Original: Desert Dunes Close 128",
+      "tileset": "Desert",
+      "width": 128,
+      "height": 128,
+      "startLocations": 4,
+      "expansions": 5,
+      "mineralFields": 72,
+      "geysers": 9,
+      "totalMinerals": 112000,
+      "neutralObstacles": 74,
+      "terrain": "fortress",
+      "tags": [
+        "fortress",
+        "desert",
+        "choke",
+        "medium"
+      ]
+    },
+    {
+      "file": "(4)Original_Desert_Corners192.scx",
+      "title": "StarCraft Infinity Original: Desert Dunes Corners 192",
+      "tileset": "Desert",
+      "width": 192,
+      "height": 192,
+      "startLocations": 4,
+      "expansions": 9,
+      "mineralFields": 104,
+      "geysers": 13,
+      "totalMinerals": 196000,
+      "neutralObstacles": 0,
+      "terrain": "open",
+      "tags": [
+        "open",
+        "desert",
+        "large",
+        "rich",
+        "many_expansions"
+      ]
+    },
+    {
+      "file": "(4)Original_Desert_Pinwheel96.scx",
+      "title": "StarCraft Infinity Original: Desert Dunes Pinwheel 96",
+      "tileset": "Desert",
+      "width": 96,
+      "height": 96,
+      "startLocations": 4,
+      "expansions": 4,
+      "mineralFields": 52,
+      "geysers": 8,
+      "totalMinerals": 48000,
+      "neutralObstacles": 54,
+      "terrain": "choke",
+      "tags": [
+        "choke",
+        "desert",
+        "small",
+        "scarce"
+      ]
+    },
+    {
+      "file": "(4)Original_Desert_Sides96.scx",
+      "title": "StarCraft Infinity Original: Desert Dunes Sides 96",
+      "tileset": "Desert",
+      "width": 96,
+      "height": 96,
+      "startLocations": 4,
+      "expansions": 4,
+      "mineralFields": 52,
+      "geysers": 8,
+      "totalMinerals": 48000,
+      "neutralObstacles": 22,
+      "terrain": "choke",
+      "tags": [
+        "choke",
+        "desert",
+        "small",
+        "scarce"
       ]
     },
     {
@@ -79,6 +441,88 @@
       ]
     },
     {
+      "file": "(4)Original_Ice_Close192.scx",
+      "title": "StarCraft Infinity Original: Ice Glacier Close 192",
+      "tileset": "Ice",
+      "width": 192,
+      "height": 192,
+      "startLocations": 4,
+      "expansions": 5,
+      "mineralFields": 72,
+      "geysers": 9,
+      "totalMinerals": 112000,
+      "neutralObstacles": 75,
+      "terrain": "fortress",
+      "tags": [
+        "fortress",
+        "ice",
+        "choke",
+        "large"
+      ]
+    },
+    {
+      "file": "(4)Original_Ice_Corners96.scx",
+      "title": "StarCraft Infinity Original: Ice Glacier Corners 96",
+      "tileset": "Ice",
+      "width": 96,
+      "height": 96,
+      "startLocations": 4,
+      "expansions": 9,
+      "mineralFields": 104,
+      "geysers": 13,
+      "totalMinerals": 196000,
+      "neutralObstacles": 0,
+      "terrain": "open",
+      "tags": [
+        "open",
+        "ice",
+        "small",
+        "rich",
+        "many_expansions"
+      ]
+    },
+    {
+      "file": "(4)Original_Ice_Pinwheel128.scx",
+      "title": "StarCraft Infinity Original: Ice Glacier Pinwheel 128",
+      "tileset": "Ice",
+      "width": 128,
+      "height": 128,
+      "startLocations": 4,
+      "expansions": 4,
+      "mineralFields": 52,
+      "geysers": 8,
+      "totalMinerals": 48000,
+      "neutralObstacles": 95,
+      "terrain": "choke",
+      "tags": [
+        "choke",
+        "ice",
+        "medium",
+        "scarce"
+      ]
+    },
+    {
+      "file": "(4)Original_Ice_Sides96.scx",
+      "title": "StarCraft Infinity Original: Ice Glacier Sides 96",
+      "tileset": "Ice",
+      "width": 96,
+      "height": 96,
+      "startLocations": 4,
+      "expansions": 9,
+      "mineralFields": 104,
+      "geysers": 13,
+      "totalMinerals": 196000,
+      "neutralObstacles": 0,
+      "terrain": "open",
+      "tags": [
+        "open",
+        "ice",
+        "small",
+        "rich",
+        "many_expansions"
+      ]
+    },
+    {
       "file": "(4)Original_Jungle.scx",
       "title": "StarCraft Infinity Original: Emerald Jungle",
       "tileset": "Jungle",
@@ -98,6 +542,88 @@
       ]
     },
     {
+      "file": "(4)Original_Jungle_Close128.scx",
+      "title": "StarCraft Infinity Original: Jungle Canopy Close 128",
+      "tileset": "Jungle",
+      "width": 128,
+      "height": 128,
+      "startLocations": 4,
+      "expansions": 5,
+      "mineralFields": 72,
+      "geysers": 9,
+      "totalMinerals": 112000,
+      "neutralObstacles": 0,
+      "terrain": "open",
+      "tags": [
+        "open",
+        "jungle",
+        "medium"
+      ]
+    },
+    {
+      "file": "(4)Original_Jungle_Corners128.scx",
+      "title": "StarCraft Infinity Original: Jungle Canopy Corners 128",
+      "tileset": "Jungle",
+      "width": 128,
+      "height": 128,
+      "startLocations": 4,
+      "expansions": 9,
+      "mineralFields": 104,
+      "geysers": 13,
+      "totalMinerals": 196000,
+      "neutralObstacles": 128,
+      "terrain": "choke",
+      "tags": [
+        "choke",
+        "jungle",
+        "medium",
+        "rich",
+        "many_expansions"
+      ]
+    },
+    {
+      "file": "(4)Original_Jungle_Pinwheel192.scx",
+      "title": "StarCraft Infinity Original: Jungle Canopy Pinwheel 192",
+      "tileset": "Jungle",
+      "width": 192,
+      "height": 192,
+      "startLocations": 4,
+      "expansions": 4,
+      "mineralFields": 52,
+      "geysers": 8,
+      "totalMinerals": 48000,
+      "neutralObstacles": 72,
+      "terrain": "fortress",
+      "tags": [
+        "fortress",
+        "jungle",
+        "choke",
+        "large",
+        "scarce"
+      ]
+    },
+    {
+      "file": "(4)Original_Jungle_Sides192.scx",
+      "title": "StarCraft Infinity Original: Jungle Canopy Sides 192",
+      "tileset": "Jungle",
+      "width": 192,
+      "height": 192,
+      "startLocations": 4,
+      "expansions": 4,
+      "mineralFields": 52,
+      "geysers": 8,
+      "totalMinerals": 48000,
+      "neutralObstacles": 80,
+      "terrain": "fortress",
+      "tags": [
+        "fortress",
+        "jungle",
+        "choke",
+        "large",
+        "scarce"
+      ]
+    },
+    {
       "file": "(4)Original_Twilight.scx",
       "title": "StarCraft Infinity Original: Twilight Frontier",
       "tileset": "Twilight",
@@ -114,6 +640,90 @@
         "open",
         "twilight",
         "medium"
+      ]
+    },
+    {
+      "file": "(4)Original_Twilight_Close192.scx",
+      "title": "StarCraft Infinity Original: Twilight Dusk Close 192",
+      "tileset": "Twilight",
+      "width": 192,
+      "height": 192,
+      "startLocations": 4,
+      "expansions": 4,
+      "mineralFields": 52,
+      "geysers": 8,
+      "totalMinerals": 48000,
+      "neutralObstacles": 0,
+      "terrain": "open",
+      "tags": [
+        "open",
+        "twilight",
+        "large",
+        "scarce"
+      ]
+    },
+    {
+      "file": "(4)Original_Twilight_Corners128.scx",
+      "title": "StarCraft Infinity Original: Twilight Dusk Corners 128",
+      "tileset": "Twilight",
+      "width": 128,
+      "height": 128,
+      "startLocations": 4,
+      "expansions": 9,
+      "mineralFields": 104,
+      "geysers": 13,
+      "totalMinerals": 196000,
+      "neutralObstacles": 80,
+      "terrain": "fortress",
+      "tags": [
+        "fortress",
+        "twilight",
+        "choke",
+        "medium",
+        "rich",
+        "many_expansions"
+      ]
+    },
+    {
+      "file": "(4)Original_Twilight_Pinwheel192.scx",
+      "title": "StarCraft Infinity Original: Twilight Dusk Pinwheel 192",
+      "tileset": "Twilight",
+      "width": 192,
+      "height": 192,
+      "startLocations": 4,
+      "expansions": 4,
+      "mineralFields": 52,
+      "geysers": 8,
+      "totalMinerals": 48000,
+      "neutralObstacles": 0,
+      "terrain": "open",
+      "tags": [
+        "open",
+        "twilight",
+        "large",
+        "scarce"
+      ]
+    },
+    {
+      "file": "(4)Original_Twilight_Sides128.scx",
+      "title": "StarCraft Infinity Original: Twilight Dusk Sides 128",
+      "tileset": "Twilight",
+      "width": 128,
+      "height": 128,
+      "startLocations": 4,
+      "expansions": 9,
+      "mineralFields": 104,
+      "geysers": 13,
+      "totalMinerals": 196000,
+      "neutralObstacles": 76,
+      "terrain": "fortress",
+      "tags": [
+        "fortress",
+        "twilight",
+        "choke",
+        "medium",
+        "rich",
+        "many_expansions"
       ]
     }
   ]
