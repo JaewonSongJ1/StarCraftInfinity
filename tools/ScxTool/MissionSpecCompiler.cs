@@ -334,6 +334,35 @@ public static class MissionSpecCompiler
         objectives.Add($"- {scaledHeroName} 생존");
         string optionalSummary = $"{scaledHeroName} 생존";
 
+        // Briefing (T033): one of several patterns, with lines that fit the mission type; enemy leaders speak too.
+        var cast = new Dictionary<string, BriefingDirector.Speaker>
+        {
+            ["hq"] = new("hq", cmdrLabel, pRace, cmdrPortrait, BriefingDirector.SlotHq),
+            ["hero"] = new("hero", scaledHeroName, pRace, heroPortrait, BriefingDirector.SlotHero),
+            ["enemy1"] = new("enemy1", mType == "assassination" ? targetBossName : BriefingDirector.LeaderName(e1Fac, missionNum), e1Race, BriefingDirector.EnemyPortrait(e1Race), BriefingDirector.SlotEnemy1)
+        };
+        if (useTwoEnemies && !e2Fac.Id.Equals(e1Fac.Id, StringComparison.OrdinalIgnoreCase))
+            cast["enemy2"] = new("enemy2", BriefingDirector.LeaderName(e2Fac, missionNum), e2Race, BriefingDirector.EnemyPortrait(e2Race), BriefingDirector.SlotEnemy2);
+        string briefingPattern = BriefingDirector.PickPattern(sc.Id, pRace, missionNum, cast.ContainsKey("enemy2"));
+        if (!string.IsNullOrWhiteSpace(offer.DebugBriefingPattern)) briefingPattern = offer.DebugBriefingPattern;
+        var briefingPlan = BriefingDirector.MakePlan(briefingPattern, mType, cast,
+            cast.ContainsKey("enemy2") ? BriefingDirector.EnemyRelation(world, e1Fac, e2Fac, offer.EnemyAlliedCoalition) : "hostile",
+            pFac.NoDiplomacy);
+        var (warSummary, setback) = BriefingDirector.WarSituation(world);
+        var briefingFacts = new BriefingDirector.Facts
+        {
+            Node = offer.NodeName,
+            PlayerFaction = pFac.Name,
+            Enemy1 = e1Fac.Name,
+            Enemy2 = e2Fac.Name,
+            Ally = allyDisplayName,
+            Target = targetBossName,
+            Minutes = timerSec / 60,
+            ResourceFocus = resourceFocus,
+            RecentSetback = setback,
+            WarSituation = warSummary
+        };
+
         // Generate in-game briefing dialogue (reuses AiMissionDirector with TurnOffer's narrative!)
         var defNode = sc.Nodes.FirstOrDefault(n => n.Id.Equals(offer.NodeId, StringComparison.OrdinalIgnoreCase));
         var aiResult = AiMissionDirector.TryGenerateCreative(workspaceRoot, settings, new AiMissionDirector.MissionPromptContext
@@ -367,28 +396,19 @@ public static class MissionSpecCompiler
             AlliedPartnerFactionName = allyDisplayName,
             DifficultyLabel = diff.Label,
             DifficultyTier = diff.Tier,
-            PreviousBattleSummary = previousBattleSummary
+            PreviousBattleSummary = previousBattleSummary,
+            BriefingSection = BriefingDirector.PromptSection(briefingPlan, briefingFacts),
+            BriefingLineCount = briefingPlan.Lines.Count
         });
         var ai = aiResult.Creative;
 
-        string spk0 = ai?.BriefingSpeaker0 ?? cmdrLabel;
-        string spk1 = ai?.BriefingSpeaker1 ?? scaledHeroName;
-        string fallbackL0 = !string.IsNullOrWhiteSpace(offer.Overview)
-            ? (offer.Overview.Length > 90 ? offer.Overview[..88] + "…" : offer.Overview)
-            : $"{offer.NodeName}에서 {offer.MissionTypeLabel} 작전을 개시합니다.";
-        string fallbackL1 = mType switch
-        {
-            "ally_rescue_defense" => $"{allyDisplayName}이 버티는 동안 {e1Fac.Name}의 포위망을 단숨에 뚫어내겠다!",
-            "timed_raid" => $"적 증원이 오기 전에 {offer.NodeName}의 {e1Fac.Name} 기지를 신속히 박살내겠다!",
-            "survival" => $"한 치도 물러서지 않겠다. {offer.NodeName} 방어선을 끝까지 지켜내자!",
-            "resource_quota" => $"{offer.NodeName}의 핵심 자원을 확보해 전쟁의 보급선을 장악하겠다!",
-            "assassination" => $"적 지휘관 {targetBossName}의 목을 따 적 전선을 단번에 마비시키겠다!",
-            "three_way_choice" => $"{e1Fac.Name}과 {e2Fac.Name}이 맞붙은 틈을 노려 승기를 잡겠다!",
-            _ => $"{offer.NodeName}의 {e1Fac.Name} 방어선을 돌파해 승리를 거두겠다!"
-        };
-        string line0 = ai?.BriefingLinesKo?.ElementAtOrDefault(0) is { Length: > 0 } l0 ? $"\x07{spk0}: \x04\"{l0}\"" : $"\x07{cmdrLabel}: \x04\"{fallbackL0}\"";
-        string line1 = ai?.BriefingLinesKo?.ElementAtOrDefault(1) is { Length: > 0 } l1 ? $"\x07{spk1}: \x04\"{l1}\"" : $"\x07{scaledHeroName}: \x04\"{fallbackL1}\"";
-        string line2 = ai?.BriefingLinesKo?.ElementAtOrDefault(2) is { Length: > 0 } l2 ? $"\x07{spk0}: \x04\"{l2}\"" : $"\x07{cmdrLabel}: \x04\"작전을 개시하십시오.\"";
+        // The AI's lines when it wrote at least as many as the pattern has, else the built-in lines for this type.
+        var fallbackLines = BriefingDirector.FallbackLines(briefingPlan, briefingFacts);
+        var aiKo = ai?.BriefingLinesKo?.Where(l => !string.IsNullOrWhiteSpace(l)).ToList();
+        bool aiBriefing = aiKo != null && aiKo.Count >= briefingPlan.Lines.Count;
+        var briefingLines = aiBriefing
+            ? briefingPlan.Lines.Select((l, i) => (l.Speaker, aiKo![i], ai!.BriefingLinesEn?.ElementAtOrDefault(i) ?? fallbackLines[i].En)).ToList()
+            : fallbackLines;
 
         string missionTitle = !string.IsNullOrWhiteSpace(ai?.Title)
             ? ai.Title!
@@ -421,16 +441,8 @@ public static class MissionSpecCompiler
             Heroes = heroes,
             Briefing = new MissionSpecBuilder.BriefingSpec
             {
-                OpeningPattern = "player_first",
-                Steps = new List<MissionSpecBuilder.BriefingStep>
-                {
-                    new() { Action = "show", Slot = 0, UnitId = cmdrPortrait },
-                    new() { Action = "show", Slot = 1, UnitId = heroPortrait },
-                    new() { Action = "speak", Slot = 0, DurationMs = 3800, Subtitle = line0 },
-                    new() { Action = "speak", Slot = 1, DurationMs = 3800, Subtitle = line1 },
-                    new() { Action = "hide", Slot = 1 },
-                    new() { Action = "speak", Slot = 0, DurationMs = 3200, Subtitle = line2 }
-                }
+                OpeningPattern = briefingPlan.Pattern,
+                Steps = BriefingDirector.BuildSteps(briefingPlan, briefingLines)
             },
             TypeConfig = new MissionSpecBuilder.TypeConfigSpec
             {

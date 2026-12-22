@@ -2252,6 +2252,8 @@ public static class CampaignServer
                 chosenOffer.ResourceFocus = chosenOffer.MissionType == "resource_quota" ? focus : "";
                 (chosenOffer.TargetOre, chosenOffer.TargetGas) = chosenOffer.MissionType == "resource_quota" ? MissionSpecCompiler.ResourceTargets(focus) : (0u, 0u);
             }
+            string? debugPattern = _debugMode ? (reqBody?["debugBriefingPattern"]?.GetValue<string>() ?? QueryValue(ctx, "debugBriefingPattern")) : null;
+            if (!string.IsNullOrWhiteSpace(debugPattern)) chosenOffer.DebugBriefingPattern = debugPattern.Trim();
 
             world.SelectedNodeId = chosenOffer.NodeId;
             foreach (var n in world.Nodes) n.Flashpoint = n.Id.Equals(chosenOffer.NodeId, StringComparison.OrdinalIgnoreCase);
@@ -2829,8 +2831,12 @@ public static class CampaignServer
             for (int i = 0; i < speakSteps.Count; i++)
             {
                 string fileName = $"{missionId.ToLowerInvariant()}_b{i + 1}.wav";
-                string preset = speakSteps[i].Slot == 0 ? cmdrPreset : heroPreset;
-                string text = i < lines.Count ? lines[i] : "Advance and eliminate all hostile structures.";
+                // Enemy leaders (T033) speak with their own race's voice.
+                string preset = speakSteps[i].Speaker is "enemy1" or "enemy2"
+                    ? (speakSteps[i].Race switch { "Terran" => "terran_radio", "Protoss" => "protoss_psi", _ => "zerg_queen" })
+                    : speakSteps[i].Slot == 0 ? cmdrPreset : heroPreset;
+                string text = !string.IsNullOrWhiteSpace(speakSteps[i].VoiceText) ? speakSteps[i].VoiceText!
+                    : i < lines.Count ? lines[i] : "Orders confirmed. Move out.";
                 speakSteps[i].WavFile = fileName;
                 batch.Add(new JsonObject
                 {

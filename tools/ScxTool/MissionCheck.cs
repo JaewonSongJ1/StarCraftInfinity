@@ -76,6 +76,7 @@ public static class MissionCheck
             if (a.Type == BrPlayWav) CheckString("브리핑 소리", a.Wav);
         }
 
+        problems.AddRange(BriefingProblems(doc, strings));
         problems.AddRange(StartProblems(doc));
 
         byte[]? sprp = doc.GetSectionData("SPRP");
@@ -94,6 +95,47 @@ public static class MissionCheck
             if (left > 0) problems.Add($"원본 맵의 플레이어 유닛이 {left}개 남음");
         }
         if (grid != null) problems.AddRange(PlacementProblems(doc, grid));
+        return problems;
+    }
+
+    /// <summary>Most briefing lines a mission shows, and the most characters of one (speaker name included, T033).</summary>
+    public const int MaxBriefingLines = 6, MaxBriefingLineChars = 130;
+
+    /// <summary>
+    /// The briefing as StarCraft plays it (T033): a talking portrait must be on screen (shown and not hidden since),
+    /// at most six lines, none longer than the briefing box holds.
+    /// </summary>
+    private static List<string> BriefingProblems(ChkDocument doc, StrxTable strings)
+    {
+        var problems = new List<string>();
+        byte[]? data = doc.GetSectionData("MBRF");
+        if (data == null) return problems;
+        var shown = new HashSet<uint>();
+        int lines = 0;
+        for (int t = 0; t + 2400 <= data.Length; t += 2400)
+        {
+            for (int i = 0; i < 64; i++)
+            {
+                int o = t + 320 + i * 32;
+                byte type = data[o + 26];
+                uint slot = BitConverter.ToUInt32(data, o + 16);
+                switch (type)
+                {
+                    case 5: shown.Add(slot); break;
+                    case 6: shown.Remove(slot); break;
+                    case 7:
+                        if (!shown.Contains(slot)) problems.Add($"브리핑: 화면에 없는 초상화 {slot}번이 말함");
+                        break;
+                    case BrTextMessage:
+                        lines++;
+                        string text = strings.Get((int)BitConverter.ToUInt32(data, o + 4)) ?? "";
+                        int visible = text.Count(c => c >= ' ');
+                        if (visible > MaxBriefingLineChars) problems.Add($"브리핑: 대사가 {visible}자 (최대 {MaxBriefingLineChars}자)");
+                        break;
+                }
+            }
+        }
+        if (lines > MaxBriefingLines) problems.Add($"브리핑: 대사가 {lines}줄 (최대 {MaxBriefingLines}줄)");
         return problems;
     }
 

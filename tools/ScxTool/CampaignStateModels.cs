@@ -401,6 +401,8 @@ public sealed class MissionOffer
     public uint TargetGas { get; set; }
     /// <summary>resource_quota: "minerals", "gas" or "both" (T032); empty for other types and older offers.</summary>
     public string ResourceFocus { get; set; } = "";
+    /// <summary>Debug server only (tests): the briefing pattern to use (T033). Never saved.</summary>
+    [JsonIgnore] public string DebugBriefingPattern { get; set; } = "";
     public string TargetHeroLabel { get; set; } = "";
     public bool IsDeepStrike { get; set; }
 }

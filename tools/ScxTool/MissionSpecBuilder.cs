@@ -88,6 +88,11 @@ public static class MissionSpecBuilder
         public uint DurationMs { get; set; } = 4500;
         public string? Subtitle { get; set; }
         public string? WavFile { get; set; }
+        /// <summary>Who speaks (T033): hq | hero | enemy1 | enemy2, and that speaker's race, for the voice.</summary>
+        public string? Speaker { get; set; }
+        public string? Race { get; set; }
+        /// <summary>English line for the voice (TTS); not written into the map.</summary>
+        public string? VoiceText { get; set; }
     }
 
     public class TypeConfigSpec

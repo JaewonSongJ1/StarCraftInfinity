@@ -50,6 +50,13 @@ class Program
             return 0;
         }
 
+        if (args.Length >= 1 && args[0] == "briefing-samples")
+        {
+            // T033 tests: for every mission type and briefing pattern, the AI prompt part and the built-in lines.
+            Console.WriteLine(BriefingSamplesJson());
+            return 0;
+        }
+
         if (args.Length < 2)
         {
             Console.WriteLine("Usage:");
@@ -270,6 +277,45 @@ class Program
                 Console.WriteLine($"Unknown command: {args[0]}");
                 return 1;
         }
+    }
+
+    static string BriefingSamplesJson()
+    {
+        string[] types = { "annihilation", "survival", "resource_quota", "ally_rescue_defense", "timed_raid", "assassination", "three_way_choice", "commando" };
+        var cast = new Dictionary<string, BriefingDirector.Speaker>
+        {
+            ["hq"] = new("hq", "사령부", "Terran", 106, BriefingDirector.SlotHq),
+            ["hero"] = new("hero", "강유진 사령관 Lv.3", "Terran", 0, BriefingDirector.SlotHero),
+            ["enemy1"] = new("enemy1", "정신체 카르온", "Zerg", BriefingDirector.EnemyPortrait("Zerg"), BriefingDirector.SlotEnemy1),
+            ["enemy2"] = new("enemy2", "집행관 아르타", "Protoss", BriefingDirector.EnemyPortrait("Protoss"), BriefingDirector.SlotEnemy2)
+        };
+        var samples = new System.Text.Json.Nodes.JsonArray();
+        foreach (string type in types)
+        foreach (string focus in type == "resource_quota" ? new[] { "minerals", "gas", "both" } : new[] { "" })
+        foreach (bool setback in new[] { false, true })
+        foreach (string pattern in BriefingDirector.Patterns)
+        foreach (string relation in pattern == "three_way" ? new[] { "allied", "hostile" } : new[] { "hostile" })
+        {
+            var plan = BriefingDirector.MakePlan(pattern, type, cast, relation, playerNoDiplomacy: setback);
+            var facts = new BriefingDirector.Facts
+            {
+                Node = "서울 방어 구역", PlayerFaction = "지구 방위 연합", Enemy1 = "행성 포식 군체", Enemy2 = "황금 집행 함대",
+                Ally = "자유 함대", Target = "포식자 군주", Minutes = type == "survival" ? 20u : 11u, ResourceFocus = focus,
+                RecentSetback = setback, WarSituation = "Player holds 3 of 9 sectors"
+            };
+            var lines = BriefingDirector.FallbackLines(plan, facts);
+            var steps = BriefingDirector.BuildSteps(plan, lines);
+            var stepArr = new System.Text.Json.Nodes.JsonArray();
+            foreach (var s in steps)
+                stepArr.Add(new System.Text.Json.Nodes.JsonObject { ["action"] = s.Action, ["slot"] = s.Slot, ["unitId"] = s.UnitId, ["subtitle"] = s.Subtitle, ["speaker"] = s.Speaker, ["voice"] = s.VoiceText });
+            samples.Add(new System.Text.Json.Nodes.JsonObject
+            {
+                ["type"] = type, ["focus"] = focus, ["setback"] = setback, ["pattern"] = plan.Pattern, ["relation"] = relation,
+                ["prompt"] = AiMissionDirector.BuildSystemPrompt() + "\n" + BriefingDirector.PromptSection(plan, facts),
+                ["steps"] = stepArr
+            });
+        }
+        return samples.ToJsonString(new System.Text.Json.JsonSerializerOptions { Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping });
     }
 
     static void InspectBaseTiles(string path)
