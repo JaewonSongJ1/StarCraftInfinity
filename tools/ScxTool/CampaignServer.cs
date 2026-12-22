@@ -238,6 +238,29 @@ public static class CampaignServer
     private static string BuildMissionDownloadUrl(string scenarioId, string fileName) =>
         $"/api/missions/download?scenarioId={Uri.EscapeDataString(StrategicMapEngine.SanitizeId(scenarioId))}&file={Uri.EscapeDataString(Path.GetFileName(fileName))}";
 
+    /// <summary>
+    /// Builds a mission .scx in a folder used by this request only (output/building/<random>/), keeps it in
+    /// the player's store, then deletes the build folder. Two players making the same mission number, race
+    /// and type at the same moment no longer write the same file in a shared output/ folder.
+    /// </summary>
+    private static (Dictionary<int, string> Corners, long Size) BuildAndStoreMission(
+        string workspaceRoot, string userId, string scenarioId, MissionSpecBuilder.MissionSpec spec,
+        string baseMapsDir, string? wavDir, string? deployDir, string fileName)
+    {
+        string buildDir = Path.Combine(workspaceRoot, "output", "building", Guid.NewGuid().ToString("N"));
+        try
+        {
+            var (builtPath, corners) = MissionSpecBuilder.BuildFromSpec(
+                spec, baseMapsDir, buildDir, wavDir: wavDir, deployDir: deployDir, randomizeCorners: true);
+            return (corners, MirrorMissionToScenarioStore(workspaceRoot, userId, scenarioId, builtPath, fileName));
+        }
+        finally
+        {
+            try { if (Directory.Exists(buildDir)) Directory.Delete(buildDir, recursive: true); }
+            catch (Exception ex) { Console.WriteLine($"[미션 파일] 임시 폴더를 지우지 못했습니다 ({buildDir}): {ex.Message}"); }
+        }
+    }
+
     // Local mode: campaign/ folder. Online with Supabase: also the private "missions" Storage bucket.
     private static long MirrorMissionToScenarioStore(string workspaceRoot, string userId, string scenarioId, string builtScxPath, string fileName) =>
         StrategicMapEngine.GetStore(workspaceRoot).SaveMissionFile(userId, scenarioId, builtScxPath, fileName);
@@ -268,7 +291,7 @@ public static class CampaignServer
         warning = null;
         if (!Directory.Exists(s.MapsDir))
         {
-            warning = $"StarCraft Maps 폴더({s.MapsDir})가 없어 미션을 output 폴더에만 저장했습니다. 환경 설정에서 StarCraft의 Maps 폴더를 지정해 주세요.";
+            warning = $"StarCraft Maps 폴더({s.MapsDir})가 없어 미션을 StarCraft에 복사하지 못했습니다 (화면에서 내려받기는 됩니다). 환경 설정에서 StarCraft의 Maps 폴더를 지정해 주세요.";
             Console.WriteLine($"[WARN] {warning}");
             return null;
         }
@@ -279,7 +302,7 @@ public static class CampaignServer
         }
         catch (Exception ex)
         {
-            warning = $"맵 배포 폴더({deployDir})에 접근할 수 없어 output 폴더에만 저장했습니다: {ex.Message}";
+            warning = $"맵 배포 폴더({deployDir})에 접근할 수 없어 미션을 StarCraft에 복사하지 못했습니다 (화면에서 내려받기는 됩니다): {ex.Message}";
             Console.WriteLine($"[WARN] {warning}");
             return null;
         }
@@ -1266,11 +1289,8 @@ public static class CampaignServer
             {
                 swStep.Restart();
                 string? safeDeployDir = (!IsOnlineCloudMode && isLocalUser) ? TryEnsureDeployDir(settings, deployDir, out deployWarning) : null;
-                var (builtPath, corners) = MissionSpecBuilder.BuildFromSpec(
-                    spec, baseMapsDir!, Path.Combine(workspaceRoot, "output"),
-                    wavDir: wavDir, deployDir: safeDeployDir, randomizeCorners: true);
-                assignedCorners = corners;
-                scxSizeBytes = MirrorMissionToScenarioStore(workspaceRoot, userId, scenarioId, builtPath, fileName);
+                (assignedCorners, scxSizeBytes) = BuildAndStoreMission(
+                    workspaceRoot, userId, scenarioId, spec, baseMapsDir!, wavDir, safeDeployDir, fileName);
                 downloadUrl = BuildMissionDownloadUrl(scenarioId, fileName);
                 scxBuildMs = swStep.ElapsedMilliseconds;
             }
@@ -1484,11 +1504,8 @@ public static class CampaignServer
             else
             {
                 string? safeDeployDir = (!IsOnlineCloudMode && isLocalUser) ? TryEnsureDeployDir(settings, deployDir, out deployWarning) : null;
-                var (builtPath, corners) = MissionSpecBuilder.BuildFromSpec(
-                    spec, baseMapsDir!, Path.Combine(workspaceRoot, "output"),
-                    wavDir: wavDir, deployDir: safeDeployDir, randomizeCorners: true);
-                assignedCorners = corners;
-                scxSizeBytes = MirrorMissionToScenarioStore(workspaceRoot, userId, scenarioId, builtPath, fileName);
+                (assignedCorners, scxSizeBytes) = BuildAndStoreMission(
+                    workspaceRoot, userId, scenarioId, spec, baseMapsDir!, wavDir, safeDeployDir, fileName);
                 downloadUrl = BuildMissionDownloadUrl(scenarioId, fileName);
             }
 
@@ -2084,11 +2101,8 @@ public static class CampaignServer
             {
                 swNextStep.Restart();
                 string? safeDeployDir = (!IsOnlineCloudMode && isLocalUser) ? TryEnsureDeployDir(settings, deployDir, out deployWarning) : null;
-                var (builtPath, corners) = MissionSpecBuilder.BuildFromSpec(
-                    spec, baseMapsDir!, Path.Combine(workspaceRoot, "output"),
-                    wavDir: wavDir, deployDir: safeDeployDir, randomizeCorners: true);
-                assignedCorners = corners;
-                scxSizeBytes = MirrorMissionToScenarioStore(workspaceRoot, userId, scDef.Id, builtPath, newFile);
+                (assignedCorners, scxSizeBytes) = BuildAndStoreMission(
+                    workspaceRoot, userId, scDef.Id, spec, baseMapsDir!, wavDir, safeDeployDir, newFile);
                 downloadUrl = BuildMissionDownloadUrl(scDef.Id, newFile);
                 nextScxBuildMs = swNextStep.ElapsedMilliseconds;
             }
