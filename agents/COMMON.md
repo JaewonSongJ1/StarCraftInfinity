@@ -55,6 +55,7 @@
 ```powershell
 # 총괄이 처음 한 번, 메인 폴더에서 실행 (역할 폴더 만들기)
 git worktree add ../StarCraftInfinity-wt/server -b agent/server/idle main
+git worktree add --detach ../StarCraftInfinity-wt/review main   # 검수 폴더는 브랜치 없이
 
 # 담당 역할이 작업을 시작할 때, 자기 폴더에서 실행
 git switch -c agent/server/T012-mission-storage main
