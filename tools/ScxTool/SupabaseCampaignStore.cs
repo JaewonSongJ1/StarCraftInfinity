@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Linq;
 using System.Net.Http;
 using System.Net.Http.Headers;
 using System.Text;
@@ -35,7 +36,10 @@ public sealed class SupabaseCampaignStore : ICampaignStore
         _supabaseUrl = supabaseUrl.Trim().TrimEnd('/');
         _serviceKey = serviceRoleKey.Trim();
         _scratchFiles = new LocalFileCampaignStore(workspaceRoot);
+        _storage = new SupabaseStorage(_supabaseUrl, _serviceKey);
     }
+
+    private readonly SupabaseStorage _storage;
 
     public string ProviderName => "supabase_postgres";
 
@@ -43,8 +47,61 @@ public sealed class SupabaseCampaignStore : ICampaignStore
     public string GetMissionsDir(string userId, string scenarioId) => _scratchFiles.GetMissionsDir(userId, scenarioId);
     public string GetReplaysDir(string userId, string scenarioId) => _scratchFiles.GetReplaysDir(userId, scenarioId);
     public string GetGeneratedSpecsDir(string userId, string scenarioId) => _scratchFiles.GetGeneratedSpecsDir(userId, scenarioId);
-    public string? ResolveMissionFilePath(string userId, string scenarioId, string safeFileName) =>
-        _scratchFiles.ResolveMissionFilePath(userId, scenarioId, safeFileName);
+    /// <summary>Private Storage bucket for mission .scx files: &lt;user&gt;/&lt;scenario&gt;/&lt;file&gt;.</summary>
+    public const string MissionsBucket = "missions";
+
+    private static string MissionFolder(string userId, string scenarioId) =>
+        $"{LocalFileCampaignStore.SanitizeUserId(userId)}/{StrategicMapEngine.SanitizeId(scenarioId)}";
+
+    /// <summary>
+    /// Keeps the file on this instance's disk and uploads it to Storage, so any instance can serve it
+    /// later. Only the current mission is kept per scenario: older files in the folder are removed.
+    /// A Storage failure is logged and not fatal; the file is still served from this instance.
+    /// </summary>
+    public long SaveMissionFile(string userId, string scenarioId, string builtScxPath, string fileName)
+    {
+        long size = _scratchFiles.SaveMissionFile(userId, scenarioId, builtScxPath, fileName);
+        if (size == 0) return 0;
+        string folder = MissionFolder(userId, scenarioId);
+        string name = Path.GetFileName(fileName);
+        try
+        {
+            _storage.EnsurePrivateBucket(MissionsBucket);
+            _storage.Upload(MissionsBucket, $"{folder}/{name}", File.ReadAllBytes(builtScxPath));
+            var stale = _storage.ListFiles(MissionsBucket, folder)
+                .Where(f => !string.Equals(f, name, StringComparison.Ordinal))
+                .Select(f => $"{folder}/{f}")
+                .ToList();
+            _storage.Delete(MissionsBucket, stale);
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"[미션 파일] Storage에 저장하지 못했습니다 ({folder}/{name}). 이 서버에 있는 파일로만 내려받을 수 있습니다: {ex.Message}");
+        }
+        return size;
+    }
+
+    /// <summary>This instance's copy first; otherwise fetched from Storage into the scratch folder.</summary>
+    public string? ResolveMissionFilePath(string userId, string scenarioId, string safeFileName)
+    {
+        string? local = _scratchFiles.ResolveMissionFilePath(userId, scenarioId, safeFileName);
+        if (local != null) return local;
+        try
+        {
+            byte[]? bytes = _storage.Download(MissionsBucket, $"{MissionFolder(userId, scenarioId)}/{Path.GetFileName(safeFileName)}");
+            if (bytes == null) return null;
+            string dir = _scratchFiles.GetMissionsDir(userId, scenarioId);
+            Directory.CreateDirectory(dir);
+            string path = Path.Combine(dir, Path.GetFileName(safeFileName));
+            File.WriteAllBytes(path, bytes);
+            return path;
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"[미션 파일] Storage에서 받지 못했습니다: {ex.Message}");
+            return null;
+        }
+    }
 
     private HttpRequestMessage CreateReq(HttpMethod method, string relativeUrl, string? jsonBody = null, bool upsert = false)
     {
@@ -148,6 +205,12 @@ public sealed class SupabaseCampaignStore : ICampaignStore
         try { DeleteRow("campaign_states", userId, scenarioId); } catch { }
         try { DeleteRow("campaign_choices", userId, scenarioId); } catch { }
         try { DeleteRow("campaign_chronicles", userId, scenarioId); } catch { }
+        try
+        {
+            string folder = MissionFolder(userId, scenarioId);
+            _storage.Delete(MissionsBucket, _storage.ListFiles(MissionsBucket, folder).Select(f => $"{folder}/{f}"));
+        }
+        catch { }
         return _scratchFiles.ResetScenario(userId, scenarioId) + 3;
     }
 }

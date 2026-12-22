@@ -16,6 +16,7 @@ HTTPS 주소 하나로 배포되므로 Chrome/Edge의 **`Maps 폴더 연결`(Fil
 4. 좌측 **Authentication → Providers → Google** 활성화:
    - Google Cloud Console에서 OAuth 2.0 Client ID 발급 후 Client ID / Secret 입력.
    - **Authentication → URL Configuration**의 **Site URL** 및 **Redirect URLs**에 배포된 서비스 주소(`https://<your-domain>/`)를 추가합니다.
+5. **Storage**: 따로 만들 것이 없습니다. 서버가 처음 미션을 만들 때 비공개 버킷 `missions`를 스스로 만들고, 미션 파일을 `<사용자ID>/<시나리오ID>/<파일명>`에 저장합니다 (시나리오마다 현재 미션 파일 하나만 보관). 서버 인스턴스가 바뀌어도 미션 파일을 다시 내려받을 수 있습니다.
 
 > **참고**: Supabase 환경 변수를 넣지 않고 먼저 배포해도 서버는 정상 기동하며, 로컬 테스트 계정 로그인 모드로 바로 웹 동작을 검증할 수 있습니다.
 

@@ -30,6 +30,8 @@ public interface ICampaignStore
     WarChronicle LoadChronicle(string userId, string scenarioId);
     void SaveChronicle(string userId, WarChronicle chronicle);
 
+    /// <summary>Keeps a freshly built mission file for later download; returns its size in bytes (0 if the build is missing).</summary>
+    long SaveMissionFile(string userId, string scenarioId, string builtScxPath, string fileName);
     string? ResolveMissionFilePath(string userId, string scenarioId, string safeFileName);
     int ResetScenario(string userId, string scenarioId);
 }
@@ -161,6 +163,16 @@ public sealed class LocalFileCampaignStore : ICampaignStore
         string path = GetChroniclePath(userId, chronicle.ScenarioId);
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         File.WriteAllText(path, JsonSerializer.Serialize(chronicle, PrettyJson), Utf8NoBom);
+    }
+
+    public long SaveMissionFile(string userId, string scenarioId, string builtScxPath, string fileName)
+    {
+        if (!File.Exists(builtScxPath)) return 0;
+        string dir = GetMissionsDir(userId, scenarioId);
+        Directory.CreateDirectory(dir);
+        string dest = Path.Combine(dir, Path.GetFileName(fileName));
+        File.Copy(builtScxPath, dest, overwrite: true);
+        return new FileInfo(dest).Length;
     }
 
     public string? ResolveMissionFilePath(string userId, string scenarioId, string safeFileName)

@@ -193,15 +193,9 @@ public static class CampaignServer
     private static string BuildMissionDownloadUrl(string scenarioId, string fileName) =>
         $"/api/missions/download?scenarioId={Uri.EscapeDataString(StrategicMapEngine.SanitizeId(scenarioId))}&file={Uri.EscapeDataString(Path.GetFileName(fileName))}";
 
-    private static long MirrorMissionToScenarioStore(string workspaceRoot, string userId, string scenarioId, string builtScxPath, string fileName)
-    {
-        if (!File.Exists(builtScxPath)) return 0;
-        string scMissionsDir = StrategicMapEngine.GetStore(workspaceRoot).GetMissionsDir(userId, scenarioId);
-        Directory.CreateDirectory(scMissionsDir);
-        string dest = Path.Combine(scMissionsDir, Path.GetFileName(fileName));
-        File.Copy(builtScxPath, dest, overwrite: true);
-        return new FileInfo(dest).Length;
-    }
+    // Local mode: campaign/ folder. Online with Supabase: also the private "missions" Storage bucket.
+    private static long MirrorMissionToScenarioStore(string workspaceRoot, string userId, string scenarioId, string builtScxPath, string fileName) =>
+        StrategicMapEngine.GetStore(workspaceRoot).SaveMissionFile(userId, scenarioId, builtScxPath, fileName);
 
     private static byte[] ReadRequestBytesLimited(Stream stream, int maxBytes)
     {
