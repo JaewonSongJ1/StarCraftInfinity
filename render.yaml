@@ -1,0 +1,32 @@
+# Render Blueprint for StarCraft Infinity (Single Container: Web UI + ScxTool API)
+services:
+  - type: web
+    name: starcraft-infinity
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    plan: free
+    healthCheckPath: /healthz
+    envVars:
+      - key: SCX_BIND_HOST
+        value: "+"
+      - key: SCX_ONLINE_MODE
+        value: "true"
+      - key: WORKSPACE_ROOT
+        value: "/app/workspace"
+      - key: SERVER_AI_PROVIDER
+        value: "gemini"
+      - key: SERVER_AI_MODEL
+        value: "gemini-3.5-flash-lite"
+      - key: SERVER_AI_USER_DAILY_LIMIT
+        value: "25"
+      - key: SERVER_AI_GLOBAL_DAILY_LIMIT
+        value: "500"
+      # Set these secrets in the Render Dashboard after creating the service:
+      - key: SERVER_AI_KEY
+        sync: false
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_ANON_KEY
+        sync: false
+      - key: SUPABASE_SERVICE_ROLE_KEY
+        sync: false

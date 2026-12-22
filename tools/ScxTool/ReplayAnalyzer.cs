@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.IO.Compression;
 using System.Linq;
+using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 
@@ -19,6 +20,8 @@ public static class ReplayAnalyzer
     public class ReplayReport
     {
         public string FilePath { get; set; } = "";
+        public string Sha256 { get; set; } = "";
+        public int FileSizeBytes { get; set; }
         public string Format { get; set; } = "";
         public uint TotalFrames { get; set; }
         public double DurationSeconds { get; set; }
@@ -114,7 +117,20 @@ public static class ReplayAnalyzer
     public static ReplayReport Analyze(string repPath)
     {
         byte[] raw = File.ReadAllBytes(repPath);
-        var report = new ReplayReport { FilePath = repPath };
+        return AnalyzeBytes(raw, repPath);
+    }
+
+    public static ReplayReport AnalyzeBytes(byte[] raw, string sourceLabel = "uploaded.rep")
+    {
+        if (raw == null || raw.Length < 16)
+            throw new InvalidDataException("Replay file is empty or too short.");
+
+        var report = new ReplayReport
+        {
+            FilePath = sourceLabel,
+            FileSizeBytes = raw.Length,
+            Sha256 = Convert.ToHexString(SHA256.HashData(raw)).ToLowerInvariant()
+        };
 
         using var ms = new MemoryStream(raw);
         using var br = new BinaryReader(ms);

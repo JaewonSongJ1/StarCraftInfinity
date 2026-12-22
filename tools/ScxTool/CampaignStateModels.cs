@@ -1,0 +1,480 @@
+using System;
+using System.Collections.Generic;
+using System.Text.Json.Serialization;
+
+namespace ScxTool;
+
+// ============================================================================
+// 1. Canonical Scenario Definition (loaded from scenarios/{id}/scenario.json)
+// ============================================================================
+
+public sealed class ScenarioDefinition
+{
+    public string Id { get; set; } = "";
+    public string Kind { get; set; } = "generative";
+    public string Author { get; set; } = "";
+    public string Name { get; set; } = "";
+    public string Subtitle { get; set; } = "";
+    public string Arc { get; set; } = "";
+    public string Description { get; set; } = "";
+    public string SectorName { get; set; } = "";
+    public string PlanetName { get; set; } = "";
+    public List<string> Continents { get; set; } = new();
+    public List<SectorPlanetDef> SectorPlanets { get; set; } = new();
+    public List<object> MissionCountOptions { get; set; } = new();
+    public string PlayerFactionId { get; set; } = "";
+    public string? FinalBossFactionId { get; set; }
+    public List<string> CompactFootholdFactions { get; set; } = new();
+    public List<ScenarioFactionDef> Factions { get; set; } = new();
+    public List<DiplomacyDefaultDef> DiplomacyDefaults { get; set; } = new();
+    public Dictionary<string, RaceStorylineDef> RaceStorylines { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+    public Dictionary<string, InitialRaceLayoutDef> InitialLayoutsByRace { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+    public List<HistoricalEventDef> HistoricalEvents { get; set; } = new();
+    public List<HistoricalBattleDef> HistoricalBattles { get; set; } = new();
+    public Dictionary<string, string> TerritoryMap { get; set; } = new();
+    public List<List<string>> Routes { get; set; } = new();
+    public List<ScenarioNodeDef> Nodes { get; set; } = new();
+    public List<string> Bonuses { get; set; } = new();
+}
+
+public sealed class SectorPlanetDef
+{
+    public string Id { get; set; } = "";
+    public string Name { get; set; } = "";
+    public List<string> Continents { get; set; } = new();
+}
+
+public sealed class ScenarioFactionDef
+{
+    public string Id { get; set; } = "";
+    public string Name { get; set; } = "";
+    public string Race { get; set; } = "Terran";
+    public string Color { get; set; } = "#3b82f6";
+    public int Power { get; set; } = 30;
+    public string Status { get; set; } = "";
+    public string Leader { get; set; } = "";
+    public bool Minor { get; set; }
+    public bool Playable { get; set; }
+    public bool NoDiplomacy { get; set; }
+    public string Doctrine { get; set; } = "";
+    public string FinalGoal { get; set; } = "";
+}
+
+public sealed class DiplomacyDefaultDef
+{
+    public string FactionA { get; set; } = "";
+    public string FactionB { get; set; } = "";
+    public int Trust { get; set; }
+    public string Status { get; set; } = "Neutral";
+    public string Note { get; set; } = "";
+}
+
+public sealed class RaceStorylineDef
+{
+    public string GoalShort { get; set; } = "";
+    public string MissionDirective { get; set; } = "";
+    public string VsTerranDirective { get; set; } = "";
+    public string VsZergDirective { get; set; } = "";
+    public string EndingTitle { get; set; } = "";
+    public string EndingDesc { get; set; } = "";
+}
+
+public sealed class InitialRaceLayoutDef
+{
+    public Dictionary<string, string> NodeOwners { get; set; } = new();
+    public string? FlashpointId { get; set; }
+}
+
+public sealed class HistoricalEventDef
+{
+    public string Id { get; set; } = "";
+    public double MinProgress { get; set; }
+    public int? Year { get; set; }
+    public string Title { get; set; } = "";
+    public List<FactionAbsorptionDef> Absorptions { get; set; } = new();
+    public List<FactionArrivalDef> Arrivals { get; set; } = new();
+}
+
+public sealed class FactionAbsorptionDef
+{
+    public string From { get; set; } = "";
+    public string To { get; set; } = "";
+}
+
+public sealed class FactionArrivalDef
+{
+    public string FactionId { get; set; } = "";
+    public List<string> PreferredNodes { get; set; } = new();
+    public int Count { get; set; } = 2;
+}
+
+public sealed class HistoricalBattleDef
+{
+    public string Id { get; set; } = "";
+    public int Year { get; set; }
+    public List<int> YearRange { get; set; } = new();
+    public string Title { get; set; } = "";
+    public List<string> NodeIds { get; set; } = new();
+    public List<string> Factions { get; set; } = new();
+    public HistoricalAllianceModeDef? AllianceMode { get; set; }
+    public string Summary { get; set; } = "";
+}
+
+public sealed class HistoricalAllianceModeDef
+{
+    public List<string> SideA { get; set; } = new();
+    public List<string> SideB { get; set; } = new();
+    public string Label { get; set; } = "";
+}
+
+public sealed class ScenarioNodeDef
+{
+    public string Id { get; set; } = "";
+    public string RegionId { get; set; } = "";
+    public string Name { get; set; } = "";
+    public double Lon { get; set; }
+    public double Lat { get; set; }
+    public string Owner { get; set; } = "";
+    public bool Flashpoint { get; set; }
+    public string Tileset { get; set; } = "Badlands";
+    public string Mission { get; set; } = "";
+    public string Strength { get; set; } = "보통";
+    public string Brief { get; set; } = "";
+    public bool IsIsland { get; set; }
+    public List<string> StrategicTags { get; set; } = new();
+}
+
+// ============================================================================
+// 2. Persistent Per-Scenario Server State (campaign/scenarios/{id}/)
+// ============================================================================
+
+public sealed class CampaignWorldState
+{
+    public int SchemaVersion { get; set; } = 2;
+    public string ScenarioId { get; set; } = "";
+    public string PlayerRace { get; set; } = "Terran";
+    public string PlayerFactionId { get; set; } = "";
+    public bool EnableVoice { get; set; }
+    public string CampaignPhase { get; set; } = "ready_to_play"; // ready_to_play | needs_next_mission | ending
+    public int TurnNumber { get; set; } = 1;
+    public int CompletedMissions { get; set; }
+    public string MissionLimit { get; set; } = "10"; // "5" | "10" | "15" | "20" | "infinite"
+    public bool EndingReached { get; set; }
+    public string LastTerritoryEvent { get; set; } = "init";
+    public string? SelectedNodeId { get; set; }
+    public int CurrentContinentIndex { get; set; }
+    public string CurrentPlanetName { get; set; } = "";
+    public string CurrentContinentName { get; set; } = "";
+    public string UpdatedAtUtc { get; set; } = "";
+
+    public HeroRuntimeState ActiveHero { get; set; } = new();
+    public Dictionary<string, HeroRuntimeState> RaceHeroes { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+
+    public List<NodeRuntimeState> Nodes { get; set; } = new();
+    public Dictionary<string, string> TerritoryMap { get; set; } = new();
+    public List<string> TriggeredEvents { get; set; } = new();
+    public Dictionary<string, int> ArrivalGrace { get; set; } = new();
+    public List<string> UsedMaps { get; set; } = new();
+
+    public List<DiplomacyRelation> Diplomacy { get; set; } = new();
+    public List<ActiveCampaignEffect> ActiveEffects { get; set; } = new();
+
+    public CurrentMissionRuntime? CurrentMission { get; set; }
+    public TurnPlan? CurrentTurnPlan { get; set; }
+    public List<MissionHistoryEntry> History { get; set; } = new();
+}
+
+public sealed class HeroRuntimeState
+{
+    public string Id { get; set; } = "";
+    public string Name { get; set; } = "";
+    public string Title { get; set; } = "";
+    public string Race { get; set; } = "Terran";
+    public string Status { get; set; } = "Alive";
+    public int Level { get; set; } = 1;
+    public int Xp { get; set; }
+    public int NextXp { get; set; } = 60;
+    public uint Hp { get; set; } = 200;
+    public byte Armor { get; set; } = 2;
+    public ushort Damage { get; set; } = 18;
+    public int Kills { get; set; }
+}
+
+public sealed class NodeRuntimeState
+{
+    public string Id { get; set; } = "";
+    public string Owner { get; set; } = "";
+    public bool Flashpoint { get; set; }
+    public string? LossReason { get; set; }
+    public bool IsDeepStrike { get; set; }
+    public string? DeepStrikeKind { get; set; }
+    public string? File { get; set; }
+}
+
+public sealed class DiplomacyRelation
+{
+    public string FactionA { get; set; } = "";
+    public string FactionB { get; set; } = "";
+    public int Trust { get; set; } // -100 .. +100
+    public string Status { get; set; } = "Neutral"; // Allied | Friendly | Neutral | Tense | Hostile | Betrayed
+    public string LastNote { get; set; } = "";
+    public int UpdatedTurn { get; set; }
+}
+
+public sealed class ActiveCampaignEffect
+{
+    public string Id { get; set; } = "";
+    public string Label { get; set; } = "";
+    public string Description { get; set; } = "";
+    public int BonusStartOre { get; set; }
+    public int BonusStartGas { get; set; }
+    public bool ExtraRescueSquad { get; set; }
+    public int RemainingTurns { get; set; } = 2; // -1 = permanent
+    public int CreatedTurn { get; set; }
+}
+
+public sealed class CurrentMissionRuntime
+{
+    public string Id { get; set; } = "";
+    public string Title { get; set; } = "";
+    public string File { get; set; } = "";
+    public string FileName { get; set; } = "";
+    public string DownloadUrl { get; set; } = "";
+    public long ScxSizeBytes { get; set; }
+    public string SpecFile { get; set; } = "";
+    public string BaseMap { get; set; } = "";
+    public string StartClock { get; set; } = "";
+    public string Race { get; set; } = "";
+    public string NodeId { get; set; } = "";
+    public string NodeName { get; set; } = "";
+    public string MissionType { get; set; } = "annihilation";
+    public string BattleType { get; set; } = "border_clash";
+    public string? ChoiceTag { get; set; }
+    public string? DiplomacyTargetFactionId { get; set; }
+    public int DiplomacyDelta { get; set; }
+    public string? EffectId { get; set; }
+    public string? EffectPreview { get; set; }
+    public string? PrimaryObjective { get; set; }
+    public string? OptionalObjective { get; set; }
+    public Dictionary<int, string> AssignedCorners { get; set; } = new();
+    public Dictionary<int, string> SlotFactionIds { get; set; } = new();
+    public string GeneratedAtUtc { get; set; } = "";
+    public string Status { get; set; } = "ReadyToPlay";
+}
+
+public sealed class MissionHistoryEntry
+{
+    public string MissionId { get; set; } = "";
+    public string Title { get; set; } = "";
+    public string NodeId { get; set; } = "";
+    public string NodeName { get; set; } = "";
+    public string MissionType { get; set; } = "annihilation";
+    public string ReplayFile { get; set; } = "";
+    public string Duration { get; set; } = "";
+    public double Apm { get; set; }
+    public string Outcome { get; set; } = "";
+}
+
+// ============================================================================
+// 3. Player Choice Ledger (campaign/scenarios/{id}/player_choices.json)
+// ============================================================================
+
+public sealed class PlayerChoiceLedger
+{
+    public string ScenarioId { get; set; } = "";
+    public List<PlayerChoiceRecord> Choices { get; set; } = new();
+}
+
+public sealed class PlayerChoiceRecord
+{
+    public int Turn { get; set; }
+    public string MissionId { get; set; } = "";
+    public string ChosenNodeId { get; set; } = "";
+    public string ChosenNodeName { get; set; } = "";
+    public string MissionType { get; set; } = "annihilation";
+    public List<string> Tags { get; set; } = new(); // RESCUED_ALLY, ABANDONED_ALLY, BETRAYED_ALLY, SEIZED_RESOURCE_HUB, CRUSHED_RIVAL_A, etc.
+    public string Summary { get; set; } = "";
+    public string? RejectedAlternative { get; set; }
+    public string DiplomacyEffect { get; set; } = "";
+    public string StrategicEffect { get; set; } = "";
+    public string TimestampUtc { get; set; } = "";
+}
+
+// ============================================================================
+// 4. War Chronicle (campaign/scenarios/{id}/war_chronicle.json)
+// ============================================================================
+
+public sealed class WarChronicle
+{
+    public string ScenarioId { get; set; } = "";
+    public List<EraSummaryRecord> EraSummaries { get; set; } = new();
+    public List<TurnChronicleRecord> RecentTurns { get; set; } = new();
+}
+
+public sealed class EraSummaryRecord
+{
+    public int FromTurn { get; set; }
+    public int ToTurn { get; set; }
+    public string Title { get; set; } = "";
+    public string Summary { get; set; } = "";
+}
+
+public sealed class ChronicleFactionActivity
+{
+    public string Date { get; set; } = "";
+    public string FactionName { get; set; } = "";
+    public string Summary { get; set; } = "";
+}
+
+public sealed class TurnChronicleRecord
+{
+    public int Turn { get; set; }
+    public int? HistoricalYear { get; set; }
+    public string InGameDate { get; set; } = "";
+    public string PlayerFactionId { get; set; } = "";
+    public string MissionTitle { get; set; } = "";
+    public string MissionTypeLabel { get; set; } = "";
+    public string MissionDuration { get; set; } = "";
+    public string PlayerActionSummary { get; set; } = "";
+    public string BattleMetrics { get; set; } = "";
+    public List<string> CapturedNodes { get; set; } = new();
+    public List<string> AiWarEvents { get; set; } = new();
+    public List<ChronicleFactionActivity> FactionActivities { get; set; } = new();
+    public List<string> WorldEvents { get; set; } = new();
+    public string? EliminatedFactionName { get; set; }
+}
+
+// ============================================================================
+// 5. Turn Plan & Mission Offers (Output of TurnDirector)
+// ============================================================================
+
+public sealed class TurnPlan
+{
+    public int TurnNumber { get; set; }
+    public int? HistoricalYear { get; set; }
+    public bool UsedAi { get; set; }
+    public string Provider { get; set; } = "fallback";
+    public string Model { get; set; } = "";
+    public bool UsedVision { get; set; }
+    public string WorldSituationTitle { get; set; } = "";
+    public string WorldSituationSummary { get; set; } = "";
+    public string WorldSituationTheme { get; set; } = "neutral"; // zerg | terran | protoss | neutral
+    public bool IsMajorEvent { get; set; }
+    public List<string> DetectedPatterns { get; set; } = new();
+    public List<MissionOffer> MissionOffers { get; set; } = new();
+    public string GeneratedAtUtc { get; set; } = "";
+}
+
+public sealed class MissionOffer
+{
+    public string NodeId { get; set; } = "";
+    public string NodeName { get; set; } = "";
+    public string Title { get; set; } = "";
+    public string MissionType { get; set; } = "annihilation"; // annihilation | ally_rescue_defense | timed_raid | survival | resource_quota | assassination | three_way_choice | commando
+    public string MissionTypeLabel { get; set; } = "전면 섬멸전";
+    public string ArchetypeId { get; set; } = "frontline_assault";
+    public string ArchetypeLabel { get; set; } = "전선 돌파 공세";
+    public string Tone { get; set; } = "emerald"; // emerald | info | warn | danger | muted
+    public string Overview { get; set; } = "";
+    public string ChoiceTag { get; set; } = "STANDARD_ADVANCE";
+    public string? DiplomacyTargetFactionId { get; set; }
+    public int DiplomacyDelta { get; set; }
+    public string DiplomacyPreview { get; set; } = "";
+    public string? EffectId { get; set; }
+    public string EffectPreview { get; set; } = "";
+    public string BattleType { get; set; } = "border_clash";
+    public string MissionRole { get; set; } = "normal";
+    public string EnemyRace1 { get; set; } = "";
+    public string EnemyRace2 { get; set; } = "";
+    public string AlliedCpuRace { get; set; } = "";
+    public string AlliedPartnerFactionId { get; set; } = "";
+    public string AlliedPartnerName { get; set; } = "";
+    public bool EnemyAlliedCoalition { get; set; }
+    public string AllianceLabel { get; set; } = "";
+    public int? HistoricalYear { get; set; }
+    public string HistoricalEventTitle { get; set; } = "";
+    public string HistoricalEventSummary { get; set; } = "";
+    public uint SurvivalSeconds { get; set; }
+    public uint TargetOre { get; set; }
+    public uint TargetGas { get; set; }
+    public string TargetHeroLabel { get; set; } = "";
+    public bool IsDeepStrike { get; set; }
+}
+
+// ============================================================================
+// 6. Map Topology Analysis Report (Output of MapTopologyAnalyzer)
+// ============================================================================
+
+public sealed class MapSituationReport
+{
+    public string ScenarioId { get; set; } = "";
+    public int TurnNumber { get; set; }
+    public int? HistoricalYear { get; set; }
+    public int TotalNodes { get; set; }
+    public string PlayerFactionId { get; set; } = "";
+    public string PlayerFactionName { get; set; } = "";
+    public string PlayerRace { get; set; } = "";
+    public int CompletedMissions { get; set; }
+    public int? TargetLimit { get; set; }
+    public int? RemainingMissions { get; set; }
+    public List<FactionPowerMetrics> FactionMetrics { get; set; } = new();
+    public List<SpatialPatternFinding> Patterns { get; set; } = new();
+    public List<CandidateNodeBrief> Candidates { get; set; } = new();
+    public List<string> EliminatedMajorFactions { get; set; } = new();
+    public List<string> AliveEnemyFactions { get; set; } = new();
+    public string ConciseSummary { get; set; } = "";
+}
+
+public sealed class FactionPowerMetrics
+{
+    public string FactionId { get; set; } = "";
+    public string Name { get; set; } = "";
+    public string Race { get; set; } = "";
+    public int NodeCount { get; set; }
+    public double SharePercent { get; set; }
+    public string BalanceState { get; set; } = "BALANCED"; // DOMINANT | PARITY | WEAKENED | CRITICAL_LAST_STAND | ELIMINATED
+    public bool IsPlayer { get; set; }
+    public bool IsFinalBoss { get; set; }
+    public bool IsIsolatedOnIsland { get; set; }
+    public List<string> ControlledNodeNames { get; set; } = new();
+}
+
+public sealed class SpatialPatternFinding
+{
+    public string Code { get; set; } = ""; // VULNERABLE_THIRD_PARTY | ISLAND_LAST_STAND | POWER_PARITY | ENCIRCLED_POCKET | DEEP_STRIKE_CORRIDOR | THREE_WAY_FLASHPOINT | STRATEGIC_RESOURCE_CHOKE | FINAL_SHOWDOWN
+    public string Headline { get; set; } = "";
+    public string Detail { get; set; } = "";
+    public string? PrimaryFactionId { get; set; }
+    public string? SecondaryFactionId { get; set; }
+    public string? TargetNodeId { get; set; }
+}
+
+public sealed class CandidateNodeBrief
+{
+    public string NodeId { get; set; } = "";
+    public string Name { get; set; } = "";
+    public string OwnerFactionId { get; set; } = "";
+    public string OwnerFactionName { get; set; } = "";
+    public string OwnerRace { get; set; } = "";
+    public string Tileset { get; set; } = "";
+    public string RegionLore { get; set; } = "";
+    public bool IsIsland { get; set; }
+    public bool IsDeepStrike { get; set; }
+    public string? DeepStrikeKind { get; set; }
+    public string? LossReason { get; set; }
+    public string BattleType { get; set; } = "border_clash";
+    public string MissionRole { get; set; } = "normal";
+    public List<string> StrategicTags { get; set; } = new();
+    public List<string> AdjacentFactions { get; set; } = new();
+    public int OwnerTotalNodes { get; set; }
+    public int DistanceToEnemyCapitalHops { get; set; }
+    public string? MatchedHistoricalEventId { get; set; }
+    public string? MatchedHistoricalEventTitle { get; set; }
+    public string? MatchedHistoricalEventSummary { get; set; }
+    public string? HistoricalAllianceLabel { get; set; }
+    public string? HistoricalAlliedCpuRace { get; set; }
+    public bool HistoricalEnemyAlliedCoalition { get; set; }
+    public string? HistoricalEnemyRace1 { get; set; }
+    public string? HistoricalEnemyRace2 { get; set; }
+    public List<string> SuggestedMissionTypes { get; set; } = new();
+}

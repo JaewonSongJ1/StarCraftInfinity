@@ -1,6 +1,6 @@
 ﻿{
   "campaignTitle": "\uD0C0\uB85C\uC2A4-IV \uC804\uC120 (Frontline: Taros-IV)",
-  "version": 1,
+  "version": 63,
   "mode": "infinite_dynamic_campaign",
   "designRules": {
     "strictProgressionOnVictory": true,
@@ -59,9 +59,7 @@
       "leader": "\uC9D1\uD589\uAD00 \uC138\uB77C\uC5D8"
     }
   },
-  "usedMaps": [
-    "(4)Deja Vu SE 2.0.scx"
-  ],
+  "usedMaps": [],
   "availableBaseMaps": [
     "(4)Polypoid 1.75.scx",
     "(4)Pole Star 1.1.scx",
@@ -71,27 +69,14 @@
   ],
   "history": [],
   "scenarioId": "taros_iv",
-  "playerRace": "Terran",
+  "playerRace": "Zerg",
   "campaignProgress": {
     "completed": 0,
-    "limit": 10,
+    "limit": "10",
     "endingReached": false,
-    "lastTerritoryEvent": "init"
+    "lastTerritoryEvent": "reset"
   },
-  "enableVoice": true,
-  "currentMission": {
-    "id": "EP01_M01",
-    "title": "\uD0C0\uB85C\uC2A4-IV EP01_M01: \uD669\uD63C\uC758 \uAD50\uB450\uBCF4 (Terran)",
-    "file": "output/EP01_M01_Terran_Landing.scx",
-    "specFile": "campaign/generated_specs/EP01_M01_Terran.json",
-    "baseMap": "(4)Deja Vu SE 2.0.scx",
-    "startClock": "1\uC2DC",
-    "race": "Terran",
-    "type": "Annihilation",
-    "objectives": {
-      "primary": "5\uC2DC \uCE7C\uB77D\uC2A4 \uAD70\uCCB4 / 7\uC2DC \uC624\uB9B0 \uC218\uD638\uD68C \uD30C\uAD34",
-      "optional": "\uC0AC\uB839\uAD00 \uB808\uC774\uB108 Lv.1 \uC0DD\uC874"
-    },
-    "status": "ReadyToPlay"
-  }
+  "enableVoice": false,
+  "campaignPhase": "ready_to_play",
+  "fallenHeroes": []
 }

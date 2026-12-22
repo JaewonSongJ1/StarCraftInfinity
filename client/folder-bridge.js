@@ -1,0 +1,273 @@
+// StarCraft Infinity — Section 3: Local StarCraft Maps Folder Bridge
+// Uses Chrome/Edge File System Access API (showDirectoryPicker + IndexedDB handle persistence)
+// to write generated .scx files directly into Documents/StarCraft/Maps/<deployFolder>/
+// and automatically read Replays/LastReplay.rep without needing a desktop EXE installer.
+// Automatically degrades to manual download / drag-and-drop upload on unsupported browsers.
+
+(function () {
+  const DB_NAME = "sc_infinity_folder_bridge_v1";
+  const STORE_NAME = "handles";
+  const HANDLE_KEY = "starcraft_maps_dir";
+
+  const supported =
+    typeof window !== "undefined" &&
+    typeof window.showDirectoryPicker === "function" &&
+    window.location.protocol !== "file:";
+
+  let dirHandle = null;
+  let permissionState = "none"; // "none" | "prompt" | "granted"
+  const listeners = new Set();
+
+  function notify() {
+    const snap = getStatus();
+    listeners.forEach(fn => {
+      try { fn(snap); } catch {}
+    });
+  }
+
+  function openDb() {
+    return new Promise((resolve, reject) => {
+      if (typeof indexedDB === "undefined") {
+        reject(new Error("IndexedDB unavailable"));
+        return;
+      }
+      const req = indexedDB.open(DB_NAME, 1);
+      req.onupgradeneeded = () => {
+        const db = req.result;
+        if (!db.objectStoreNames.contains(STORE_NAME)) {
+          db.createObjectStore(STORE_NAME);
+        }
+      };
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    });
+  }
+
+  async function saveHandle(handle) {
+    try {
+      const db = await openDb();
+      await new Promise((resolve, reject) => {
+        const tx = db.transaction(STORE_NAME, "readwrite");
+        tx.objectStore(STORE_NAME).put(handle, HANDLE_KEY);
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+      });
+    } catch {}
+  }
+
+  async function loadSavedHandle() {
+    try {
+      const db = await openDb();
+      return await new Promise((resolve, reject) => {
+        const tx = db.transaction(STORE_NAME, "readonly");
+        const req = tx.objectStore(STORE_NAME).get(HANDLE_KEY);
+        req.onsuccess = () => resolve(req.result || null);
+        req.onerror = () => reject(req.error);
+      });
+    } catch {
+      return null;
+    }
+  }
+
+  async function clearSavedHandle() {
+    try {
+      const db = await openDb();
+      await new Promise((resolve, reject) => {
+        const tx = db.transaction(STORE_NAME, "readwrite");
+        tx.objectStore(STORE_NAME).delete(HANDLE_KEY);
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+      });
+    } catch {}
+  }
+
+  async function refreshPermission() {
+    if (!dirHandle) {
+      permissionState = "none";
+      return permissionState;
+    }
+    try {
+      const perm = await dirHandle.queryPermission({ mode: "readwrite" });
+      permissionState = perm === "granted" ? "granted" : "prompt";
+    } catch {
+      permissionState = "prompt";
+    }
+    return permissionState;
+  }
+
+  async function init() {
+    if (!supported) {
+      notify();
+      return getStatus();
+    }
+    const saved = await loadSavedHandle();
+    if (saved) {
+      dirHandle = saved;
+      await refreshPermission();
+    }
+    notify();
+    return getStatus();
+  }
+
+  async function connect() {
+    if (!supported) {
+      return { ok: false, error: "현재 브라우저는 로컬 폴더 직접 연동을 지원하지 않습니다. Chrome 또는 Edge를 사용하거나 수동 다운로드/업로드를 이용해 주세요." };
+    }
+    try {
+      const picked = await window.showDirectoryPicker({
+        id: "starcraft_maps_folder",
+        mode: "readwrite",
+        startIn: "documents"
+      });
+      const perm = await picked.requestPermission({ mode: "readwrite" });
+      if (perm !== "granted") {
+        return { ok: false, error: "폴더 읽기/쓰기 권한이 허용되지 않았습니다." };
+      }
+      dirHandle = picked;
+      permissionState = "granted";
+      await saveHandle(picked);
+      notify();
+      return { ok: true, folderName: picked.name };
+    } catch (err) {
+      if (err && err.name === "AbortError") {
+        return { ok: false, cancelled: true };
+      }
+      return { ok: false, error: err?.message || "폴더 연결 중 오류가 발생했습니다." };
+    }
+  }
+
+  async function reauthorize() {
+    if (!dirHandle) return connect();
+    try {
+      const perm = await dirHandle.requestPermission({ mode: "readwrite" });
+      permissionState = perm === "granted" ? "granted" : "prompt";
+      notify();
+      if (permissionState === "granted") {
+        return { ok: true, folderName: dirHandle.name };
+      }
+      return { ok: false, error: "폴더 접근 권한이 거부되었습니다." };
+    } catch (err) {
+      return { ok: false, error: err?.message || "권한 재승인에 실패했습니다." };
+    }
+  }
+
+  async function disconnect() {
+    dirHandle = null;
+    permissionState = "none";
+    await clearSavedHandle();
+    notify();
+    return { ok: true };
+  }
+
+  function getStatus() {
+    return {
+      supported,
+      connected: !!dirHandle && permissionState === "granted",
+      needsReauth: !!dirHandle && permissionState === "prompt",
+      folderName: dirHandle ? dirHandle.name : "",
+      permissionState
+    };
+  }
+
+  async function writeMissionScx(downloadUrl, deployFolderName, fileName) {
+    if (!dirHandle || !downloadUrl || !fileName) {
+      return { ok: false, skipped: true };
+    }
+    await refreshPermission();
+    if (permissionState !== "granted") {
+      notify();
+      return { ok: false, needsReauth: true };
+    }
+    try {
+      const res = await fetch(downloadUrl);
+      if (!res.ok) return { ok: false, error: `미션 파일 다운로드 실패 (HTTP ${res.status})` };
+      const buf = await res.arrayBuffer();
+
+      const safeSub = String(deployFolderName || "TarosIV_Campaign").replace(/[\\/:*?"<>|]/g, "_").trim() || "TarosIV_Campaign";
+      const safeFile = String(fileName).replace(/[\\/:*?"<>|]/g, "_");
+      const subDir = await dirHandle.getDirectoryHandle(safeSub, { create: true });
+      const fileHandle = await subDir.getFileHandle(safeFile, { create: true });
+      const writable = await fileHandle.createWritable();
+      await writable.write(buf);
+      await writable.close();
+
+      return {
+        ok: true,
+        savedPath: `${dirHandle.name}/${safeSub}/${safeFile}`,
+        sizeBytes: buf.byteLength
+      };
+    } catch (err) {
+      return { ok: false, error: err?.message || "로컬 폴더에 .scx 저장 실패" };
+    }
+  }
+
+  function bytesToBase64(bytes) {
+    let binary = "";
+    const chunk = 0x8000;
+    for (let i = 0; i < bytes.length; i += chunk) {
+      binary += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk));
+    }
+    return btoa(binary);
+  }
+
+  async function readLastReplay() {
+    if (!dirHandle) return { ok: false, notConnected: true };
+    await refreshPermission();
+    if (permissionState !== "granted") {
+      notify();
+      return { ok: false, needsReauth: true };
+    }
+
+    const candidates = [
+      ["Replays", "LastReplay.rep"],
+      ["replays", "LastReplay.rep"],
+      ["LastReplay.rep"]
+    ];
+
+    for (const pathParts of candidates) {
+      try {
+        let cur = dirHandle;
+        for (let i = 0; i < pathParts.length - 1; i++) {
+          cur = await cur.getDirectoryHandle(pathParts[i], { create: false });
+        }
+        const fh = await cur.getFileHandle(pathParts[pathParts.length - 1], { create: false });
+        const file = await fh.getFile();
+        if (file.size < 16 || file.size > 10 * 1024 * 1024) {
+          return { ok: false, error: "LastReplay.rep 파일 크기가 유효하지 않습니다." };
+        }
+        const buf = await file.arrayBuffer();
+        return {
+          ok: true,
+          fileName: file.name,
+          lastModified: file.lastModified,
+          sizeBytes: file.size,
+          replayBase64: bytesToBase64(new Uint8Array(buf))
+        };
+      } catch {
+        // Try next candidate path
+      }
+    }
+
+    return {
+      ok: false,
+      notFound: true,
+      error: `연결된 '${dirHandle.name}' 폴더 안에서 Replays/LastReplay.rep 파일을 찾을 수 없습니다.`
+    };
+  }
+
+  function onChange(fn) {
+    listeners.add(fn);
+    return () => listeners.delete(fn);
+  }
+
+  window.LocalFolderBridge = {
+    init,
+    connect,
+    reauthorize,
+    disconnect,
+    getStatus,
+    writeMissionScx,
+    readLastReplay,
+    onChange
+  };
+})();

@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Net;
+using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -19,9 +20,12 @@ namespace ScxTool;
 /// </summary>
 public static class CampaignServer
 {
+    private static readonly UTF8Encoding Utf8NoBom = new(false);
+
     private static readonly JsonSerializerOptions PrettyJson = new()
     {
         WriteIndented = true,
+        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
         TypeInfoResolver = new DefaultJsonTypeInfoResolver()
     };
 
@@ -43,6 +47,7 @@ public static class CampaignServer
         public string AiModel { get; set; } = "";
         public string AiApiKey { get; set; } = "";
         public string AiBaseUrl { get; set; } = "";
+        public bool AiSendMapImage { get; set; } = true;
     }
 
     private static string GetDefaultInstallDir()
@@ -74,14 +79,17 @@ public static class CampaignServer
         AiProvider = "none",
         AiModel = "",
         AiApiKey = "",
-        AiBaseUrl = ""
+        AiBaseUrl = "",
+        AiSendMapImage = true
     };
 
-    private static (string? BaseMapsDir, List<string> MapFiles) FindBaseMaps(string workspaceRoot, ServerSettings settings)
+    private static (string? BaseMapsDir, List<string> MapFiles, bool IsOriginal) FindBaseMaps(string workspaceRoot, ServerSettings settings)
     {
         string deployName = string.IsNullOrWhiteSpace(settings.DeployFolderName) ? "TarosIV_Campaign" : settings.DeployFolderName;
+        string originalDir = Path.Combine(workspaceRoot, "base_maps", "original");
         string[] candidateDirs =
         {
+            originalDir,
             Path.Combine(workspaceRoot, "base_maps"),
             Path.Combine(workspaceRoot, "work", "base_maps"),
             Path.Combine(settings.InstallDir, "Maps", "BroodWar"),
@@ -113,13 +121,76 @@ public static class CampaignServer
                 if (files.Count > 0)
                 {
                     var fourPlayer = files.Where(f => Path.GetFileName(f).StartsWith("(4)", StringComparison.OrdinalIgnoreCase)).ToList();
-                    return (dir, fourPlayer.Count > 0 ? fourPlayer : files);
+                    bool isOrig = string.Equals(Path.GetFullPath(dir), Path.GetFullPath(originalDir), StringComparison.OrdinalIgnoreCase);
+                    return (dir, fourPlayer.Count > 0 ? fourPlayer : files, isOrig);
                 }
             }
             catch { }
         }
 
-        return (null, new List<string>());
+        return (null, new List<string>(), false);
+    }
+
+    private static string PickBaseMapForNode(List<string> allBaseMaps, List<string>? usedMaps, string? desiredTileset, int fallbackSeed)
+    {
+        if (allBaseMaps.Count == 0) return "(debug_mock_map).scx";
+        if (!string.IsNullOrWhiteSpace(desiredTileset))
+        {
+            string norm = desiredTileset.Trim().ToLowerInvariant();
+            string matchKey = norm switch
+            {
+                var s when s.Contains("twilight") => "twilight",
+                var s when s.Contains("badlands") => "badlands",
+                var s when s.Contains("ash") => "ashworld",
+                var s when s.Contains("jungle") => "jungle",
+                var s when s.Contains("desert") => "desert",
+                var s when s.Contains("ice") || s.Contains("arctic") => "ice",
+                _ => ""
+            };
+            if (!string.IsNullOrEmpty(matchKey))
+            {
+                var matched = allBaseMaps.FirstOrDefault(m => m.Contains(matchKey, StringComparison.OrdinalIgnoreCase));
+                if (!string.IsNullOrEmpty(matched)) return matched;
+            }
+        }
+        if (usedMaps != null)
+        {
+            var unused = allBaseMaps.FirstOrDefault(m => !usedMaps.Contains(m));
+            if (!string.IsNullOrEmpty(unused)) return unused;
+        }
+        return allBaseMaps[Math.Abs(fallbackSeed) % allBaseMaps.Count];
+    }
+
+    private static string ResolveRequestUserId(HttpListenerRequest req) =>
+        AuthSessionService.ResolveRequestUser(req).UserId;
+
+    private static string BuildMissionDownloadUrl(string scenarioId, string fileName) =>
+        $"/api/missions/download?scenarioId={Uri.EscapeDataString(StrategicMapEngine.SanitizeId(scenarioId))}&file={Uri.EscapeDataString(Path.GetFileName(fileName))}";
+
+    private static long MirrorMissionToScenarioStore(string workspaceRoot, string userId, string scenarioId, string builtScxPath, string fileName)
+    {
+        if (!File.Exists(builtScxPath)) return 0;
+        string scMissionsDir = StrategicMapEngine.GetStore(workspaceRoot).GetMissionsDir(userId, scenarioId);
+        Directory.CreateDirectory(scMissionsDir);
+        string dest = Path.Combine(scMissionsDir, Path.GetFileName(fileName));
+        File.Copy(builtScxPath, dest, overwrite: true);
+        return new FileInfo(dest).Length;
+    }
+
+    private static byte[] ReadRequestBytesLimited(Stream stream, int maxBytes)
+    {
+        using var ms = new MemoryStream();
+        byte[] buffer = new byte[65536];
+        int read;
+        int total = 0;
+        while ((read = stream.Read(buffer, 0, buffer.Length)) > 0)
+        {
+            total += read;
+            if (total > maxBytes)
+                throw new InvalidDataException($"업로드 파일 크기가 허용 한도({maxBytes / (1024 * 1024)}MB)를 초과했습니다.");
+            ms.Write(buffer, 0, read);
+        }
+        return ms.ToArray();
     }
 
     private static string? TryEnsureDeployDir(string deployDir, out string? warning)
@@ -193,6 +264,25 @@ public static class CampaignServer
     private static bool _debugMode;
     private static HttpListener? _activeListener;
 
+    public static bool IsOnlineCloudMode
+    {
+        get
+        {
+            string? explicitFlag = Environment.GetEnvironmentVariable("SCX_ONLINE_MODE");
+            if (!string.IsNullOrWhiteSpace(explicitFlag))
+                return string.Equals(explicitFlag.Trim(), "true", StringComparison.OrdinalIgnoreCase) || explicitFlag.Trim() == "1";
+
+            if (!string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("K_SERVICE")) ||
+                !string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("RENDER")) ||
+                !string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("FLY_APP_NAME")) ||
+                !string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("RAILWAY_ENVIRONMENT")))
+                return true;
+
+            string bind = (Environment.GetEnvironmentVariable("SCX_BIND_HOST") ?? "localhost").Trim();
+            return bind is "+" or "*" or "0.0.0.0";
+        }
+    }
+
     private static void DebugLog(string message)
     {
         if (_debugMode)
@@ -210,18 +300,34 @@ public static class CampaignServer
 
         var settings = LoadSettings(settingsPath);
 
-        string url = $"http://localhost:{port}/";
+        if (AuthSessionService.IsSupabaseStoreEnabled)
+        {
+            StrategicMapEngine.SetCustomStore(
+                new SupabaseCampaignStore(workspaceRoot, AuthSessionService.SupabaseUrl, AuthSessionService.SupabaseServiceRoleKey));
+        }
+
+        string bindHost = (Environment.GetEnvironmentVariable("SCX_BIND_HOST") ?? "localhost").Trim();
+        if (string.IsNullOrWhiteSpace(bindHost)) bindHost = "localhost";
+        string url = $"http://{bindHost}:{port}/";
         var listener = new HttpListener();
         _activeListener = listener;
         listener.Prefixes.Add(url);
         listener.Start();
 
-        Console.WriteLine($"StarCraft Infinity Server running at {url} (debug={_debugMode})");
+        Console.WriteLine($"StarCraft Infinity Server running at {url} (debug={_debugMode}, online={IsOnlineCloudMode}, storage={StrategicMapEngine.GetStore(workspaceRoot).ProviderName}, serverAi={AiRuntimePolicy.HasServerManagedAi()})");
         Console.WriteLine($"  Workspace: {workspaceRoot}");
-        Console.WriteLine($"  Settings: {settingsPath}");
-        Console.WriteLine($"  Replay watch: {GetLastReplayPath(settings)}");
-        Console.WriteLine($"  Deploy dir: {GetDeployDir(settings)}");
+        if (!IsOnlineCloudMode)
+        {
+            Console.WriteLine($"  Settings: {settingsPath}");
+            Console.WriteLine($"  Replay watch: {GetLastReplayPath(settings)}");
+            Console.WriteLine($"  Deploy dir: {GetDeployDir(settings)}");
+        }
         Console.WriteLine("Press Ctrl+C to stop.");
+
+        AppDomain.CurrentDomain.ProcessExit += (_, _) =>
+        {
+            try { listener.Stop(); } catch { }
+        };
 
         while (true)
         {
@@ -235,15 +341,19 @@ public static class CampaignServer
                 break;
             }
 
-            try
+            // Handle each HTTP request concurrently so slow AI generation never blocks /healthz or other users
+            System.Threading.Tasks.Task.Run(() =>
             {
-                HandleRequest(ctx, workspaceRoot, webRoot, statePath, settingsPath, replaysDir);
-            }
-            catch (Exception ex)
-            {
-                Console.WriteLine($"[ERR] {ex.Message}");
-                WriteJson(ctx.Response, 500, new { ok = false, error = ex.Message });
-            }
+                try
+                {
+                    HandleRequest(ctx, workspaceRoot, webRoot, statePath, settingsPath, replaysDir);
+                }
+                catch (Exception ex)
+                {
+                    Console.WriteLine($"[ERR] {ex.Message}");
+                    try { WriteJson(ctx.Response, 500, new { ok = false, error = ex.Message }); } catch { }
+                }
+            });
         }
     }
 
@@ -257,12 +367,160 @@ public static class CampaignServer
     {
         string path = ctx.Request.Url?.AbsolutePath ?? "/";
         string method = ctx.Request.HttpMethod.ToUpperInvariant();
+
+        if (method == "OPTIONS")
+        {
+            ctx.Response.StatusCode = 204;
+            ctx.Response.Headers.Add("Access-Control-Allow-Origin", "*");
+            ctx.Response.Headers.Add("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
+            ctx.Response.Headers.Add("Access-Control-Allow-Headers", "Content-Type, Authorization, X-User-Id, X-AI-Provider, X-AI-Model, X-AI-Key, X-AI-BaseUrl");
+            ctx.Response.Close();
+            return;
+        }
+
+        string userId = ResolveRequestUserId(ctx.Request);
+        bool isLocalUser = userId == LocalFileCampaignStore.DefaultLocalUserId;
         var settings = LoadSettings(settingsPath);
         string lastReplayPath = GetLastReplayPath(settings);
         string deployDir = GetDeployDir(settings);
 
+        if (method == "GET" && path == "/healthz")
+        {
+            WriteJson(ctx.Response, 200, new
+            {
+                ok = true,
+                status = "healthy",
+                version = "0.5.0",
+                onlineMode = IsOnlineCloudMode,
+                storage = StrategicMapEngine.GetStore(workspaceRoot).ProviderName,
+                serverManagedAi = AiRuntimePolicy.HasServerManagedAi()
+            });
+            return;
+        }
+
+        if (method == "GET" && path == "/api/auth/config")
+        {
+            WriteJson(ctx.Response, 200, new
+            {
+                ok = true,
+                onlineMode = IsOnlineCloudMode,
+                supabaseEnabled = AuthSessionService.IsSupabaseAuthEnabled,
+                supabaseUrl = AuthSessionService.SupabaseUrl,
+                supabaseAnonKey = AuthSessionService.SupabaseAnonKey,
+                devAuthEnabled = AuthSessionService.IsDevAuthEnabled,
+                storageProvider = StrategicMapEngine.GetStore(workspaceRoot).ProviderName
+            });
+            return;
+        }
+
+        if (method == "GET" && path == "/api/auth/me")
+        {
+            var authUser = AuthSessionService.ResolveRequestUser(ctx.Request);
+            WriteJson(ctx.Response, 200, new
+            {
+                ok = true,
+                authenticated = authUser.Authenticated,
+                user = authUser,
+                storageProvider = StrategicMapEngine.GetStore(workspaceRoot).ProviderName
+            });
+            return;
+        }
+
+        if (method == "POST" && path == "/api/auth/dev-login")
+        {
+            if (!AuthSessionService.IsDevAuthEnabled)
+            {
+                WriteJson(ctx.Response, 403, new { ok = false, error = "프로덕션 Supabase Auth 모드에서는 로컬 테스트 로그인을 사용할 수 없습니다." });
+                return;
+            }
+            using var reader = new StreamReader(ctx.Request.InputStream, Encoding.UTF8);
+            string body = reader.ReadToEnd();
+            var req = string.IsNullOrWhiteSpace(body) ? new JsonObject() : (JsonNode.Parse(body)?.AsObject() ?? new JsonObject());
+            string? name = req["displayName"]?.GetValue<string>();
+            string? email = req["email"]?.GetValue<string>();
+            var (token, user) = AuthSessionService.CreateDevSession(name, email);
+            WriteJson(ctx.Response, 200, new { ok = true, token, user });
+            return;
+        }
+
+        if (method == "POST" && path == "/api/auth/logout")
+        {
+            string? authHdr = ctx.Request.Headers["Authorization"];
+            if (!string.IsNullOrWhiteSpace(authHdr) && authHdr.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase))
+                AuthSessionService.RevokeDevToken(authHdr["Bearer ".Length..].Trim());
+            WriteJson(ctx.Response, 200, new { ok = true });
+            return;
+        }
+
+        if (method == "POST" && path == "/api/auth/sync-guest")
+        {
+            var authUser = AuthSessionService.ResolveRequestUser(ctx.Request);
+            if (!authUser.Authenticated || authUser.UserId == LocalFileCampaignStore.DefaultLocalUserId)
+            {
+                WriteJson(ctx.Response, 401, new { ok = false, error = "로그인 후 게스트 진행 데이터를 동기화할 수 있습니다." });
+                return;
+            }
+            using var reader = new StreamReader(ctx.Request.InputStream, Encoding.UTF8);
+            string body = reader.ReadToEnd();
+            var req = string.IsNullOrWhiteSpace(body) ? new JsonObject() : (JsonNode.Parse(body)?.AsObject() ?? new JsonObject());
+            bool overwrite = req["overwrite"]?.GetValue<bool>() ?? false;
+
+            var migrated = new List<string>();
+            var localStore = new LocalFileCampaignStore(workspaceRoot);
+            foreach (var scDef in StrategicMapEngine.ListScenarioDefinitions(workspaceRoot))
+            {
+                var guestWorld = localStore.LoadWorldState(LocalFileCampaignStore.DefaultLocalUserId, scDef.Id);
+                if (guestWorld == null) continue;
+                var existingCloud = StrategicMapEngine.LoadWorldState(workspaceRoot, scDef.Id, authUser.UserId);
+                if (existingCloud != null && !overwrite) continue;
+
+                var guestChoices = localStore.LoadChoices(LocalFileCampaignStore.DefaultLocalUserId, scDef.Id);
+                var guestChronicle = localStore.LoadChronicle(LocalFileCampaignStore.DefaultLocalUserId, scDef.Id);
+                StrategicMapEngine.SaveWorldState(workspaceRoot, guestWorld, authUser.UserId);
+                StrategicMapEngine.SaveChoices(workspaceRoot, guestChoices, authUser.UserId);
+                StrategicMapEngine.SaveChronicle(workspaceRoot, guestChronicle, authUser.UserId);
+                migrated.Add(scDef.Id);
+            }
+            WriteJson(ctx.Response, 200, new
+            {
+                ok = true,
+                userId = authUser.UserId,
+                migratedScenarios = migrated,
+                message = migrated.Count > 0
+                    ? $"게스트 진행 데이터 {migrated.Count}개 시나리오를 계정으로 동기화했습니다."
+                    : "새로 동기화할 게스트 진행 데이터가 없습니다."
+            });
+            return;
+        }
+
+        if (method == "GET" && path == "/api/ai-quota")
+        {
+            var q = AiRuntimePolicy.Resolve(ctx.Request, settings, userId, consumeQuota: false);
+            WriteJson(ctx.Response, 200, new
+            {
+                ok = true,
+                userId,
+                mode = q.Mode,
+                byokActive = q.ByokActive,
+                quotaExceeded = q.QuotaExceeded,
+                userDailyLimit = q.UserDailyLimit,
+                userUsedToday = q.UserUsedToday,
+                userRemainingToday = Math.Max(0, q.UserDailyLimit - q.UserUsedToday),
+                globalDailyLimit = q.GlobalDailyLimit,
+                globalUsedToday = q.GlobalUsedToday,
+                globalRemainingToday = Math.Max(0, q.GlobalDailyLimit - q.GlobalUsedToday),
+                notice = q.Notice
+            });
+            return;
+        }
+
         if (method == "POST" && path == "/api/shutdown")
         {
+            if (IsOnlineCloudMode)
+            {
+                WriteJson(ctx.Response, 403, new { ok = false, error = "온라인 클라우드 서버 모드에서는 원격 종료가 비활성화되어 있습니다." });
+                return;
+            }
             Console.WriteLine("Shutdown requested by client. Closing server...");
             WriteJson(ctx.Response, 200, new { ok = true, message = "StarCraft Infinity 서버를 종료합니다." });
             System.Threading.Tasks.Task.Run(async () =>
@@ -274,14 +532,133 @@ public static class CampaignServer
             return;
         }
 
+        if (method == "GET" && path == "/api/base-maps")
+        {
+            var (bmDir, bmFiles, isOrig) = FindBaseMaps(workspaceRoot, settings);
+            WriteJson(ctx.Response, 200, new
+            {
+                ok = true,
+                isOriginal = isOrig,
+                baseMapsDir = bmDir ?? "",
+                count = bmFiles.Count,
+                maps = bmFiles
+            });
+            return;
+        }
+
+        if (method == "GET" && (path == "/api/missions/download" || path.StartsWith("/api/missions/", StringComparison.OrdinalIgnoreCase)))
+        {
+            string? dlScenarioId = ctx.Request.QueryString["scenarioId"];
+            string? dlFile = ctx.Request.QueryString["file"];
+            if (string.IsNullOrWhiteSpace(dlFile) && path.StartsWith("/api/missions/", StringComparison.OrdinalIgnoreCase))
+            {
+                var segs = path.Split('/', StringSplitOptions.RemoveEmptyEntries);
+                // /api/missions/{scenarioId}/{fileName}
+                if (segs.Length == 4)
+                {
+                    dlScenarioId = Uri.UnescapeDataString(segs[2]);
+                    dlFile = Uri.UnescapeDataString(segs[3]);
+                }
+            }
+
+            string safeFile = Path.GetFileName(dlFile ?? "");
+            if (string.IsNullOrWhiteSpace(safeFile) || !safeFile.EndsWith(".scx", StringComparison.OrdinalIgnoreCase))
+            {
+                WriteJson(ctx.Response, 400, new { ok = false, error = "유효한 .scx 파일명을 지정해 주세요." });
+                return;
+            }
+
+            string? resolvedScx = null;
+            if (!string.IsNullOrWhiteSpace(dlScenarioId))
+                resolvedScx = StrategicMapEngine.GetStore(workspaceRoot).ResolveMissionFilePath(userId, dlScenarioId, safeFile);
+            if (resolvedScx == null && isLocalUser)
+            {
+                string outPath = Path.Combine(workspaceRoot, "output", safeFile);
+                if (File.Exists(outPath)) resolvedScx = outPath;
+            }
+
+            if (resolvedScx == null)
+            {
+                WriteJson(ctx.Response, 404, new { ok = false, error = $"미션 파일(.scx)을 찾을 수 없습니다: {safeFile}" });
+                return;
+            }
+
+            byte[] scxBytes = File.ReadAllBytes(resolvedScx);
+            string sha256 = Convert.ToHexString(SHA256.HashData(scxBytes)).ToLowerInvariant();
+            ctx.Response.StatusCode = 200;
+            ctx.Response.ContentType = "application/octet-stream";
+            ctx.Response.AddHeader("Content-Disposition", $"attachment; filename=\"{safeFile}\"");
+            ctx.Response.AddHeader("X-Content-Sha256", sha256);
+            ctx.Response.AddHeader("Cache-Control", "no-store");
+            ctx.Response.ContentLength64 = scxBytes.Length;
+            ctx.Response.OutputStream.Write(scxBytes, 0, scxBytes.Length);
+            ctx.Response.Close();
+            return;
+        }
+
+        if (method == "POST" && path == "/api/analyze-replay")
+        {
+            const int MaxRepBytes = 10 * 1024 * 1024;
+            try
+            {
+                byte[] repBytes;
+                string repName = ctx.Request.QueryString["fileName"] ?? "uploaded.rep";
+                string ct = (ctx.Request.ContentType ?? "").ToLowerInvariant();
+
+                if (ct.Contains("application/json"))
+                {
+                    using var reader = new StreamReader(ctx.Request.InputStream, Encoding.UTF8);
+                    string body = reader.ReadToEnd();
+                    var req = JsonNode.Parse(body)?.AsObject();
+                    string? b64 = req?["replayBase64"]?.GetValue<string>();
+                    if (!string.IsNullOrWhiteSpace(req?["fileName"]?.GetValue<string>()))
+                        repName = Path.GetFileName(req!["fileName"]!.GetValue<string>());
+                    if (string.IsNullOrWhiteSpace(b64))
+                    {
+                        WriteJson(ctx.Response, 400, new { ok = false, error = "replayBase64 필드가 비어 있습니다." });
+                        return;
+                    }
+                    repBytes = Convert.FromBase64String(b64);
+                    if (repBytes.Length > MaxRepBytes)
+                    {
+                        WriteJson(ctx.Response, 413, new { ok = false, error = "리플레이 파일은 최대 10MB까지만 업로드할 수 있습니다." });
+                        return;
+                    }
+                }
+                else
+                {
+                    repBytes = ReadRequestBytesLimited(ctx.Request.InputStream, MaxRepBytes);
+                }
+
+                var report = ReplayAnalyzer.AnalyzeBytes(repBytes, repName);
+                WriteJson(ctx.Response, 200, new { ok = true, report });
+            }
+            catch (Exception ex)
+            {
+                WriteJson(ctx.Response, 400, new { ok = false, error = $"리플레이 분석 실패: {ex.Message}" });
+            }
+            return;
+        }
+
         if (method == "GET" && path == "/api/settings")
         {
-            WriteJson(ctx.Response, 200, new { ok = true, settings, defaultSettings = CreateDefaultSettings() });
+            var safeOut = IsOnlineCloudMode ? CreateDefaultSettings() : settings;
+            WriteJson(ctx.Response, 200, new { ok = true, onlineMode = IsOnlineCloudMode, settings = safeOut, defaultSettings = CreateDefaultSettings() });
             return;
         }
 
         if (method == "POST" && path == "/api/settings")
         {
+            if (IsOnlineCloudMode)
+            {
+                WriteJson(ctx.Response, 200, new
+                {
+                    ok = true,
+                    localOnly = true,
+                    message = "환경 설정이 이 브라우저에 저장되었습니다."
+                });
+                return;
+            }
             using var reader = new StreamReader(ctx.Request.InputStream, Encoding.UTF8);
             string body = reader.ReadToEnd();
             var incoming = JsonSerializer.Deserialize<ServerSettings>(
@@ -359,7 +736,8 @@ public static class CampaignServer
                 : (JsonSerializer.Deserialize<AiMissionDirector.MissionPreviewRequest>(body, ReadJson)
                     ?? new AiMissionDirector.MissionPreviewRequest());
 
-            var res = AiMissionDirector.TryGenerateMissionPreview(workspaceRoot, settings, previewReq);
+            var aiResPrev = AiRuntimePolicy.Resolve(ctx.Request, settings, userId, consumeQuota: false);
+            var res = AiMissionDirector.TryGenerateMissionPreview(workspaceRoot, aiResPrev.Settings, previewReq);
             WriteJson(ctx.Response, 200, new
             {
                 ok = true,
@@ -369,6 +747,111 @@ public static class CampaignServer
                 archetypeLabel = res.ArchetypeLabel,
                 overview = res.Overview,
                 message = res.Note
+            });
+            return;
+        }
+
+        if (method == "GET" && path == "/api/scenarios")
+        {
+            bool includeFull = string.Equals(ctx.Request.QueryString["full"], "true", StringComparison.OrdinalIgnoreCase);
+            bool refresh = string.Equals(ctx.Request.QueryString["refresh"], "true", StringComparison.OrdinalIgnoreCase);
+            var defs = StrategicMapEngine.ListScenarioDefinitions(workspaceRoot, bypassCache: refresh);
+            var list = defs.Select(sc =>
+            {
+                var ws = StrategicMapEngine.LoadWorldState(workspaceRoot, sc.Id, userId);
+                return new
+                {
+                    id = sc.Id,
+                    name = sc.Name,
+                    kind = sc.Kind,
+                    arc = sc.Arc,
+                    description = sc.Description,
+                    factionCount = sc.Factions.Count,
+                    nodeCount = sc.Nodes.Count,
+                    hasProgress = ws != null,
+                    completed = ws?.EndingReached == true,
+                    completedMissions = ws?.CompletedMissions ?? 0,
+                    missionLimit = ws?.MissionLimit ?? "10",
+                    playerRace = ws?.PlayerRace ?? "",
+                    turnNumber = ws?.TurnNumber ?? 0,
+                    definition = includeFull ? StrategicMapEngine.LoadRawScenarioJson(workspaceRoot, sc.Id) : null
+                };
+            }).ToList();
+
+            WriteJson(ctx.Response, 200, new { ok = true, scenarios = list });
+            return;
+        }
+
+        if (method == "GET" && path == "/api/scenario-state")
+        {
+            string scenarioId = StrategicMapEngine.SanitizeId(ctx.Request.QueryString["scenarioId"] ?? "taros_iv");
+            var sc = StrategicMapEngine.LoadScenario(workspaceRoot, scenarioId);
+            if (sc == null)
+            {
+                WriteJson(ctx.Response, 404, new { ok = false, error = $"시나리오 정의를 찾을 수 없습니다: {scenarioId}" });
+                return;
+            }
+            var world = StrategicMapEngine.LoadWorldState(workspaceRoot, scenarioId, userId);
+            var choices = StrategicMapEngine.LoadChoices(workspaceRoot, scenarioId, userId);
+            var chronicle = StrategicMapEngine.LoadChronicle(workspaceRoot, scenarioId, userId);
+            MapSituationReport? mapReport = null;
+            if (world != null)
+            {
+                mapReport = MapTopologyAnalyzer.Analyze(sc, world);
+                if (world.CurrentTurnPlan == null && !world.EndingReached)
+                {
+                    var aiResSt = AiRuntimePolicy.Resolve(ctx.Request, settings, userId, consumeQuota: true);
+                    world.CurrentTurnPlan = TurnDirector.GenerateTurnPlan(workspaceRoot, aiResSt.Settings, sc, world, choices, chronicle);
+                    StrategicMapEngine.SaveWorldState(workspaceRoot, world, userId);
+                }
+            }
+            WriteJson(ctx.Response, 200, new
+            {
+                ok = true,
+                userId,
+                scenarioId,
+                hasProgress = world != null,
+                worldState = world,
+                choices,
+                chronicle,
+                turnPlan = world?.CurrentTurnPlan,
+                mapReport
+            });
+            return;
+        }
+
+        if (method == "POST" && path == "/api/generate-turn-plan")
+        {
+            using var reader = new StreamReader(ctx.Request.InputStream, Encoding.UTF8);
+            string body = reader.ReadToEnd();
+            var req = string.IsNullOrWhiteSpace(body)
+                ? new JsonObject()
+                : (JsonNode.Parse(body)?.AsObject() ?? new JsonObject());
+
+            string scenarioId = StrategicMapEngine.SanitizeId(req["scenarioId"]?.GetValue<string>() ?? "taros_iv");
+            string? mapImageBase64 = req["mapImageBase64"]?.GetValue<string>();
+            var sc = StrategicMapEngine.LoadScenario(workspaceRoot, scenarioId);
+            var world = StrategicMapEngine.LoadWorldState(workspaceRoot, scenarioId, userId);
+            if (sc == null || world == null)
+            {
+                WriteJson(ctx.Response, 404, new { ok = false, error = "진행 중인 시나리오 상태를 찾을 수 없습니다." });
+                return;
+            }
+            var choices = StrategicMapEngine.LoadChoices(workspaceRoot, scenarioId, userId);
+            var chronicle = StrategicMapEngine.LoadChronicle(workspaceRoot, scenarioId, userId);
+            var aiResTp = AiRuntimePolicy.Resolve(ctx.Request, settings, userId, consumeQuota: true);
+            var turnPlan = TurnDirector.GenerateTurnPlan(workspaceRoot, aiResTp.Settings, sc, world, choices, chronicle, mapImageBase64);
+            world.CurrentTurnPlan = turnPlan;
+            StrategicMapEngine.SaveWorldState(workspaceRoot, world, userId);
+
+            WriteJson(ctx.Response, 200, new
+            {
+                ok = true,
+                turnPlan,
+                worldState = world,
+                choices,
+                chronicle,
+                mapReport = MapTopologyAnalyzer.Analyze(sc, world)
             });
             return;
         }
@@ -434,7 +917,17 @@ public static class CampaignServer
                 }
             }
 
-            if (shouldResetServerFiles)
+            if (!string.IsNullOrWhiteSpace(targetScenarioId))
+            {
+                deleted += StrategicMapEngine.ResetScenarioState(workspaceRoot, targetScenarioId, userId);
+            }
+            else
+            {
+                foreach (var scDef in StrategicMapEngine.ListScenarioDefinitions(workspaceRoot))
+                    deleted += StrategicMapEngine.ResetScenarioState(workspaceRoot, scDef.Id, userId);
+            }
+
+            if (isLocalUser && shouldResetServerFiles)
             {
                 DeletePattern(deployDir, "*.scx");
                 DeletePattern(replaysDir, "*.rep");
@@ -503,14 +996,15 @@ public static class CampaignServer
                 ? new JsonObject()
                 : (JsonNode.Parse(body)?.AsObject() ?? new JsonObject());
 
-            string scenarioId = req["scenarioId"]?.GetValue<string>() ?? "taros_iv";
+            string scenarioId = StrategicMapEngine.SanitizeId(req["scenarioId"]?.GetValue<string>() ?? "taros_iv");
             string rawRace = req["race"]?.GetValue<string>() ?? "Zerg";
             string playerRace = NormalizeRace(rawRace);
             string missionLimitRaw = req["missionLimit"]?.ToString() ?? "10";
             int? missionLimit = int.TryParse(missionLimitRaw, out int ml) && ml > 0 ? ml : null;
             bool enableVoice = req["enableVoice"]?.GetValue<bool>() ?? false;
+            string? mapImageBase64 = req["mapImageBase64"]?.GetValue<string>();
 
-            var (baseMapsDir, allBaseMaps) = FindBaseMaps(workspaceRoot, settings);
+            var (baseMapsDir, allBaseMaps, _) = FindBaseMaps(workspaceRoot, settings);
             bool simulateMapBuild = allBaseMaps.Count == 0;
             if (simulateMapBuild && !_debugMode)
             {
@@ -518,186 +1012,88 @@ public static class CampaignServer
                 return;
             }
 
+            var scDef = StrategicMapEngine.LoadScenario(workspaceRoot, scenarioId);
+            if (scDef == null)
+            {
+                WriteJson(ctx.Response, 404, new { ok = false, error = $"시나리오 정본(scenario.json)을 찾을 수 없습니다: {scenarioId}" });
+                return;
+            }
+
+            var swTotal = Stopwatch.StartNew();
+            var aiResStart = AiRuntimePolicy.Resolve(ctx.Request, settings, userId, consumeQuota: true);
+            var effStartSettings = aiResStart.Settings;
+            // Initialize per-scenario Single Source of Truth + generate Turn 1 Holistic TurnPlan
+            var (world, choices, chronicle) = StrategicMapEngine.InitializeCampaign(workspaceRoot, scDef, playerRace, missionLimitRaw, enableVoice, userId);
+            var swStep = Stopwatch.StartNew();
+            var turnPlan = TurnDirector.GenerateTurnPlan(workspaceRoot, effStartSettings, scDef, world, choices, chronicle, mapImageBase64);
+            long turnDirectorMs = swStep.ElapsedMilliseconds;
+            world.CurrentTurnPlan = turnPlan;
+
+            var chosenOffer = turnPlan.MissionOffers.FirstOrDefault(o => o.NodeId.Equals(world.SelectedNodeId, StringComparison.OrdinalIgnoreCase))
+                ?? turnPlan.MissionOffers.FirstOrDefault()
+                ?? new MissionOffer
+                {
+                    NodeId = world.SelectedNodeId ?? scDef.Nodes.First().Id,
+                    NodeName = scDef.Nodes.FirstOrDefault(n => n.Id == world.SelectedNodeId)?.Name ?? "초기 상륙 거점",
+                    Title = $"{scDef.Name} EP01_M01: 첫 교두보",
+                    MissionType = "annihilation",
+                    MissionTypeLabel = "전면 섬멸전",
+                    ArchetypeLabel = "개전 교두보 확보",
+                    Overview = $"{scDef.Name} 전선의 첫 교두보를 확보하는 상륙 작전입니다."
+                };
+            // Opening mission (M01) is always clean warmup annihilation unless TurnDirector picked a grounded opening
+            if (chosenOffer.MissionType is "ally_rescue_defense" or "three_way_choice")
+            {
+                chosenOffer.MissionType = "annihilation";
+                chosenOffer.MissionTypeLabel = "전면 섬멸전";
+            }
+            world.SelectedNodeId = chosenOffer.NodeId;
+            foreach (var n in world.Nodes) n.Flashpoint = n.Id.Equals(chosenOffer.NodeId, StringComparison.OrdinalIgnoreCase);
+
+            var startNodeDef = scDef.Nodes.FirstOrDefault(n => n.Id.Equals(chosenOffer.NodeId, StringComparison.OrdinalIgnoreCase));
             string pickedBaseMap = simulateMapBuild
                 ? "(debug_mock_map).scx"
-                : allBaseMaps[Random.Shared.Next(allBaseMaps.Count)];
-            string[] allRaces = { "Terran", "Zerg", "Protoss" };
-            var enemies = allRaces.Where(r => r != playerRace).ToList();
-            string e1Race = enemies[0];
-            string e2Race = enemies[1];
-
+                : PickBaseMapForNode(allBaseMaps, null, startNodeDef?.Tileset, Random.Shared.Next(allBaseMaps.Count));
             string missionId = "EP01_M01";
-            string fileName = $"{missionId}_{playerRace}_Landing.scx";
-            int heroLevel = 1;
-            var (heroUid, heroBaseName, heroRoleTitle, heroHp, heroArmor, heroDmg, heroWep, cmdrPortrait, heroPortrait) =
-                AiMissionDirector.GetScenarioHeroDefaults(scenarioId, playerRace);
-            string heroName = $"{heroBaseName} Lv.{heroLevel}";
+            string fileName = $"{missionId}_{playerRace}_{chosenOffer.MissionType}.scx";
 
-            string scenarioName = AiMissionDirector.GetScenarioDisplayName(scenarioId);
-            string pFactionName = AiMissionDirector.GetScenarioFactionName(scenarioId, playerRace);
-            string cmdrLabel = AiMissionDirector.GetScenarioCommanderLabel(scenarioId, playerRace);
-            string e1Name = AiMissionDirector.GetScenarioFactionName(scenarioId, e1Race);
-            string e2Name = AiMissionDirector.GetScenarioFactionName(scenarioId, e2Race);
-            var diff = ComputeDifficultyProfile(missionNum: 1, missionLimit: missionLimit);
-
-            var players = new List<MissionSpecBuilder.PlayerSpec>
-            {
-                new()
-                {
-                    Slot = 0, Type = "Human", Race = playerRace, Color = 3, Force = 0, Corner = "Random",
-                    StartOre = diff.PlayerStartOre, StartGas = diff.PlayerStartGas,
-                    Units = BuildBaseUnits(playerRace, isPlayer: true, heroUid, missionNum: diff.PlayerBaseTier)
-                },
-                new()
-                {
-                    Slot = 1, Type = "Computer", Race = e1Race, Color = 0, Force = 1, Corner = "Random",
-                    AiScript = GetAiScript(e1Race), StartOre = diff.AiStartOre, StartGas = diff.AiStartGas,
-                    Units = BuildBaseUnits(e1Race, isPlayer: false, 0, missionNum: diff.EnemyBaseTier)
-                }
-            };
-            var victoryOwners = new List<int> { 1 };
-            var objectives = new List<string>
-            {
-                "[주 목표]",
-                $"- {{P1_CLOCK}} {e1Name} 파괴"
-            };
-            if (diff.EnemyCount >= 2)
-            {
-                players.Add(new()
-                {
-                    Slot = 2, Type = "Computer", Race = e2Race, Color = 1, Force = 1, Corner = "Random",
-                    AiScript = GetAiScript(e2Race), StartOre = diff.AiStartOre, StartGas = diff.AiStartGas,
-                    Units = BuildBaseUnits(e2Race, isPlayer: false, 0, missionNum: diff.EnemyBaseTier)
-                });
-                victoryOwners.Add(2);
-                objectives.Add($"- {{P2_CLOCK}} {e2Name} 파괴");
-            }
-            players.Add(new()
-            {
-                Slot = 3, Type = "RescuePassive", Race = playerRace, Color = 2, Force = 0, Corner = "Random",
-                Units = BuildRescueUnits(playerRace)
-            });
-            objectives.Add("[보조 목표]");
-            objectives.Add($"- {heroName} 생존");
-
-            string enemySummary = diff.EnemyCount >= 2
-                ? $"{e1Name}({e1Race}) · {e2Name}({e2Race})"
-                : $"{e1Name}({e1Race})";
-
-            var aiResult = AiMissionDirector.TryGenerateCreative(workspaceRoot, settings, new AiMissionDirector.MissionPromptContext
-            {
-                ScenarioId = scenarioId,
-                ScenarioName = scenarioName,
-                MissionId = missionId,
-                MissionNumber = 1,
-                MissionLimitLabel = missionLimitRaw,
-                PlayerRace = playerRace,
-                PlayerFactionName = pFactionName,
-                CommanderLabel = cmdrLabel,
-                HeroName = heroName,
-                HeroLevel = heroLevel,
-                Enemy1Race = e1Race,
-                Enemy1FactionName = e1Name,
-                Enemy2Race = e2Race,
-                Enemy2FactionName = e2Name,
-                UseTwoEnemies = diff.EnemyCount >= 2,
-                NodeName = "초기 상륙 거점",
-                BattleType = "border_clash",
-                BattleLabel = "개전 교두보 확보",
-                DifficultyLabel = diff.Label,
-                DifficultyTier = diff.Tier
-            });
-            var ai = aiResult.Creative;
-
-            string spk0 = ai?.BriefingSpeaker0 ?? cmdrLabel;
-            string spk1 = ai?.BriefingSpeaker1 ?? heroName;
-            string line0 = ai?.BriefingLinesKo?.ElementAtOrDefault(0) is { Length: > 0 } l0
-                ? $"\x07{spk0}: \x04\"{l0}\""
-                : $"\x07{cmdrLabel}: \x04\"{pFactionName} 선발대가 {scenarioName} 첫 전선에 진입했습니다.\"";
-            string line1 = ai?.BriefingLinesKo?.ElementAtOrDefault(1) is { Length: > 0 } l1
-                ? $"\x07{spk1}: \x04\"{l1}\""
-                : (diff.EnemyCount >= 2
-                    ? $"\x07{heroName}: \x04\"전방의 {e1Name}, {e2Name} 기지를 격파하여 교두보를 확보하겠다!\""
-                    : $"\x07{heroName}: \x04\"전방의 {e1Name} 전초기지를 격파하여 교두보를 확보하겠다!\"");
-            string line2 = ai?.BriefingLinesKo?.ElementAtOrDefault(2) is { Length: > 0 } l2
-                ? $"\x07{spk0}: \x04\"{l2}\""
-                : $"\x07{cmdrLabel}: \x04\"작전을 개시하십시오.\"";
-
-            string missionTitle = !string.IsNullOrWhiteSpace(ai?.Title)
-                ? ai.Title!
-                : $"{scenarioName} {missionId}: 첫 교두보 ({playerRace})";
-            string missionDesc = !string.IsNullOrWhiteSpace(ai?.Description)
-                ? $"{ai.Description}\r\n난이도: {diff.Label} (Tier {diff.Tier}) · 영웅: {heroName}"
-                : $"{scenarioName} 시작 미션 ({playerRace}) · 난이도: {diff.Label} (Tier {diff.Tier})\r\n영웅: {heroName} (HP {heroHp} / 방어 {heroArmor} / 공격 {heroDmg})\r\n적: {enemySummary}";
-
-            var spec = new MissionSpecBuilder.MissionSpec
-            {
-                MissionId = missionId,
-                Title = missionTitle,
-                Description = missionDesc,
-                OutputFile = fileName,
-                MissionType = "annihilation",
-                BaseMap = pickedBaseMap,
-                Objectives = objectives,
-                Forces = new List<MissionSpecBuilder.ForceSpec>
-                {
-                    new() { Name = pFactionName, Allied = true },
-                    new() { Name = "적대 세력", Allied = false },
-                    new() { Name = "Force 3", Allied = false },
-                    new() { Name = "Force 4", Allied = false }
-                },
-                Players = players,
-                Heroes = new List<MissionSpecBuilder.HeroStatSpec>
-                {
-                    new()
-                    {
-                        UnitId = heroUid,
-                        DisplayName = heroName,
-                        Hp = heroHp,
-                        Armor = heroArmor,
-                        WeaponId = heroWep,
-                        WeaponDamage = heroDmg,
-                        WeaponUpgradeBonus = 3
-                    }
-                },
-                Briefing = new MissionSpecBuilder.BriefingSpec
-                {
-                    OpeningPattern = "player_first",
-                    Steps = new List<MissionSpecBuilder.BriefingStep>
-                    {
-                        new() { Action = "show", Slot = 0, UnitId = cmdrPortrait },
-                        new() { Action = "show", Slot = 1, UnitId = heroPortrait },
-                        new() { Action = "speak", Slot = 0, DurationMs = 3800, Subtitle = line0 },
-                        new() { Action = "speak", Slot = 1, DurationMs = 3800, Subtitle = line1 },
-                        new() { Action = "hide", Slot = 1 },
-                        new() { Action = "speak", Slot = 0, DurationMs = 3200, Subtitle = line2 }
-                    }
-                },
-                TypeConfig = new MissionSpecBuilder.TypeConfigSpec
-                {
-                    RescuePlayerSlot = 3,
-                    VictoryDestroyOwners = victoryOwners,
-                    NonFatalHeroUnitIds = new List<int> { heroUid },
-                    KillMilestones = new List<MissionSpecBuilder.KillMilestoneSpec>()
-                }
-            };
+            swStep.Restart();
+            var compiled = MissionSpecCompiler.Compile(
+                workspaceRoot, effStartSettings, scDef, world, chosenOffer,
+                missionId, fileName, pickedBaseMap,
+                missionNum: 1, missionLimit: missionLimit);
+            long aiCompileMs = swStep.ElapsedMilliseconds;
+            var spec = compiled.Spec;
+            var aiResult = compiled.AiCreative;
 
             string genSpecDir = Path.Combine(workspaceRoot, "campaign", "generated_specs");
-            Directory.CreateDirectory(genSpecDir);
-            string genSpecPath = Path.Combine(genSpecDir, $"{missionId}_{playerRace}.json");
-            File.WriteAllText(genSpecPath, JsonSerializer.Serialize(spec, PrettyJson), Encoding.UTF8);
+            string scSpecDir = StrategicMapEngine.GetStore(workspaceRoot).GetGeneratedSpecsDir(userId, scenarioId);
+            Directory.CreateDirectory(scSpecDir);
+            string specJsonText = JsonSerializer.Serialize(spec, PrettyJson);
+            if (isLocalUser)
+            {
+                Directory.CreateDirectory(genSpecDir);
+                File.WriteAllText(Path.Combine(genSpecDir, $"{missionId}_{playerRace}.json"), specJsonText, Utf8NoBom);
+            }
+            File.WriteAllText(Path.Combine(scSpecDir, $"{missionId}_{playerRace}.json"), specJsonText, Utf8NoBom);
 
             string? wavDir = null;
             string voiceNote = "";
+            long voiceMs = 0;
             if (enableVoice && !simulateMapBuild)
             {
-                var (okVoice, vDir, vMsg) = TryGenerateBriefingVoices(workspaceRoot, missionId, playerRace, spec, e1Name, e2Name, heroName, ai?.BriefingLinesEn);
+                swStep.Restart();
+                var (okVoice, vDir, vMsg) = TryGenerateBriefingVoices(workspaceRoot, missionId, playerRace, spec, chosenOffer.EnemyRace1, chosenOffer.EnemyRace2, world.ActiveHero.Name, aiResult.Creative?.BriefingLinesEn);
+                voiceMs = swStep.ElapsedMilliseconds;
                 if (okVoice) wavDir = vDir;
                 else voiceNote = $" ({vMsg})";
             }
 
             Dictionary<int, string> assignedCorners;
             string? deployWarning = null;
+            long scxSizeBytes = 0;
+            string downloadUrl = "";
+            long scxBuildMs = 0;
             if (simulateMapBuild)
             {
                 assignedCorners = CreateSimulatedCorners(spec.Players);
@@ -705,89 +1101,80 @@ public static class CampaignServer
             }
             else
             {
-                string? safeDeployDir = TryEnsureDeployDir(deployDir, out deployWarning);
-                (_, assignedCorners) = MissionSpecBuilder.BuildFromSpec(
-                    spec,
-                    baseMapsDir!,
-                    Path.Combine(workspaceRoot, "output"),
-                    wavDir: wavDir,
-                    deployDir: safeDeployDir,
-                    randomizeCorners: true);
+                swStep.Restart();
+                string? safeDeployDir = (!IsOnlineCloudMode && isLocalUser) ? TryEnsureDeployDir(deployDir, out deployWarning) : null;
+                var (builtPath, corners) = MissionSpecBuilder.BuildFromSpec(
+                    spec, baseMapsDir!, Path.Combine(workspaceRoot, "output"),
+                    wavDir: wavDir, deployDir: safeDeployDir, randomizeCorners: true);
+                assignedCorners = corners;
+                scxSizeBytes = MirrorMissionToScenarioStore(workspaceRoot, userId, scenarioId, builtPath, fileName);
+                downloadUrl = BuildMissionDownloadUrl(scenarioId, fileName);
+                scxBuildMs = swStep.ElapsedMilliseconds;
             }
+            long totalMs = swTotal.ElapsedMilliseconds;
+            Console.WriteLine($"[PERF] POST /api/start-campaign ({scenarioId}) | total={totalMs}ms | turnDirector={turnDirectorMs}ms | aiCompile={aiCompileMs}ms | voice={voiceMs}ms | scxBuild={scxBuildMs}ms | ai={turnPlan.UsedAi || aiResult.UsedAi}({turnPlan.Model})");
 
             string p1Clock = MissionSpecBuilder.CornerToClockLabel(assignedCorners.GetValueOrDefault(0, "SW"));
-            string e1Clock = MissionSpecBuilder.CornerToClockLabel(assignedCorners.GetValueOrDefault(1, "NW"));
-            string e2Clock = MissionSpecBuilder.CornerToClockLabel(assignedCorners.GetValueOrDefault(2, "NE"));
             string deployFolder = string.IsNullOrWhiteSpace(settings.DeployFolderName) ? "TarosIV_Campaign" : settings.DeployFolderName;
 
-            var state = File.Exists(statePath)
-                ? JsonNode.Parse(File.ReadAllText(statePath, Encoding.UTF8))!.AsObject()
-                : new JsonObject();
+            world.UsedMaps = new List<string> { pickedBaseMap };
+            world.CampaignPhase = "ready_to_play";
+            world.CurrentMission = new CurrentMissionRuntime
+            {
+                Id = missionId,
+                Title = spec.Title,
+                File = $"output/{fileName}",
+                FileName = fileName,
+                DownloadUrl = downloadUrl,
+                ScxSizeBytes = scxSizeBytes,
+                SpecFile = $"campaign/scenarios/{scenarioId}/generated_specs/{missionId}_{playerRace}.json",
+                BaseMap = pickedBaseMap,
+                StartClock = p1Clock,
+                Race = playerRace,
+                NodeId = chosenOffer.NodeId,
+                NodeName = chosenOffer.NodeName,
+                MissionType = spec.MissionType,
+                BattleType = chosenOffer.BattleType,
+                ChoiceTag = chosenOffer.ChoiceTag,
+                DiplomacyTargetFactionId = chosenOffer.DiplomacyTargetFactionId,
+                DiplomacyDelta = chosenOffer.DiplomacyDelta,
+                EffectId = chosenOffer.EffectId,
+                EffectPreview = chosenOffer.EffectPreview,
+                PrimaryObjective = compiled.PrimaryObjectiveSummary,
+                OptionalObjective = compiled.OptionalObjectiveSummary,
+                AssignedCorners = assignedCorners,
+                SlotFactionIds = compiled.SlotFactionIds,
+                GeneratedAtUtc = DateTime.UtcNow.ToString("o"),
+                Status = "ReadyToPlay"
+            };
+            var targetNodeRt = world.Nodes.FirstOrDefault(n => n.Id.Equals(chosenOffer.NodeId, StringComparison.OrdinalIgnoreCase));
+            if (targetNodeRt != null) targetNodeRt.File = fileName;
+            StrategicMapEngine.SaveWorldState(workspaceRoot, world, userId);
 
-            state["scenarioId"] = scenarioId;
-            state["playerRace"] = playerRace;
-            state["enableVoice"] = enableVoice;
-            state["campaignPhase"] = "ready_to_play";
-            state["activeHero"] = new JsonObject
-            {
-                ["id"] = playerRace.ToLowerInvariant() + "_hero",
-                ["name"] = heroBaseName,
-                ["title"] = heroRoleTitle,
-                ["race"] = playerRace,
-                ["status"] = "Alive",
-                ["level"] = heroLevel,
-                ["xp"] = 0,
-                ["nextXp"] = 60,
-                ["hp"] = heroHp,
-                ["armor"] = heroArmor,
-                ["damage"] = heroDmg,
-                ["kills"] = 0
-            };
-            state["fallenHeroes"] = new JsonArray();
-            state["campaignProgress"] = new JsonObject
-            {
-                ["completed"] = 0,
-                ["limit"] = missionLimit.HasValue ? JsonValue.Create(missionLimit.Value) : JsonValue.Create("infinite"),
-                ["endingReached"] = false,
-                ["lastTerritoryEvent"] = "init"
-            };
-            state["currentMission"] = new JsonObject
-            {
-                ["id"] = missionId,
-                ["title"] = spec.Title,
-                ["file"] = $"output/{fileName}",
-                ["specFile"] = $"campaign/generated_specs/{missionId}_{playerRace}.json",
-                ["baseMap"] = pickedBaseMap,
-                ["startClock"] = p1Clock,
-                ["race"] = playerRace,
-                ["type"] = "Annihilation",
-                ["objectives"] = new JsonObject
-                {
-                    ["primary"] = $"{e1Clock} {e1Name} / {e2Clock} {e2Name} 파괴",
-                    ["optional"] = $"{heroName} 생존"
-                },
-                ["generatedAtUtc"] = DateTime.UtcNow.ToString("o"),
-                ["status"] = "ReadyToPlay"
-            };
-            state["usedMaps"] = new JsonArray { pickedBaseMap };
-            File.WriteAllText(statePath, state.ToJsonString(PrettyJson), Encoding.UTF8);
+            // Sync legacy campaign_state.json for backwards compatibility (local single-user mode only)
+            var state = isLocalUser ? SyncLegacyStateJson(statePath, world) : new JsonObject();
 
-            DebugLog($"Mission started: {missionId} | scenario={scenarioId} | file={fileName} | start={p1Clock} | race={playerRace} | diff=Tier{diff.Tier}({diff.Label}) | enemies={diff.EnemyCount} | ai={aiResult.UsedAi}({aiResult.Provider}/{aiResult.Model}) | simulated={simulateMapBuild} | voice={enableVoice}{voiceNote}");
+            DebugLog($"Mission started: {missionId} | scenario={scenarioId} | type={spec.MissionType} | file={fileName} | start={p1Clock} | race={playerRace} | diff=Tier{compiled.DifficultyTier} | turnAi={turnPlan.UsedAi}({turnPlan.Model}) | simulated={simulateMapBuild}{voiceNote}");
             string startMsg = simulateMapBuild
-                ? (aiResult.UsedAi ? $"미션이 생성되었습니다. (AI: {aiResult.Model} · 디버그 시뮬레이션)" : "미션이 생성되었습니다. (디버그 시뮬레이션 — 기본 맵 미설치)")
-                : (aiResult.UsedAi ? $"미션이 생성되었습니다. (AI: {aiResult.Model})" : "미션이 생성되었습니다.");
+                ? (turnPlan.UsedAi || aiResult.UsedAi ? $"미션이 생성되었습니다. (AI: {turnPlan.Model} · 디버그 시뮬레이션)" : "미션이 생성되었습니다. (디버그 시뮬레이션 — 기본 맵 미설치)")
+                : (turnPlan.UsedAi || aiResult.UsedAi ? $"미션이 생성되었습니다. (AI: {turnPlan.Model})" : "미션이 생성되었습니다.");
+
             WriteJson(ctx.Response, 200, new
             {
                 ok = true,
                 debug = _debugMode,
                 simulated = simulateMapBuild,
-                aiUsed = aiResult.UsedAi,
-                aiProvider = aiResult.Provider,
-                aiModel = aiResult.Model,
+                aiUsed = turnPlan.UsedAi || aiResult.UsedAi,
+                aiProvider = turnPlan.UsedAi ? turnPlan.Provider : aiResult.Provider,
+                aiModel = turnPlan.UsedAi ? turnPlan.Model : aiResult.Model,
                 aiNote = aiResult.Note,
                 missionId,
-                missionTitle,
+                missionTitle = spec.Title,
+                missionType = spec.MissionType,
+                missionTypeLabel = StrategicMapEngine.GetMissionTypeLabelKo(spec.MissionType),
                 fileName,
+                downloadUrl,
+                scxSizeBytes,
                 deployFolder,
                 deployPath = Path.Combine(deployDir, fileName),
                 deployWarning,
@@ -796,6 +1183,14 @@ public static class CampaignServer
                 enableVoice,
                 missionLimit = missionLimitRaw,
                 message = startMsg,
+                aiMode = aiResStart.Mode,
+                aiQuotaExceeded = aiResStart.QuotaExceeded,
+                aiNotice = aiResStart.Notice,
+                perf = new { totalMs, turnDirectorMs, aiCompileMs, voiceMs, scxBuildMs },
+                worldState = world,
+                choices,
+                chronicle,
+                turnPlan,
                 state
             });
             return;
@@ -809,30 +1204,22 @@ public static class CampaignServer
                 ? new JsonObject()
                 : (JsonNode.Parse(body)?.AsObject() ?? new JsonObject());
 
-            var state = File.Exists(statePath)
+            var legacyState = File.Exists(statePath)
                 ? JsonNode.Parse(File.ReadAllText(statePath, Encoding.UTF8))!.AsObject()
                 : new JsonObject();
 
-            string scenarioId = req["scenarioId"]?.GetValue<string>()
-                ?? state["scenarioId"]?.GetValue<string>()
-                ?? "taros_iv";
-            string oldRace = NormalizeRace(state["playerRace"]?.GetValue<string>() ?? "Terran");
-            string newRace = NormalizeRace(req["race"]?.GetValue<string>() ?? oldRace);
+            string scenarioId = StrategicMapEngine.SanitizeId(
+                req["scenarioId"]?.GetValue<string>()
+                ?? legacyState["scenarioId"]?.GetValue<string>()
+                ?? "taros_iv");
+            string newRace = NormalizeRace(req["race"]?.GetValue<string>() ?? "Terran");
             string missionLimitRaw = req["missionLimit"]?.ToString() ?? "10";
             int? missionLimit = int.TryParse(missionLimitRaw, out int ml) && ml > 0 ? ml : null;
-            string nodeName = req["nodeName"]?.GetValue<string>() ?? "핵심 전선 거점";
-            string battleType = req["battleType"]?.GetValue<string>() ?? "border_clash";
-            string? enemyRace1Req = req["enemyRace1"]?.GetValue<string>();
-            string? enemyRace2Req = req["enemyRace2"]?.GetValue<string>();
-            string missionArchetype = req["missionArchetype"]?.GetValue<string>() ?? "";
-            string missionArchetypeLabel = req["missionArchetypeLabel"]?.GetValue<string>() ?? "";
-            string regionLore = req["regionLore"]?.GetValue<string>() ?? "";
-            string missionOverview = req["missionOverview"]?.GetValue<string>() ?? "";
-            string contextNote = req["contextNote"]?.GetValue<string>() ?? "";
             bool enableVoice = req["enableVoice"]?.GetValue<bool>()
-                ?? (state["enableVoice"]?.GetValue<bool>() ?? false);
+                ?? (legacyState["enableVoice"]?.GetValue<bool>() ?? false);
+            string? mapImageBase64 = req["mapImageBase64"]?.GetValue<string>();
 
-            var (baseMapsDir, allBaseMaps) = FindBaseMaps(workspaceRoot, settings);
+            var (baseMapsDir, allBaseMaps, _) = FindBaseMaps(workspaceRoot, settings);
             bool simulateMapBuild = allBaseMaps.Count == 0;
             if (simulateMapBuild && !_debugMode)
             {
@@ -840,317 +1227,147 @@ public static class CampaignServer
                 return;
             }
 
-            // Preserve previous race's hero progress and load/init the newly chosen race's hero
-            var raceHeroes = state["raceHeroes"]?.AsObject() ?? new JsonObject();
-            if (state["activeHero"] is JsonObject prevHeroObj)
+            var scDef = StrategicMapEngine.LoadScenario(workspaceRoot, scenarioId);
+            if (scDef == null)
             {
-                raceHeroes[oldRace] = JsonNode.Parse(prevHeroObj.ToJsonString());
+                WriteJson(ctx.Response, 404, new { ok = false, error = $"시나리오 정본을 찾을 수 없습니다: {scenarioId}" });
+                return;
             }
 
-            var (heroUid, heroBaseDefault, heroRoleTitle, baseHeroHp, baseHeroArmor, baseHeroDmg, heroWep, cmdrPortrait, heroPortrait) =
-                AiMissionDirector.GetScenarioHeroDefaults(scenarioId, newRace);
+            var aiResSw = AiRuntimePolicy.Resolve(ctx.Request, settings, userId, consumeQuota: true);
+            var effSwSettings = aiResSw.Settings;
+            var existingWorld = StrategicMapEngine.LoadWorldState(workspaceRoot, scenarioId, userId);
+            string oldRace = existingWorld?.PlayerRace ?? NormalizeRace(legacyState["playerRace"]?.GetValue<string>() ?? "Terran");
+            CampaignWorldState world;
+            PlayerChoiceLedger choices;
+            WarChronicle chronicle;
+            string contextNote;
 
-            JsonObject newHeroObj;
-            if (raceHeroes[newRace] is JsonObject savedHero)
+            if (existingWorld != null)
             {
-                newHeroObj = JsonNode.Parse(savedHero.ToJsonString())!.AsObject();
+                (world, choices, chronicle, contextNote) = StrategicMapEngine.SwitchRace(workspaceRoot, scDef, existingWorld, newRace, missionLimitRaw, enableVoice, userId);
             }
             else
             {
-                newHeroObj = new JsonObject
-                {
-                    ["id"] = newRace.ToLowerInvariant() + "_hero",
-                    ["name"] = heroBaseDefault,
-                    ["title"] = heroRoleTitle,
-                    ["race"] = newRace,
-                    ["status"] = "Alive",
-                    ["level"] = 1,
-                    ["xp"] = 0,
-                    ["nextXp"] = 60,
-                    ["hp"] = baseHeroHp,
-                    ["armor"] = baseHeroArmor,
-                    ["damage"] = baseHeroDmg,
-                    ["kills"] = 0
-                };
+                (world, choices, chronicle) = StrategicMapEngine.InitializeCampaign(workspaceRoot, scDef, newRace, missionLimitRaw, enableVoice, userId);
+                contextNote = $"{StrategicMapEngine.GetFactionForRace(scDef, newRace).Name}의 새 작전을 개시합니다.";
             }
-            raceHeroes[newRace] = JsonNode.Parse(newHeroObj.ToJsonString());
-            state["raceHeroes"] = raceHeroes;
 
-            int heroLevel = newHeroObj["level"]?.GetValue<int>() ?? 1;
-            uint heroHp = newHeroObj["hp"]?.GetValue<uint>() ?? baseHeroHp;
-            byte heroArmor = newHeroObj["armor"]?.GetValue<byte>() ?? baseHeroArmor;
-            ushort heroDmg = newHeroObj["damage"]?.GetValue<ushort>() ?? baseHeroDmg;
-            string heroBaseName = newHeroObj["name"]?.GetValue<string>() ?? heroBaseDefault;
-            string heroName = $"{heroBaseName} Lv.{heroLevel}";
+            var turnPlan = TurnDirector.GenerateTurnPlan(workspaceRoot, effSwSettings, scDef, world, choices, chronicle, mapImageBase64, contextNote);
+            world.CurrentTurnPlan = turnPlan;
 
-            string scenarioName = AiMissionDirector.GetScenarioDisplayName(scenarioId);
-            string oldFactionName = AiMissionDirector.GetScenarioFactionName(scenarioId, oldRace);
-            string pFactionName = AiMissionDirector.GetScenarioFactionName(scenarioId, newRace);
-            string cmdrLabel = AiMissionDirector.GetScenarioCommanderLabel(scenarioId, newRace);
+            var chosenOffer = turnPlan.MissionOffers.FirstOrDefault(o => o.NodeId.Equals(world.SelectedNodeId, StringComparison.OrdinalIgnoreCase))
+                ?? turnPlan.MissionOffers.FirstOrDefault()
+                ?? new MissionOffer
+                {
+                    NodeId = world.SelectedNodeId ?? scDef.Nodes.First().Id,
+                    NodeName = req["nodeName"]?.GetValue<string>() ?? "핵심 전선 거점",
+                    Title = $"{scDef.Name} 반격 작전",
+                    MissionType = "annihilation",
+                    MissionTypeLabel = "전면 섬멸전",
+                    ArchetypeLabel = "전선 역습 공세",
+                    Overview = contextNote
+                };
+            world.SelectedNodeId = chosenOffer.NodeId;
+            foreach (var n in world.Nodes) n.Flashpoint = n.Id.Equals(chosenOffer.NodeId, StringComparison.OrdinalIgnoreCase);
 
-            string[] allRaces = { "Terran", "Zerg", "Protoss" };
-            var rivals = allRaces.Where(r => r != newRace).ToList();
-            string e1Race = !string.IsNullOrWhiteSpace(enemyRace1Req) && NormalizeRace(enemyRace1Req) != newRace
-                ? NormalizeRace(enemyRace1Req)
-                : (oldRace != newRace ? oldRace : rivals[0]);
-            string e2Race = !string.IsNullOrWhiteSpace(enemyRace2Req) && NormalizeRace(enemyRace2Req) != newRace && NormalizeRace(enemyRace2Req) != e1Race
-                ? NormalizeRace(enemyRace2Req)
-                : (rivals.FirstOrDefault(r => r != e1Race) ?? e1Race);
-
-            string e1Name = AiMissionDirector.GetScenarioFactionName(scenarioId, e1Race);
-            string e2Name = AiMissionDirector.GetScenarioFactionName(scenarioId, e2Race);
-
-            var diff = ComputeDifficultyProfile(missionNum: 1, missionLimit: missionLimit);
-            bool useTwoEnemies = battleType == "three_way_junction" || diff.EnemyCount >= 2;
-            string battleLabel = battleType switch
-            {
-                "interior_cleanup" => "세력권 내부 탈환전",
-                "three_way_junction" => "3종족 교차 결전",
-                _ => oldRace != newRace ? "전선 역습·탈환전" : "접경 지역 공방전"
-            };
-
-            int switchIndex = (state["history"]?.AsArray().Count ?? 0) + 1;
+            int switchIndex = world.History.Count + 1;
             string missionId = $"SW{switchIndex:D2}_M01";
-            string fileName = $"{missionId}_{newRace}_Counterattack.scx";
-
-            var usedMaps = state["usedMaps"]?.AsArray().Select(x => x!.GetValue<string>()).ToList() ?? new List<string>();
+            string fileName = $"{missionId}_{newRace}_{chosenOffer.MissionType}.scx";
             string pickedBaseMap = simulateMapBuild
                 ? "(debug_mock_map).scx"
-                : (allBaseMaps.FirstOrDefault(m => !usedMaps.Contains(m))
-                    ?? allBaseMaps[Random.Shared.Next(allBaseMaps.Count)]);
-            if (!simulateMapBuild)
-            {
-                if (state["usedMaps"] is not JsonArray umArr)
-                {
-                    umArr = new JsonArray();
-                    state["usedMaps"] = umArr;
-                }
-                if (!usedMaps.Contains(pickedBaseMap)) umArr.Add(pickedBaseMap);
-            }
+                : (allBaseMaps.FirstOrDefault(m => !world.UsedMaps.Contains(m)) ?? allBaseMaps[Random.Shared.Next(allBaseMaps.Count)]);
+            if (!simulateMapBuild && !world.UsedMaps.Contains(pickedBaseMap))
+                world.UsedMaps.Add(pickedBaseMap);
 
-            var players = new List<MissionSpecBuilder.PlayerSpec>
-            {
-                new()
-                {
-                    Slot = 0, Type = "Human", Race = newRace, Color = 3, Force = 0, Corner = "Random",
-                    StartOre = diff.PlayerStartOre, StartGas = diff.PlayerStartGas,
-                    Units = BuildBaseUnits(newRace, isPlayer: true, heroUid, missionNum: diff.PlayerBaseTier)
-                },
-                new()
-                {
-                    Slot = 1, Type = "Computer", Race = e1Race, Color = 0, Force = 1, Corner = "Random",
-                    AiScript = GetAiScript(e1Race), StartOre = diff.AiStartOre, StartGas = diff.AiStartGas,
-                    Units = BuildBaseUnits(e1Race, isPlayer: false, 0, missionNum: diff.EnemyBaseTier)
-                }
-            };
-            var victoryOwners = new List<int> { 1 };
-            var objectives = new List<string>
-            {
-                "[주 목표]",
-                $"- {{P1_CLOCK}} {e1Name} 격파 ({nodeName})"
-            };
-            if (useTwoEnemies)
-            {
-                players.Add(new()
-                {
-                    Slot = 2, Type = "Computer", Race = e2Race, Color = 1, Force = 1, Corner = "Random",
-                    AiScript = GetAiScript(e2Race), StartOre = diff.AiStartOre, StartGas = diff.AiStartGas,
-                    Units = BuildBaseUnits(e2Race, isPlayer: false, 0, missionNum: diff.EnemyBaseTier)
-                });
-                victoryOwners.Add(2);
-                objectives.Add($"- {{P2_CLOCK}} {e2Name} 격파");
-            }
-            players.Add(new()
-            {
-                Slot = 3, Type = "RescuePassive", Race = newRace, Color = 2, Force = 0, Corner = "Random",
-                Units = BuildRescueUnits(newRace)
-            });
-            objectives.Add("[보조 목표]");
-            objectives.Add($"- {heroName} 생존");
-
-            string switchSummary = oldRace != newRace
-                ? $"Faction Perspective Switch: The player switched from {oldFactionName} ({oldRace}) to {pFactionName} ({newRace}) mid-war to launch a counteroffensive at '{nodeName}' against {e1Name}. {contextNote}"
-                : $"Campaign Continuation: The player reaffirmed command of {pFactionName} ({newRace}) with a fresh mission target at '{nodeName}'. {contextNote}";
-
-            var aiResult = AiMissionDirector.TryGenerateCreative(workspaceRoot, settings, new AiMissionDirector.MissionPromptContext
-            {
-                ScenarioId = scenarioId,
-                ScenarioName = scenarioName,
-                MissionId = missionId,
-                MissionNumber = 1,
-                MissionLimitLabel = missionLimitRaw,
-                PlayerRace = newRace,
-                PlayerFactionName = pFactionName,
-                CommanderLabel = cmdrLabel,
-                HeroName = heroName,
-                HeroLevel = heroLevel,
-                Enemy1Race = e1Race,
-                Enemy1FactionName = e1Name,
-                Enemy2Race = e2Race,
-                Enemy2FactionName = e2Name,
-                UseTwoEnemies = useTwoEnemies,
-                NodeName = nodeName,
-                BattleType = battleType,
-                BattleLabel = !string.IsNullOrWhiteSpace(missionArchetypeLabel) ? missionArchetypeLabel : battleLabel,
-                MissionArchetype = missionArchetype,
-                MissionArchetypeLabel = missionArchetypeLabel,
-                RegionLore = regionLore,
-                MissionOverview = missionOverview,
-                DifficultyLabel = diff.Label,
-                DifficultyTier = diff.Tier,
-                PreviousBattleSummary = switchSummary
-            });
-            var ai = aiResult.Creative;
-
-            string effectiveLabel = !string.IsNullOrWhiteSpace(missionArchetypeLabel) ? missionArchetypeLabel : battleLabel;
-            string spk0 = ai?.BriefingSpeaker0 ?? cmdrLabel;
-            string spk1 = ai?.BriefingSpeaker1 ?? heroName;
-            string fallbackSwLine0 = !string.IsNullOrWhiteSpace(missionOverview)
-                ? (missionOverview.Length > 92 ? missionOverview[..90] + "…" : missionOverview)
-                : (oldRace != newRace
-                    ? $"전황이 급변했습니다. 이제 {pFactionName} 지휘부가 {nodeName} 반격 작전을 개시합니다."
-                    : $"{pFactionName}가 {nodeName} 전선으로 새 작전을 전개합니다.");
-            string line0 = ai?.BriefingLinesKo?.ElementAtOrDefault(0) is { Length: > 0 } sl0
-                ? $"\x07{spk0}: \x04\"{sl0}\""
-                : $"\x07{cmdrLabel}: \x04\"{fallbackSwLine0}\"";
-            string line1 = ai?.BriefingLinesKo?.ElementAtOrDefault(1) is { Length: > 0 } sl1
-                ? $"\x07{spk1}: \x04\"{sl1}\""
-                : $"\x07{heroName}: \x04\"{nodeName}의 {e1Name} 세력을 몰아내고 판도를 뒤집겠다!\"";
-            string line2 = ai?.BriefingLinesKo?.ElementAtOrDefault(2) is { Length: > 0 } sl2
-                ? $"\x07{spk0}: \x04\"{sl2}\""
-                : $"\x07{cmdrLabel}: \x04\"전 부대 출격하십시오.\"";
-
-            string missionTitle = !string.IsNullOrWhiteSpace(ai?.Title)
-                ? ai.Title!
-                : $"{scenarioName} {missionId}: {nodeName} ({effectiveLabel})";
-            string missionDesc = !string.IsNullOrWhiteSpace(ai?.Description)
-                ? $"{ai.Description}\r\n난이도: {diff.Label} (Tier {diff.Tier}) · 영웅: {heroName}"
-                : (!string.IsNullOrWhiteSpace(missionOverview)
-                    ? $"{missionOverview}\r\n영웅: {heroName} (HP {heroHp} / 방어 {heroArmor} / 공격 {heroDmg})"
-                    : $"{scenarioName} {effectiveLabel} ({pFactionName}) · 지역: {nodeName}\r\n영웅: {heroName} (HP {heroHp} / 방어 {heroArmor} / 공격 {heroDmg})");
-
-            var spec = new MissionSpecBuilder.MissionSpec
-            {
-                MissionId = missionId,
-                Title = missionTitle,
-                Description = missionDesc,
-                OutputFile = fileName,
-                MissionType = "annihilation",
-                BaseMap = pickedBaseMap,
-                Objectives = objectives,
-                Forces = new List<MissionSpecBuilder.ForceSpec>
-                {
-                    new() { Name = pFactionName, Allied = true },
-                    new() { Name = e1Name, Allied = false },
-                    new() { Name = useTwoEnemies ? e2Name : "Force 3", Allied = false },
-                    new() { Name = "Force 4", Allied = false }
-                },
-                Players = players,
-                Heroes = new List<MissionSpecBuilder.HeroStatSpec>
-                {
-                    new()
-                    {
-                        UnitId = heroUid,
-                        DisplayName = heroName,
-                        Hp = heroHp,
-                        Armor = heroArmor,
-                        WeaponId = heroWep,
-                        WeaponDamage = heroDmg,
-                        WeaponUpgradeBonus = (ushort)(2 + heroLevel)
-                    }
-                },
-                Briefing = new MissionSpecBuilder.BriefingSpec
-                {
-                    OpeningPattern = "player_first",
-                    Steps = new List<MissionSpecBuilder.BriefingStep>
-                    {
-                        new() { Action = "show", Slot = 0, UnitId = cmdrPortrait },
-                        new() { Action = "show", Slot = 1, UnitId = heroPortrait },
-                        new() { Action = "speak", Slot = 0, DurationMs = 3800, Subtitle = line0 },
-                        new() { Action = "speak", Slot = 1, DurationMs = 3800, Subtitle = line1 },
-                        new() { Action = "hide", Slot = 1 },
-                        new() { Action = "speak", Slot = 0, DurationMs = 3200, Subtitle = line2 }
-                    }
-                },
-                TypeConfig = new MissionSpecBuilder.TypeConfigSpec
-                {
-                    RescuePlayerSlot = 3,
-                    VictoryDestroyOwners = victoryOwners,
-                    NonFatalHeroUnitIds = new List<int> { heroUid },
-                    KillMilestones = new List<MissionSpecBuilder.KillMilestoneSpec>()
-                }
-            };
+            var compiled = MissionSpecCompiler.Compile(
+                workspaceRoot, effSwSettings, scDef, world, chosenOffer,
+                missionId, fileName, pickedBaseMap,
+                missionNum: 1, missionLimit: missionLimit,
+                previousBattleSummary: contextNote);
+            var spec = compiled.Spec;
+            var aiResult = compiled.AiCreative;
 
             string genSpecDir = Path.Combine(workspaceRoot, "campaign", "generated_specs");
-            Directory.CreateDirectory(genSpecDir);
-            string genSpecPath = Path.Combine(genSpecDir, $"{missionId}_{newRace}.json");
-            File.WriteAllText(genSpecPath, JsonSerializer.Serialize(spec, PrettyJson), Encoding.UTF8);
+            string scSpecDir = StrategicMapEngine.GetStore(workspaceRoot).GetGeneratedSpecsDir(userId, scenarioId);
+            Directory.CreateDirectory(scSpecDir);
+            string specJsonText = JsonSerializer.Serialize(spec, PrettyJson);
+            if (isLocalUser)
+            {
+                Directory.CreateDirectory(genSpecDir);
+                File.WriteAllText(Path.Combine(genSpecDir, $"{missionId}_{newRace}.json"), specJsonText, Utf8NoBom);
+            }
+            File.WriteAllText(Path.Combine(scSpecDir, $"{missionId}_{newRace}.json"), specJsonText, Utf8NoBom);
 
             string? wavDir = null;
             if (enableVoice && !simulateMapBuild)
             {
-                var (okVoice, vDir, _) = TryGenerateBriefingVoices(workspaceRoot, missionId, newRace, spec, e1Name, useTwoEnemies ? e2Name : e1Name, heroName, ai?.BriefingLinesEn);
+                var (okVoice, vDir, _) = TryGenerateBriefingVoices(workspaceRoot, missionId, newRace, spec, chosenOffer.EnemyRace1, chosenOffer.EnemyRace2, world.ActiveHero.Name, aiResult.Creative?.BriefingLinesEn);
                 if (okVoice) wavDir = vDir;
             }
 
             Dictionary<int, string> assignedCorners;
             string? deployWarning = null;
+            long scxSizeBytes = 0;
+            string downloadUrl = "";
             if (simulateMapBuild)
             {
                 assignedCorners = CreateSimulatedCorners(spec.Players);
-                DebugLog($"[DEBUG SIM] Skipped .scx build for race-switch {missionId} (no base_maps found)");
+                DebugLog($"[DEBUG SIM] Skipped .scx build for race-switch {missionId}");
             }
             else
             {
-                string? safeDeployDir = TryEnsureDeployDir(deployDir, out deployWarning);
-                (_, assignedCorners) = MissionSpecBuilder.BuildFromSpec(
+                string? safeDeployDir = (!IsOnlineCloudMode && isLocalUser) ? TryEnsureDeployDir(deployDir, out deployWarning) : null;
+                var (builtPath, corners) = MissionSpecBuilder.BuildFromSpec(
                     spec, baseMapsDir!, Path.Combine(workspaceRoot, "output"),
                     wavDir: wavDir, deployDir: safeDeployDir, randomizeCorners: true);
+                assignedCorners = corners;
+                scxSizeBytes = MirrorMissionToScenarioStore(workspaceRoot, userId, scenarioId, builtPath, fileName);
+                downloadUrl = BuildMissionDownloadUrl(scenarioId, fileName);
             }
 
             string p1Clock = MissionSpecBuilder.CornerToClockLabel(assignedCorners.GetValueOrDefault(0, "SW"));
-            string e1Clock = MissionSpecBuilder.CornerToClockLabel(assignedCorners.GetValueOrDefault(1, "NW"));
             string deployFolder = string.IsNullOrWhiteSpace(settings.DeployFolderName) ? "TarosIV_Campaign" : settings.DeployFolderName;
 
-            state["scenarioId"] = scenarioId;
-            state["playerRace"] = newRace;
-            state["enableVoice"] = enableVoice;
-            state["campaignPhase"] = "ready_to_play";
-            state["activeHero"] = newHeroObj;
-            state["campaignProgress"] = new JsonObject
+            world.CampaignPhase = "ready_to_play";
+            world.CurrentMission = new CurrentMissionRuntime
             {
-                ["completed"] = 0,
-                ["limit"] = missionLimit.HasValue ? JsonValue.Create(missionLimit.Value) : JsonValue.Create("infinite"),
-                ["endingReached"] = false,
-                ["lastTerritoryEvent"] = "race_switched"
+                Id = missionId,
+                Title = spec.Title,
+                File = $"output/{fileName}",
+                FileName = fileName,
+                DownloadUrl = downloadUrl,
+                ScxSizeBytes = scxSizeBytes,
+                SpecFile = $"campaign/scenarios/{scenarioId}/generated_specs/{missionId}_{newRace}.json",
+                BaseMap = pickedBaseMap,
+                StartClock = p1Clock,
+                Race = newRace,
+                NodeId = chosenOffer.NodeId,
+                NodeName = chosenOffer.NodeName,
+                MissionType = spec.MissionType,
+                BattleType = chosenOffer.BattleType,
+                ChoiceTag = chosenOffer.ChoiceTag,
+                DiplomacyTargetFactionId = chosenOffer.DiplomacyTargetFactionId,
+                DiplomacyDelta = chosenOffer.DiplomacyDelta,
+                EffectId = chosenOffer.EffectId,
+                EffectPreview = chosenOffer.EffectPreview,
+                PrimaryObjective = compiled.PrimaryObjectiveSummary,
+                OptionalObjective = compiled.OptionalObjectiveSummary,
+                AssignedCorners = assignedCorners,
+                SlotFactionIds = compiled.SlotFactionIds,
+                GeneratedAtUtc = DateTime.UtcNow.ToString("o"),
+                Status = "ReadyToPlay"
             };
-            state["currentMission"] = new JsonObject
-            {
-                ["id"] = missionId,
-                ["title"] = missionTitle,
-                ["file"] = $"output/{fileName}",
-                ["specFile"] = $"campaign/generated_specs/{missionId}_{newRace}.json",
-                ["baseMap"] = pickedBaseMap,
-                ["startClock"] = p1Clock,
-                ["race"] = newRace,
-                ["nodeName"] = nodeName,
-                ["battleType"] = battleType,
-                ["objectives"] = new JsonObject
-                {
-                    ["primary"] = $"{e1Clock} {e1Name} 격파 ({nodeName})",
-                    ["optional"] = $"{heroName} 생존"
-                },
-                ["generatedAtUtc"] = DateTime.UtcNow.ToString("o"),
-                ["status"] = "ReadyToPlay"
-            };
-            state["version"] = (state["version"]?.GetValue<int>() ?? 4) + 1;
-            File.WriteAllText(statePath, state.ToJsonString(PrettyJson), Encoding.UTF8);
+            var tn = world.Nodes.FirstOrDefault(n => n.Id.Equals(chosenOffer.NodeId, StringComparison.OrdinalIgnoreCase));
+            if (tn != null) tn.File = fileName;
+            StrategicMapEngine.SaveWorldState(workspaceRoot, world, userId);
 
-            DebugLog($"Race switched: {oldRace} -> {newRace} | mission={missionId} | node={nodeName} | file={fileName} | ai={aiResult.UsedAi} | simulated={simulateMapBuild}");
+            var state = isLocalUser ? SyncLegacyStateJson(statePath, world) : new JsonObject();
+            string pFactionName = StrategicMapEngine.GetFaction(scDef, world.PlayerFactionId).Name;
             string msg = oldRace != newRace
                 ? $"{pFactionName}({newRace})로 전환되어 새 미션이 생성되었습니다."
                 : $"{pFactionName}({newRace}) 새 미션이 생성되었습니다.";
-            if (aiResult.UsedAi) msg += $" (AI: {aiResult.Model})";
+            if (turnPlan.UsedAi || aiResult.UsedAi) msg += $" (AI: {turnPlan.Model})";
             else if (simulateMapBuild) msg += " (디버그 시뮬레이션)";
 
             WriteJson(ctx.Response, 200, new
@@ -1158,18 +1375,26 @@ public static class CampaignServer
                 ok = true,
                 debug = _debugMode,
                 simulated = simulateMapBuild,
-                aiUsed = aiResult.UsedAi,
-                aiProvider = aiResult.Provider,
-                aiModel = aiResult.Model,
+                aiUsed = turnPlan.UsedAi || aiResult.UsedAi,
+                aiProvider = turnPlan.UsedAi ? turnPlan.Provider : aiResult.Provider,
+                aiModel = turnPlan.UsedAi ? turnPlan.Model : aiResult.Model,
                 missionId,
-                missionTitle,
+                missionTitle = spec.Title,
+                missionType = spec.MissionType,
+                missionTypeLabel = StrategicMapEngine.GetMissionTypeLabelKo(spec.MissionType),
                 fileName,
+                downloadUrl,
+                scxSizeBytes,
                 deployFolder,
                 deployWarning,
                 startClock = p1Clock,
                 race = newRace,
                 missionLimit = missionLimitRaw,
                 message = msg,
+                worldState = world,
+                choices,
+                chronicle,
+                turnPlan,
                 state
             });
             return;
@@ -1221,12 +1446,21 @@ public static class CampaignServer
 
         if (method == "POST" && path == "/api/complete-mission")
         {
-            string outcome = ctx.Request.QueryString["outcome"] ?? "victory";
-            string mode = ctx.Request.QueryString["mode"] ?? "full"; // "analyze" (step 1) or "full" (legacy)
+            JsonObject? reqBody = null;
+            try
+            {
+                using var reader = new StreamReader(ctx.Request.InputStream, Encoding.UTF8);
+                string rawBody = reader.ReadToEnd();
+                if (!string.IsNullOrWhiteSpace(rawBody))
+                    reqBody = JsonNode.Parse(rawBody)?.AsObject();
+            }
+            catch { }
+
+            string outcome = reqBody?["outcome"]?.GetValue<string>() ?? ctx.Request.QueryString["outcome"] ?? "victory";
+            string mode = reqBody?["mode"]?.GetValue<string>() ?? ctx.Request.QueryString["mode"] ?? "analyze";
             bool debugWin = string.Equals(ctx.Request.QueryString["debugWin"], "true", StringComparison.OrdinalIgnoreCase);
-            string missionLimitRaw = ctx.Request.QueryString["missionLimit"] ?? "infinite";
-            int? missionLimit = int.TryParse(missionLimitRaw, out int ml) && ml > 0 ? ml : null;
-            string? enableVoiceQs = ctx.Request.QueryString["enableVoice"];
+            string missionLimitRaw = reqBody?["missionLimit"]?.ToString() ?? ctx.Request.QueryString["missionLimit"] ?? "infinite";
+            string? mapImageBase64 = reqBody?["mapImageBase64"]?.GetValue<string>();
 
             if (debugWin && !_debugMode)
             {
@@ -1234,18 +1468,37 @@ public static class CampaignServer
                 return;
             }
 
-            var state = JsonNode.Parse(File.ReadAllText(statePath, Encoding.UTF8))!.AsObject();
-            var curMission = state["currentMission"]?.AsObject() ?? new JsonObject();
-            var existingReps = Directory.GetFiles(replaysDir, "*.rep").Length;
-            int repNum = existingReps + 1;
-            string curId = curMission["id"]?.GetValue<string>() ?? $"EP02_M{repNum:D2}";
-            string curTitle = curMission["title"]?.GetValue<string>() ?? curId;
+            var legacyState = File.Exists(statePath)
+                ? JsonNode.Parse(File.ReadAllText(statePath, Encoding.UTF8))!.AsObject()
+                : new JsonObject();
+            string scenarioId = StrategicMapEngine.SanitizeId(
+                reqBody?["scenarioId"]?.GetValue<string>()
+                ?? ctx.Request.QueryString["scenarioId"]
+                ?? legacyState["scenarioId"]?.GetValue<string>()
+                ?? "taros_iv");
 
-            int enemyOrders;
-            double apm;
-            string durationFormatted;
-            string replaySourceLabel;
-            string savedRepRel;
+            var scDef = StrategicMapEngine.LoadScenario(workspaceRoot, scenarioId);
+            var world = StrategicMapEngine.LoadWorldState(workspaceRoot, scenarioId, userId);
+            if (scDef != null && world == null)
+            {
+                string fallbackRace = NormalizeRace(legacyState["playerRace"]?.GetValue<string>() ?? "Terran");
+                (world, _, _) = StrategicMapEngine.InitializeCampaign(workspaceRoot, scDef, fallbackRace, missionLimitRaw, legacyState["enableVoice"]?.GetValue<bool>() ?? false, userId);
+            }
+
+            string scReplaysDir = StrategicMapEngine.GetStore(workspaceRoot).GetReplaysDir(userId, scenarioId);
+            Directory.CreateDirectory(scReplaysDir);
+            var existingReps = Directory.GetFiles(scReplaysDir, "*.rep").Length;
+            int repNum = existingReps + 1;
+
+            string curId = world?.CurrentMission?.Id ?? legacyState["currentMission"]?["id"]?.GetValue<string>() ?? $"EP02_M{repNum:D2}";
+            string curTitle = world?.CurrentMission?.Title ?? legacyState["currentMission"]?["title"]?.GetValue<string>() ?? curId;
+
+            int enemyOrders = 0;
+            double apm = 0;
+            string durationFormatted = "00:00";
+            string replaySourceLabel = "replay";
+            string savedRepRel = "";
+            ReplayAnalyzer.ReplayReport? analyzedRep = null;
 
             string liveBfPath = Path.Combine(workspaceRoot, "campaign", "live_battlefield.json");
             bool usedPendingDebugSnapshot = false;
@@ -1264,21 +1517,15 @@ public static class CampaignServer
                         usedPendingDebugSnapshot = true;
                         DebugLog($"Consumed pending debug live_battlefield.json for {curId}");
                     }
-                    else
-                    {
-                        enemyOrders = 0; apm = 0; durationFormatted = "00:00"; replaySourceLabel = "replay"; savedRepRel = "";
-                    }
                 }
-                catch { enemyOrders = 0; apm = 0; durationFormatted = "00:00"; replaySourceLabel = "replay"; savedRepRel = ""; }
+                catch { }
             }
-            else
-            {
-                enemyOrders = 0; apm = 0; durationFormatted = "00:00"; replaySourceLabel = "replay"; savedRepRel = "";
-            }
+
+            string? uploadedReplayBase64 = reqBody?["replayBase64"]?.GetValue<string>();
+            string uploadedReplayName = Path.GetFileName(reqBody?["replayFileName"]?.GetValue<string>() ?? "uploaded.rep");
 
             if (debugWin)
             {
-                // Debug simulated win: bypass LastReplay.rep check & timestamp guard
                 enemyOrders = Random.Shared.Next(80, 185);
                 apm = Math.Round(115 + Random.Shared.NextDouble() * 55, 1);
                 durationFormatted = $"{Random.Shared.Next(7, 15):D2}:{Random.Shared.Next(0, 60):D2}";
@@ -1286,36 +1533,64 @@ public static class CampaignServer
                 savedRepRel = "(debug simulated)";
                 DebugLog($"Simulated win applied for {curId}: duration={durationFormatted}, apm={apm}, orders={enemyOrders}");
             }
+            else if (!string.IsNullOrWhiteSpace(uploadedReplayBase64))
+            {
+                byte[] repBytes;
+                try
+                {
+                    repBytes = Convert.FromBase64String(uploadedReplayBase64);
+                }
+                catch
+                {
+                    WriteJson(ctx.Response, 400, new { ok = false, error = "업로드된 리플레이 데이터(Base64)가 손상되었습니다." });
+                    return;
+                }
+
+                if (repBytes.Length < 16 || repBytes.Length > 10 * 1024 * 1024)
+                {
+                    WriteJson(ctx.Response, 400, new { ok = false, error = "리플레이 파일 크기가 유효하지 않습니다 (최대 10MB)." });
+                    return;
+                }
+
+                string savedRepPath = Path.Combine(scReplaysDir, $"{repNum:D2}.rep");
+                File.WriteAllBytes(savedRepPath, repBytes);
+                try { File.WriteAllBytes(Path.Combine(replaysDir, $"{repNum:D2}.rep"), repBytes); } catch { }
+
+                try
+                {
+                    analyzedRep = ReplayAnalyzer.AnalyzeBytes(repBytes, uploadedReplayName);
+                }
+                catch (Exception ex)
+                {
+                    WriteJson(ctx.Response, 400, new { ok = false, error = $"업로드된 리플레이(.rep) 분석에 실패했습니다: {ex.Message}" });
+                    return;
+                }
+
+                string analysisPath = Path.Combine(scReplaysDir, $"{repNum:D2}.analysis.json");
+                File.WriteAllText(analysisPath, JsonSerializer.Serialize(analyzedRep, PrettyJson), Encoding.UTF8);
+
+                enemyOrders = analyzedRep.SectorCombatActivity.Sum(s => s.AttackOrTargetOrders);
+                apm = analyzedRep.Players.FirstOrDefault()?.Apm ?? 0;
+                durationFormatted = analyzedRep.DurationFormatted;
+                replaySourceLabel = "uploaded_replay";
+                savedRepRel = $"campaign/scenarios/{scenarioId}/replays/{repNum:D2}.rep";
+                DebugLog($"Uploaded replay analyzed for {curId} ({uploadedReplayName}, sha256={analyzedRep.Sha256[..12]}): duration={durationFormatted}, apm={apm}, orders={enemyOrders}");
+            }
             else if (!usedPendingDebugSnapshot)
             {
                 if (!File.Exists(lastReplayPath))
                 {
-                    WriteJson(ctx.Response, 404, new
-                    {
-                        ok = false,
-                        error = $"리플레이 파일을 찾을 수 없습니다: {lastReplayPath}"
-                    });
+                    WriteJson(ctx.Response, 404, new { ok = false, error = $"리플레이 파일을 찾을 수 없습니다: {lastReplayPath}" });
                     return;
                 }
 
-                // Guard against stale LastReplay.rep created before the current mission was generated
                 DateTime replayWriteUtc = File.GetLastWriteTimeUtc(lastReplayPath);
                 DateTime? missionGenUtc = null;
-                string? genAtStr = curMission["generatedAtUtc"]?.GetValue<string>();
+                string? genAtStr = world?.CurrentMission?.GeneratedAtUtc ?? legacyState["currentMission"]?["generatedAtUtc"]?.GetValue<string>();
                 if (!string.IsNullOrWhiteSpace(genAtStr) &&
                     DateTime.TryParse(genAtStr, null, System.Globalization.DateTimeStyles.RoundtripKind, out DateTime parsedGen))
                 {
                     missionGenUtc = parsedGen.ToUniversalTime();
-                }
-                else
-                {
-                    string? curRelFile = curMission["file"]?.GetValue<string>();
-                    if (!string.IsNullOrWhiteSpace(curRelFile))
-                    {
-                        string absScx = Path.Combine(workspaceRoot, curRelFile.Replace('/', Path.DirectorySeparatorChar));
-                        if (File.Exists(absScx))
-                            missionGenUtc = File.GetLastWriteTimeUtc(absScx);
-                    }
                 }
 
                 if (missionGenUtc.HasValue && replayWriteUtc < missionGenUtc.Value)
@@ -1329,22 +1604,23 @@ public static class CampaignServer
                     return;
                 }
 
-                string savedRepPath = Path.Combine(replaysDir, $"{repNum:D2}.rep");
+                string savedRepPath = Path.Combine(scReplaysDir, $"{repNum:D2}.rep");
                 File.Copy(lastReplayPath, savedRepPath, overwrite: true);
+                try { File.Copy(lastReplayPath, Path.Combine(replaysDir, $"{repNum:D2}.rep"), overwrite: true); } catch { }
 
-                var rep = ReplayAnalyzer.Analyze(savedRepPath);
-                string analysisPath = Path.Combine(replaysDir, $"{repNum:D2}.analysis.json");
-                File.WriteAllText(analysisPath, JsonSerializer.Serialize(rep, PrettyJson), Encoding.UTF8);
+                analyzedRep = ReplayAnalyzer.Analyze(savedRepPath);
+                string analysisPath = Path.Combine(scReplaysDir, $"{repNum:D2}.analysis.json");
+                File.WriteAllText(analysisPath, JsonSerializer.Serialize(analyzedRep, PrettyJson), Encoding.UTF8);
 
-                enemyOrders = rep.SectorCombatActivity.Sum(s => s.AttackOrTargetOrders);
-                apm = rep.Players.FirstOrDefault()?.Apm ?? 0;
-                durationFormatted = rep.DurationFormatted;
+                enemyOrders = analyzedRep.SectorCombatActivity.Sum(s => s.AttackOrTargetOrders);
+                apm = analyzedRep.Players.FirstOrDefault()?.Apm ?? 0;
+                durationFormatted = analyzedRep.DurationFormatted;
                 replaySourceLabel = "replay";
-                savedRepRel = $"campaign/replays/{repNum:D2}.rep";
+                savedRepRel = $"campaign/scenarios/{scenarioId}/replays/{repNum:D2}.rep";
                 DebugLog($"Replay analyzed for {curId}: duration={durationFormatted}, apm={apm}, orders={enemyOrders}");
             }
 
-            // Write real-time battlefield snapshot (unified bridge for both real replays and debug simulations)
+            // Write real-time battlefield snapshot
             var liveSnapshot = new JsonObject
             {
                 ["updatedAtUtc"] = DateTime.UtcNow.ToString("o"),
@@ -1362,387 +1638,130 @@ public static class CampaignServer
 
             if (outcome == "defeat")
             {
-                var hist = state["history"]!.AsArray();
-                hist.Add(new JsonObject
+                if (world != null)
                 {
-                    ["missionId"] = curId,
-                    ["title"] = curTitle,
-                    ["replayFile"] = savedRepRel,
-                    ["duration"] = durationFormatted,
-                    ["apm"] = apm,
-                    ["outcome"] = "패배 (재도전 대기)"
-                });
-                File.WriteAllText(statePath, state.ToJsonString(PrettyJson), Encoding.UTF8);
+                    world.History.Add(new MissionHistoryEntry
+                    {
+                        MissionId = curId,
+                        Title = curTitle,
+                        NodeId = world.CurrentMission?.NodeId ?? "",
+                        NodeName = world.CurrentMission?.NodeName ?? "",
+                        MissionType = world.CurrentMission?.MissionType ?? "annihilation",
+                        ReplayFile = savedRepRel,
+                        Duration = durationFormatted,
+                        Apm = apm,
+                        Outcome = "패배 (재도전 대기)"
+                    });
+                    StrategicMapEngine.SaveWorldState(workspaceRoot, world, userId);
+                    if (isLocalUser) SyncLegacyStateJson(statePath, world);
+                }
 
                 WriteJson(ctx.Response, 200, new
                 {
                     ok = true,
                     action = "retry",
                     message = $"리플레이({durationFormatted}, {apm} APM) 기록 완료. 승리 시에만 다음 미션이 생성됩니다.",
-                    state
+                    worldState = world,
+                    state = legacyState
                 });
                 return;
             }
 
-            // Victory -> update active hero XP, level, stats & kills (1 active hero matching playerRace)
-            string playerRace = NormalizeRace(state["playerRace"]?.GetValue<string>() ?? "Terran");
-            var (heroUidDefault, heroNameDefault, baseHpDef, baseArmorDef, baseDmgDef, _, _, _) = GetRaceHeroDefaults(playerRace, 1);
-            var activeHero = state["activeHero"]?.AsObject();
-            if (activeHero == null || !string.Equals(activeHero["race"]?.GetValue<string>(), playerRace, StringComparison.OrdinalIgnoreCase))
+            if (scDef == null || world == null)
             {
-                activeHero = new JsonObject
-                {
-                    ["id"] = playerRace.ToLowerInvariant() + "_hero",
-                    ["name"] = heroNameDefault.Replace(" Lv.1", ""),
-                    ["title"] = playerRace switch { "Terran" => "마린 영웅", "Protoss" => "드라군 영웅", _ => "히드라리스크 영웅" },
-                    ["race"] = playerRace,
-                    ["status"] = "Alive",
-                    ["level"] = 1,
-                    ["xp"] = 0,
-                    ["nextXp"] = 60,
-                    ["hp"] = baseHpDef,
-                    ["armor"] = baseArmorDef,
-                    ["damage"] = baseDmgDef,
-                    ["kills"] = 0
-                };
+                WriteJson(ctx.Response, 404, new { ok = false, error = $"시나리오 상태를 찾을 수 없습니다: {scenarioId}" });
+                return;
             }
 
-            int heroLevel = activeHero["level"]?.GetValue<int>() ?? 1;
-            int heroXp = activeHero["xp"]?.GetValue<int>() ?? 0;
-            int heroKills = activeHero["kills"]?.GetValue<int>() ?? 0;
+            // Update hero XP, level, stats & kills
+            var (_, heroBaseDef, _, baseHpDef, baseArmorDef, baseDmgDef, _, _, _) =
+                AiMissionDirector.GetScenarioHeroDefaults(scDef.Id, world.PlayerRace);
+            var h = world.ActiveHero;
+            if (string.IsNullOrWhiteSpace(h.Name)) h.Name = heroBaseDef;
+
             int gainedXp = 40 + (enemyOrders >= 5 ? enemyOrders : 0);
-            int gainedKills = Math.Max(1, enemyOrders / 3); // Approximate combat kills from replay orders
-            heroXp += gainedXp;
-            heroKills += gainedKills;
+            int gainedKills = Math.Max(1, enemyOrders / 3);
+            h.Xp += gainedXp;
+            h.Kills += gainedKills;
+            int newLevel = 1 + (h.Xp / 60);
+            bool leveledUp = newLevel > h.Level;
+            if (leveledUp) h.Level = newLevel;
+            h.NextXp = h.Level * 60;
+            h.Hp = (uint)(baseHpDef + (h.Level - 1) * 150);
+            h.Armor = (byte)(baseArmorDef + (h.Level - 1));
+            h.Damage = (ushort)(baseDmgDef + (h.Level - 1) * 12);
 
-            int newLevel = 1 + (heroXp / 60);
-            bool leveledUp = newLevel > heroLevel;
-            if (leveledUp) heroLevel = newLevel;
-
-            uint heroHp = (uint)(baseHpDef + (heroLevel - 1) * 150);
-            byte heroArmor = (byte)(baseArmorDef + (heroLevel - 1));
-            ushort heroDamage = (ushort)(baseDmgDef + (heroLevel - 1) * 12);
-            string heroBaseName = activeHero["name"]?.GetValue<string>() ?? heroNameDefault.Replace(" Lv.1", "");
-
-            activeHero["level"] = heroLevel;
-            activeHero["xp"] = heroXp;
-            activeHero["nextXp"] = heroLevel * 60;
-            activeHero["hp"] = heroHp;
-            activeHero["armor"] = heroArmor;
-            activeHero["damage"] = heroDamage;
-            activeHero["kills"] = heroKills;
-            state["activeHero"] = activeHero;
-
-            // Keep legacy kalax_brood field synced only if playing Zerg
-            if (playerRace == "Zerg")
+            world.History.Add(new MissionHistoryEntry
             {
-                var commanders = state["factions"]?["kalax_brood"]?["commanders"]?.AsArray();
-                var borak = commanders?.FirstOrDefault(c => c?["name"]?.GetValue<string>() == "파쇄자 보라크")?.AsObject();
-                if (borak != null)
-                {
-                    borak["level"] = heroLevel;
-                    borak["combatXp"] = heroXp;
-                }
-            }
-
-            // If mode == "analyze", stop after updating battlefield state & wait for user to click "다음 미션 생성"
-            if (string.Equals(mode, "analyze", StringComparison.OrdinalIgnoreCase))
-            {
-                var histA = state["history"]!.AsArray();
-                histA.Add(new JsonObject
-                {
-                    ["missionId"] = curId,
-                    ["title"] = curTitle,
-                    ["replayFile"] = savedRepRel,
-                    ["duration"] = durationFormatted,
-                    ["apm"] = apm,
-                    ["outcome"] = $"승리! 공격 명령 {enemyOrders}회 · {heroBaseName} +{gainedXp} XP{(leveledUp ? $" (Lv.{heroLevel} 승급!)" : "")}"
-                });
-
-                double rollA = Random.Shared.NextDouble();
-                string territoryEventA = rollA < 0.03 ? "counterattack" : rollA < 0.05 ? "rebellion" : "expansion";
-
-                var prevProgA = state["campaignProgress"]?.AsObject();
-                int completedA = (prevProgA?["completed"]?.GetValue<int>() ?? 0) + 1;
-                bool endingA = missionLimit.HasValue && completedA >= missionLimit.Value;
-                state["campaignProgress"] = new JsonObject
-                {
-                    ["completed"] = completedA,
-                    ["limit"] = missionLimit.HasValue ? JsonValue.Create(missionLimit.Value) : JsonValue.Create("infinite"),
-                    ["endingReached"] = endingA,
-                    ["lastTerritoryEvent"] = territoryEventA
-                };
-                state["campaignPhase"] = endingA ? "ending" : "needs_next_mission";
-                state["version"] = (state["version"]?.GetValue<int>() ?? 4) + 1;
-
-                File.WriteAllText(statePath, state.ToJsonString(PrettyJson), Encoding.UTF8);
-
-                WriteJson(ctx.Response, 200, new
-                {
-                    ok = true,
-                    debug = _debugMode,
-                    action = endingA ? "conquest_complete" : "battlefield_updated",
-                    territoryEvent = territoryEventA,
-                    completedMissions = completedA,
-                    missionLimit = missionLimitRaw,
-                    endingReached = endingA,
-                    heroLevel,
-                    gainedXp,
-                    gainedKills,
-                    duration = durationFormatted,
-                    apm,
-                    source = replaySourceLabel,
-                    message = "전장 상황이 업데이트되었습니다. 다음 전장을 선택한 뒤 '다음 미션 생성' 버튼을 눌러주세요.",
-                    state
-                });
-                return;
-            }
-
-            // Pick next base map & alternate enemy faction
-            var (baseMapsDir, allBaseMaps) = FindBaseMaps(workspaceRoot, settings);
-            bool simulateMapBuild = allBaseMaps.Count == 0;
-            if (simulateMapBuild && !_debugMode)
-            {
-                WriteJson(ctx.Response, 500, new { ok = false, error = MissingBaseMapsError });
-                return;
-            }
-            var usedMaps = state["usedMaps"]?.AsArray().Select(x => x!.GetValue<string>()).ToList() ?? new List<string>();
-            string nextBaseMap = simulateMapBuild
-                ? "(debug_mock_map).scx"
-                : (allBaseMaps.FirstOrDefault(m => !usedMaps.Contains(m))
-                    ?? allBaseMaps[repNum % Math.Max(1, allBaseMaps.Count)]);
-
-            if (!simulateMapBuild && state["usedMaps"] is JsonArray usedArr && !usedMaps.Contains(nextBaseMap))
-                usedArr.Add(nextBaseMap);
-
-            string nextPlayerRace = NormalizeRace(state["playerRace"]?.GetValue<string>() ?? "Zerg");
-            string[] allRaces = { "Terran", "Zerg", "Protoss" };
-            var rivalRaces = allRaces.Where(r => r != nextPlayerRace).ToList();
-
-            int nextNum = repNum + 1;
-            if (nextNum < 2) nextNum = 2;
-            string nextId = $"EP02_M{nextNum:D2}";
-            string enemyRace = rivalRaces[nextNum % rivalRaces.Count];
-            string enemyName = GetRaceFactionName(enemyRace);
-            string enemyAi = GetAiScript(enemyRace);
-            string pFactionName = GetRaceFactionName(nextPlayerRace);
-            string newFile = $"{nextId}_{nextPlayerRace}_SectorAssault.scx";
-
-            var (heroUid, _, baseHeroHp, baseHeroArmor, baseHeroDmg, heroWep, cmdrPortrait, heroPortrait) = GetRaceHeroDefaults(nextPlayerRace, heroLevel);
-            uint scaledHp = (uint)(baseHeroHp + (heroLevel - 1) * 150);
-            byte scaledArmor = (byte)(baseHeroArmor + (heroLevel - 1));
-            ushort scaledDmg = (ushort)(baseHeroDmg + (heroLevel - 1) * 12);
-            string scaledHeroName = nextPlayerRace switch
-            {
-                "Terran" => $"사령관 마르쿠스 반 Lv.{heroLevel}",
-                "Protoss" => $"집행관 세라엘 Lv.{heroLevel}",
-                _ => $"파쇄자 보라크 Lv.{heroLevel}"
-            };
-
-            // Determine selected mission limit (10 / 20 / infinite) for progressive difficulty leveling
-            int? curMissionLimit = null;
-            var limNode = state["campaignProgress"]?["limit"];
-            if (limNode != null && limNode.GetValueKind() == JsonValueKind.Number)
-                curMissionLimit = limNode.GetValue<int>();
-            var nextDiff = ComputeDifficultyProfile(missionNum: nextNum, missionLimit: curMissionLimit);
-
-            var enemyUnits = BuildBaseUnits(enemyRace, isPlayer: false, 0, missionNum: nextDiff.EnemyBaseTier);
-            var nextPlayers = new List<MissionSpecBuilder.PlayerSpec>
-            {
-                new()
-                {
-                    Slot = 0, Type = "Human", Race = playerRace, Color = 3, Force = 0, Corner = "Random",
-                    StartOre = nextDiff.PlayerStartOre, StartGas = nextDiff.PlayerStartGas,
-                    Units = BuildBaseUnits(playerRace, isPlayer: true, heroUid, missionNum: nextDiff.PlayerBaseTier)
-                },
-                new() { Slot = 1, Type = "Computer", Race = enemyRace, Color = 0, Force = 1, Corner = "Random", AiScript = enemyAi, StartOre = nextDiff.AiStartOre, StartGas = nextDiff.AiStartGas, Units = enemyUnits }
-            };
-            var nextVictoryOwners = new List<int> { 1 };
-            var nextObjectives = new List<string> { "[주 목표]" };
-            if (nextDiff.EnemyCount >= 2)
-            {
-                nextPlayers.Add(new() { Slot = 2, Type = "Computer", Race = enemyRace, Color = 7, Force = 1, Corner = "Random", AiScript = enemyAi, StartOre = nextDiff.AiStartOre, StartGas = nextDiff.AiStartGas, Units = enemyUnits });
-                nextVictoryOwners.Add(2);
-                nextObjectives.Add($"- {{P1_CLOCK}}·{{P2_CLOCK}} {enemyName} 파괴");
-            }
-            else
-            {
-                nextObjectives.Add($"- {{P1_CLOCK}} {enemyName} 파괴");
-            }
-            nextPlayers.Add(new()
-            {
-                Slot = 3, Type = "RescuePassive", Race = playerRace, Color = 2, Force = 0, Corner = "Random",
-                Units = BuildRescueUnits(playerRace)
-            });
-            nextObjectives.Add("[보조 목표]");
-            nextObjectives.Add("- {P3_CLOCK} 지원 부대 회수");
-            nextObjectives.Add($"- {scaledHeroName} 교전+생존");
-
-            string nextBriefingGoal = nextDiff.EnemyCount >= 2
-                ? $"\x07사령부: \x04\"확장형 AI 적 기지 2곳을 모두 격파하십시오.\""
-                : $"\x07사령부: \x04\"적 전초기지 1곳을 격파하십시오.\"";
-
-            var spec = new MissionSpecBuilder.MissionSpec
-            {
-                MissionId = nextId,
-                Title = $"타로스-IV {nextId}: 전선 돌파 ({playerRace})",
-                Description = $"타로스-IV 무한 캠페인 — 자동 생성 미션 (MissionSpec)\r\n종족: {playerRace} · 난이도: {nextDiff.Label} (Tier {nextDiff.Tier})\r\n영웅: {scaledHeroName} (HP {scaledHp} / 방어 {scaledArmor} / 공격 {scaledDmg})\r\n적: {enemyName} ({enemyRace} 확장형 AI × {nextDiff.EnemyCount}기지)",
-                OutputFile = newFile,
-                MissionType = "annihilation",
-                BaseMap = nextBaseMap,
-                Objectives = nextObjectives,
-                Forces = new List<MissionSpecBuilder.ForceSpec>
-                {
-                    new() { Name = pFactionName, Allied = true },
-                    new() { Name = enemyName, Allied = true },
-                    new() { Name = "Force 3", Allied = false },
-                    new() { Name = "Force 4", Allied = false }
-                },
-                Players = nextPlayers,
-                Heroes = new List<MissionSpecBuilder.HeroStatSpec>
-                {
-                    new() { UnitId = heroUid, DisplayName = scaledHeroName, Hp = scaledHp, Armor = scaledArmor, WeaponId = heroWep, WeaponDamage = scaledDmg, WeaponUpgradeBonus = (ushort)(3 + heroLevel) }
-                },
-                Briefing = new MissionSpecBuilder.BriefingSpec
-                {
-                    OpeningPattern = "player_first",
-                    Steps = new List<MissionSpecBuilder.BriefingStep>
-                    {
-                        new() { Action = "show", Slot = 0, UnitId = cmdrPortrait },
-                        new() { Action = "show", Slot = 1, UnitId = heroPortrait },
-                        new() { Action = "speak", Slot = 0, DurationMs = 4000, Subtitle = $"\x07사령부: \x04\"직전 전투({durationFormatted}, {apm} APM)의 승리를 기반으로 {pFactionName}가 새 전선에 상륙했습니다.\"" },
-                        new() { Action = "speak", Slot = 1, DurationMs = 4000, Subtitle = $"\x07{scaledHeroName}: \x04\"{enemyName} 놈들을 모두 쓸어버리겠다.\"" },
-                        new() { Action = "hide", Slot = 1 },
-                        new() { Action = "speak", Slot = 0, DurationMs = 3500, Subtitle = nextBriefingGoal }
-                    }
-                },
-                TypeConfig = new MissionSpecBuilder.TypeConfigSpec
-                {
-                    RescuePlayerSlot = 3,
-                    VictoryDestroyOwners = nextVictoryOwners,
-                    NonFatalHeroUnitIds = new List<int> { heroUid },
-                    KillMilestones = new List<MissionSpecBuilder.KillMilestoneSpec>()
-                }
-            };
-
-            string genSpecDir = Path.Combine(workspaceRoot, "campaign", "generated_specs");
-            Directory.CreateDirectory(genSpecDir);
-            string genSpecPath = Path.Combine(genSpecDir, $"{nextId}.json");
-            File.WriteAllText(genSpecPath, JsonSerializer.Serialize(spec, PrettyJson), Encoding.UTF8);
-
-            bool enableVoice = enableVoiceQs != null
-                ? string.Equals(enableVoiceQs, "true", StringComparison.OrdinalIgnoreCase)
-                : (state["enableVoice"]?.GetValue<bool>() ?? false);
-            state["enableVoice"] = enableVoice;
-
-            string? wavDir = null;
-            string voiceNote = "";
-            if (enableVoice && !simulateMapBuild)
-            {
-                var (okVoice, vDir, vMsg) = TryGenerateBriefingVoices(workspaceRoot, nextId, playerRace, spec, enemyName, enemyName, scaledHeroName);
-                if (okVoice) wavDir = vDir;
-                else voiceNote = $" ({vMsg})";
-            }
-
-            Dictionary<int, string> assignedCorners;
-            if (simulateMapBuild)
-            {
-                assignedCorners = CreateSimulatedCorners(spec.Players);
-                DebugLog($"[DEBUG SIM] Skipped .scx build for {nextId} (no base_maps found)");
-            }
-            else
-            {
-                string? safeDeployDir = TryEnsureDeployDir(deployDir, out _);
-                (_, assignedCorners) = MissionSpecBuilder.BuildFromSpec(
-                    spec,
-                    baseMapsDir!,
-                    Path.Combine(workspaceRoot, "output"),
-                    wavDir: wavDir,
-                    deployDir: safeDeployDir,
-                    randomizeCorners: true);
-            }
-
-            string p1Clock = MissionSpecBuilder.CornerToClockLabel(assignedCorners.GetValueOrDefault(0, "SW"));
-            string e1Clock = MissionSpecBuilder.CornerToClockLabel(assignedCorners.GetValueOrDefault(1, "NW"));
-            string e2Clock = MissionSpecBuilder.CornerToClockLabel(assignedCorners.GetValueOrDefault(2, "NE"));
-            string rClock = MissionSpecBuilder.CornerToClockLabel(assignedCorners.GetValueOrDefault(3, "SE"));
-
-            // Record history
-            var history = state["history"]!.AsArray();
-            history.Add(new JsonObject
-            {
-                ["missionId"] = curId,
-                ["title"] = curTitle,
-                ["replayFile"] = savedRepRel,
-                ["duration"] = durationFormatted,
-                ["apm"] = apm,
-                ["outcome"] = $"승리! 공격 명령 {enemyOrders}회 · 보라크 +{gainedXp} XP{(leveledUp ? $" (Lv.{heroLevel} 승급!)" : "")}"
+                MissionId = curId,
+                Title = curTitle,
+                NodeId = world.CurrentMission?.NodeId ?? "",
+                NodeName = world.CurrentMission?.NodeName ?? "",
+                MissionType = world.CurrentMission?.MissionType ?? "annihilation",
+                ReplayFile = savedRepRel,
+                Duration = durationFormatted,
+                Apm = apm,
+                Outcome = $"승리! 공격 명령 {enemyOrders}회 · {h.Name} +{gainedXp} XP{(leveledUp ? $" (Lv.{h.Level} 승급!)" : "")}"
             });
 
-            // Roll dynamic push-pull territory event (winning doesn't always purely expand!)
-            double roll = Random.Shared.NextDouble();
-            string territoryEvent = roll < 0.03 ? "counterattack" : roll < 0.05 ? "rebellion" : "expansion";
-
-            // Track campaign progress vs selected mission limit (10 / 20 / infinite)
-            var prevProg = state["campaignProgress"]?.AsObject();
-            int completedMissions = (prevProg?["completed"]?.GetValue<int>() ?? 0) + 1;
-            bool endingReached = missionLimit.HasValue && completedMissions >= missionLimit.Value;
-            state["campaignProgress"] = new JsonObject
+            // Detect 3-way target focus from replay (or fallback to primary enemy on simulated win)
+            string? replayFocusFacId = MissionSpecCompiler.DetectThreeWayTargetFromReplay(world.CurrentMission, analyzedRep);
+            if (replayFocusFacId == null && string.Equals(world.CurrentMission?.MissionType, "three_way_choice", StringComparison.OrdinalIgnoreCase))
             {
-                ["completed"] = completedMissions,
-                ["limit"] = missionLimit.HasValue ? JsonValue.Create(missionLimit.Value) : JsonValue.Create("infinite"),
-                ["endingReached"] = endingReached,
-                ["lastTerritoryEvent"] = territoryEvent
-            };
+                world.CurrentMission!.SlotFactionIds.TryGetValue(1, out replayFocusFacId);
+            }
 
-            // Update power & current mission
-            int powerDelta = territoryEvent == "expansion" ? 5 : 1;
-            int kalaxPower = Math.Min(100, (state["factions"]!["kalax_brood"]!["power"]?.GetValue<int>() ?? 65) + powerDelta);
-            state["factions"]!["kalax_brood"]!["power"] = kalaxPower;
+            // Authoritative Server Victory Resolution (Territory + Diplomacy + Choices + AI Wars + Chronicle)
+            var resolution = StrategicMapEngine.ResolveVictory(
+                workspaceRoot, scDef, world,
+                durationFormatted, apm, enemyOrders,
+                replayPrioritizedEnemyFactionId: replayFocusFacId,
+                userId: userId);
 
-            state["currentMission"] = new JsonObject
+            // Generate next Turn's Holistic TurnPlan (1 LLM call per turn!)
+            var choices = StrategicMapEngine.LoadChoices(workspaceRoot, scDef.Id, userId);
+            var chronicle = StrategicMapEngine.LoadChronicle(workspaceRoot, scDef.Id, userId);
+            var aiResComp = AiRuntimePolicy.Resolve(ctx.Request, settings, userId, consumeQuota: !resolution.EndingReached);
+            TurnPlan? turnPlan = null;
+            if (!resolution.EndingReached)
             {
-                ["id"] = nextId,
-                ["title"] = $"미션 ({nextId}): 전선 돌파",
-                ["file"] = $"output/{newFile}",
-                ["specFile"] = $"campaign/generated_specs/{nextId}.json",
-                ["baseMap"] = nextBaseMap,
-                ["startClock"] = p1Clock,
-                ["tileset"] = "Dynamic",
-                ["sector"] = $"타로스-IV 전선 {nextId}",
-                ["type"] = "Expanding AI Sector Assault",
-                ["objectives"] = new JsonObject
-                {
-                    ["primary"] = $"{e1Clock}·{e2Clock} {enemyName} 파괴",
-                    ["optional"] = $"{rClock} 지원 부대 회수 / 보라크 Lv.{heroLevel} 생존"
-                },
-                ["status"] = "ReadyToPlay"
-            };
-            state["version"] = (state["version"]?.GetValue<int>() ?? 4) + 1;
+                string? majorHint = !string.IsNullOrWhiteSpace(resolution.MajorEventTitle)
+                    ? resolution.MajorEventTitle
+                    : (resolution.WorldEvents.Count > 0 ? string.Join(" ", resolution.WorldEvents) : null);
+                turnPlan = TurnDirector.GenerateTurnPlan(workspaceRoot, aiResComp.Settings, scDef, world, choices, chronicle, mapImageBase64, majorHint);
+                world.CurrentTurnPlan = turnPlan;
+                StrategicMapEngine.SaveWorldState(workspaceRoot, world, userId);
+            }
 
-            File.WriteAllText(statePath, state.ToJsonString(PrettyJson), Encoding.UTF8);
+            var syncedState = isLocalUser ? SyncLegacyStateJson(statePath, world) : new JsonObject();
+
+            DebugLog($"Mission completed: {curId} | scenario={scDef.Id} | turn={world.TurnNumber} | captured=[{string.Join(",", resolution.CapturedNodeNames)}] | aiWars={resolution.AiWarEvents.Count} | offers={turnPlan?.MissionOffers.Count ?? 0} | turnAi={turnPlan?.UsedAi ?? false}");
 
             WriteJson(ctx.Response, 200, new
             {
                 ok = true,
-                action = endingReached ? "conquest_complete" : "next_created",
-                fileName = newFile,
-                deployFolder = string.IsNullOrWhiteSpace(settings.DeployFolderName) ? "TarosIV_Campaign" : settings.DeployFolderName,
-                specFile = genSpecPath,
-                deployPath = Path.Combine(deployDir, newFile),
-                startClock = p1Clock,
-                territoryEvent,
-                completedMissions,
-                missionLimit = missionLimitRaw,
-                endingReached,
-                heroLevel,
+                debug = _debugMode,
+                action = resolution.EndingReached ? "conquest_complete" : "battlefield_updated",
+                territoryEvent = resolution.TerritoryEventType,
+                completedMissions = world.CompletedMissions,
+                missionLimit = world.MissionLimit,
+                endingReached = resolution.EndingReached,
+                sectorCleared = resolution.SectorCleared,
+                heroLevel = h.Level,
                 gainedXp,
+                gainedKills,
                 leveledUp,
                 duration = durationFormatted,
                 apm,
                 enemyOrders,
-                message = $"다음 미션 생성 완료: {newFile} (시작: {p1Clock}, 보라크 +{gainedXp} XP{(leveledUp ? $" → Lv.{heroLevel} 승급!" : "")}){voiceNote}",
-                state
+                source = replaySourceLabel,
+                message = resolution.Message,
+                resolution,
+                worldState = world,
+                choices,
+                chronicle,
+                turnPlan,
+                state = syncedState
             });
             return;
         }
@@ -1759,350 +1778,196 @@ public static class CampaignServer
             }
             catch { }
 
-            string missionLimitRaw = reqBody?["missionLimit"]?.ToString() ?? ctx.Request.QueryString["missionLimit"] ?? "infinite";
-            int? missionLimit = int.TryParse(missionLimitRaw, out int ml) && ml > 0 ? ml : null;
-            string? enableVoiceQs = reqBody?["enableVoice"] != null
-                ? reqBody["enableVoice"]!.ToString()
-                : ctx.Request.QueryString["enableVoice"];
-            string nodeName = reqBody?["nodeName"]?.GetValue<string>() ?? ctx.Request.QueryString["nodeName"] ?? "전선 지역";
-            string battleType = reqBody?["battleType"]?.GetValue<string>() ?? ctx.Request.QueryString["battleType"] ?? "border_clash"; // interior_cleanup | border_clash | three_way_junction
-            string missionRole = reqBody?["missionRole"]?.GetValue<string>() ?? ctx.Request.QueryString["missionRole"] ?? "normal"; // normal | faction_elimination | final_cleanup | climax | deep_strike
-            string? enemyRace1Qs = reqBody?["enemyRace1"]?.GetValue<string>() ?? ctx.Request.QueryString["enemyRace1"];
-            string? enemyRace2Qs = reqBody?["enemyRace2"]?.GetValue<string>() ?? ctx.Request.QueryString["enemyRace2"];
-            string missionArchetype = reqBody?["missionArchetype"]?.GetValue<string>() ?? "";
-            string missionArchetypeLabel = reqBody?["missionArchetypeLabel"]?.GetValue<string>() ?? "";
-            string regionLore = reqBody?["regionLore"]?.GetValue<string>() ?? "";
-            string missionOverview = reqBody?["missionOverview"]?.GetValue<string>() ?? "";
-            int? historicalYear = reqBody?["historicalYear"] != null && int.TryParse(reqBody["historicalYear"]!.ToString(), out int hy) ? hy : null;
-            string historicalEventTitle = reqBody?["historicalEventTitle"]?.GetValue<string>() ?? "";
-            string historicalEventSummary = reqBody?["historicalEventSummary"]?.GetValue<string>() ?? "";
-            string allianceLabel = reqBody?["allianceLabel"]?.GetValue<string>() ?? "";
-            string alliedCpuRaceReq = reqBody?["alliedCpuRace"]?.GetValue<string>() ?? "";
-            bool enemyAlliedCoalition = reqBody?["enemyAlliedCoalition"]?.GetValue<bool>() ?? false;
-            string eliminatedFactionsSummary = reqBody?["eliminatedFactionsSummary"]?.GetValue<string>() ?? "";
-            string remainingEnemiesSummary = reqBody?["remainingEnemiesSummary"]?.GetValue<string>() ?? "";
-
-            var state = File.Exists(statePath)
+            var legacyState = File.Exists(statePath)
                 ? JsonNode.Parse(File.ReadAllText(statePath, Encoding.UTF8))!.AsObject()
                 : new JsonObject();
 
-            string scenarioId = state["scenarioId"]?.GetValue<string>() ?? "taros_iv";
-            string scenarioName = AiMissionDirector.GetScenarioDisplayName(scenarioId);
-            string pRace = NormalizeRace(state["playerRace"]?.GetValue<string>() ?? "Terran");
-            string pFactionName = AiMissionDirector.GetScenarioFactionName(scenarioId, pRace);
-            string cmdrLabel = AiMissionDirector.GetScenarioCommanderLabel(scenarioId, pRace);
-            var prevProg = state["campaignProgress"]?.AsObject();
-            int completed = prevProg?["completed"]?.GetValue<int>() ?? 0;
-            int nextNum = Math.Max(2, completed + 1);
-            string nextId = $"EP02_M{nextNum:D2}";
+            string scenarioId = StrategicMapEngine.SanitizeId(
+                reqBody?["scenarioId"]?.GetValue<string>()
+                ?? ctx.Request.QueryString["scenarioId"]
+                ?? legacyState["scenarioId"]?.GetValue<string>()
+                ?? "taros_iv");
 
-            var diff = ComputeDifficultyProfile(missionNum: nextNum, missionLimit: missionLimit, missionRole: missionRole);
-            string[] allRaces = { "Terran", "Zerg", "Protoss" };
-            var rivals = allRaces.Where(r => r != pRace).ToList();
+            string? reqNodeId = reqBody?["nodeId"]?.GetValue<string>() ?? ctx.Request.QueryString["nodeId"];
+            string missionLimitRaw = reqBody?["missionLimit"]?.ToString() ?? ctx.Request.QueryString["missionLimit"] ?? "10";
+            string? enableVoiceQs = reqBody?["enableVoice"] != null
+                ? reqBody["enableVoice"]!.ToString()
+                : ctx.Request.QueryString["enableVoice"];
 
-            string e1Race = !string.IsNullOrWhiteSpace(enemyRace1Qs) && enemyRace1Qs != pRace
-                ? NormalizeRace(enemyRace1Qs)
-                : rivals[nextNum % rivals.Count];
-            string e2Race = !string.IsNullOrWhiteSpace(enemyRace2Qs) && enemyRace2Qs != pRace && enemyRace2Qs != e1Race
-                ? NormalizeRace(enemyRace2Qs)
-                : (rivals.FirstOrDefault(r => r != e1Race) ?? e1Race);
+            var scDef = StrategicMapEngine.LoadScenario(workspaceRoot, scenarioId);
+            var world = StrategicMapEngine.LoadWorldState(workspaceRoot, scenarioId, userId);
+            if (scDef == null)
+            {
+                WriteJson(ctx.Response, 404, new { ok = false, error = $"시나리오 정본을 찾을 수 없습니다: {scenarioId}" });
+                return;
+            }
+            if (world == null)
+            {
+                string fallbackRace = NormalizeRace(legacyState["playerRace"]?.GetValue<string>() ?? "Terran");
+                (world, _, _) = StrategicMapEngine.InitializeCampaign(workspaceRoot, scDef, fallbackRace, missionLimitRaw, legacyState["enableVoice"]?.GetValue<bool>() ?? false, userId);
+            }
 
-            bool hasAlliedPartner = !string.IsNullOrWhiteSpace(alliedCpuRaceReq)
-                && !string.Equals(NormalizeRace(alliedCpuRaceReq), pRace, StringComparison.OrdinalIgnoreCase)
-                && !string.Equals(NormalizeRace(alliedCpuRaceReq), e1Race, StringComparison.OrdinalIgnoreCase);
-            string alliedPartnerRace = hasAlliedPartner ? NormalizeRace(alliedCpuRaceReq) : "";
-            string alliedPartnerName = hasAlliedPartner ? AiMissionDirector.GetScenarioFactionName(scenarioId, alliedPartnerRace) : "";
+            if (enableVoiceQs != null)
+                world.EnableVoice = string.Equals(enableVoiceQs, "true", StringComparison.OrdinalIgnoreCase);
 
-            bool useTwoEnemies = !hasAlliedPartner && (enemyAlliedCoalition || battleType == "three_way_junction" || (battleType != "interior_cleanup" && diff.EnemyCount >= 2));
-            int enemyBaseTier = battleType == "interior_cleanup"
-                ? 1
-                : (hasAlliedPartner ? Math.Min(4, diff.EnemyBaseTier + 1) : diff.EnemyBaseTier);
+            var choices = StrategicMapEngine.LoadChoices(workspaceRoot, scDef.Id, userId);
+            var chronicle = StrategicMapEngine.LoadChronicle(workspaceRoot, scDef.Id, userId);
+            var aiResNext = AiRuntimePolicy.Resolve(ctx.Request, settings, userId, consumeQuota: true);
+            var effNextSettings = aiResNext.Settings;
 
-            string e1Name = AiMissionDirector.GetScenarioFactionName(scenarioId, e1Race);
-            string e2Name = AiMissionDirector.GetScenarioFactionName(scenarioId, e2Race);
-            string battleLabel = !string.IsNullOrWhiteSpace(historicalEventTitle)
-                ? historicalEventTitle
-                : battleType switch
-                {
-                    "interior_cleanup" => "세력권 내부 잔당 소탕",
-                    "three_way_junction" => "3종족 교차 결전",
-                    _ => "접경 지역 공방전"
-                };
+            // Ensure CurrentTurnPlan exists
+            if (world.CurrentTurnPlan == null || world.CurrentTurnPlan.MissionOffers.Count == 0)
+            {
+                world.CurrentTurnPlan = TurnDirector.GenerateTurnPlan(workspaceRoot, effNextSettings, scDef, world, choices, chronicle);
+            }
 
-            var activeHero = state["activeHero"]?.AsObject();
-            int heroLevel = activeHero?["level"]?.GetValue<int>() ?? 1;
-            var (heroUid, heroBaseDefault, _, baseHeroHp, baseHeroArmor, baseHeroDmg, heroWep, cmdrPortrait, heroPortrait) =
-                AiMissionDirector.GetScenarioHeroDefaults(scenarioId, pRace);
-            uint scaledHp = (uint)(activeHero?["hp"]?.GetValue<uint>() ?? (baseHeroHp + (heroLevel - 1) * 150));
-            byte scaledArmor = (byte)(activeHero?["armor"]?.GetValue<byte>() ?? (baseHeroArmor + (heroLevel - 1)));
-            ushort scaledDmg = (ushort)(activeHero?["damage"]?.GetValue<ushort>() ?? (baseHeroDmg + (heroLevel - 1) * 12));
-            string scaledHeroName = (activeHero?["name"]?.GetValue<string>() ?? heroBaseDefault) + $" Lv.{heroLevel}";
+            // Pick the MissionOffer matching player's selected city!
+            MissionOffer? chosenOffer = null;
+            if (!string.IsNullOrWhiteSpace(reqNodeId))
+            {
+                chosenOffer = world.CurrentTurnPlan.MissionOffers
+                    .FirstOrDefault(o => o.NodeId.Equals(reqNodeId, StringComparison.OrdinalIgnoreCase));
+            }
+            chosenOffer ??= world.CurrentTurnPlan.MissionOffers
+                .FirstOrDefault(o => o.NodeId.Equals(world.SelectedNodeId, StringComparison.OrdinalIgnoreCase))
+                ?? world.CurrentTurnPlan.MissionOffers.FirstOrDefault();
 
-            var (baseMapsDir, allBaseMaps) = FindBaseMaps(workspaceRoot, settings);
+            if (chosenOffer == null)
+            {
+                WriteJson(ctx.Response, 400, new { ok = false, error = "선택 가능한 작전 목표가 없습니다." });
+                return;
+            }
+
+            world.SelectedNodeId = chosenOffer.NodeId;
+            foreach (var n in world.Nodes) n.Flashpoint = n.Id.Equals(chosenOffer.NodeId, StringComparison.OrdinalIgnoreCase);
+
+            var (baseMapsDir, allBaseMaps, _) = FindBaseMaps(workspaceRoot, settings);
             bool simulateMapBuild = allBaseMaps.Count == 0;
             if (simulateMapBuild && !_debugMode)
             {
                 WriteJson(ctx.Response, 500, new { ok = false, error = MissingBaseMapsError });
                 return;
             }
-            var usedMaps = state["usedMaps"]?.AsArray().Select(x => x!.GetValue<string>()).ToList() ?? new List<string>();
+
+            int nextNum = Math.Max(2, world.CompletedMissions + 1);
+            int? missionLimit = StrategicMapEngine.ParseNumericLimit(world.MissionLimit);
+            string nextId = $"EP02_M{nextNum:D2}";
+            string newFile = $"{nextId}_{world.PlayerRace}_{chosenOffer.MissionType}.scx";
+
+            var nextNodeDef = scDef.Nodes.FirstOrDefault(n => n.Id.Equals(chosenOffer.NodeId, StringComparison.OrdinalIgnoreCase));
             string nextBaseMap = simulateMapBuild
                 ? "(debug_mock_map).scx"
-                : (allBaseMaps.FirstOrDefault(m => !usedMaps.Contains(m))
-                    ?? allBaseMaps[nextNum % Math.Max(1, allBaseMaps.Count)]);
-            if (!simulateMapBuild && state["usedMaps"] is JsonArray um && !usedMaps.Contains(nextBaseMap)) um.Add(nextBaseMap);
-
-            var players = new List<MissionSpecBuilder.PlayerSpec>
-            {
-                new()
-                {
-                    Slot = 0, Type = "Human", Race = pRace, Color = 3, Force = 0, Corner = "Random",
-                    StartOre = diff.PlayerStartOre, StartGas = diff.PlayerStartGas,
-                    Units = BuildBaseUnits(pRace, isPlayer: true, heroUid, missionNum: diff.PlayerBaseTier)
-                },
-                new()
-                {
-                    Slot = 1, Type = "Computer", Race = e1Race, Color = 0, Force = 1, Corner = "Random",
-                    AiScript = GetAiScript(e1Race), StartOre = diff.AiStartOre, StartGas = diff.AiStartGas,
-                    Units = BuildBaseUnits(e1Race, isPlayer: false, 0, missionNum: enemyBaseTier)
-                }
-            };
-            var victoryOwners = new List<int> { 1 };
-            var objectives = new List<string>
-            {
-                "[주 목표]",
-                battleType == "interior_cleanup"
-                    ? $"- {{P1_CLOCK}} {e1Name} 잔당 소탕"
-                    : $"- {{P1_CLOCK}} {e1Name} 파괴"
-            };
-            if (hasAlliedPartner)
-            {
-                players.Add(new()
-                {
-                    Slot = 2, Type = "Computer", Race = alliedPartnerRace, Color = 4, Force = 0, Corner = "Random",
-                    AiScript = GetAiScript(alliedPartnerRace), StartOre = diff.PlayerStartOre, StartGas = diff.PlayerStartGas,
-                    Units = BuildBaseUnits(alliedPartnerRace, isPlayer: false, 0, missionNum: Math.Max(1, diff.PlayerBaseTier))
-                });
-                objectives.Add($"- 동맹 {alliedPartnerName}과 합동 작전 ({allianceLabel})");
-            }
-            else if (useTwoEnemies)
-            {
-                players.Add(new()
-                {
-                    Slot = 2, Type = "Computer", Race = e2Race, Color = 7, Force = enemyAlliedCoalition ? 1 : 2, Corner = "Random",
-                    AiScript = GetAiScript(e2Race), StartOre = diff.AiStartOre, StartGas = diff.AiStartGas,
-                    Units = BuildBaseUnits(e2Race, isPlayer: false, 0, missionNum: enemyBaseTier)
-                });
-                victoryOwners.Add(2);
-                objectives.Add($"- {{P2_CLOCK}} {e2Name} 파괴");
-            }
-            players.Add(new()
-            {
-                Slot = 3, Type = "RescuePassive", Race = pRace, Color = 2, Force = 0, Corner = "Random",
-                Units = BuildRescueUnits(pRace)
-            });
-            objectives.Add("[보조 목표]");
-            objectives.Add($"- {scaledHeroName} 생존");
+                : PickBaseMapForNode(allBaseMaps, world.UsedMaps, nextNodeDef?.Tileset, nextNum);
+            if (!simulateMapBuild && !world.UsedMaps.Contains(nextBaseMap))
+                world.UsedMaps.Add(nextBaseMap);
 
             string prevSummary = "";
-            if (state["history"] is JsonArray histArr && histArr.Count > 0)
+            if (chronicle.RecentTurns.Count > 0)
             {
-                var lastHist = histArr[histArr.Count - 1]?.AsObject();
-                if (lastHist != null)
-                {
-                    prevSummary = $"Last mission '{lastHist["title"]?.GetValue<string>() ?? ""}' ({lastHist["duration"]?.GetValue<string>() ?? ""}, {lastHist["apm"]?.ToString() ?? ""} APM): {lastHist["outcome"]?.GetValue<string>() ?? "victory"}. Territory event: {prevProg?["lastTerritoryEvent"]?.GetValue<string>() ?? "expansion"}.";
-                }
+                var lastT = chronicle.RecentTurns.Last();
+                prevSummary = $"Turn {lastT.Turn}: {lastT.PlayerActionSummary} ({lastT.BattleMetrics}). World Situation: {world.CurrentTurnPlan.WorldSituationSummary}";
             }
 
-            var aiResult = AiMissionDirector.TryGenerateCreative(workspaceRoot, settings, new AiMissionDirector.MissionPromptContext
-            {
-                ScenarioId = scenarioId,
-                ScenarioName = scenarioName,
-                MissionId = nextId,
-                MissionNumber = nextNum,
-                MissionLimitLabel = missionLimitRaw,
-                PlayerRace = pRace,
-                PlayerFactionName = pFactionName,
-                CommanderLabel = cmdrLabel,
-                HeroName = scaledHeroName,
-                HeroLevel = heroLevel,
-                Enemy1Race = e1Race,
-                Enemy1FactionName = e1Name,
-                Enemy2Race = e2Race,
-                Enemy2FactionName = e2Name,
-                UseTwoEnemies = useTwoEnemies,
-                NodeName = nodeName,
-                BattleType = battleType,
-                BattleLabel = !string.IsNullOrWhiteSpace(missionArchetypeLabel) ? missionArchetypeLabel : battleLabel,
-                MissionArchetype = missionArchetype,
-                MissionArchetypeLabel = missionArchetypeLabel,
-                RegionLore = regionLore,
-                MissionOverview = missionOverview,
-                HistoricalYear = historicalYear,
-                HistoricalEventTitle = historicalEventTitle,
-                HistoricalEventSummary = historicalEventSummary,
-                AllianceLabel = allianceLabel,
-                AlliedPartnerFactionName = alliedPartnerName,
-                EliminatedFactionsSummary = eliminatedFactionsSummary,
-                RemainingEnemiesSummary = remainingEnemiesSummary,
-                DifficultyLabel = diff.Label,
-                DifficultyTier = diff.Tier,
-                PreviousBattleSummary = prevSummary
-            });
-            var ai = aiResult.Creative;
-
-            string effectiveLabel = !string.IsNullOrWhiteSpace(historicalEventTitle)
-                ? (historicalYear.HasValue ? $"{historicalEventTitle} ({historicalYear.Value}년)" : historicalEventTitle)
-                : (!string.IsNullOrWhiteSpace(missionArchetypeLabel) ? missionArchetypeLabel : battleLabel);
-            string spk0 = ai?.BriefingSpeaker0 ?? cmdrLabel;
-            string spk1 = ai?.BriefingSpeaker1 ?? scaledHeroName;
-            string defaultHeroLine = missionArchetype switch
-            {
-                "recapture" => $"\x07{scaledHeroName}: \x04\"빼앗긴 {AiMissionDirector.KoJosa(nodeName, "을/를")} 반드시 되찾고 {e1Name}에게 대가를 치르게 하겠다!\"",
-                "desperate_counter" => $"\x07{scaledHeroName}: \x04\"물러설 곳은 없다. {AiMissionDirector.KoJosa(nodeName, "을/를")} 돌파해 전세를 뒤집겠다!\"",
-                "faction_elimination" => $"\x07{scaledHeroName}: \x04\"{AiMissionDirector.KoJosa(nodeName, "을/를")} 끝으로 {e1Name}의 숨통을 완전히 끊어놓겠다!\"",
-                "final_cleanup" => $"\x07{scaledHeroName}: \x04\"마지막 거점 {nodeName}만 남았다. 오늘 이 전쟁을 끝낸다!\"",
-                "deep_strike" => $"\x07{scaledHeroName}: \x04\"적 심장부 {nodeName}에 침투한다. 적 방어망을 안쪽에서 무너뜨리자!\"",
-                _ => !string.IsNullOrWhiteSpace(historicalEventTitle)
-                    ? $"\x07{scaledHeroName}: \x04\"{historicalEventTitle}의 승패가 이곳 {nodeName}에 달렸다. 전군 돌격하라!\""
-                    : battleType switch
-                    {
-                        "interior_cleanup" => $"\x07{scaledHeroName}: \x04\"{nodeName} 내부에 침투한 {e1Name} 잔당을 즉시 소탕하겠다!\"",
-                        "three_way_junction" => $"\x07{scaledHeroName}: \x04\"{nodeName}에서 {AiMissionDirector.KoJosa(e1Name, "과/와")} {AiMissionDirector.KoJosa(e2Name, "이/가")} 동시에 움직인다. 돌파하자!\"",
-                        _ => $"\x07{scaledHeroName}: \x04\"{nodeName} 접경 전선에서 {e1Name}의 공세를 꺾겠다!\""
-                    }
-            };
-            string fallbackLine0Text = !string.IsNullOrWhiteSpace(missionOverview)
-                ? (missionOverview.Length > 92 ? missionOverview[..90] + "…" : missionOverview)
-                : $"{nodeName}에서 {effectiveLabel} 상황이 확인되었습니다.";
-            string nextLine0 = ai?.BriefingLinesKo?.ElementAtOrDefault(0) is { Length: > 0 } nl0
-                ? $"\x07{spk0}: \x04\"{nl0}\""
-                : $"\x07{cmdrLabel}: \x04\"{fallbackLine0Text}\"";
-            string nextLine1 = ai?.BriefingLinesKo?.ElementAtOrDefault(1) is { Length: > 0 } nl1
-                ? $"\x07{spk1}: \x04\"{nl1}\""
-                : defaultHeroLine;
-            string nextLine2 = ai?.BriefingLinesKo?.ElementAtOrDefault(2) is { Length: > 0 } nl2
-                ? $"\x07{spk0}: \x04\"{nl2}\""
-                : $"\x07{cmdrLabel}: \x04\"작전을 개시하십시오.\"";
-
-            string nextTitle = !string.IsNullOrWhiteSpace(ai?.Title)
-                ? ai.Title!
-                : (!string.IsNullOrWhiteSpace(historicalEventTitle)
-                    ? $"{scenarioName} {nextId}: {effectiveLabel}"
-                    : $"{scenarioName} {nextId}: {nodeName} ({effectiveLabel})");
-            string nextDesc = !string.IsNullOrWhiteSpace(ai?.Description)
-                ? $"{ai.Description}\r\n난이도: {diff.Label} (Tier {diff.Tier}) · 영웅: {scaledHeroName}"
-                : (!string.IsNullOrWhiteSpace(missionOverview)
-                    ? $"{missionOverview}\r\n난이도: {diff.Label} (Tier {diff.Tier}) · 영웅: {scaledHeroName}"
-                    : $"지역: {nodeName} ({effectiveLabel}) · 난이도: {diff.Label} (Tier {diff.Tier})\r\n영웅: {scaledHeroName} (HP {scaledHp} / 방어 {scaledArmor} / 공격 {scaledDmg})");
-
-            string newFile = $"{nextId}_{pRace}_{battleType}.scx";
-            var spec = new MissionSpecBuilder.MissionSpec
-            {
-                MissionId = nextId,
-                Title = nextTitle,
-                Description = nextDesc,
-                OutputFile = newFile,
-                MissionType = "annihilation",
-                BaseMap = nextBaseMap,
-                Objectives = objectives,
-                Forces = new List<MissionSpecBuilder.ForceSpec>
-                {
-                    new() { Name = hasAlliedPartner ? $"{pFactionName} · {alliedPartnerName} 연합" : pFactionName, Allied = true },
-                    new() { Name = enemyAlliedCoalition ? $"{e1Name} · {e2Name} 연합" : e1Name, Allied = enemyAlliedCoalition },
-                    new() { Name = (useTwoEnemies && !enemyAlliedCoalition) ? e2Name : "Force 3", Allied = false },
-                    new() { Name = "Force 4", Allied = false }
-                },
-                Players = players,
-                Heroes = new List<MissionSpecBuilder.HeroStatSpec>
-                {
-                    new() { UnitId = heroUid, DisplayName = scaledHeroName, Hp = scaledHp, Armor = scaledArmor, WeaponId = heroWep, WeaponDamage = scaledDmg, WeaponUpgradeBonus = (ushort)(3 + heroLevel) }
-                },
-                Briefing = new MissionSpecBuilder.BriefingSpec
-                {
-                    OpeningPattern = "player_first",
-                    Steps = new List<MissionSpecBuilder.BriefingStep>
-                    {
-                        new() { Action = "show", Slot = 0, UnitId = cmdrPortrait },
-                        new() { Action = "show", Slot = 1, UnitId = heroPortrait },
-                        new() { Action = "speak", Slot = 0, DurationMs = 3800, Subtitle = nextLine0 },
-                        new() { Action = "speak", Slot = 1, DurationMs = 3800, Subtitle = nextLine1 },
-                        new() { Action = "hide", Slot = 1 },
-                        new() { Action = "speak", Slot = 0, DurationMs = 3200, Subtitle = nextLine2 }
-                    }
-                },
-                TypeConfig = new MissionSpecBuilder.TypeConfigSpec
-                {
-                    RescuePlayerSlot = 3,
-                    VictoryDestroyOwners = victoryOwners,
-                    NonFatalHeroUnitIds = new List<int> { heroUid },
-                    KillMilestones = new List<MissionSpecBuilder.KillMilestoneSpec>()
-                }
-            };
+            var swNextTotal = Stopwatch.StartNew();
+            var swNextStep = Stopwatch.StartNew();
+            var compiled = MissionSpecCompiler.Compile(
+                workspaceRoot, effNextSettings, scDef, world, chosenOffer,
+                nextId, newFile, nextBaseMap,
+                missionNum: nextNum, missionLimit: missionLimit,
+                previousBattleSummary: prevSummary);
+            long nextAiCompileMs = swNextStep.ElapsedMilliseconds;
+            var spec = compiled.Spec;
+            var aiResult = compiled.AiCreative;
 
             string genSpecDir = Path.Combine(workspaceRoot, "campaign", "generated_specs");
-            Directory.CreateDirectory(genSpecDir);
-            string genSpecPath = Path.Combine(genSpecDir, $"{nextId}_{pRace}.json");
-            File.WriteAllText(genSpecPath, JsonSerializer.Serialize(spec, PrettyJson), Encoding.UTF8);
-
-            bool enableVoice = enableVoiceQs != null
-                ? string.Equals(enableVoiceQs, "true", StringComparison.OrdinalIgnoreCase)
-                : (state["enableVoice"]?.GetValue<bool>() ?? false);
-            state["enableVoice"] = enableVoice;
+            string scSpecDir = StrategicMapEngine.GetStore(workspaceRoot).GetGeneratedSpecsDir(userId, scDef.Id);
+            Directory.CreateDirectory(scSpecDir);
+            string specJsonText = JsonSerializer.Serialize(spec, PrettyJson);
+            if (isLocalUser)
+            {
+                Directory.CreateDirectory(genSpecDir);
+                File.WriteAllText(Path.Combine(genSpecDir, $"{nextId}_{world.PlayerRace}.json"), specJsonText, Utf8NoBom);
+            }
+            File.WriteAllText(Path.Combine(scSpecDir, $"{nextId}_{world.PlayerRace}.json"), specJsonText, Utf8NoBom);
 
             string? wavDir = null;
             string voiceNote = "";
-            if (enableVoice && !simulateMapBuild)
+            long nextVoiceMs = 0;
+            if (world.EnableVoice && !simulateMapBuild)
             {
-                var (okVoice, vDir, vMsg) = TryGenerateBriefingVoices(workspaceRoot, nextId, pRace, spec, e1Name, useTwoEnemies ? e2Name : e1Name, scaledHeroName, ai?.BriefingLinesEn);
+                swNextStep.Restart();
+                var (okVoice, vDir, vMsg) = TryGenerateBriefingVoices(workspaceRoot, nextId, world.PlayerRace, spec, chosenOffer.EnemyRace1, chosenOffer.EnemyRace2, world.ActiveHero.Name, aiResult.Creative?.BriefingLinesEn);
+                nextVoiceMs = swNextStep.ElapsedMilliseconds;
                 if (okVoice) wavDir = vDir;
                 else voiceNote = $" ({vMsg})";
             }
 
             Dictionary<int, string> assignedCorners;
             string? deployWarning = null;
+            long scxSizeBytes = 0;
+            string downloadUrl = "";
+            long nextScxBuildMs = 0;
             if (simulateMapBuild)
             {
                 assignedCorners = CreateSimulatedCorners(spec.Players);
-                DebugLog($"[DEBUG SIM] Skipped .scx build for {nextId} (no base_maps found)");
+                DebugLog($"[DEBUG SIM] Skipped .scx build for {nextId} ({spec.MissionType})");
             }
             else
             {
-                string? safeDeployDir = TryEnsureDeployDir(deployDir, out deployWarning);
-                (_, assignedCorners) = MissionSpecBuilder.BuildFromSpec(
+                swNextStep.Restart();
+                string? safeDeployDir = (!IsOnlineCloudMode && isLocalUser) ? TryEnsureDeployDir(deployDir, out deployWarning) : null;
+                var (builtPath, corners) = MissionSpecBuilder.BuildFromSpec(
                     spec, baseMapsDir!, Path.Combine(workspaceRoot, "output"),
                     wavDir: wavDir, deployDir: safeDeployDir, randomizeCorners: true);
+                assignedCorners = corners;
+                scxSizeBytes = MirrorMissionToScenarioStore(workspaceRoot, userId, scDef.Id, builtPath, newFile);
+                downloadUrl = BuildMissionDownloadUrl(scDef.Id, newFile);
+                nextScxBuildMs = swNextStep.ElapsedMilliseconds;
             }
+            long nextTotalMs = swNextTotal.ElapsedMilliseconds;
+            Console.WriteLine($"[PERF] POST /api/generate-next-mission ({scDef.Id}/{nextId}) | total={nextTotalMs}ms | aiCompile={nextAiCompileMs}ms | voice={nextVoiceMs}ms | scxBuild={nextScxBuildMs}ms | ai={aiResult.UsedAi}({aiResult.Model})");
 
             string p1Clock = MissionSpecBuilder.CornerToClockLabel(assignedCorners.GetValueOrDefault(0, "SW"));
-            string e1Clock = MissionSpecBuilder.CornerToClockLabel(assignedCorners.GetValueOrDefault(1, "NW"));
-
-            state["campaignPhase"] = "ready_to_play";
-            state["currentMission"] = new JsonObject
+            world.CampaignPhase = "ready_to_play";
+            world.CurrentMission = new CurrentMissionRuntime
             {
-                ["id"] = nextId,
-                ["title"] = spec.Title,
-                ["file"] = $"output/{newFile}",
-                ["specFile"] = $"campaign/generated_specs/{nextId}_{pRace}.json",
-                ["baseMap"] = nextBaseMap,
-                ["startClock"] = p1Clock,
-                ["battleType"] = battleType,
-                ["nodeName"] = nodeName,
-                ["objectives"] = new JsonObject
-                {
-                    ["primary"] = battleType == "interior_cleanup" ? $"{e1Clock} {e1Name} 잔당 소탕" : $"{e1Clock} {e1Name} 파괴",
-                    ["optional"] = $"{scaledHeroName} 생존"
-                },
-                ["generatedAtUtc"] = DateTime.UtcNow.ToString("o"),
-                ["status"] = "ReadyToPlay"
+                Id = nextId,
+                Title = spec.Title,
+                File = $"output/{newFile}",
+                FileName = newFile,
+                DownloadUrl = downloadUrl,
+                ScxSizeBytes = scxSizeBytes,
+                SpecFile = $"campaign/scenarios/{scDef.Id}/generated_specs/{nextId}_{world.PlayerRace}.json",
+                BaseMap = nextBaseMap,
+                StartClock = p1Clock,
+                Race = world.PlayerRace,
+                NodeId = chosenOffer.NodeId,
+                NodeName = chosenOffer.NodeName,
+                MissionType = spec.MissionType,
+                BattleType = chosenOffer.BattleType,
+                ChoiceTag = chosenOffer.ChoiceTag,
+                DiplomacyTargetFactionId = chosenOffer.DiplomacyTargetFactionId,
+                DiplomacyDelta = chosenOffer.DiplomacyDelta,
+                EffectId = chosenOffer.EffectId,
+                EffectPreview = chosenOffer.EffectPreview,
+                PrimaryObjective = compiled.PrimaryObjectiveSummary,
+                OptionalObjective = compiled.OptionalObjectiveSummary,
+                AssignedCorners = assignedCorners,
+                SlotFactionIds = compiled.SlotFactionIds,
+                GeneratedAtUtc = DateTime.UtcNow.ToString("o"),
+                Status = "ReadyToPlay"
             };
-            state["version"] = (state["version"]?.GetValue<int>() ?? 4) + 1;
-            File.WriteAllText(statePath, state.ToJsonString(PrettyJson), Encoding.UTF8);
+            var tn = world.Nodes.FirstOrDefault(n => n.Id.Equals(chosenOffer.NodeId, StringComparison.OrdinalIgnoreCase));
+            if (tn != null) tn.File = newFile;
+            StrategicMapEngine.SaveWorldState(workspaceRoot, world, userId);
 
-            DebugLog($"Next mission generated: {nextId} | scenario={scenarioId} | file={newFile} | node={nodeName} | battle={battleType}({battleLabel}) | start={p1Clock} | diff=Tier{diff.Tier} | ai={aiResult.UsedAi}({aiResult.Provider}/{aiResult.Model}) | simulated={simulateMapBuild}{voiceNote}");
+            var syncedState = isLocalUser ? SyncLegacyStateJson(statePath, world) : new JsonObject();
+
+            DebugLog($"Next mission generated: {nextId} | scenario={scDef.Id} | type={spec.MissionType} | file={newFile} | node={chosenOffer.NodeName} | start={p1Clock} | diff=Tier{compiled.DifficultyTier} | ai={aiResult.UsedAi} | simulated={simulateMapBuild}{voiceNote}");
             string nextMsg = simulateMapBuild
-                ? (aiResult.UsedAi ? $"미션이 생성되었습니다. (AI: {aiResult.Model} · 디버그 시뮬레이션)" : "미션이 생성되었습니다. (디버그 시뮬레이션 — 기본 맵 미설치)")
-                : (aiResult.UsedAi ? $"미션이 생성되었습니다. (AI: {aiResult.Model})" : "미션이 생성되었습니다.");
+                ? (aiResult.UsedAi ? $"미션이 생성되었습니다. ({chosenOffer.MissionTypeLabel} · AI: {aiResult.Model} · 디버그)" : $"미션이 생성되었습니다. ({chosenOffer.MissionTypeLabel} · 디버그 시뮬레이션)")
+                : (aiResult.UsedAi ? $"미션이 생성되었습니다. ({chosenOffer.MissionTypeLabel} · AI: {aiResult.Model})" : $"미션이 생성되었습니다. ({chosenOffer.MissionTypeLabel})");
+
             WriteJson(ctx.Response, 200, new
             {
                 ok = true,
@@ -2113,14 +1978,27 @@ public static class CampaignServer
                 aiModel = aiResult.Model,
                 aiNote = aiResult.Note,
                 action = "next_created",
-                missionTitle = nextTitle,
+                missionId = nextId,
+                missionTitle = spec.Title,
+                missionType = spec.MissionType,
+                missionTypeLabel = chosenOffer.MissionTypeLabel,
                 fileName = newFile,
+                downloadUrl,
+                scxSizeBytes,
                 deployFolder = string.IsNullOrWhiteSpace(settings.DeployFolderName) ? "TarosIV_Campaign" : settings.DeployFolderName,
                 deployWarning,
                 startClock = p1Clock,
-                battleLabel,
+                battleLabel = $"{chosenOffer.MissionTypeLabel} · {chosenOffer.ArchetypeLabel}",
                 message = nextMsg,
-                state
+                aiMode = aiResNext.Mode,
+                aiQuotaExceeded = aiResNext.QuotaExceeded,
+                aiNotice = aiResNext.Notice,
+                perf = new { totalMs = nextTotalMs, aiCompileMs = nextAiCompileMs, voiceMs = nextVoiceMs, scxBuildMs = nextScxBuildMs },
+                worldState = world,
+                choices,
+                chronicle,
+                turnPlan = world.CurrentTurnPlan,
+                state = syncedState
             });
             return;
         }
@@ -2156,6 +2034,88 @@ public static class CampaignServer
         ctx.Response.ContentLength64 = bytes.Length;
         ctx.Response.OutputStream.Write(bytes, 0, bytes.Length);
         ctx.Response.Close();
+    }
+
+    private static JsonObject SyncLegacyStateJson(string statePath, CampaignWorldState world)
+    {
+        var state = File.Exists(statePath)
+            ? (JsonNode.Parse(File.ReadAllText(statePath, Encoding.UTF8))?.AsObject() ?? new JsonObject())
+            : new JsonObject();
+
+        state["scenarioId"] = world.ScenarioId;
+        state["playerRace"] = world.PlayerRace;
+        state["enableVoice"] = world.EnableVoice;
+        state["campaignPhase"] = world.CampaignPhase;
+        state["activeHero"] = new JsonObject
+        {
+            ["id"] = world.ActiveHero.Id,
+            ["name"] = world.ActiveHero.Name,
+            ["title"] = world.ActiveHero.Title,
+            ["race"] = world.ActiveHero.Race,
+            ["status"] = world.ActiveHero.Status,
+            ["level"] = world.ActiveHero.Level,
+            ["xp"] = world.ActiveHero.Xp,
+            ["nextXp"] = world.ActiveHero.NextXp,
+            ["hp"] = world.ActiveHero.Hp,
+            ["armor"] = world.ActiveHero.Armor,
+            ["damage"] = world.ActiveHero.Damage,
+            ["kills"] = world.ActiveHero.Kills
+        };
+        state["fallenHeroes"] = new JsonArray();
+        int? numLim = StrategicMapEngine.ParseNumericLimit(world.MissionLimit);
+        state["campaignProgress"] = new JsonObject
+        {
+            ["completed"] = world.CompletedMissions,
+            ["limit"] = numLim.HasValue ? JsonValue.Create(numLim.Value) : JsonValue.Create("infinite"),
+            ["endingReached"] = world.EndingReached,
+            ["lastTerritoryEvent"] = world.LastTerritoryEvent
+        };
+        if (world.CurrentMission != null)
+        {
+            state["currentMission"] = new JsonObject
+            {
+                ["id"] = world.CurrentMission.Id,
+                ["title"] = world.CurrentMission.Title,
+                ["file"] = world.CurrentMission.File,
+                ["specFile"] = world.CurrentMission.SpecFile,
+                ["baseMap"] = world.CurrentMission.BaseMap,
+                ["startClock"] = world.CurrentMission.StartClock,
+                ["race"] = world.CurrentMission.Race,
+                ["nodeId"] = world.CurrentMission.NodeId,
+                ["nodeName"] = world.CurrentMission.NodeName,
+                ["missionType"] = world.CurrentMission.MissionType,
+                ["battleType"] = world.CurrentMission.BattleType,
+                ["objectives"] = new JsonObject
+                {
+                    ["primary"] = world.CurrentMission.PrimaryObjective ?? "",
+                    ["optional"] = world.CurrentMission.OptionalObjective ?? ""
+                },
+                ["generatedAtUtc"] = world.CurrentMission.GeneratedAtUtc,
+                ["status"] = world.CurrentMission.Status
+            };
+        }
+        var histArr = new JsonArray();
+        foreach (var h in world.History)
+        {
+            histArr.Add(new JsonObject
+            {
+                ["missionId"] = h.MissionId,
+                ["title"] = h.Title,
+                ["replayFile"] = h.ReplayFile,
+                ["duration"] = h.Duration,
+                ["apm"] = h.Apm,
+                ["outcome"] = h.Outcome
+            });
+        }
+        state["history"] = histArr;
+        var usedArr = new JsonArray();
+        foreach (var u in world.UsedMaps) usedArr.Add(u);
+        state["usedMaps"] = usedArr;
+        state["version"] = (state["version"]?.GetValue<int>() ?? 4) + 1;
+
+        Directory.CreateDirectory(Path.GetDirectoryName(statePath)!);
+        File.WriteAllText(statePath, state.ToJsonString(PrettyJson), Encoding.UTF8);
+        return state;
     }
 
     private static string NormalizeRace(string raw) => raw.Trim().ToLowerInvariant() switch

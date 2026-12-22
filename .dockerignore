@@ -1,0 +1,14 @@
+.git/
+work/
+dist/
+output/
+campaign/
+**/bin/
+**/obj/
+reference/
+inbox.md
+TODO_Private.md
+TODO_PRIVATE.md
+*.pdb
+*.user
+*.suo

@@ -12,8 +12,10 @@ class Program
     {
         if (args.Length >= 1 && args[0] == "serve")
         {
-            string root = args.Length >= 2 ? args[1] : Directory.GetCurrentDirectory();
-            int port = args.Length >= 3 && int.TryParse(args[2], out int p) ? p : 5050;
+            string envRoot = Environment.GetEnvironmentVariable("WORKSPACE_ROOT") ?? "";
+            string root = args.Length >= 2 ? args[1] : (!string.IsNullOrWhiteSpace(envRoot) ? envRoot : Directory.GetCurrentDirectory());
+            int envPort = int.TryParse(Environment.GetEnvironmentVariable("PORT"), out int ep) && ep > 0 ? ep : 5050;
+            int port = args.Length >= 3 && int.TryParse(args[2], out int p) ? p : envPort;
             bool debugMode = args.Any(a =>
                 string.Equals(a, "-debug", StringComparison.OrdinalIgnoreCase) ||
                 string.Equals(a, "--debug", StringComparison.OrdinalIgnoreCase) ||
@@ -23,10 +25,18 @@ class Program
             return 0;
         }
 
+        if (args.Length >= 1 && args[0] == "generate-base-maps")
+        {
+            string outDir = args.Length >= 2 ? args[1] : Path.Combine(Directory.GetCurrentDirectory(), "base_maps", "original");
+            OriginalBaseMapGenerator.GenerateAll(outDir);
+            return 0;
+        }
+
         if (args.Length < 2)
         {
             Console.WriteLine("Usage:");
             Console.WriteLine("  ScxTool serve [workspaceRoot] [port]");
+            Console.WriteLine("  ScxTool generate-base-maps [outputDir]");
             Console.WriteLine("  ScxTool inspect <file.scx>");
             Console.WriteLine("  ScxTool verify <file.scx>");
             Console.WriteLine("  ScxTool inspect-tiles <file.scx>");

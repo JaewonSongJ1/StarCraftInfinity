@@ -21,7 +21,7 @@ public static class MissionSpecBuilder
         public string Title { get; set; } = "";
         public string Description { get; set; } = "";
         public string OutputFile { get; set; } = "";
-        public string MissionType { get; set; } = "annihilation"; // annihilation | resource_quota | commando | assassination | survival | three_way_choice
+        public string MissionType { get; set; } = "annihilation"; // annihilation | ally_rescue_defense | timed_raid | resource_quota | commando | assassination | survival | three_way_choice
         public string BaseMap { get; set; } = "";
         public bool StripResources { get; set; }
         public List<string> Objectives { get; set; } = new();
@@ -99,6 +99,8 @@ public static class MissionSpecBuilder
         public ushort TargetHeroUnitId { get; set; } = 12;
         public string? TargetLabel { get; set; }
         public int RescuePlayerSlot { get; set; } = -1;
+        public int AllyProtectSlot { get; set; } = -1;
+        public string? AllyProtectLabel { get; set; }
         public List<KillMilestoneSpec> KillMilestones { get; set; } = new();
         public List<int> VictoryDestroyOwners { get; set; } = new();
         public List<int> NonFatalHeroUnitIds { get; set; } = new();
@@ -525,8 +527,25 @@ public static class MissionSpecBuilder
             {
                 t.Actions.Add(TriggerAction.CenterView(CornerToLoc(actualCorner)));
                 t.Actions.Add(TriggerAction.SetMissionObjectives((uint)sObjectives));
-                if (spec.MissionType == "survival")
-                    t.Actions.Add(TriggerAction.SetCountdownTimer(spec.TypeConfig.SurvivalSeconds));
+                if (spec.MissionType is "survival" or "timed_raid" or "ally_rescue_defense")
+                {
+                    if (spec.TypeConfig.SurvivalSeconds > 0)
+                        t.Actions.Add(TriggerAction.SetCountdownTimer(spec.TypeConfig.SurvivalSeconds));
+                }
+                if (spec.MissionType == "ally_rescue_defense" && spec.TypeConfig.AllyProtectSlot >= 0)
+                {
+                    var allyPlayer = spec.Players.FirstOrDefault(x => x.Slot == spec.TypeConfig.AllyProtectSlot);
+                    if (allyPlayer != null)
+                        t.Actions.Add(TriggerAction.MinimapPing(CornerToLoc(assignedCorners.GetValueOrDefault(allyPlayer.Slot, "NE"))));
+                    t.Actions.Add(TriggerAction.DisplayText((uint)strx.Add($"\x07긴급 구원: \x04{spec.TypeConfig.AllyProtectLabel ?? "동맹 기지"}가 적의 공세를 받고 있습니다! 동맹 본진을 지켜내십시오!")));
+                }
+                if (spec.MissionType == "timed_raid")
+                {
+                    var raidTarget = spec.Players.FirstOrDefault(x => x.Type == "Computer" && x.Force != human.Force);
+                    if (raidTarget != null)
+                        t.Actions.Add(TriggerAction.MinimapPing(CornerToLoc(assignedCorners.GetValueOrDefault(raidTarget.Slot, "NW"))));
+                    t.Actions.Add(TriggerAction.DisplayText((uint)strx.Add("\x07신속 기습: \x04적 증원군이 복귀하기 전에 제한 시간 내 적 핵심 기지를 파괴하십시오!")));
+                }
                 if (spec.MissionType == "assassination")
                 {
                     var targetPlayer = spec.Players.FirstOrDefault(x => x.Slot == spec.TypeConfig.TargetHeroOwner);
@@ -590,6 +609,37 @@ public static class MissionSpecBuilder
                 break;
 
             case "survival":
+                if (spec.TypeConfig.SurvivalSeconds >= 180)
+                {
+                    uint half = spec.TypeConfig.SurvivalSeconds / 2;
+                    uint quarter = spec.TypeConfig.SurvivalSeconds / 4;
+                    var enemyPrimary = spec.Players.FirstOrDefault(p => p.Type == "Computer" && p.Force != human.Force);
+                    uint enemyLoc = enemyPrimary != null ? CornerToLoc(assignedCorners.GetValueOrDefault(enemyPrimary.Slot, "NW")) : 2u;
+                    ushort waveUnit = enemyPrimary?.Race switch
+                    {
+                        "Terran" => (ushort)0,  // Marine
+                        "Protoss" => (ushort)65, // Zealot
+                        _ => (ushort)38          // Hydralisk
+                    };
+
+                    var wave1 = new ChkTrigger();
+                    wave1.Conditions.Add(TriggerCondition.CountdownTimerAtMost(half));
+                    wave1.Players[humanSlot] = 1;
+                    wave1.Actions.Add(TriggerAction.PlayWav((uint)sWavAlert));
+                    wave1.Actions.Add(TriggerAction.DisplayText((uint)strx.Add("\x06전선 경보: \x04적 추가 공세 부대가 전장에 투입되었습니다! 방어선을 유지하십시오!")));
+                    if (enemyPrimary != null)
+                        wave1.Actions.Add(TriggerAction.CreateUnits((uint)enemyPrimary.Slot, waveUnit, 6, enemyLoc));
+                    triggers.Add(wave1);
+
+                    var wave2 = new ChkTrigger();
+                    wave2.Conditions.Add(TriggerCondition.CountdownTimerAtMost(quarter));
+                    wave2.Players[humanSlot] = 1;
+                    wave2.Actions.Add(TriggerAction.PlayWav((uint)sWavAlert));
+                    wave2.Actions.Add(TriggerAction.DisplayText((uint)strx.Add("\x07최종 방어: \x04증원 도착이 임박했습니다! 마지막 적 공세를 버텨내십시오!")));
+                    if (enemyPrimary != null)
+                        wave2.Actions.Add(TriggerAction.CreateUnits((uint)enemyPrimary.Slot, waveUnit, 8, enemyLoc));
+                    triggers.Add(wave2);
+                }
                 var tws = new ChkTrigger();
                 tws.Conditions.Add(TriggerCondition.CountdownTimerAtMost(0));
                 tws.Players[humanSlot] = 1;
@@ -598,6 +648,76 @@ public static class MissionSpecBuilder
                 tws.Actions.Add(TriggerAction.Wait(3000));
                 tws.Actions.Add(TriggerAction.Victory());
                 triggers.Add(tws);
+                break;
+
+            case "ally_rescue_defense":
+                // Victory Option A: Destroy all aggressor enemy buildings while ally still stands
+                var twAllyDestroy = new ChkTrigger();
+                var aggTargets = spec.TypeConfig.VictoryDestroyOwners.Count > 0
+                    ? spec.TypeConfig.VictoryDestroyOwners
+                    : spec.Players.Where(p => p.Type == "Computer" && p.Force != human.Force).Select(p => p.Slot).ToList();
+                foreach (var owner in aggTargets)
+                    twAllyDestroy.Conditions.Add(TriggerCondition.CommandAtMost((uint)owner, COND_BUILDINGS, 0));
+                twAllyDestroy.Players[humanSlot] = 1;
+                twAllyDestroy.Actions.Add(TriggerAction.PlayWav((uint)sWavAlert));
+                twAllyDestroy.Actions.Add(TriggerAction.DisplayText((uint)strx.Add($"\x07구원 성공: \x04{spec.TypeConfig.AllyProtectLabel ?? "동맹 세력"}을 구출하고 적 공세를 격파했습니다!")));
+                twAllyDestroy.Actions.Add(TriggerAction.Wait(3000));
+                twAllyDestroy.Actions.Add(TriggerAction.Victory());
+                triggers.Add(twAllyDestroy);
+
+                // Victory Option B: Survive countdown timer while ally remains alive
+                if (spec.TypeConfig.SurvivalSeconds > 0)
+                {
+                    var twAllyHold = new ChkTrigger();
+                    twAllyHold.Conditions.Add(TriggerCondition.CountdownTimerAtMost(0));
+                    twAllyHold.Players[humanSlot] = 1;
+                    twAllyHold.Actions.Add(TriggerAction.PlayWav((uint)sWavAlert));
+                    twAllyHold.Actions.Add(TriggerAction.DisplayText((uint)strx.Add($"\x07구원 성공: \x04{spec.TypeConfig.AllyProtectLabel ?? "동맹 세력"}이 안전하게 방어선을 안정화했습니다!")));
+                    twAllyHold.Actions.Add(TriggerAction.Wait(3000));
+                    twAllyHold.Actions.Add(TriggerAction.Victory());
+                    triggers.Add(twAllyHold);
+                }
+
+                // Defeat if protected ally loses all buildings
+                if (spec.TypeConfig.AllyProtectSlot >= 0)
+                {
+                    var tdAlly = new ChkTrigger();
+                    tdAlly.Conditions.Add(TriggerCondition.CommandAtMost((uint)spec.TypeConfig.AllyProtectSlot, COND_BUILDINGS, 0));
+                    tdAlly.Players[humanSlot] = 1;
+                    tdAlly.Actions.Add(TriggerAction.PlayWav((uint)sWavAlert));
+                    tdAlly.Actions.Add(TriggerAction.DisplayText((uint)strx.Add($"\x06작전 실패: \x04{spec.TypeConfig.AllyProtectLabel ?? "동맹 기지"}가 함락되었습니다.")));
+                    tdAlly.Actions.Add(TriggerAction.Wait(2500));
+                    tdAlly.Actions.Add(TriggerAction.Defeat());
+                    triggers.Add(tdAlly);
+                }
+                break;
+
+            case "timed_raid":
+                var twRaid = new ChkTrigger();
+                var raidTargets = spec.TypeConfig.VictoryDestroyOwners.Count > 0
+                    ? spec.TypeConfig.VictoryDestroyOwners
+                    : spec.Players.Where(p => p.Type == "Computer" && p.Force != human.Force).Select(p => p.Slot).ToList();
+                foreach (var owner in raidTargets)
+                    twRaid.Conditions.Add(TriggerCondition.CommandAtMost((uint)owner, COND_BUILDINGS, 0));
+                twRaid.Players[humanSlot] = 1;
+                twRaid.Actions.Add(TriggerAction.PlayWav((uint)sWavAlert));
+                twRaid.Actions.Add(TriggerAction.DisplayText((uint)sWinMsg));
+                twRaid.Actions.Add(TriggerAction.Wait(3000));
+                twRaid.Actions.Add(TriggerAction.Victory());
+                triggers.Add(twRaid);
+
+                // Defeat if countdown timer expires before raid target falls!
+                if (spec.TypeConfig.SurvivalSeconds > 0)
+                {
+                    var tdTimeout = new ChkTrigger();
+                    tdTimeout.Conditions.Add(TriggerCondition.CountdownTimerAtMost(0));
+                    tdTimeout.Players[humanSlot] = 1;
+                    tdTimeout.Actions.Add(TriggerAction.PlayWav((uint)sWavAlert));
+                    tdTimeout.Actions.Add(TriggerAction.DisplayText((uint)strx.Add("\x06작전 실패: \x04제한 시간이 초과되어 적 본대 증원군이 도착했습니다.")));
+                    tdTimeout.Actions.Add(TriggerAction.Wait(2500));
+                    tdTimeout.Actions.Add(TriggerAction.Defeat());
+                    triggers.Add(tdTimeout);
+                }
                 break;
 
             case "assassination":

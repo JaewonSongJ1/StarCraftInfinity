@@ -22,7 +22,7 @@ public static class AiMissionDirector
 {
     private static readonly HttpClient Http = new()
     {
-        Timeout = TimeSpan.FromSeconds(25)
+        Timeout = TimeSpan.FromSeconds(45)
     };
 
     private static readonly JsonSerializerOptions ReadJson = new()
@@ -671,6 +671,39 @@ public static class AiMissionDirector
         return sb.ToString();
     }
 
+    internal static async Task<string> CallProviderRawAsync(
+        string provider,
+        string model,
+        string apiKey,
+        string? baseUrl,
+        string systemPrompt,
+        string userPrompt,
+        string? mapImageBase64Png = null,
+        int maxOutputTokens = 2200)
+    {
+        string? cleanImg = SanitizeBase64Png(mapImageBase64Png);
+        return provider switch
+        {
+            "gemini" => await CallGeminiAsync(model, apiKey.Trim(), systemPrompt, userPrompt, cleanImg, maxOutputTokens),
+            "openai" => await CallOpenAiAsync(model, apiKey.Trim(), baseUrl, systemPrompt, userPrompt, cleanImg, maxOutputTokens),
+            "claude" => await CallClaudeAsync(model, apiKey.Trim(), systemPrompt, userPrompt, cleanImg, maxOutputTokens),
+            "ollama" => await CallOllamaAsync(model, baseUrl, systemPrompt, userPrompt),
+            _ => throw new InvalidOperationException($"Unsupported AI provider: {provider}")
+        };
+    }
+
+    private static string? SanitizeBase64Png(string? raw)
+    {
+        if (string.IsNullOrWhiteSpace(raw)) return null;
+        string s = raw.Trim();
+        const string prefix = "data:image/png;base64,";
+        if (s.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+            s = s[prefix.Length..];
+        // Guard against oversized payloads (> 500 KB base64)
+        if (s.Length < 64 || s.Length > 550_000) return null;
+        return s;
+    }
+
     private static async Task<string> CallProviderAsync(
         string provider,
         string model,
@@ -679,23 +712,35 @@ public static class AiMissionDirector
         string systemPrompt,
         string userPrompt)
     {
-        return provider switch
-        {
-            "gemini" => await CallGeminiAsync(model, apiKey.Trim(), systemPrompt, userPrompt),
-            "openai" => await CallOpenAiAsync(model, apiKey.Trim(), baseUrl, systemPrompt, userPrompt),
-            "claude" => await CallClaudeAsync(model, apiKey.Trim(), systemPrompt, userPrompt),
-            "ollama" => await CallOllamaAsync(model, baseUrl, systemPrompt, userPrompt),
-            _ => throw new InvalidOperationException($"Unsupported AI provider: {provider}")
-        };
+        return await CallProviderRawAsync(provider, model, apiKey, baseUrl, systemPrompt, userPrompt, null, 1200);
     }
 
-    private static async Task<string> CallGeminiAsync(string model, string apiKey, string systemPrompt, string userPrompt)
+    private static async Task<string> CallGeminiAsync(
+        string model,
+        string apiKey,
+        string systemPrompt,
+        string userPrompt,
+        string? mapImageBase64Png = null,
+        int maxOutputTokens = 1200)
     {
         string cleanModel = model.Trim();
         if (cleanModel.StartsWith("models/", StringComparison.OrdinalIgnoreCase))
             cleanModel = cleanModel["models/".Length..];
 
         string url = $"https://generativelanguage.googleapis.com/v1beta/models/{Uri.EscapeDataString(cleanModel)}:generateContent?key={Uri.EscapeDataString(apiKey)}";
+        var userParts = new JsonArray { new JsonObject { ["text"] = userPrompt } };
+        if (!string.IsNullOrWhiteSpace(mapImageBase64Png))
+        {
+            userParts.Add(new JsonObject
+            {
+                ["inlineData"] = new JsonObject
+                {
+                    ["mimeType"] = "image/png",
+                    ["data"] = mapImageBase64Png
+                }
+            });
+        }
+
         var payload = new JsonObject
         {
             ["systemInstruction"] = new JsonObject
@@ -707,14 +752,14 @@ public static class AiMissionDirector
                 new JsonObject
                 {
                     ["role"] = "user",
-                    ["parts"] = new JsonArray { new JsonObject { ["text"] = userPrompt } }
+                    ["parts"] = userParts
                 }
             },
             ["generationConfig"] = new JsonObject
             {
                 ["responseMimeType"] = "application/json",
-                ["temperature"] = 0.85,
-                ["maxOutputTokens"] = 1200
+                ["temperature"] = 0.8,
+                ["maxOutputTokens"] = maxOutputTokens
             }
         };
 
@@ -744,22 +789,46 @@ public static class AiMissionDirector
         return "";
     }
 
-    private static async Task<string> CallOpenAiAsync(string model, string apiKey, string? baseUrl, string systemPrompt, string userPrompt)
+    private static async Task<string> CallOpenAiAsync(
+        string model,
+        string apiKey,
+        string? baseUrl,
+        string systemPrompt,
+        string userPrompt,
+        string? mapImageBase64Png = null,
+        int maxOutputTokens = 1200)
     {
         string rootUrl = string.IsNullOrWhiteSpace(baseUrl) ? "https://api.openai.com/v1" : baseUrl.Trim().TrimEnd('/');
         string url = rootUrl.EndsWith("/chat/completions", StringComparison.OrdinalIgnoreCase)
             ? rootUrl
             : $"{rootUrl}/chat/completions";
 
+        JsonNode userContent = string.IsNullOrWhiteSpace(mapImageBase64Png)
+            ? JsonValue.Create(userPrompt)!
+            : new JsonArray
+            {
+                new JsonObject { ["type"] = "text", ["text"] = userPrompt },
+                new JsonObject
+                {
+                    ["type"] = "image_url",
+                    ["image_url"] = new JsonObject
+                    {
+                        ["url"] = $"data:image/png;base64,{mapImageBase64Png}",
+                        ["detail"] = "low"
+                    }
+                }
+            };
+
         var payload = new JsonObject
         {
             ["model"] = model,
-            ["temperature"] = 0.85,
+            ["temperature"] = 0.8,
+            ["max_tokens"] = maxOutputTokens,
             ["response_format"] = new JsonObject { ["type"] = "json_object" },
             ["messages"] = new JsonArray
             {
                 new JsonObject { ["role"] = "system", ["content"] = systemPrompt },
-                new JsonObject { ["role"] = "user", ["content"] = userPrompt }
+                new JsonObject { ["role"] = "user", ["content"] = userContent }
             }
         };
 
@@ -778,18 +847,41 @@ public static class AiMissionDirector
         return root?["choices"]?[0]?["message"]?["content"]?.GetValue<string>() ?? "";
     }
 
-    private static async Task<string> CallClaudeAsync(string model, string apiKey, string systemPrompt, string userPrompt)
+    private static async Task<string> CallClaudeAsync(
+        string model,
+        string apiKey,
+        string systemPrompt,
+        string userPrompt,
+        string? mapImageBase64Png = null,
+        int maxOutputTokens = 1200)
     {
         const string url = "https://api.anthropic.com/v1/messages";
+        JsonNode userContent = string.IsNullOrWhiteSpace(mapImageBase64Png)
+            ? JsonValue.Create(userPrompt)!
+            : new JsonArray
+            {
+                new JsonObject
+                {
+                    ["type"] = "image",
+                    ["source"] = new JsonObject
+                    {
+                        ["type"] = "base64",
+                        ["media_type"] = "image/png",
+                        ["data"] = mapImageBase64Png
+                    }
+                },
+                new JsonObject { ["type"] = "text", ["text"] = userPrompt }
+            };
+
         var payload = new JsonObject
         {
             ["model"] = model,
-            ["max_tokens"] = 700,
-            ["temperature"] = 0.85,
+            ["max_tokens"] = Math.Max(700, maxOutputTokens),
+            ["temperature"] = 0.8,
             ["system"] = systemPrompt,
             ["messages"] = new JsonArray
             {
-                new JsonObject { ["role"] = "user", ["content"] = userPrompt }
+                new JsonObject { ["role"] = "user", ["content"] = userContent }
             }
         };
 
@@ -855,7 +947,7 @@ public static class AiMissionDirector
         return $"{provider} HTTP {statusCode}";
     }
 
-    private static string ExtractJsonObject(string rawText)
+    internal static string ExtractJsonObject(string rawText)
     {
         if (string.IsNullOrWhiteSpace(rawText)) return "";
         string cleaned = rawText.Trim();
@@ -904,7 +996,7 @@ public static class AiMissionDirector
         }
     }
 
-    private static string? CleanSingleLine(string? s, int maxLen)
+    internal static string? CleanSingleLine(string? s, int maxLen)
     {
         if (string.IsNullOrWhiteSpace(s)) return null;
         string v = s.Replace("\r", " ").Replace("\n", " ").Trim();

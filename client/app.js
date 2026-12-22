@@ -11,6 +11,8 @@ const LANG_KEY = "sc_infinity_lang_v1";
 const I18N = {
   ko: {
     locale_tag: "koKR",
+    fan_badge: "UNOFFICIAL FAN CAMPAIGN ENGINE",
+    legal_disclaimer: "본 프로젝트는 Blizzard Entertainment와 무관한 비공식 팬 프로젝트이며, StarCraft의 상표권과 저작권은 Blizzard Entertainment에 있습니다.",
     splash_sub: "시작하려면 클릭하세요",
     menu_scenarios: "시나리오 선택",
     menu_scenarios_sub: "동적 캠페인 작전 개시",
@@ -64,7 +66,15 @@ const I18N = {
     intro_start: "작전 개시 ▶",
     wr_tab_map: "시나리오 지도",
     wr_tab_heroes: "영웅",
+    wr_tab_chronicle: "전쟁 연대기",
     wr_tab_settings: "시나리오 설정",
+    chronicle_title: "전쟁 연대기",
+    diplomacy_heading: "세력 외교 관계",
+    effects_heading: "활성 캠페인 효과",
+    choices_heading: "플레이어 선택 원장",
+    war_history_heading: "전쟁 연대기",
+    settings_ai_vision: "지도 이미지 AI 시각 분석 포함 (Gemini / OpenAI / Claude)",
+    ai_vision_tooltip: "턴 정세 분석 시 현재 전략 지도의 경량 PNG 스냅샷을 함께 첨부해 멀티모달 AI가 대륙·섬 고립·포위 형세를 직관적으로 파악하도록 돕습니다.",
     wr_settings_title: "시나리오 설정",
     voice_opt_label: "미션 브리핑 음성 생성하기",
     voice_opt_tooltip: "인게임 미션 브리핑 창에서 텍스트와 함께 음성을 생성할지 결정하는 옵션입니다. 음성 생성하기를 선택하면 미션 생성 시간이 좀더 걸립니다.",
@@ -85,13 +95,16 @@ const I18N = {
     insp_threat: "위협",
     insp_terrain: "지형",
     insp_region_label: "지역 정보",
-    insp_mission_preview_label: "현재 전황 · 미션 개요",
+    insp_owner_prefix: "현재 지배 세력",
+    insp_mission_preview_label: "미션 개요",
     mission_banner_title: "미션이 생성되었습니다.",
     how_to_play_label: "플레이 방법",
     how_to_play_tip: "StarCraft 를 실행하고 싱글 플레이 > 브루드 워 > 사용자 지정 플레이에 들어간 다음, {folder} 폴더에서 {file} 를 선택하세요.",
     mission_banner_default: "게임에서 승리한 뒤 아래 '전장 상황 업데이트' 버튼을 눌러주세요.",
     mission_banner_created: "게임에서 승리한 뒤 아래 '전장 상황 업데이트' 버튼을 눌러주세요.",
     clock_prefix: " · 시작: {clock}",
+    btn_download_scx: ".scx 다운로드",
+    btn_upload_rep: ".rep 업로드",
     btn_update_battlefield: "전장 상황 업데이트",
     btn_debug_win: "해당 게임 승리",
     btn_next_mission: "다음 미션 생성",
@@ -102,7 +115,7 @@ const I18N = {
     bf_interior_cleanup: "세력권 내부 잔당 소탕",
     bf_border_clash: "접경 지역 공방전",
     bf_three_way: "3종족 교차 결전",
-    toast_battlefield_updated: "전장 상황 업데이트 완료! 이제 '다음 미션 생성'을 누르세요.",
+    toast_battlefield_updated: "전장 상황이 업데이트되었습니다. 지도에 표시된 전장 중 다음 전장을 선택한 뒤 '다음 미션 생성' 버튼을 눌러주세요.",
     toast_generating: "{race} 미션 생성 중...",
     heroes_title: "영웅 현황",
     heroes_count: "{n}명",
@@ -175,8 +188,16 @@ const I18N = {
     btn_ok: "확인",
     info_community_title: "커뮤니티",
     info_community_text: "추후 GitHub Discussions / Discord 커뮤니티 페이지로 연결될 예정입니다.",
-    info_donation_title: "도네이션",
-    info_donation_text: "프로젝트 후원을 위한 외부 페이지로 연결될 예정입니다.",
+    donation_modal_title: "개발자 후원 · 도네이션",
+    donation_modal_intro: "StarCraft Infinity는 개인 개발자가 비영리로 제작·운영하는 팬 프로젝트입니다. 보내주시는 자발적 후원은 서버 유지비와 지속적인 개발의 원동력이 됩니다.",
+    donation_policy_head: "Blizzard 정책 준수 안내 (Custom Game Acceptable Use Policy & EULA)",
+    donation_policy_1: "본 도네이션은 Blizzard Entertainment의 Custom Game Acceptable Use Policy(커스텀 게임 이용 정책) 및 EULA 정책을 엄격히 준수하는 대가 없는 순수 자발적 후원입니다.",
+    donation_policy_2: "후원 여부와 무관하게 모든 이용자에게 100% 완전히 동일한 버전과 기능이 무료로 제공됩니다.",
+    donation_policy_3: "후원자에게는 어떠한 인게임 혜택, 전용 유닛·시나리오, 선행 접속(Early Access) 등 대가성 특혜도 제공되지 않습니다.",
+    donation_policy_4: "권리자(Blizzard Entertainment)의 요청이 있을 경우 후원 모금 및 링크는 즉시 중단됩니다.",
+    donation_btn_open: "외부 후원 페이지 열기 ↗",
+    donation_link_pending: "외부 후원 링크(Buy Me a Coffee / Ko-fi 등)는 정식 온라인 오픈과 함께 연결될 예정입니다. 따뜻한 응원에 감사드립니다.",
+    btn_close: "닫기",
     info_download_title: "유저 시나리오 다운로드",
     info_download_text: "다른 제작자가 만든 시나리오를 내려받는 웹 페이지로 연결될 예정입니다. 다운로드 후 '새로고침'을 누르면 목록에 표시됩니다.",
     toast_exit: "타이틀 화면으로 돌아왔습니다.",
@@ -187,10 +208,22 @@ const I18N = {
     toast_analyzing: "LastReplay.rep 분석 및 승리 여부 확인 중...",
     toast_analyze_fail: "리플레이 분석 실패",
     toast_next_done: "다음 미션 생성 완료!",
-    toast_server_fail: "로컬 서버 연결 실패"
+    toast_server_fail: "로컬 서버 연결 실패",
+    auth_signin: "로그인",
+    auth_login_title: "계정 로그인 · 클라우드 세이브",
+    auth_login_desc: "로그인하면 캠페인 진행 상황, 영웅 성장, 전쟁 연대기가 계정별로 안전하게 분리 저장됩니다.",
+    auth_google_btn: "Google 계정으로 계속하기",
+    auth_dev_note: "현재 로컬 서버 모드입니다. 닉네임을 입력해 멀티유저 계정 분리 및 클라우드 세이브 흐름을 바로 테스트할 수 있습니다. (Supabase 환경 변수 연결 시 Google OAuth로 자동 전환)",
+    auth_nickname_label: "사령관 닉네임",
+    auth_dev_btn: "테스트 계정으로 로그인",
+    auth_profile_title: "사령관 프로필",
+    auth_sync_guest: "게스트 진행 데이터 계정으로 가져오기",
+    auth_logout: "로그아웃"
   },
   en: {
     locale_tag: "enUS",
+    fan_badge: "UNOFFICIAL FAN CAMPAIGN ENGINE",
+    legal_disclaimer: "This is an unofficial, non-commercial fan project not affiliated with Blizzard Entertainment. StarCraft is a trademark and copyright of Blizzard Entertainment.",
     splash_sub: "Click to Start",
     menu_scenarios: "Select Scenario",
     menu_scenarios_sub: "Launch Dynamic Campaign",
@@ -244,7 +277,15 @@ const I18N = {
     intro_start: "Launch Operation ▶",
     wr_tab_map: "Scenario Map",
     wr_tab_heroes: "Heroes",
+    wr_tab_chronicle: "War Chronicle",
     wr_tab_settings: "Scenario Settings",
+    chronicle_title: "War Chronicle",
+    diplomacy_heading: "Faction Diplomacy",
+    effects_heading: "Active Campaign Effects",
+    choices_heading: "Player Choices Ledger",
+    war_history_heading: "War Chronicle",
+    settings_ai_vision: "Include Map Image for AI Vision (Gemini / OpenAI / Claude)",
+    ai_vision_tooltip: "Attaches a lightweight PNG snapshot of the strategic map alongside graph topology metrics so multimodal AI models can evaluate islands, encirclements, and fronts visually.",
     wr_settings_title: "Scenario Settings",
     voice_opt_label: "Generate mission briefing voice",
     voice_opt_tooltip: "Controls whether voice audio is generated alongside in-game briefing text. Enabling this increases mission generation time.",
@@ -265,13 +306,16 @@ const I18N = {
     insp_threat: "Threat",
     insp_terrain: "Terrain",
     insp_region_label: "Region Info",
-    insp_mission_preview_label: "Situation & Mission Overview",
+    insp_owner_prefix: "Controlling Faction",
+    insp_mission_preview_label: "Mission Overview",
     mission_banner_title: "Mission Generated.",
     how_to_play_label: "How to Play",
     how_to_play_tip: "Launch StarCraft, go to Single Player > Brood War > Play Custom, open {folder}, and select {file}.",
     mission_banner_default: "After winning the game, click 'Update Battlefield' below.",
     mission_banner_created: "After winning the game, click 'Update Battlefield' below.",
     clock_prefix: " · Start: {clock}",
+    btn_download_scx: "Download .scx",
+    btn_upload_rep: "Upload .rep",
     btn_update_battlefield: "Update Battlefield",
     btn_debug_win: "Win This Game (Debug)",
     btn_next_mission: "Generate Next Mission",
@@ -355,8 +399,16 @@ const I18N = {
     btn_ok: "OK",
     info_community_title: "Community",
     info_community_text: "Will link to the GitHub Discussions / Discord community page.",
-    info_donation_title: "Donate",
-    info_donation_text: "Will link to an external page to support the project.",
+    donation_modal_title: "Support Development · Donation",
+    donation_modal_intro: "StarCraft Infinity is a non-commercial fan project developed and maintained independently. Voluntary donations help cover server maintenance costs and ongoing development.",
+    donation_policy_head: "Blizzard Policy Compliance (Custom Game Acceptable Use Policy & EULA)",
+    donation_policy_1: "Donations strictly comply with Blizzard Entertainment's Custom Game Acceptable Use Policy and EULA as purely voluntary, non-reciprocal support.",
+    donation_policy_2: "Every user receives 100% identical features and versions completely free of charge, regardless of donation.",
+    donation_policy_3: "Donors receive no in-game advantages, exclusive units or scenarios, priority AI access, or early access.",
+    donation_policy_4: "Donation links and fundraising will cease immediately upon request from Blizzard Entertainment.",
+    donation_btn_open: "Open External Donation Page ↗",
+    donation_link_pending: "External donation link (Buy Me a Coffee / Ko-fi) will be connected at public online launch. Thank you for your support!",
+    btn_close: "Close",
     info_download_title: "Download User Scenarios",
     info_download_text: "Will open a web page to download community scenarios. Click 'Refresh' after downloading to see them in the list.",
     toast_exit: "Returned to title screen.",
@@ -367,7 +419,17 @@ const I18N = {
     toast_analyzing: "Analyzing LastReplay.rep and verifying victory...",
     toast_analyze_fail: "Replay analysis failed",
     toast_next_done: "Next mission generated!",
-    toast_server_fail: "Failed to connect to local server"
+    toast_server_fail: "Failed to connect to local server",
+    auth_signin: "Sign In",
+    auth_login_title: "Sign In · Cloud Save",
+    auth_login_desc: "Sign in to isolate and save your campaign progress, hero progression, and war chronicles per account.",
+    auth_google_btn: "Continue with Google",
+    auth_dev_note: "Running in local server mode. Enter a nickname to test multi-user isolation and cloud save sync immediately. (Automatically switches to Google OAuth when Supabase env vars are configured.)",
+    auth_nickname_label: "Commander Nickname",
+    auth_dev_btn: "Sign In with Test Account",
+    auth_profile_title: "Commander Profile",
+    auth_sync_guest: "Import Guest Progress to Account",
+    auth_logout: "Sign Out"
   }
 };
 
@@ -725,23 +787,15 @@ function updateSoundToggleUi() {
   const bgmText = bgmEnabled ? t("bgm_on") : t("bgm_off");
   const sfxText = sfxEnabled ? t("sfx_on") : t("sfx_off");
 
-  ["btnBgmToggle", "btnTopBgmToggle"].forEach(id => {
-    const el = document.getElementById(id);
-    if (el) el.classList.toggle("off", !bgmEnabled);
-  });
-  ["bgmToggleLabel", "topBgmToggleLabel"].forEach(id => {
-    const el = document.getElementById(id);
-    if (el) el.textContent = bgmText;
-  });
+  const bgmBtn = document.getElementById("btnBgmToggle");
+  if (bgmBtn) bgmBtn.classList.toggle("off", !bgmEnabled);
+  const bgmLbl = document.getElementById("bgmToggleLabel");
+  if (bgmLbl) bgmLbl.textContent = bgmText;
 
-  ["btnSfxToggle", "btnTopSfxToggle"].forEach(id => {
-    const el = document.getElementById(id);
-    if (el) el.classList.toggle("off", !sfxEnabled);
-  });
-  ["sfxToggleLabel", "topSfxToggleLabel"].forEach(id => {
-    const el = document.getElementById(id);
-    if (el) el.textContent = sfxText;
-  });
+  const sfxBtn = document.getElementById("btnSfxToggle");
+  if (sfxBtn) sfxBtn.classList.toggle("off", !sfxEnabled);
+  const sfxLbl = document.getElementById("sfxToggleLabel");
+  if (sfxLbl) sfxLbl.textContent = sfxText;
 }
 
 // Tracks campaign mission target & completed count per scenario
@@ -821,11 +875,14 @@ function getScenarioEndingInfo(sc) {
       : `${fac.name}의 기치 아래 난세가 종식되고 천하가 하나로 통일되었습니다.`;
     return { headline, desc, fullBanner: `${headline} (${target}개 미션 달성)\n${desc}` };
   }
-  if (sc.id === "taros_iv") {
-    const headline = currentLang === "en" ? "Taros-IV Conquered!" : "타로스-IV 정복 완료";
+  if (sc.id === "taros_iv" || sc.id === "valkarion_sector") {
+    const bundle = getServerScenarioBundle(sc.id);
+    const planetName = bundle?.worldState?.currentPlanetName || sc.planetName || (sc.id === "taros_iv" ? "타로스-IV" : "오리온-IX");
+    const contName = bundle?.worldState?.currentContinentName || (sc.continents && sc.continents[0]) || (sc.id === "taros_iv" ? "황혼 균열 대륙" : "여명 협곡 대륙");
+    const headline = currentLang === "en" ? `${planetName} (${contName}) Conquered!` : `${planetName} ${contName} 정복 완료`;
     const desc = currentLang === "en"
-      ? `${fac.name} has secured total dominance over Taros-IV.`
-      : `${koJosa(fac.name, "이/가")} 타로스-IV 전역을 완전히 장악하며 행성 전쟁을 종결지었습니다.`;
+      ? `${fac.name} has secured total dominance over ${contName} on ${planetName}.`
+      : `${koJosa(fac.name, "이/가")} ${planetName}의 ${koJosa(contName, "을/를")} 완전히 장악하며 대륙 전쟁을 종결지었습니다.`;
     return { headline, desc, fullBanner: `${headline} (${target}개 미션 달성)\n${desc}` };
   }
   if (sc.id === "earth_invasion") {
@@ -856,16 +913,22 @@ function renderMissionProgress(sc) {
   const done = cfg.completed || 0;
   const year = getScenarioCampaignYear(sc);
   const yearPrefix = year ? `서기 ${year}년 · ` : "";
+  const bundle = getServerScenarioBundle(sc.id);
+  const planetName = bundle?.worldState?.currentPlanetName || sc.planetName || "";
+  const contName = bundle?.worldState?.currentContinentName || (Array.isArray(sc.continents) && sc.continents[0]) || "";
+  const contPrefix = contName ? `${planetName ? `${planetName} · ` : ""}${contName} · ` : "";
   if (cfg.limit === "infinite") {
     const sector = Math.floor(done / INFINITE_SECTOR_SIZE) + 1;
     const inSector = done % INFINITE_SECTOR_SIZE;
-    el.textContent = `${yearPrefix}전장 #${sector} · ${inSector} / ${INFINITE_SECTOR_SIZE} (누적 ${done}승)`;
+    el.textContent = contName
+      ? `${planetName} · ${contName} (${inSector}/${INFINITE_SECTOR_SIZE} · 누적 ${done}승)`
+      : `${yearPrefix}전장 #${sector} · ${inSector} / ${INFINITE_SECTOR_SIZE} (누적 ${done}승)`;
   } else {
     const target = Number(cfg.limit) || 10;
     const baseText = done >= target
       ? `${getScenarioEndingInfo(sc).headline} (${done} / ${target})`
       : t("progress_n", { done, target });
-    el.textContent = `${yearPrefix}${baseText}`;
+    el.textContent = `${yearPrefix}${contPrefix}${baseText}`;
   }
 }
 
@@ -1007,7 +1070,17 @@ function getSelectableNodeIds(sc) {
     return active ? new Set([active.id]) : new Set();
   }
 
-  // Right after "전장 상황 업데이트": up to 4 selectable frontier cities (reserve 1 slot for deep-strike if active!)
+  // If the Server Turn Director generated MissionOffers for this turn, expose those exact candidate cities!
+  const bundle = getServerScenarioBundle(sc.id);
+  const offers = bundle?.turnPlan?.missionOffers;
+  if (Array.isArray(offers) && offers.length > 0) {
+    const validIds = offers
+      .map(o => o.nodeId)
+      .filter(id => (sc.nodes || []).some(n => n.id === id && n.owner !== playerFaction));
+    if (validIds.length > 0) return new Set(validIds);
+  }
+
+  // Right after "전장 상황 업데이트" (offline fallback): up to 4 selectable frontier cities
   const deep = (sc.nodes || []).find(n => n.isDeepStrike && n.owner !== playerFaction);
   const preferred = pool.filter(n => n.id === selectedNodeId || n.flashpoint);
   const others = pool.filter(n => n.id !== selectedNodeId && !n.flashpoint);
@@ -1404,6 +1477,12 @@ function activateScreenImmediate(name) {
   if (langDrop) langDrop.hidden = name !== "splash";
   if (name !== "splash") closeSplashLangMenu();
 
+  const legalFooter = document.getElementById("globalLegalFooter");
+  if (legalFooter) legalFooter.hidden = (name === "warroom");
+
+  const btnTopAuth = document.getElementById("btnTopAuth");
+  if (btnTopAuth) btnTopAuth.hidden = (name === "splash" || name === "warroom" || location.protocol === "file:");
+
   if (name === "splash") startSplashAura();
   else stopSplashAura();
 
@@ -1615,16 +1694,44 @@ function getFactionModalOrnamentSvg(theme) {
   return "";
 }
 
+function showBusyOverlay(title, sub) {
+  const ov = document.getElementById("busyOverlay");
+  if (!ov) return;
+  const titleEl = document.getElementById("busyTitle");
+  const subEl = document.getElementById("busySub");
+  if (titleEl) titleEl.textContent = title || "연산 중...";
+  if (subEl) subEl.textContent = sub || "AI 전황 분석 및 작전 데이터를 처리하고 있습니다. 잠시만 기다려 주세요.";
+  ov.hidden = false;
+}
+
+function hideBusyOverlay() {
+  const ov = document.getElementById("busyOverlay");
+  if (ov) ov.hidden = true;
+}
+
 function showInfo(title, text, opts = {}) {
   const modalBox = document.getElementById("infoModalBox");
   const ornamentEl = document.getElementById("infoModalOrnament");
   const emblemEl = document.getElementById("infoModalEmblem");
+  const bgEl = document.getElementById("infoModalBg");
   const rawTheme = String(opts.theme || "").toLowerCase();
   const theme = (rawTheme === "zerg" || rawTheme === "terran" || rawTheme === "protoss") ? rawTheme : "";
+  const rawKind = String(opts.eventKind || "").toLowerCase();
+  const eventKind = (rawKind === "arrival" || rawKind === "defeated") ? rawKind : "";
 
   if (modalBox) {
-    modalBox.classList.remove("theme-zerg", "theme-terran", "theme-protoss");
+    modalBox.classList.remove("theme-zerg", "theme-terran", "theme-protoss", "has-event-bg");
     if (theme) modalBox.classList.add(`theme-${theme}`);
+  }
+  if (bgEl) {
+    if (theme && eventKind) {
+      bgEl.style.backgroundImage = `url("assets/events/${theme}_${eventKind}.jpg")`;
+      bgEl.hidden = false;
+      if (modalBox) modalBox.classList.add("has-event-bg");
+    } else {
+      bgEl.style.backgroundImage = "";
+      bgEl.hidden = true;
+    }
   }
   if (ornamentEl) {
     ornamentEl.innerHTML = theme ? getFactionModalOrnamentSvg(theme) : "";
@@ -1815,6 +1922,13 @@ function enterWarRoom() {
   document.querySelectorAll(".wr-view").forEach(v => v.classList.toggle("active", v.id === "wr-view-map"));
   renderWarRoom(sc);
   showScreen("warroom");
+  // Pull authoritative server state (worldState, diplomacy, choices, chronicle, turnPlan)
+  fetchServerScenarioState(sc.id).then(applied => {
+    if (applied && activeScreen === "warroom" && activeScenarioId === sc.id) {
+      updateWrHeaderFactionUi(sc);
+      renderWarRoom(sc);
+    }
+  });
 }
 
 // --- MID-CAMPAIGN PLAYABLE RACE SWITCHING ---
@@ -1936,10 +2050,12 @@ async function applySwitchRaceConfirmed() {
   toast(t("toast_generating", { race: getRaceLabel(newRace) }));
 
   if (location.protocol !== "file:") {
+    showBusyOverlay("종족 전환 및 미션 생성중...", "새 지휘 세력의 전선 판도와 반격 미션을 생성하고 있습니다.");
     try {
+      const mapImageBase64 = shouldSendMapSnapshot() ? captureMapSnapshotPng(sc) : null;
       const res = await fetch("/api/switch-race", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: getApiJsonHeaders(),
         body: JSON.stringify({
           scenarioId: sc.id,
           race: newRace,
@@ -1954,23 +2070,28 @@ async function applySwitchRaceConfirmed() {
           regionLore: preview ? preview.regionLore : "",
           missionOverview: preview ? preview.missionOverview : comebackNote,
           enableVoice: !!cfg.enableVoice,
-          contextNote: comebackNote
+          contextNote: comebackNote,
+          mapImageBase64
         })
       });
       const data = await res.json();
+      if (data && data.perf) console.info("[StarCraft Infinity PERF] start-campaign", data.perf);
       if (res.ok && data.ok) {
+        applyServerScenarioState(sc, data);
         liveCampaignPhase = "ready_to_play";
         if (data.state?.activeHero) liveActiveHero = data.state.activeHero;
         if (pickedTarget && data.fileName) pickedTarget.file = data.fileName;
         updateHowToPlayTooltip(data.deployFolder || "TarosIV_Campaign", data.fileName);
         document.getElementById("missionBannerText").textContent = t("mission_banner_created");
         toast(data.message || t("toast_next_done"));
+        await tryAutoDeployMissionToLocalFolder(data);
       } else {
         showInfo(t("info_title"), `${data.error || t("toast_server_fail")}\n(HTTP ${res.status})`);
       }
     } catch {
       showInfo(t("info_title"), t("toast_server_fail"));
     } finally {
+      hideBusyOverlay();
       if (applyBtn) applyBtn.disabled = false;
     }
   } else {
@@ -2032,10 +2153,14 @@ function buildAttackArrowsSvg(sc, targetNode, posMap, playerFacId) {
   };
 
   function findClosestOriginForFaction(facId) {
+    const tMap = sc.territoryMap || {};
     const owned = allNodes.filter(n => n.owner === facId && n.id !== targetNode.id && posMap[n.id]);
     if (!owned.length) return null;
-    const adjacent = owned.filter(n => adjIds.has(n.id));
-    const pool = adjacent.length > 0 ? adjacent : owned;
+    // Prefer nodes whose GeoJSON region is also visually owned by facId so arrows NEVER appear to launch from unowned territory
+    const visuallyOwned = owned.filter(n => !n.regionId || !tMap[n.regionId] || tMap[n.regionId] === facId);
+    const verifiedOwned = visuallyOwned.length > 0 ? visuallyOwned : owned;
+    const adjacent = verifiedOwned.filter(n => adjIds.has(n.id));
+    const pool = adjacent.length > 0 ? adjacent : verifiedOwned;
     pool.sort((a, b) => distSq(posMap[a.id], targetPos) - distSq(posMap[b.id], targetPos));
     return pool[0];
   }
@@ -2055,27 +2180,24 @@ function buildAttackArrowsSvg(sc, targetNode, posMap, playerFacId) {
     attackers.push({ origin, fac, isPrimary });
   }
 
-  // 1) Primary attacker: Player faction attacking enemy target city
+  // 1) Primary attacker: Player faction strictly from the player's own controlled territory
   if (targetNode.owner !== playerFacId) {
     addAttackerFaction(playerFacId, true);
 
-    // 2) Multi-faction / 3-way contest or allied coalition attackers
+    // 2) For 3-way choice missions ONLY, also draw the 3rd faction's converging assault arrow
+    //    launching strictly from an adjacent city owned by that 3rd faction!
+    const planOffers = getServerScenarioBundle(sc.id)?.turnPlan?.missionOffers;
+    const offer = Array.isArray(planOffers) ? planOffers.find(o => o.nodeId === targetNode.id) : null;
     const bCtx = getNodeBattleContext(sc, targetNode);
-    const preview = buildNodeMissionPreview(sc, targetNode);
-
-    // 2a) Historical / scenario allied partner (e.g. Red Cliffs Shu + Wu vs Wei)
-    if (preview?.allianceInfo?.alliedCpuRace) {
-      const alliedFac = getScenarioFactionForRace(sc, preview.allianceInfo.alliedCpuRace);
-      if (alliedFac) addAttackerFaction(alliedFac.id, false);
-    }
-
-    // 2b) True 3-way junction ONLY: show 3rd faction's converging assault arrow strictly when 3 races genuinely collide here
-    if (bCtx.battleType === "three_way_junction") {
+    const isThreeWay = (offer && offer.missionType === "three_way_choice")
+      || (!offer && bCtx.battleType === "three_way_junction");
+    if (isThreeWay) {
       const targetOwnerFac = getFaction(sc, targetNode.owner);
       const targetOwnerRace = targetOwnerFac ? String(targetOwnerFac.race || "").toLowerCase() : "";
       const pRaceLower = String(getScenarioRace(sc) || "").toLowerCase();
+      const thirdRace = (offer && offer.enemyRace2) ? String(offer.enemyRace2).toLowerCase() : "";
 
-      const adjOtherFacIds = Array.from(new Set(
+      const adjThirdFacIds = Array.from(new Set(
         Array.from(adjIds)
           .map(id => allNodes.find(n => n.id === id))
           .filter(n => {
@@ -2083,21 +2205,19 @@ function buildAttackArrowsSvg(sc, targetNode, posMap, playerFacId) {
             const nf = getFaction(sc, n.owner);
             if (!nf || !nf.race) return false;
             const rLower = String(nf.race).toLowerCase();
-            return rLower !== pRaceLower && rLower !== targetOwnerRace;
+            if (rLower === pRaceLower || rLower === targetOwnerRace) return false;
+            return !thirdRace || rLower === thirdRace;
           })
           .map(n => n.owner)
       ));
-      adjOtherFacIds.forEach(fid => addAttackerFaction(fid, false));
+
+      if (adjThirdFacIds.length > 0) {
+        adjThirdFacIds.forEach(fid => addAttackerFaction(fid, false));
+      } else if (thirdRace) {
+        const thirdFac = (sc.factions || []).find(f => String(f.race || "").toLowerCase() === thirdRace && f.id !== playerFacId && f.id !== targetNode.owner);
+        if (thirdFac) addAttackerFaction(thirdFac.id, false);
+      }
     }
-  } else {
-    // Player-owned selectable node (e.g. defense / interior cleanup): show incoming rival threat arrows if adjacent
-    const threatFacIds = Array.from(new Set(
-      Array.from(adjIds)
-        .map(id => allNodes.find(n => n.id === id))
-        .filter(n => n && n.owner && n.owner !== playerFacId)
-        .map(n => n.owner)
-    ));
-    threatFacIds.forEach((fid, idx) => addAttackerFaction(fid, idx === 0));
   }
 
   if (!attackers.length) return "";
@@ -2110,62 +2230,50 @@ function buildAttackArrowsSvg(sc, targetNode, posMap, playerFacId) {
     const dx = targetPos.x - oPos.x;
     const dy = targetPos.y - oPos.y;
     const dist = Math.hypot(dx, dy);
-    if (dist < 16) return "";
+    if (dist < 10) return "";
 
-    const ux = dx / dist;
-    const uy = dy / dist;
-    const startPad = 7;
-    const endPad = Math.min(18, dist * 0.32);
-    const sx = oPos.x + ux * startPad;
-    const sy = oPos.y + uy * startPad;
-    const ex = targetPos.x - ux * endPad;
-    const ey = targetPos.y - uy * endPad;
-
-    // Gentle alternating arc curvature so converging arrows fan gracefully
-    const mx = (sx + ex) / 2;
-    const my = (sy + ey) / 2;
     const sign = idx % 2 === 0 ? -1 : 1;
-    const bend = Math.min(34, Math.max(12, dist * 0.2)) * sign;
-    const cx = mx - uy * bend;
-    const cy = my + ux * bend;
-
+    const d = computeAssaultArcPath(oPos.x, oPos.y, targetPos.x, targetPos.y, sign, 1.0);
     const pathId = `assaultPath_${idx}`;
-    const d = `M ${sx.toFixed(1)},${sy.toFixed(1)} Q ${cx.toFixed(1)},${cy.toFixed(1)} ${ex.toFixed(1)},${ey.toFixed(1)}`;
     const color = atk.fac.color || "#6dff5c";
     const delay = (idx * 0.32).toFixed(2) + "s";
     const isOriginSelectable = getSelectableNodeIds(sc).has(atk.origin.id);
 
     return `
-      <g class="assault-arrow-unit" data-from="${atk.origin.id}" data-to="${targetNode.id}">
+      <g class="assault-arrow-unit" data-from="${atk.origin.id}" data-to="${targetNode.id}" data-ox="${oPos.x.toFixed(2)}" data-oy="${oPos.y.toFixed(2)}" data-tx="${targetPos.x.toFixed(2)}" data-ty="${targetPos.y.toFixed(2)}" data-sign="${sign}">
         <!-- Origin city launch halo -->
-        <circle cx="${oPos.x.toFixed(1)}" cy="${oPos.y.toFixed(1)}" r="4.5" fill="none" stroke="${color}" stroke-width="1.8" opacity="0">
-          <animate attributeName="r" values="4;10;13;13;4" keyTimes="${kt}" dur="${dur}" begin="${delay}" repeatCount="indefinite" />
-          <animate attributeName="opacity" values="0;0.9;0.15;0;0" keyTimes="${kt}" dur="${dur}" begin="${delay}" repeatCount="indefinite" />
-        </circle>
-        ${!isOriginSelectable ? `<circle cx="${oPos.x.toFixed(1)}" cy="${oPos.y.toFixed(1)}" r="4.2" fill="${color}" stroke="#ffffff" stroke-width="1.1" />` : ""}
-        ${!isOriginSelectable ? `<text class="assault-origin-label" x="${oPos.x.toFixed(1)}" y="${(oPos.y + 13).toFixed(1)}" text-anchor="middle">${atk.origin.name}</text>` : ""}
+        <g class="zoom-anchor" data-cx="${oPos.x.toFixed(1)}" data-cy="${oPos.y.toFixed(1)}">
+          <circle cx="${oPos.x.toFixed(1)}" cy="${oPos.y.toFixed(1)}" r="7.5" fill="none" stroke="${color}" stroke-width="2" opacity="0">
+            <animate attributeName="r" values="7;13;17;17;7" keyTimes="${kt}" dur="${dur}" begin="${delay}" repeatCount="indefinite" />
+            <animate attributeName="opacity" values="0;0.9;0.15;0;0" keyTimes="${kt}" dur="${dur}" begin="${delay}" repeatCount="indefinite" />
+          </circle>
+          ${!isOriginSelectable ? `<circle cx="${oPos.x.toFixed(1)}" cy="${oPos.y.toFixed(1)}" r="6.8" fill="${color}" stroke="#ffffff" stroke-width="1.8" />` : ""}
+          ${!isOriginSelectable ? `<text class="assault-origin-label" x="${oPos.x.toFixed(1)}" y="${(oPos.y + 19).toFixed(1)}" font-size="12.5" font-weight="800" text-anchor="middle" style="paint-order:stroke;stroke:#090b10;stroke-width:3.2px;stroke-linejoin:round;">${atk.origin.name}</text>` : ""}
+        </g>
 
         <!-- Wide soft glowing trail -->
-        <path id="${pathId}" d="${d}" pathLength="100" fill="none" stroke="${color}" stroke-width="6.5" stroke-linecap="round" stroke-dasharray="100" stroke-dashoffset="100" opacity="0">
+        <path id="${pathId}" class="arrow-stroke-path" data-base-sw="6.0" vector-effect="non-scaling-stroke" d="${d}" pathLength="100" fill="none" stroke="${color}" stroke-width="6.0" stroke-linecap="round" stroke-dasharray="100" stroke-dashoffset="100" opacity="0">
           <animate attributeName="stroke-dashoffset" values="100;84;0;0;0" keyTimes="${kt}" dur="${dur}" begin="${delay}" repeatCount="indefinite" />
           <animate attributeName="opacity" values="0;0.34;0.42;0.34;0" keyTimes="${kt}" dur="${dur}" begin="${delay}" repeatCount="indefinite" />
         </path>
 
         <!-- Crisp core tactical shaft -->
-        <path d="${d}" pathLength="100" fill="none" stroke="${color}" stroke-width="3.2" stroke-linecap="round" stroke-dasharray="100" stroke-dashoffset="100" opacity="0">
+        <path class="arrow-stroke-path" data-base-sw="2.8" vector-effect="non-scaling-stroke" d="${d}" pathLength="100" fill="none" stroke="${color}" stroke-width="2.8" stroke-linecap="round" stroke-dasharray="100" stroke-dashoffset="100" opacity="0">
           <animate attributeName="stroke-dashoffset" values="100;84;0;0;0" keyTimes="${kt}" dur="${dur}" begin="${delay}" repeatCount="indefinite" />
           <animate attributeName="opacity" values="0;0.95;1;0.9;0" keyTimes="${kt}" dur="${dur}" begin="${delay}" repeatCount="indefinite" />
         </path>
 
         <!-- Inner bright highlight streak -->
-        <path d="${d}" pathLength="100" fill="none" stroke="#ffffff" stroke-width="1.15" stroke-linecap="round" stroke-dasharray="100" stroke-dashoffset="100" opacity="0">
+        <path class="arrow-stroke-path" data-base-sw="1.0" vector-effect="non-scaling-stroke" d="${d}" pathLength="100" fill="none" stroke="#ffffff" stroke-width="1.0" stroke-linecap="round" stroke-dasharray="100" stroke-dashoffset="100" opacity="0">
           <animate attributeName="stroke-dashoffset" values="100;84;0;0;0" keyTimes="${kt}" dur="${dur}" begin="${delay}" repeatCount="indefinite" />
           <animate attributeName="opacity" values="0;0.62;0.72;0.6;0" keyTimes="${kt}" dur="${dur}" begin="${delay}" repeatCount="indefinite" />
         </path>
 
         <!-- Synchronized sweeping arrowhead chevron locked to the leading tip -->
         <g opacity="0">
-          <polygon points="4,0 -8,-5.5 -5,0 -8,5.5" fill="${color}" stroke="#ffffff" stroke-width="0.9" stroke-linejoin="round" />
+          <g class="arrow-head-scale">
+            <polygon points="4,0 -8,-5.5 -5,0 -8,5.5" fill="${color}" stroke="#ffffff" stroke-width="0.9" stroke-linejoin="round" />
+          </g>
           <animateMotion dur="${dur}" begin="${delay}" repeatCount="indefinite" rotate="auto" calcMode="linear" keyPoints="0;0.16;1;1;1" keyTimes="${kt}">
             <mpath href="#${pathId}" />
           </animateMotion>
@@ -2173,10 +2281,12 @@ function buildAttackArrowsSvg(sc, targetNode, posMap, playerFacId) {
         </g>
 
         <!-- Impact flash ring on target arrival -->
-        <circle cx="${targetPos.x.toFixed(1)}" cy="${targetPos.y.toFixed(1)}" r="12" fill="none" stroke="${color}" stroke-width="2.2" opacity="0">
-          <animate attributeName="r" values="12;12;16;26;26" keyTimes="0;0.56;0.64;0.92;1" dur="${dur}" begin="${delay}" repeatCount="indefinite" />
-          <animate attributeName="opacity" values="0;0;0.85;0;0" keyTimes="0;0.56;0.64;0.92;1" dur="${dur}" begin="${delay}" repeatCount="indefinite" />
-        </circle>
+        <g class="zoom-anchor" data-cx="${targetPos.x.toFixed(1)}" data-cy="${targetPos.y.toFixed(1)}">
+          <circle cx="${targetPos.x.toFixed(1)}" cy="${targetPos.y.toFixed(1)}" r="12" fill="none" stroke="${color}" stroke-width="2.2" opacity="0">
+            <animate attributeName="r" values="12;12;16;26;26" keyTimes="0;0.56;0.64;0.92;1" dur="${dur}" begin="${delay}" repeatCount="indefinite" />
+            <animate attributeName="opacity" values="0;0;0.85;0;0" keyTimes="0;0.56;0.64;0.92;1" dur="${dur}" begin="${delay}" repeatCount="indefinite" />
+          </circle>
+        </g>
       </g>
     `;
   }).join("");
@@ -2184,20 +2294,126 @@ function buildAttackArrowsSvg(sc, targetNode, posMap, playerFacId) {
   return `<g class="assault-arrow-layer" pointer-events="none">${arrowsMarkup}</g>`;
 }
 
-// --- MAP ZOOM & PAN CONTROLLER (Wheel + Vertical Slider + Drag Pan) ---
+// --- MAP ZOOM & PAN CONTROLLER (Wheel + Vertical Slider + Drag Pan + Adaptive Scale) ---
 const MAP_BASE_W = 860;
 const MAP_BASE_H = 500;
 const MAP_MIN_ZOOM = 1.0;
-const MAP_MAX_ZOOM = 3.2;
+let mapMaxZoom = 12.0;
 const mapView = { zoom: 1.0, x: 0, y: 0 };
 let mapJustDragged = false;
 
+function computeDynamicMaxZoom(feats, project) {
+  if (!Array.isArray(feats) || !feats.length || !project) return 10.0;
+  const spans = [];
+  for (const feat of feats) {
+    const geom = feat && feat.geometry;
+    if (!geom || !geom.coordinates) continue;
+    let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+    const visitRing = ring => {
+      if (!Array.isArray(ring)) return;
+      for (const pt of ring) {
+        if (!Array.isArray(pt) || pt.length < 2) continue;
+        const [x, y] = project(pt[0], pt[1]);
+        if (x < minX) minX = x;
+        if (x > maxX) maxX = x;
+        if (y < minY) minY = y;
+        if (y > maxY) maxY = y;
+      }
+    };
+    if (geom.type === "Polygon") {
+      geom.coordinates.forEach(visitRing);
+    } else if (geom.type === "MultiPolygon") {
+      geom.coordinates.forEach(poly => poly.forEach(visitRing));
+    }
+    const w = maxX - minX;
+    const h = maxY - minY;
+    // Ignore tiny islet specks (< 10 SVG units) so smallest real country/region fills the screen cleanly
+    if (Number.isFinite(w) && Number.isFinite(h) && Math.max(w, h) >= 12) {
+      const zFit = Math.min(MAP_BASE_W / Math.max(w * 1.12, 12), MAP_BASE_H / Math.max(h * 1.12, 10));
+      spans.push(zFit);
+    }
+  }
+  if (!spans.length) return 10.0;
+  spans.sort((a, b) => b - a); // descending zoom needed (smallest regions first)
+  // Pick the 5th-percentile smallest meaningful region so tiny countries (e.g. Korea/Taiwan) fill the viewport
+  const pickIdx = Math.min(spans.length - 1, Math.floor(spans.length * 0.05));
+  return Math.max(6.0, Math.min(24.0, Math.round(spans[pickIdx] * 10) / 10));
+}
+
 function clampMapView() {
-  mapView.zoom = Math.max(MAP_MIN_ZOOM, Math.min(MAP_MAX_ZOOM, mapView.zoom));
+  mapView.zoom = Math.max(MAP_MIN_ZOOM, Math.min(mapMaxZoom, mapView.zoom));
   const vw = MAP_BASE_W / mapView.zoom;
   const vh = MAP_BASE_H / mapView.zoom;
   mapView.x = Math.max(0, Math.min(MAP_BASE_W - vw, mapView.x));
   mapView.y = Math.max(0, Math.min(MAP_BASE_H - vh, mapView.y));
+}
+
+function computeAssaultArcPath(ox, oy, tx, ty, sign, nodeScale) {
+  const dx = tx - ox;
+  const dy = ty - oy;
+  const dist = Math.hypot(dx, dy);
+  if (dist < 1) return `M ${ox.toFixed(2)},${oy.toFixed(2)} L ${tx.toFixed(2)},${ty.toFixed(2)}`;
+  const ux = dx / dist;
+  const uy = dy / dist;
+  // Scale start/end offsets in exact lockstep with zoom-compensated circle radii so arrows ALWAYS kiss the dots!
+  const startPad = Math.min(7.2 * nodeScale, dist * 0.25);
+  const endPad = Math.min(15.5 * nodeScale, dist * 0.32);
+  const sx = ox + ux * startPad;
+  const sy = oy + uy * startPad;
+  const ex = tx - ux * endPad;
+  const ey = ty - uy * endPad;
+  const mx = (sx + ex) / 2;
+  const my = (sy + ey) / 2;
+  const bend = Math.min(34, Math.max(8 * nodeScale, dist * 0.18)) * sign;
+  const cx = mx - uy * bend;
+  const cy = my + ux * bend;
+  return `M ${sx.toFixed(2)},${sy.toFixed(2)} Q ${cx.toFixed(2)},${cy.toFixed(2)} ${ex.toFixed(2)},${ey.toFixed(2)}`;
+}
+
+function applyMapZoomCompensation(svg) {
+  if (!svg) return;
+  const z = Math.max(1.0, mapView.zoom);
+  // Generous readable scale when zoomed in (markers & origin cities remain crisp and easy to click)
+  const nodeScale = Math.max(0.22, 1 / Math.pow(z, 0.62));
+  const borderFactor = 1 / Math.pow(z, 0.28);
+  const arrowFactor = Math.max(0.65, 1 / Math.pow(z, 0.18));
+
+  svg.querySelectorAll(".zoom-anchor").forEach(el => {
+    const cx = el.dataset.cx;
+    const cy = el.dataset.cy;
+    if (z <= 1.001) {
+      el.removeAttribute("transform");
+    } else {
+      el.setAttribute("transform", `translate(${cx},${cy}) scale(${nodeScale.toFixed(4)}) translate(${-Number(cx)},${-Number(cy)})`);
+    }
+  });
+
+  // Recompute assault arrow paths with zoom-matched start/end padding so endpoints ALWAYS meet the city dots exactly
+  svg.querySelectorAll(".assault-arrow-unit").forEach(unit => {
+    const ox = Number(unit.dataset.ox);
+    const oy = Number(unit.dataset.oy);
+    const tx = Number(unit.dataset.tx);
+    const ty = Number(unit.dataset.ty);
+    const sign = Number(unit.dataset.sign || -1);
+    if (!Number.isFinite(ox) || !Number.isFinite(tx)) return;
+    const nextD = computeAssaultArcPath(ox, oy, tx, ty, sign, nodeScale);
+    unit.querySelectorAll(".arrow-stroke-path").forEach(p => p.setAttribute("d", nextD));
+  });
+
+  svg.querySelectorAll(".arrow-head-scale").forEach(el => {
+    if (z <= 1.001) el.removeAttribute("transform");
+    else el.setAttribute("transform", `scale(${nodeScale.toFixed(4)})`);
+  });
+
+  svg.querySelectorAll(".geo-border-path").forEach(el => {
+    const baseSw = Number(el.dataset.baseSw || 1.2);
+    el.setAttribute("stroke-width", Math.max(0.35, baseSw * borderFactor).toFixed(2));
+  });
+
+  svg.querySelectorAll(".arrow-stroke-path").forEach(el => {
+    const baseSw = Number(el.dataset.baseSw || 2.5);
+    el.setAttribute("stroke-width", Math.max(0.85, baseSw * arrowFactor).toFixed(2));
+  });
 }
 
 function applyMapViewBox() {
@@ -2208,11 +2424,15 @@ function applyMapViewBox() {
   if (svg) {
     svg.setAttribute("viewBox", `${mapView.x.toFixed(2)} ${mapView.y.toFixed(2)} ${vw.toFixed(2)} ${vh.toFixed(2)}`);
     svg.classList.toggle("zoomed", mapView.zoom > 1.001);
+    applyMapZoomCompensation(svg);
   }
   const slider = document.getElementById("mapZoomSlider");
-  if (slider) slider.value = String(Math.round(mapView.zoom * 100));
+  if (slider) {
+    slider.max = String(Math.round(mapMaxZoom * 100));
+    slider.value = String(Math.round(mapView.zoom * 100));
+  }
   const btnIn = document.getElementById("btnMapZoomIn");
-  if (btnIn) btnIn.disabled = mapView.zoom >= MAP_MAX_ZOOM - 0.001;
+  if (btnIn) btnIn.disabled = mapView.zoom >= mapMaxZoom - 0.001;
   const btnOut = document.getElementById("btnMapZoomOut");
   if (btnOut) btnOut.disabled = mapView.zoom <= MAP_MIN_ZOOM + 0.001;
 }
@@ -2220,7 +2440,7 @@ function applyMapViewBox() {
 function setMapZoom(nextZoom, pivotSvgX, pivotSvgY) {
   const oldW = MAP_BASE_W / mapView.zoom;
   const oldH = MAP_BASE_H / mapView.zoom;
-  const clamped = Math.max(MAP_MIN_ZOOM, Math.min(MAP_MAX_ZOOM, nextZoom));
+  const clamped = Math.max(MAP_MIN_ZOOM, Math.min(mapMaxZoom, nextZoom));
   const newW = MAP_BASE_W / clamped;
   const newH = MAP_BASE_H / clamped;
 
@@ -2326,9 +2546,9 @@ function resetMapZoom() {
     });
   }
   const btnIn = document.getElementById("btnMapZoomIn");
-  if (btnIn) btnIn.addEventListener("click", () => setMapZoom(mapView.zoom + 0.35));
+  if (btnIn) btnIn.addEventListener("click", () => setMapZoom(mapView.zoom * 1.35));
   const btnOut = document.getElementById("btnMapZoomOut");
-  if (btnOut) btnOut.addEventListener("click", () => setMapZoom(mapView.zoom - 0.35));
+  if (btnOut) btnOut.addEventListener("click", () => setMapZoom(mapView.zoom / 1.35));
 })();
 
 function renderMap(sc) {
@@ -2340,6 +2560,7 @@ function renderMap(sc) {
   if (isGeo) {
     const excludeSet = Array.isArray(sc.mapBackdrop.excludeIds) ? new Set(sc.mapBackdrop.excludeIds) : null;
     const feats = window.MAP_GEOJSON[sc.mapBackdrop.geoKey].filter(feat => !excludeSet || !excludeSet.has(feat.id));
+    mapMaxZoom = computeDynamicMaxZoom(feats, project);
     const tMap = sc.territoryMap || {};
     backdrop = feats.map(feat => {
       const ownerId = tMap[feat.id];
@@ -2348,9 +2569,9 @@ function renderMap(sc) {
       const fillOp = f ? "0.30" : "0.9";
       const stroke = f ? f.color : "#2a313c";
       const isInternal = feat.borderLevel === "internal" || feat.properties?.borderLevel === "internal";
-      const strokeW = isInternal ? "0.65" : "1.65";
+      const strokeW = isInternal ? "0.65" : "1.5";
       const strokeOp = isInternal ? "0.28" : (f ? "0.72" : "0.9");
-      return `<path d="${geomToPath(feat.geometry, project)}" fill="${fill}" fill-opacity="${fillOp}" stroke="${stroke}" stroke-opacity="${strokeOp}" stroke-width="${strokeW}"><title>${feat.name}${f ? " · " + f.name : ""}</title></path>`;
+      return `<path class="geo-border-path" data-base-sw="${strokeW}" vector-effect="non-scaling-stroke" d="${geomToPath(feat.geometry, project)}" fill="${fill}" fill-opacity="${fillOp}" stroke="${stroke}" stroke-opacity="${strokeOp}" stroke-width="${strokeW}"><title>${feat.name}${f ? " · " + f.name : ""}</title></path>`;
     }).join("");
 
     // Render major rivers (Yellow River / Yangtze River) when configured for this map
@@ -2362,7 +2583,7 @@ function renderMap(sc) {
           const [rx, ry] = project(pt[0], pt[1]);
           return (idx === 0 ? "M" : "L") + rx.toFixed(1) + "," + ry.toFixed(1);
         }).join(" ");
-        return `<path d="${d}" fill="none" stroke="rgba(56, 189, 248, 0.36)" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" pointer-events="none" />`;
+        return `<path class="geo-border-path" data-base-sw="1.9" vector-effect="non-scaling-stroke" d="${d}" fill="none" stroke="rgba(56, 189, 248, 0.36)" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" pointer-events="none" />`;
       }).join("");
     }
 
@@ -2372,7 +2593,7 @@ function renderMap(sc) {
       backdrop += provBorders.map(pb => {
         const d = ringToPath(pb.ring, project);
         const [lx, ly] = project(pb.cx, pb.cy);
-        return `<path d="${d}" fill="none" stroke="rgba(230,226,220,0.62)" stroke-width="1.8" pointer-events="none" />` +
+        return `<path class="geo-border-path" data-base-sw="1.6" vector-effect="non-scaling-stroke" d="${d}" fill="none" stroke="rgba(230,226,220,0.62)" stroke-width="1.6" pointer-events="none" />` +
                `<text x="${lx.toFixed(1)}" y="${ly.toFixed(1)}" fill="rgba(230,226,220,0.34)" font-size="11" font-weight="800" text-anchor="middle" pointer-events="none">${pb.name}</text>`;
       }).join("");
     }
@@ -2413,7 +2634,9 @@ function renderMap(sc) {
     return `
       <g class="map-node locked" data-id="${n.id}">
         <title>${n.name} · ${f.name}</title>
-        <circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="3.6" fill="${f.color}" stroke="#090b10" stroke-width="1.2" />
+        <g class="zoom-anchor" data-cx="${p.x.toFixed(1)}" data-cy="${p.y.toFixed(1)}">
+          <circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="3.6" fill="${f.color}" stroke="#090b10" stroke-width="1.2" />
+        </g>
       </g>
     `;
   }).join("");
@@ -2421,19 +2644,21 @@ function renderMap(sc) {
   const selectableNodesSvg = sc.nodes.filter(n => selectableIds.has(n.id)).map(n => {
     const p = posMap[n.id];
     const selected = n.id === selectedNodeId;
-    const r = selected ? 12.5 : 10.5;
-    const iconSize = r * 1.35;
+    const r = selected ? 14.5 : 12.5;
+    const iconSize = r * 1.38;
     // Show the attacking/playing race icon inside selectable mission city circles!
     const iconHref = getRaceIcon(playerRace);
     const strokeColor = n.isDeepStrike ? "#38bdf8" : playerFaction.color;
     return `
       <g class="map-node selectable" data-id="${n.id}">
-        <circle class="node-hit" cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${r + 7}" fill="transparent" />
-        <circle class="flash-ring" cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${r + 5}" fill="none" stroke="${strokeColor}" stroke-width="${selected ? 2.2 : 1.4}" pointer-events="none" />
-        ${selected ? `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${r + 4}" fill="none" stroke="#ffffff" stroke-width="1.8" pointer-events="none" />` : ""}
-        <circle class="node-core" cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${r}" fill="rgba(10, 7, 10, 0.92)" stroke="${strokeColor}" stroke-width="2" />
-        <image href="${iconHref}" x="${(p.x - iconSize / 2).toFixed(1)}" y="${(p.y - iconSize / 2).toFixed(1)}" width="${iconSize.toFixed(1)}" height="${iconSize.toFixed(1)}" pointer-events="none" />
-        <text x="${p.x.toFixed(1)}" y="${(p.y + r + 13).toFixed(1)}" fill="${selected ? '#ffffff' : '#e6e2dc'}" font-size="${selected ? '11.5' : '10.5'}" font-weight="700" text-anchor="middle" style="paint-order:stroke;stroke:#090b10;stroke-width:3px;stroke-linejoin:round;">${n.name}</text>
+        <g class="zoom-anchor" data-cx="${p.x.toFixed(1)}" data-cy="${p.y.toFixed(1)}">
+          <circle class="node-hit" cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${r + 8}" fill="transparent" />
+          <circle class="flash-ring" cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${r + 5.5}" fill="none" stroke="${strokeColor}" stroke-width="${selected ? 2.4 : 1.6}" pointer-events="none" />
+          ${selected ? `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${r + 4.5}" fill="none" stroke="#ffffff" stroke-width="2" pointer-events="none" />` : ""}
+          <circle class="node-core" cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${r}" fill="rgba(10, 7, 10, 0.92)" stroke="${strokeColor}" stroke-width="2.2" />
+          <image href="${iconHref}" x="${(p.x - iconSize / 2).toFixed(1)}" y="${(p.y - iconSize / 2).toFixed(1)}" width="${iconSize.toFixed(1)}" height="${iconSize.toFixed(1)}" pointer-events="none" />
+          <text x="${p.x.toFixed(1)}" y="${(p.y + r + 16).toFixed(1)}" fill="${selected ? '#ffffff' : '#f1ede8'}" font-size="${selected ? '13.5' : '12.5'}" font-weight="800" text-anchor="middle" style="paint-order:stroke;stroke:#090b10;stroke-width:3.4px;stroke-linejoin:round;">${n.name}</text>
+        </g>
       </g>
     `;
   }).join("");
@@ -2998,7 +3223,7 @@ function buildNodeMissionPreview(sc, node) {
   let eliminatedFactionsSummary = "";
   let remainingEnemiesSummary = "";
   let eliminatedLeadSentence = "";
-  if (sc.id === "taros_iv" || sc.id === "earth_invasion") {
+  if (sc.id === "taros_iv" || sc.id === "valkarion_sector" || sc.id === "earth_invasion") {
     const rivalFacs = (sc.factions || []).filter(f => !f.minor && f.id !== playerFacId);
     const eliminatedFacs = rivalFacs.filter(f => {
       const alive = allNodes.some(n => n.owner === f.id);
@@ -3050,33 +3275,454 @@ function buildNodeMissionPreview(sc, node) {
   };
 }
 
+const serverScenarioStateCache = new Map();
+
+function getServerScenarioBundle(scId) {
+  return serverScenarioStateCache.get(scId) || null;
+}
+
+function getMissionTypeDisplay(missionType) {
+  const m = String(missionType || "annihilation").toLowerCase();
+  switch (m) {
+    case "ally_rescue_defense": return { icon: "🛡️", label: "동맹 구원전" };
+    case "timed_raid": return { icon: "⏱️", label: "제한 시간 기습" };
+    case "survival": return { icon: "🏰", label: "거점 사수전" };
+    case "resource_quota": return { icon: "💎", label: "자원 확보전" };
+    case "assassination": return { icon: "🎯", label: "지휘관 암살" };
+    case "three_way_choice": return { icon: "⚔️", label: "3파전 선택전" };
+    case "commando": return { icon: "🕵️", label: "특수 침투전" };
+    default: return { icon: "🔥", label: "전면 섬멸전" };
+  }
+}
+
+function getDiplomacyStatusLabel(status) {
+  const s = String(status || "Neutral").toLowerCase();
+  if (currentLang === "en") return status || "Neutral";
+  switch (s) {
+    case "allied": return "동맹";
+    case "friendly": return "우호";
+    case "neutral": return "중립";
+    case "tense": return "긴장";
+    case "hostile": return "적대";
+    case "betrayed": return "배신";
+    default: return status || "중립";
+  }
+}
+
+function getByokRequestHeaders() {
+  const s = loadSettings();
+  const provider = (s && s.aiProvider) ? String(s.aiProvider).trim().toLowerCase() : "none";
+  const key = (s && s.aiApiKey) ? String(s.aiApiKey).trim() : "";
+  if (provider === "none" || (provider !== "ollama" && !key)) return {};
+  const hdrs = {
+    "X-AI-Provider": provider,
+    "X-AI-Model": (s.aiModel || "").trim(),
+    "X-AI-Send-Map-Image": String(s.aiSendMapImage !== false)
+  };
+  if (key) hdrs["X-AI-Key"] = key;
+  if (s.aiBaseUrl) hdrs["X-AI-BaseUrl"] = String(s.aiBaseUrl).trim();
+  return hdrs;
+}
+
+function getAuthRequestHeaders() {
+  return window.AuthClient ? window.AuthClient.getAuthHeaders() : {};
+}
+
+function getApiJsonHeaders() {
+  return { "Content-Type": "application/json", ...getAuthRequestHeaders(), ...getByokRequestHeaders() };
+}
+
+function shouldSendMapSnapshot() {
+  if (location.protocol === "file:") return false;
+  const s = loadSettings();
+  return !!(s && s.aiProvider && s.aiProvider !== "none" && s.aiProvider !== "ollama" && s.aiSendMapImage !== false);
+}
+
+function captureMapSnapshotPng(sc) {
+  try {
+    if (!sc || !sc.mapBackdrop || sc.mapBackdrop.type !== "geojson") return null;
+    const feats = window.MAP_GEOJSON && window.MAP_GEOJSON[sc.mapBackdrop.geoKey];
+    if (!Array.isArray(feats) || feats.length === 0) return null;
+
+    const w = 640, h = 370;
+    const canvas = document.createElement("canvas");
+    canvas.width = w;
+    canvas.height = h;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return null;
+
+    ctx.fillStyle = "#080b12";
+    ctx.fillRect(0, 0, w, h);
+
+    const project = makeProjector(sc.mapBackdrop.bounds, w, h, 14);
+    const excludeSet = Array.isArray(sc.mapBackdrop.excludeIds) ? new Set(sc.mapBackdrop.excludeIds) : null;
+    const tMap = sc.territoryMap || {};
+
+    const drawRing = (ring) => {
+      if (!ring || ring.length < 2) return;
+      ctx.moveTo(...project(ring[0][0], ring[0][1]));
+      for (let i = 1; i < ring.length; i++) {
+        ctx.lineTo(...project(ring[i][0], ring[i][1]));
+      }
+      ctx.closePath();
+    };
+
+    for (const feat of feats) {
+      if (excludeSet && excludeSet.has(feat.id)) continue;
+      const ownerId = tMap[feat.id];
+      const f = ownerId ? getFaction(sc, ownerId) : null;
+      ctx.beginPath();
+      const geom = feat.geometry;
+      if (geom?.type === "Polygon") {
+        geom.coordinates.forEach(drawRing);
+      } else if (geom?.type === "MultiPolygon") {
+        geom.coordinates.forEach(p => p.forEach(drawRing));
+      }
+      ctx.fillStyle = f ? f.color : "#171d27";
+      ctx.globalAlpha = f ? 0.42 : 0.9;
+      ctx.fill();
+      ctx.globalAlpha = 0.72;
+      ctx.strokeStyle = f ? f.color : "#2a313c";
+      ctx.lineWidth = 0.8;
+      ctx.stroke();
+    }
+
+    ctx.globalAlpha = 1.0;
+    ctx.font = "bold 10px sans-serif";
+    ctx.textAlign = "center";
+    for (const n of (sc.nodes || [])) {
+      if (typeof n.lon !== "number" || typeof n.lat !== "number") continue;
+      const [x, y] = project(n.lon, n.lat);
+      const f = getFaction(sc, n.owner);
+      ctx.beginPath();
+      ctx.arc(x, y, n.flashpoint ? 6 : 4, 0, Math.PI * 2);
+      ctx.fillStyle = f ? f.color : "#cbd5e1";
+      ctx.fill();
+      ctx.strokeStyle = n.flashpoint ? "#ffffff" : "#090b10";
+      ctx.lineWidth = n.flashpoint ? 2 : 1;
+      ctx.stroke();
+      ctx.fillStyle = "#f1f5f9";
+      ctx.fillText(n.name, x, y + 13);
+    }
+
+    const dataUrl = canvas.toDataURL("image/png");
+    const prefix = "data:image/png;base64,";
+    return dataUrl.startsWith(prefix) ? dataUrl.slice(prefix.length) : null;
+  } catch {
+    return null;
+  }
+}
+
+function applyServerScenarioState(sc, payload) {
+  if (!sc || !payload) return false;
+  const ws = payload.worldState;
+  const bundle = {
+    worldState: ws || getServerScenarioBundle(sc.id)?.worldState || null,
+    choices: payload.choices || getServerScenarioBundle(sc.id)?.choices || null,
+    chronicle: payload.chronicle || getServerScenarioBundle(sc.id)?.chronicle || null,
+    turnPlan: payload.turnPlan || ws?.currentTurnPlan || getServerScenarioBundle(sc.id)?.turnPlan || null,
+    mapReport: payload.mapReport || getServerScenarioBundle(sc.id)?.mapReport || null
+  };
+  serverScenarioStateCache.set(sc.id, bundle);
+
+  if (!ws) return false;
+
+  if (ws.playerRace) {
+    raceMap[sc.id] = ws.playerRace;
+    saveRaceMap(raceMap);
+  }
+  campaignCfgMap[sc.id] = {
+    limit: String(ws.missionLimit || "10"),
+    completed: ws.completedMissions || 0,
+    enableVoice: !!ws.enableVoice
+  };
+  saveCampaignCfgMap(campaignCfgMap);
+  progressMap[sc.id] = ws.endingReached ? "completed" : true;
+  saveProgressMap(progressMap);
+
+  if (ws.activeHero) liveActiveHero = ws.activeHero;
+  if (ws.campaignPhase) liveCampaignPhase = ws.campaignPhase;
+
+  if (Array.isArray(ws.nodes) && ws.nodes.length > 0) {
+    const byId = new Map(ws.nodes.map(n => [n.id, n]));
+    (sc.nodes || []).forEach(n => {
+      const sn = byId.get(n.id);
+      if (sn) {
+        n.owner = sn.owner;
+        n.flashpoint = !!sn.flashpoint;
+        if (sn.lossReason) n.lossReason = sn.lossReason;
+        else delete n.lossReason;
+        if (sn.isDeepStrike) {
+          n.isDeepStrike = true;
+          n.deepStrikeKind = sn.deepStrikeKind || "특수 침투 작전";
+        } else {
+          delete n.isDeepStrike;
+          delete n.deepStrikeKind;
+        }
+        if (sn.file) n.file = sn.file;
+      }
+    });
+  }
+
+  sc._triggeredEvents = new Set(Array.isArray(ws.triggeredEvents) ? ws.triggeredEvents : []);
+  sc._arrivalGrace = ws.arrivalGrace ? { ...ws.arrivalGrace } : {};
+
+  if (window.TerritoryEngine?.StrategicGraph) {
+    new window.TerritoryEngine.StrategicGraph(sc).rebuildPolygons(ws.playerFactionId || getPlayerFactionId(sc));
+  }
+  if (ws.selectedNodeId) selectedNodeId = ws.selectedNodeId;
+  if (ws.currentMission?.file) {
+    const curFile = ws.currentMission.file.replace(/^output[\\/]/, "");
+    updateHowToPlayTooltip(loadSettings().deployFolderName || "TarosIV_Campaign", curFile);
+  }
+  saveScenarioMapState(sc);
+  return true;
+}
+
+async function fetchServerScenarioState(scenarioId) {
+  if (location.protocol === "file:") return false;
+  try {
+    const res = await fetch(`/api/scenario-state?scenarioId=${encodeURIComponent(scenarioId)}`, {
+      headers: getAuthRequestHeaders()
+    });
+    if (!res.ok) return false;
+    const data = await res.json();
+    if (!data.ok || !data.hasProgress || !data.worldState) return false;
+    const sc = window.SCENARIOS.find(s => s.id === scenarioId);
+    if (!sc) return false;
+    return applyServerScenarioState(sc, data);
+  } catch {
+    return false;
+  }
+}
+
+async function syncServerScenariosSummary(refresh = false) {
+  if (location.protocol === "file:") return false;
+  try {
+    const qs = refresh ? "?full=true&refresh=true" : "?full=true";
+    const res = await fetch(`/api/scenarios${qs}`, {
+      headers: getAuthRequestHeaders()
+    });
+    if (!res.ok) return false;
+    const data = await res.json();
+    if (!data.ok || !Array.isArray(data.scenarios)) return false;
+
+    // Hydrate window.SCENARIOS directly from canonical scenarios/*/scenario.json on the server!
+    const canonicalList = [];
+    for (const s of data.scenarios) {
+      if (s.definition && s.definition.id) {
+        canonicalList.push(s.definition);
+      }
+      if (s.completed) {
+        progressMap[s.id] = "completed";
+      } else if (s.hasProgress) {
+        progressMap[s.id] = true;
+      }
+      if (s.playerRace) {
+        raceMap[s.id] = s.playerRace;
+      }
+      if (s.hasProgress) {
+        const cur = campaignCfgMap[s.id] || {};
+        campaignCfgMap[s.id] = {
+          limit: String(s.missionLimit || cur.limit || "10"),
+          completed: s.completedMissions || 0,
+          enableVoice: !!cur.enableVoice
+        };
+      }
+    }
+
+    if (canonicalList.length > 0) {
+      window.SCENARIOS = canonicalList;
+      // Rebuild initial snapshots from canonical server scenario.json definitions
+      canonicalList.forEach(sc => {
+        INITIAL_SCENARIO_SNAPSHOTS[sc.id] = {
+          territoryMap: sc.territoryMap ? JSON.parse(JSON.stringify(sc.territoryMap)) : null,
+          nodes: (sc.nodes || []).map(n => ({ id: n.id, owner: n.owner, flashpoint: !!n.flashpoint }))
+        };
+      });
+      if (!window.SCENARIOS.some(s => s.id === activeScenarioId)) {
+        activeScenarioId = window.SCENARIOS[0].id;
+      }
+      restoreSavedScenarioMapStates();
+    }
+
+    saveProgressMap(progressMap);
+    saveRaceMap(raceMap);
+    saveCampaignCfgMap(campaignCfgMap);
+    if (activeScreen === "select") renderScenarioSelect();
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function renderTurnSituationBanner(sc) {
+  const banner = document.getElementById("turnSituationBanner");
+  if (!banner) return;
+  const bundle = getServerScenarioBundle(sc.id);
+  const plan = bundle?.turnPlan;
+  const ws = bundle?.worldState;
+
+  if (!plan || !plan.worldSituationSummary) {
+    banner.hidden = true;
+    return;
+  }
+
+  banner.hidden = false;
+  banner.classList.remove("theme-zerg", "theme-terran", "theme-protoss", "theme-neutral");
+  banner.classList.add(`theme-${plan.worldSituationTheme || "neutral"}`);
+
+  const kickerEl = document.getElementById("tsbKicker");
+  const yrStr = plan.historicalYear ? ` · 서기 ${plan.historicalYear}년` : "";
+  if (kickerEl) kickerEl.textContent = `TURN ${plan.turnNumber || ws?.turnNumber || 1}${yrStr} · 세계 정세`;
+
+  const titleEl = document.getElementById("tsbTitle");
+  if (titleEl) titleEl.textContent = plan.worldSituationTitle || "";
+
+  const aiPill = document.getElementById("tsbAiPill");
+  if (aiPill) aiPill.hidden = true;
+
+  const sumEl = document.getElementById("tsbSummary");
+  if (sumEl) sumEl.textContent = plan.worldSituationSummary || "";
+
+  const effStrip = document.getElementById("activeEffectsStrip");
+  if (effStrip) {
+    effStrip.hidden = true;
+    effStrip.innerHTML = "";
+  }
+}
+
+function formatFallbackChronicleDate(sc, turn) {
+  if (turn && turn.inGameDate) return turn.inGameDate;
+  const tNum = Number(turn?.turn || 0);
+  if (sc.id === "three_kingdoms") {
+    const yr = turn?.historicalYear || (184 + tNum * 2);
+    const m = 1 + ((tNum * 5 + 2) % 12);
+    const d = 1 + ((tNum * 9 + 11) % 28);
+    return `서기 ${yr}년 ${m}월 ${d}일`;
+  }
+  if (sc.id === "earth_invasion") {
+    const dt = new Date(Date.UTC(2050, 2, 14 + tNum * 17));
+    return `서기 ${dt.getUTCFullYear()}년 ${dt.getUTCMonth() + 1}월 ${dt.getUTCDate()}일`;
+  }
+  if (sc.id === "valkarion_sector") {
+    const dt = new Date(Date.UTC(2542, 6, 19 + tNum * 21));
+    return `성력 ${dt.getUTCFullYear()}년 ${dt.getUTCMonth() + 1}월 ${dt.getUTCDate()}일`;
+  }
+  const dt = new Date(Date.UTC(2514, 3, 8 + tNum * 14));
+  return `성력 ${dt.getUTCFullYear()}년 ${dt.getUTCMonth() + 1}월 ${dt.getUTCDate()}일`;
+}
+
+function renderChronicleAndDiplomacy(sc) {
+  const histEl = document.getElementById("warChronicleList");
+  const metaEl = document.getElementById("chronicleTurnMeta");
+  if (!histEl) return;
+
+  const bundle = getServerScenarioBundle(sc.id);
+  const ws = bundle?.worldState;
+  const eraSummaries = bundle?.chronicle?.eraSummaries || [];
+  const recentTurns = bundle?.chronicle?.recentTurns || [];
+
+  if (metaEl) {
+    metaEl.textContent = ws ? `완료 미션 ${ws.completedMissions}회` : "로컬 오프라인 모드";
+  }
+
+  if (eraSummaries.length === 0 && recentTurns.length === 0) {
+    histEl.innerHTML = `<div class="empty-note">전쟁 연대기가 아직 비어 있습니다. 미션을 완료하면 각 세력의 주요 활동과 플레이어의 작전 기록이 연대기 순으로 기록됩니다.</div>`;
+    return;
+  }
+
+  const eraHtml = eraSummaries.map(era => `
+    <div class="era-summary-card">
+      <div class="log-meta"><span>📜 ${era.title}</span></div>
+      <div class="log-body">${era.summary}</div>
+    </div>
+  `).join("");
+
+  const recentHtml = recentTurns.slice().reverse().map(turn => {
+    const dateLabel = formatFallbackChronicleDate(sc, turn);
+    const hasMission = !!turn.missionTitle;
+    const durationLabel = turn.missionDuration ? `수행 시간 ${turn.missionDuration}` : "";
+
+    const missionBoxHtml = hasMission
+      ? `
+        <div class="chronicle-mission-box">
+          <div class="chronicle-mission-head">
+            <span class="chronicle-mission-title">⚔️ ${turn.missionTitle}</span>
+            ${durationLabel ? `<span class="chronicle-mission-time">⏱ ${durationLabel}</span>` : ""}
+          </div>
+          <div class="log-body">${turn.playerActionSummary || ""}</div>
+        </div>
+      `
+      : `<div class="log-body">${turn.playerActionSummary || ""}</div>`;
+
+    const factionActs = Array.isArray(turn.factionActivities) && turn.factionActivities.length > 0
+      ? turn.factionActivities.map(act => `
+          <div class="chronicle-faction-ev">
+            <span class="chronicle-faction-date">[${act.date || dateLabel}]</span>
+            <span>${act.summary}</span>
+          </div>
+        `).join("")
+      : (turn.aiWarEvents || []).map(a => `
+          <div class="chronicle-faction-ev">
+            <span class="chronicle-faction-date">[${dateLabel}]</span>
+            <span>${a}</span>
+          </div>
+        `).join("");
+
+    const worldEvHtml = (turn.worldEvents || [])
+      .filter(w => !String(w).startsWith("캠페인 개시 ("))
+      .map(w => `<div class="log-sub world-ev">⚡ ${w}</div>`)
+      .join("");
+
+    return `
+      <div class="turn-log-item">
+        <div class="log-meta">
+          <span class="chronicle-date-pill">${dateLabel}</span>
+        </div>
+        ${missionBoxHtml}
+        ${worldEvHtml}
+        ${factionActs}
+      </div>
+    `;
+  }).join("");
+
+  histEl.innerHTML = recentHtml + eraHtml;
+}
+
 function renderInspectorHtml(sc, node, preview, aiStatus) {
   const f = getFaction(sc, node.owner);
   const isAnalyzing = aiStatus === "loading";
   const histBadgeHtml = preview.historicalEvent
     ? `<span class="insp-history-badge">📜 ${preview.historicalEvent.title}${preview.historicalYear ? ` (${preview.historicalYear}년)` : ""}</span>`
     : (preview.historicalYear ? `<span class="insp-history-badge">🗓️ 서기 ${preview.historicalYear}년</span>` : "");
+
+  const mTypeInfo = preview.missionType ? getMissionTypeDisplay(preview.missionType) : null;
+  const mTypeBadgeHtml = !isAnalyzing && mTypeInfo
+    ? `<span class="insp-mtype-badge mtype-${preview.missionType}">${mTypeInfo.icon} ${mTypeInfo.label}</span>`
+    : "";
+
   const allianceHtml = !isAnalyzing && preview.allianceInfo
     ? `<div class="insp-alliance-pill">⚔️ 연합 구도: ${preview.allianceInfo.label}</div>`
     : "";
 
+  // Global Rule: NEVER display numeric diplomacy deltas, mechanical spoiler pills, or internal AI engine status tags!
   const previewBodyHtml = isAnalyzing
     ? `<div class="insp-analyzing-box"><span class="insp-scan-dot"></span><span class="insp-analyzing-text">전황 분석중...</span></div>`
     : `
       <div class="insp-overview-text">${preview.missionOverview}</div>
       ${allianceHtml}
-      ${aiStatus === "ready" ? `<div class="insp-ai-tag">전황 분석 완료</div>` : ""}
     `;
 
   const badgesHtml = isAnalyzing
     ? (histBadgeHtml ? `<span class="insp-badges-row">${histBadgeHtml}</span>` : "")
-    : `<span class="insp-badges-row">${histBadgeHtml}<span class="insp-archetype-badge">${preview.archetypeLabel}</span></span>`;
+    : `<span class="insp-badges-row">${mTypeBadgeHtml}${histBadgeHtml}<span class="insp-archetype-badge">${preview.archetypeLabel}</span></span>`;
 
   document.getElementById("mapInspector").innerHTML = `
     <div class="insp-title">${node.name}</div>
     <div class="insp-sub-row">
       <img class="insp-race-icon" src="${getRaceIcon(f.race)}" alt="${f.race}" />
-      <div class="insp-sub" style="color:${f.color}">${f.name}</div>
+      <div class="insp-sub"><span class="insp-owner-label">${t("insp_owner_prefix")} : </span><span style="color:${f.color}">${f.name}</span></div>
     </div>
     <div class="insp-section insp-lore">
       <div class="insp-section-head">
@@ -3118,7 +3764,7 @@ async function fetchAiMissionPreviewIfEnabled(sc, node, basePreview) {
     const ownerFac = getFaction(sc, node.owner);
     const res = await fetch("/api/preview-mission", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: getApiJsonHeaders(),
       body: JSON.stringify({
         scenarioId: sc.id,
         scenarioName: sc.name,
@@ -3189,6 +3835,32 @@ function getEffectiveMissionPreview(sc, node) {
 function renderInspector(sc) {
   const node = sc.nodes.find(n => n.id === selectedNodeId) || sc.nodes.find(n => n.flashpoint) || sc.nodes[0];
   if (!node) return;
+
+  // Instantaneous 0ms render from pre-generated Server Turn Director MissionOffers!
+  const bundle = getServerScenarioBundle(sc.id);
+  const plan = bundle?.turnPlan;
+  const offer = Array.isArray(plan?.missionOffers)
+    ? plan.missionOffers.find(o => o.nodeId === node.id)
+    : null;
+  if (offer) {
+    const regionLore = node.brief || `${koJosa(node.name, "은/는")} ${node.tileset || "전략"} 지형에 자리한 주요 전략 거점입니다.`;
+    const offerPreview = {
+      archetypeId: offer.archetypeId || offer.missionType,
+      archetypeLabel: offer.archetypeLabel || offer.missionTypeLabel,
+      missionType: offer.missionType || "annihilation",
+      tone: offer.tone || "emerald",
+      regionLore,
+      missionOverview: offer.overview || "",
+      diplomacyPreview: offer.diplomacyPreview || "",
+      effectPreview: offer.effectPreview || "",
+      historicalYear: offer.historicalYear || plan.historicalYear || null,
+      historicalEvent: offer.historicalEventTitle ? { title: offer.historicalEventTitle } : null,
+      allianceInfo: offer.allianceLabel ? { label: offer.allianceLabel } : null
+    };
+    renderInspectorHtml(sc, node, offerPreview, plan.usedAi ? "ready" : "none");
+    return;
+  }
+
   const basePreview = buildNodeMissionPreview(sc, node);
   const cacheKey = getAiPreviewCacheKey(sc, node, basePreview);
   if (aiPreviewCache.has(cacheKey)) {
@@ -3204,7 +3876,6 @@ function renderInspector(sc) {
   const saved = loadSettings();
   const aiEnabled = location.protocol !== "file:" && saved && saved.aiProvider && saved.aiProvider !== "none";
   if (aiEnabled) {
-    // Wait until analysis finishes before showing mission overview text
     fetchAiMissionPreviewIfEnabled(sc, node, basePreview);
   } else {
     renderInspectorHtml(sc, node, basePreview, "none");
@@ -3298,9 +3969,11 @@ function updateActionButtonsUi() {
 }
 
 function renderWarRoom(sc) {
+  renderTurnSituationBanner(sc);
   renderMap(sc);
   renderInspector(sc);
   renderHeroes(sc);
+  renderChronicleAndDiplomacy(sc);
   renderMissionProgress(sc);
   updateActionButtonsUi();
   const sv = document.getElementById("chkScenarioVoice");
@@ -3329,10 +4002,12 @@ async function syncState() {
           installDir: data.settings.installDir || DEFAULT_SETTINGS.installDir,
           mapsDir: data.settings.mapsDir || DEFAULT_SETTINGS.mapsDir,
           replaysDir: data.settings.replaysDir || DEFAULT_SETTINGS.replaysDir,
+          deployFolderName: data.settings.deployFolderName || "TarosIV_Campaign",
           aiProvider: data.settings.aiProvider || "none",
           aiModel: data.settings.aiModel || "",
           aiApiKey: data.settings.aiApiKey || "",
-          aiBaseUrl: data.settings.aiBaseUrl || ""
+          aiBaseUrl: data.settings.aiBaseUrl || "",
+          aiSendMapImage: data.settings.aiSendMapImage !== false
         };
         try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(merged)); } catch {}
       }
@@ -3354,6 +4029,7 @@ async function syncState() {
       }
     }
   } catch {}
+  syncServerScenariosSummary();
 }
 
 async function onDebugWin() {
@@ -3366,6 +4042,7 @@ async function onDebugWin() {
   try {
     const res = await fetch("/api/debug-simulate-win", { method: "POST" });
     const data = await res.json();
+    if (data && data.perf) console.info("[StarCraft Infinity PERF] generate-next-mission", data.perf);
     if (!res.ok || !data.ok) {
       toast(data.error || t("toast_server_fail"));
       return;
@@ -3378,7 +4055,126 @@ async function onDebugWin() {
   }
 }
 
-async function onUpdateBattlefield() {
+function onDownloadCurrentMission() {
+  const sc = getScenario();
+  const curMission = getServerScenarioBundle(sc.id)?.worldState?.currentMission;
+  if (!curMission || !curMission.downloadUrl) {
+    toast("다운로드할 미션(.scx) 파일이 없습니다.");
+    return;
+  }
+  const a = document.createElement("a");
+  a.href = curMission.downloadUrl;
+  a.download = curMission.fileName || `${curMission.id || "mission"}.scx`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  toast(`${a.download} 다운로드를 시작합니다.`);
+}
+
+function syncFolderBridgeUi(status) {
+  const bar = document.getElementById("folderBridgeBar");
+  const stEl = document.getElementById("folderBridgeStatus");
+  const btnConn = document.getElementById("btnConnectMapsFolder");
+  const btnDisc = document.getElementById("btnDisconnectMapsFolder");
+  if (!bar || !stEl || !btnConn || !btnDisc) return;
+
+  const s = status || (window.LocalFolderBridge ? window.LocalFolderBridge.getStatus() : { supported: false });
+  bar.classList.remove("connected", "reauth");
+
+  if (!s.supported) {
+    stEl.textContent = currentLang === "en"
+      ? "Manual mode — use Download .scx & Upload/Drop .rep"
+      : "수동 연동 모드 — 아래 '.scx 다운로드' 및 '.rep 업로드(또는 드래그)'를 사용해 주세요.";
+    btnConn.hidden = true;
+    btnDisc.hidden = true;
+  } else if (s.connected) {
+    bar.classList.add("connected");
+    stEl.textContent = currentLang === "en"
+      ? `Connected [${s.folderName}] · Auto-save .scx & auto-read LastReplay.rep`
+      : `[${s.folderName}] 자동 연동 중 (.scx 자동 저장 · LastReplay.rep 자동 읽기)`;
+    btnConn.hidden = true;
+    btnDisc.hidden = false;
+    btnDisc.textContent = currentLang === "en" ? "Disconnect" : "연결 해제";
+  } else if (s.needsReauth) {
+    bar.classList.add("reauth");
+    stEl.textContent = currentLang === "en"
+      ? `[${s.folderName}] Click to re-authorize folder access`
+      : `[${s.folderName}] 브라우저 재시작으로 폴더 권한 재승인이 필요합니다`;
+    btnConn.hidden = false;
+    btnConn.textContent = currentLang === "en" ? "Re-authorize" : "권한 재승인";
+    btnDisc.hidden = false;
+    btnDisc.textContent = currentLang === "en" ? "Disconnect" : "연결 해제";
+  } else {
+    stEl.textContent = currentLang === "en"
+      ? "Maps folder not connected (connect once for auto .scx save & .rep read)"
+      : "StarCraft Maps 폴더 미연결 (1회 연결 시 .scx 자동 저장 · 리플레이 자동 읽기)";
+    btnConn.hidden = false;
+    btnConn.textContent = currentLang === "en" ? "Connect Maps Folder" : "Maps 폴더 연결";
+    btnDisc.hidden = true;
+  }
+}
+
+async function tryAutoDeployMissionToLocalFolder(data) {
+  if (!data || !data.downloadUrl || !data.fileName) return;
+  const st = window.LocalFolderBridge ? window.LocalFolderBridge.getStatus() : { supported: false, connected: false };
+  if (st.connected) {
+    const res = await window.LocalFolderBridge.writeMissionScx(
+      data.downloadUrl,
+      data.deployFolder || "TarosIV_Campaign",
+      data.fileName
+    );
+    if (res && res.ok) {
+      toast(`로컬 폴더 자동 저장 완료: ${res.savedPath}`);
+      return;
+    } else if (res && res.needsReauth) {
+      toast("환경 설정에서 Maps 폴더 권한을 재승인해 주세요.");
+    }
+  }
+  // If server couldn't deploy directly to a local StarCraft Maps folder (e.g. online server or unconfigured PC),
+  // automatically download the generated .scx via the browser as part of mission generation!
+  if (data.deployWarning) {
+    const a = document.createElement("a");
+    a.href = data.downloadUrl;
+    a.download = data.fileName;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    toast(`${data.fileName} 자동 다운로드를 시작합니다. (환경 설정에서 Maps 폴더를 연결하면 자동 저장됩니다)`);
+  }
+}
+
+async function handleReplayFileObject(file) {
+  if (!file) return;
+  if (!file.name.toLowerCase().endsWith(".rep")) {
+    toast(".rep 리플레이 파일만 업로드할 수 있습니다.");
+    return;
+  }
+  if (file.size > 10 * 1024 * 1024) {
+    toast("리플레이 파일 크기는 최대 10MB까지 지원합니다.");
+    return;
+  }
+  try {
+    const buf = await file.arrayBuffer();
+    const bytes = new Uint8Array(buf);
+    let binary = "";
+    const chunk = 0x8000;
+    for (let i = 0; i < bytes.length; i += chunk) {
+      binary += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk));
+    }
+    const replayBase64 = btoa(binary);
+    await onUpdateBattlefield({ replayBase64, replayFileName: file.name });
+  } catch {
+    toast("리플레이 파일을 읽는 중 오류가 발생했습니다.");
+  }
+}
+
+async function onUploadReplayFileSelected(e) {
+  const file = e.target && e.target.files && e.target.files[0];
+  if (e.target) e.target.value = "";
+  await handleReplayFileObject(file);
+}
+
+async function onUpdateBattlefield(uploadedReplay = null) {
   const sc = getScenario();
   const cfg = getScenarioCfg(sc);
 
@@ -3392,67 +4188,131 @@ async function onUpdateBattlefield() {
     toast(t("toast_need_exe"));
     return;
   }
+
+  // Section 3: If no manual replay uploaded & Maps folder is connected via File System Access API,
+  // auto-read Replays/LastReplay.rep directly from the user's connected folder!
+  let effectiveReplay = uploadedReplay;
+  if ((!effectiveReplay || !effectiveReplay.replayBase64) && !isDebugMode && window.LocalFolderBridge?.getStatus().connected) {
+    const readRes = await window.LocalFolderBridge.readLastReplay();
+    if (readRes && readRes.ok) {
+      const curMission = getServerScenarioBundle(sc.id)?.worldState?.currentMission;
+      const genAtMs = curMission?.generatedAtUtc ? Date.parse(curMission.generatedAtUtc) : 0;
+      if (genAtMs > 0 && readRes.lastModified && readRes.lastModified < genAtMs - 1500) {
+        toast("아직 새 게임을 플레이하지 않았습니다. 게임을 마친 뒤 '전장 상황 업데이트'를 눌러주세요.");
+        return;
+      }
+      effectiveReplay = { replayBase64: readRes.replayBase64, replayFileName: readRes.fileName };
+    } else if (readRes && readRes.needsReauth) {
+      toast("Maps 폴더 권한이 만료되었습니다. 하단의 '권한 재승인'을 눌러주세요.");
+      return;
+    }
+  }
+
   const btn = document.getElementById("btnUpdateBattlefield");
   if (btn) btn.disabled = true;
+  const hasUpload = !!(effectiveReplay && typeof effectiveReplay === "object" && effectiveReplay.replayBase64);
+  showBusyOverlay(
+    hasUpload ? "리플레이 분석 및 전장 업데이트중..." : "전장 상황 업데이트중...",
+    "전투 결과와 전선 판도를 분석하고 다음 턴 세계 정세를 연산하고 있습니다."
+  );
   toast(t("toast_analyzing"));
   try {
+    const mapImageBase64 = shouldSendMapSnapshot() ? captureMapSnapshotPng(sc) : null;
     const qs = new URLSearchParams({
+      scenarioId: sc.id,
       outcome: "victory",
       mode: "analyze",
       missionLimit: cfg.limit,
       enableVoice: String(!!cfg.enableVoice)
     });
-    const res = await fetch(`/api/complete-mission?${qs.toString()}`, { method: "POST" });
+    const reqPayload = {
+      scenarioId: sc.id,
+      outcome: "victory",
+      mode: "analyze",
+      missionLimit: cfg.limit,
+      mapImageBase64
+    };
+    if (hasUpload) {
+      reqPayload.replayBase64 = effectiveReplay.replayBase64;
+      reqPayload.replayFileName = effectiveReplay.replayFileName || "LastReplay.rep";
+    }
+    const res = await fetch(`/api/complete-mission?${qs.toString()}`, {
+      method: "POST",
+      headers: getApiJsonHeaders(),
+      body: JSON.stringify(reqPayload)
+    });
     const data = await res.json();
+    if (data && data.perf) console.info("[StarCraft Infinity PERF] generate-next-mission", data.perf);
     if (!res.ok || !data.ok) {
+      // Seamless online fallback: if server cannot find local LastReplay.rep (HTTP 404) and no replay was uploaded yet,
+      // open the .rep file picker directly from '전장 상황 업데이트' so no separate upload button is needed!
+      if (res.status === 404 && !hasUpload && !isDebugMode) {
+        toast("리플레이 파일(LastReplay.rep)을 선택해 주세요. (환경 설정에서 Maps 폴더를 연결하면 자동으로 읽어옵니다)");
+        document.getElementById("inputUploadReplay")?.click();
+        return;
+      }
       toast(data.error || t("toast_analyze_fail"));
       return;
     }
-    progressMap[activeScenarioId] = true;
-    saveProgressMap(progressMap);
 
-    if (data.state?.activeHero) liveActiveHero = data.state.activeHero;
-    if (Array.isArray(data.state?.fallenHeroes)) liveFallenHeroes = data.state.fallenHeroes;
+    const syncedFromServer = !!data.worldState && applyServerScenarioState(sc, data);
+    if (!syncedFromServer) {
+      progressMap[activeScenarioId] = true;
+      saveProgressMap(progressMap);
+      if (data.state?.activeHero) liveActiveHero = data.state.activeHero;
+      const nextCfg = { ...cfg, completed: (cfg.completed || 0) + 1 };
+      campaignCfgMap[activeScenarioId] = nextCfg;
+      saveCampaignCfgMap(campaignCfgMap);
+    }
 
-    const nextCfg = { ...cfg, completed: (cfg.completed || 0) + 1 };
-    campaignCfgMap[activeScenarioId] = nextCfg;
-    saveCampaignCfgMap(campaignCfgMap);
-
-    const isInfinite = nextCfg.limit === "infinite";
-    const isEnding = !isInfinite && nextCfg.completed >= Number(nextCfg.limit);
-    const sectorJustCleared = isInfinite && nextCfg.completed > 0 && (nextCfg.completed % INFINITE_SECTOR_SIZE === 0);
-    const numLimit = isInfinite ? INFINITE_SECTOR_SIZE : Number(nextCfg.limit);
-    const completedInSector = isInfinite ? (nextCfg.completed % INFINITE_SECTOR_SIZE || INFINITE_SECTOR_SIZE) : nextCfg.completed;
+    const isEnding = !!data.endingReached || !!data.worldState?.endingReached;
+    const sectorJustCleared = !!data.sectorCleared;
 
     if (isEnding) {
       liveCampaignPhase = "ending";
       progressMap[activeScenarioId] = "completed";
       saveProgressMap(progressMap);
-      applyTerritoryShift(sc, data.territoryEvent, true, completedInSector, numLimit);
-      saveScenarioMapState(sc);
+      if (!syncedFromServer) {
+        applyTerritoryShift(sc, data.territoryEvent, true, cfg.completed + 1, Number(cfg.limit || 10));
+        saveScenarioMapState(sc);
+      }
       const endInfo = getScenarioEndingInfo(sc);
       document.getElementById("missionBannerText").textContent = endInfo.fullBanner;
-      showInfo(`${sc.name} — ${endInfo.headline}`, endInfo.fullBanner, { theme: getScenarioRace(sc) });
+      showInfo(`${sc.name} — ${endInfo.headline}`, endInfo.fullBanner, { theme: getScenarioRace(sc), eventKind: "arrival" });
       toast(endInfo.headline);
     } else if (sectorJustCleared) {
-      const clearedSector = Math.floor(nextCfg.completed / INFINITE_SECTOR_SIZE);
-      const nextSector = clearedSector + 1;
-      resetScenarioMapData(sc);
-      pickRandomBorderCity(sc);
-      saveScenarioMapState(sc);
       liveCampaignPhase = "needs_next_mission";
-      const sectorMsg = `전장 #${clearedSector}을 완전히 정복했습니다! 새 전장(#${nextSector})으로 이동합니다. 다음 전장을 선택해 주세요.`;
+      const sectorMsg = data.message || "전장을 정복했습니다! 새 전장으로 이동합니다.";
       document.getElementById("missionBannerText").textContent = sectorMsg;
-      showInfo(sc.name, sectorMsg, { theme: getScenarioRace(sc) });
-      toast(`전장 #${nextSector} 개시!`);
+      showInfo(sc.name, sectorMsg, { theme: getScenarioRace(sc), eventKind: "arrival" });
+      toast("새 전장 개시!");
     } else {
       liveCampaignPhase = "needs_next_mission";
-      const cleanMsg = applyTerritoryShift(sc, data.territoryEvent, false, completedInSector, numLimit)
-        || "전장 상황이 업데이트되었습니다. 다음 전장을 선택한 뒤 '다음 미션 생성' 버튼을 눌러주세요.";
+      const defaultUpdateMsg = "전장 상황이 업데이트되었습니다. 지도에 표시된 전장 중 다음 전장을 선택한 뒤 '다음 미션 생성' 버튼을 눌러주세요.";
+      const cleanMsg = syncedFromServer
+        ? (data.message || defaultUpdateMsg)
+        : (applyTerritoryShift(sc, data.territoryEvent, false, (cfg.completed || 0) + 1, cfg.limit === "infinite" ? INFINITE_SECTOR_SIZE : Number(cfg.limit || 10))
+          || defaultUpdateMsg);
       saveScenarioMapState(sc);
       document.getElementById("missionBannerText").textContent = cleanMsg;
-      if (cleanMsg.includes("궤도 강림")) {
-        showInfo(`${sc.name} — 긴급 전황`, cleanMsg, { theme: "protoss" });
+
+      // Popups are strictly reserved for dramatic milestone events:
+      // 1) New faction arrival (e.g. Protoss orbital arrival) -> *_arrival.jpg artwork
+      // 2) Rival faction completely eliminated -> *_defeated.jpg artwork
+      if (data.resolution?.majorEventTitle) {
+        showInfo(
+          `${sc.name} — ${data.resolution.majorEventTitle}`,
+          data.turnPlan?.worldSituationSummary || cleanMsg,
+          { theme: data.resolution.majorEventTheme || "protoss", eventKind: "arrival" }
+        );
+      } else if (data.resolution?.eliminatedFactionName) {
+        const elimName = data.resolution.eliminatedFactionName;
+        const elimRace = (data.resolution.eliminatedFactionRace || "").toLowerCase() || "terran";
+        showInfo(
+          `${sc.name} — ${elimName} 전멸`,
+          `${koJosa(elimName, "이/가")} 전장에서 완전히 괴멸했습니다. 남은 저항 세력을 향해 진격을 계속하십시오.`,
+          { theme: elimRace, eventKind: "defeated" }
+        );
       }
       toast("전장 상황이 업데이트되었습니다.");
     }
@@ -3461,6 +4321,7 @@ async function onUpdateBattlefield() {
   } catch {
     toast(t("toast_server_fail"));
   } finally {
+    hideBusyOverlay();
     updateActionButtonsUi();
   }
 }
@@ -3493,6 +4354,7 @@ async function onNextMission() {
   }
   const btn = document.getElementById("btnNextMission");
   btn.disabled = true;
+  showBusyOverlay("미션 생성중...", "선택한 거점의 작전 목표와 스타크래프트 미션(.scx)을 생성하고 있습니다.");
   toast(t("toast_generating", { race: getRaceLabel(getScenarioRace(sc)) }));
   try {
     const node = sc.nodes.find(n => n.id === selectedNodeId) || sc.nodes.find(n => n.flashpoint) || sc.nodes[0];
@@ -3516,8 +4378,10 @@ async function onNextMission() {
     });
     const res = await fetch(`/api/generate-next-mission?${qs.toString()}`, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: getApiJsonHeaders(),
       body: JSON.stringify({
+        scenarioId: sc.id,
+        nodeId: node ? node.id : "",
         missionLimit: cfg.limit,
         enableVoice: !!cfg.enableVoice,
         nodeName: node ? node.name : "전선 지역",
@@ -3540,20 +4404,31 @@ async function onNextMission() {
       })
     });
     const data = await res.json();
+    if (data && data.perf) console.info("[StarCraft Infinity PERF] generate-next-mission", data.perf);
     if (!res.ok || !data.ok) {
+      // Seamless online fallback: if server cannot find local LastReplay.rep (HTTP 404) and no replay was uploaded yet,
+      // open the .rep file picker directly from '전장 상황 업데이트' so no separate upload button is needed!
+      if (res.status === 404 && !hasUpload && !isDebugMode) {
+        toast("리플레이 파일(LastReplay.rep)을 선택해 주세요. (환경 설정에서 Maps 폴더를 연결하면 자동으로 읽어옵니다)");
+        document.getElementById("inputUploadReplay")?.click();
+        return;
+      }
       toast(data.error || t("toast_analyze_fail"));
       return;
     }
+    if (data.worldState) applyServerScenarioState(sc, data);
     liveCampaignPhase = "ready_to_play";
     sc.nodes.forEach(n => { n.flashpoint = (n.id === (node ? node.id : "")); });
     if (node) selectedNodeId = node.id;
     updateHowToPlayTooltip(data.deployFolder || "TarosIV_Campaign", data.fileName || "OK");
     document.getElementById("missionBannerText").textContent = t("mission_banner_created");
-    toast("미션이 생성되었습니다.");
+    toast(data.message || "미션이 생성되었습니다.");
+    await tryAutoDeployMissionToLocalFolder(data);
     renderWarRoom(sc);
   } catch {
     toast(t("toast_server_fail"));
   } finally {
+    hideBusyOverlay();
     updateActionButtonsUi();
   }
 }
@@ -3576,18 +4451,19 @@ function handleToggleSfx(e) {
   if (sfxEnabled) playUiClick(true);
 }
 
-["btnBgmToggle", "btnTopBgmToggle"].forEach(id => {
-  const el = document.getElementById(id);
-  if (el) el.addEventListener("click", handleToggleBgm);
-});
-["btnSfxToggle", "btnTopSfxToggle"].forEach(id => {
-  const el = document.getElementById(id);
-  if (el) el.addEventListener("click", handleToggleSfx);
+const btnBgmToggleEl = document.getElementById("btnBgmToggle");
+if (btnBgmToggleEl) btnBgmToggleEl.addEventListener("click", handleToggleBgm);
+const btnSfxToggleEl = document.getElementById("btnSfxToggle");
+if (btnSfxToggleEl) btnSfxToggleEl.addEventListener("click", handleToggleSfx);
+const btnTopSettingsEl = document.getElementById("btnTopSettings");
+if (btnTopSettingsEl) btnTopSettingsEl.addEventListener("click", e => {
+  e.stopPropagation();
+  openSettingsModal();
 });
 
 // StarCraft-style UI click/hover SFX & unlock ambient BGM on first gesture
 document.addEventListener("pointerdown", e => {
-  if (e.target.closest(".sound-controls, #btnBgmToggle, #btnSfxToggle, #btnTopBgmToggle, #btnTopSfxToggle")) return;
+  if (e.target.closest(".sound-controls, #btnBgmToggle, #btnSfxToggle, #btnTopSettings")) return;
   if (bgmEnabled) ensureBgm();
   const interactive = e.target.closest("button, .scenario-card, .race-card, .map-node");
   if (interactive) playUiClick(interactive.classList.contains("primary"));
@@ -3674,8 +4550,29 @@ document.querySelectorAll("#aboutDots .about-dot").forEach(dot => {
 document.getElementById("btnMenuCommunity").addEventListener("click", () => {
   showInfo(t("info_community_title"), t("info_community_text"));
 });
+const DONATION_EXTERNAL_URL = ""; // Set Buy Me a Coffee / Ko-fi URL when launching publicly
+
 document.getElementById("btnMenuDonation").addEventListener("click", () => {
-  showInfo(t("info_donation_title"), t("info_donation_text"));
+  const statusEl = document.getElementById("donationLinkStatus");
+  if (statusEl) {
+    statusEl.hidden = true;
+    statusEl.textContent = "";
+  }
+  document.getElementById("modalDonation").hidden = false;
+});
+document.getElementById("btnDonationClose").addEventListener("click", () => {
+  document.getElementById("modalDonation").hidden = true;
+});
+document.getElementById("btnDonationExternal").addEventListener("click", () => {
+  if (DONATION_EXTERNAL_URL) {
+    window.open(DONATION_EXTERNAL_URL, "_blank", "noopener,noreferrer");
+  } else {
+    const statusEl = document.getElementById("donationLinkStatus");
+    if (statusEl) {
+      statusEl.textContent = t("donation_link_pending");
+      statusEl.hidden = false;
+    }
+  }
 });
 document.getElementById("btnMenuExit").addEventListener("click", () => {
   document.getElementById("modalExitConfirm").hidden = false;
@@ -3714,7 +4611,8 @@ const DEFAULT_SETTINGS = {
   aiProvider: "none",
   aiModel: "",
   aiApiKey: "",
-  aiBaseUrl: ""
+  aiBaseUrl: "",
+  aiSendMapImage: true
 };
 
 const AI_DEFAULTS = {
@@ -3778,6 +4676,8 @@ function openSettingsModal() {
   if (keyEl) keyEl.value = cfg.aiApiKey || "";
   const urlEl = document.getElementById("cfgAiBaseUrl");
   if (urlEl) urlEl.value = cfg.aiBaseUrl || "";
+  const visionEl = document.getElementById("cfgAiSendMapImage");
+  if (visionEl) visionEl.checked = cfg.aiSendMapImage !== false;
   const statusEl = document.getElementById("aiTestStatus");
   if (statusEl) { statusEl.textContent = ""; statusEl.className = "ai-test-status"; }
   const modelListEl = document.getElementById("cfgAiModelList");
@@ -3916,6 +4816,8 @@ document.getElementById("btnSettingsReset").addEventListener("click", () => {
   document.getElementById("cfgAiModel").value = "";
   document.getElementById("cfgAiApiKey").value = "";
   document.getElementById("cfgAiBaseUrl").value = "";
+  const visionElReset = document.getElementById("cfgAiSendMapImage");
+  if (visionElReset) visionElReset.checked = true;
   const statusEl = document.getElementById("aiTestStatus");
   if (statusEl) { statusEl.textContent = ""; statusEl.className = "ai-test-status"; }
   const modelListEl = document.getElementById("cfgAiModelList");
@@ -3938,7 +4840,8 @@ document.getElementById("btnSettingsSave").addEventListener("click", async () =>
     aiProvider,
     aiModel: aiProvider === "none" ? "" : (document.getElementById("cfgAiModel")?.value.trim() || ""),
     aiApiKey: aiProvider === "none" || aiProvider === "ollama" ? "" : (document.getElementById("cfgAiApiKey")?.value.trim() || ""),
-    aiBaseUrl: aiProvider === "ollama" || aiProvider === "openai" ? (document.getElementById("cfgAiBaseUrl")?.value.trim() || "") : ""
+    aiBaseUrl: aiProvider === "ollama" || aiProvider === "openai" ? (document.getElementById("cfgAiBaseUrl")?.value.trim() || "") : "",
+    aiSendMapImage: document.getElementById("cfgAiSendMapImage") ? !!document.getElementById("cfgAiSendMapImage").checked : true
   };
   try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(cfg)); } catch {}
   document.getElementById("modalSettings").hidden = true;
@@ -3963,7 +4866,7 @@ async function resetScenarioCompletely(sc, openIntroAfter = false) {
     try {
       await fetch("/api/reset-campaign", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: getApiJsonHeaders(),
         body: JSON.stringify({ scenarioId: sc.id })
       });
     } catch {}
@@ -3978,6 +4881,7 @@ async function resetScenarioCompletely(sc, openIntroAfter = false) {
   for (const key of Array.from(aiPreviewCache.keys())) {
     if (key.startsWith(`${sc.id}|`)) aiPreviewCache.delete(key);
   }
+  serverScenarioStateCache.delete(sc.id);
   delete sc._triggeredEvents;
   resetScenarioMapData(sc);
   liveCampaignPhase = "ready_to_play";
@@ -4019,7 +4923,8 @@ if (btnResetScenarioYesEl) {
 document.getElementById("btnUserDownload").addEventListener("click", () => {
   showInfo(t("info_download_title"), t("info_download_text"));
 });
-document.getElementById("btnRefreshScenarios").addEventListener("click", () => {
+document.getElementById("btnRefreshScenarios").addEventListener("click", async () => {
+  await syncServerScenariosSummary(true);
   renderScenarioSelect();
   toast(t("toast_refreshed"));
 });
@@ -4128,25 +5033,31 @@ document.getElementById("btnIntroStart").addEventListener("click", async () => {
 
   if (location.protocol !== "file:") {
     btn.disabled = true;
+    showBusyOverlay("미션 생성중...", "초기 전황을 분석하고 첫 스타크래프트 미션(.scx)을 생성하고 있습니다.");
     toast(t("toast_generating", { race: getRaceLabel(selectedIntroRace) }));
     try {
+      const mapImageBase64 = shouldSendMapSnapshot() ? captureMapSnapshotPng(sc) : null;
       const res = await fetch("/api/start-campaign", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: getApiJsonHeaders(),
         body: JSON.stringify({
           scenarioId: activeScenarioId,
           race: selectedIntroRace,
           missionLimit: limitVal,
-          enableVoice
+          enableVoice,
+          mapImageBase64
         })
       });
       const data = await res.json();
+      if (data && data.perf) console.info("[StarCraft Infinity PERF] start-campaign", data.perf);
       if (res.ok && data.ok) {
+        if (data.worldState) applyServerScenarioState(sc, data);
         liveCampaignPhase = "ready_to_play";
         if (data.state?.activeHero) liveActiveHero = data.state.activeHero;
         updateHowToPlayTooltip(data.deployFolder || "TarosIV_Campaign", data.fileName);
         document.getElementById("missionBannerText").textContent = t("mission_banner_created");
         toast(data.message || t("toast_next_done"));
+        await tryAutoDeployMissionToLocalFolder(data);
       } else {
         showInfo(
           t("info_title"),
@@ -4154,10 +5065,12 @@ document.getElementById("btnIntroStart").addEventListener("click", async () => {
         );
         return;
       }
-    } catch {
-      showInfo(t("info_title"), t("toast_server_fail"));
+    } catch (err) {
+      console.error("[btnIntroStart] error:", err);
+      showInfo(t("info_title"), `${t("toast_server_fail")}${err?.message ? `\n(${err.message})` : ""}`);
       return;
     } finally {
+      hideBusyOverlay();
       btn.disabled = false;
     }
   }
@@ -4237,7 +5150,228 @@ if (btnSwitchYesEl) {
   });
 }
 
-document.getElementById("btnUpdateBattlefield").addEventListener("click", onUpdateBattlefield);
+document.getElementById("inputUploadReplay")?.addEventListener("change", onUploadReplayFileSelected);
+document.getElementById("btnConnectMapsFolder")?.addEventListener("click", async () => {
+  if (!window.LocalFolderBridge) return;
+  const st = window.LocalFolderBridge.getStatus();
+  const res = st.needsReauth ? await window.LocalFolderBridge.reauthorize() : await window.LocalFolderBridge.connect();
+  if (res && res.ok) {
+    toast(`Maps 폴더 [${res.folderName}] 연결 완료! 이제 .scx 자동 저장 및 리플레이 자동 읽기가 작동합니다.`);
+    // If a mission is already ready to play, immediately deploy it to the newly connected folder!
+    const curMission = getServerScenarioBundle(activeScenarioId)?.worldState?.currentMission;
+    if (liveCampaignPhase === "ready_to_play" && curMission && curMission.downloadUrl && curMission.fileName) {
+      await tryAutoDeployMissionToLocalFolder({
+        downloadUrl: curMission.downloadUrl,
+        deployFolder: "TarosIV_Campaign",
+        fileName: curMission.fileName
+      });
+    }
+  } else if (res && !res.cancelled && res.error) {
+    toast(res.error);
+  }
+});
+document.getElementById("btnDisconnectMapsFolder")?.addEventListener("click", async () => {
+  if (!window.LocalFolderBridge) return;
+  await window.LocalFolderBridge.disconnect();
+  toast("Maps 폴더 연결이 해제되었습니다.");
+});
+
+// Drag-and-drop .rep upload fallback directly onto the Mission CTA Panel
+const missionCtaPanel = document.getElementById("missionCtaPanel");
+if (missionCtaPanel) {
+  missionCtaPanel.addEventListener("dragover", e => {
+    if (liveCampaignPhase !== "ready_to_play") return;
+    e.preventDefault();
+    missionCtaPanel.classList.add("drag-over");
+  });
+  missionCtaPanel.addEventListener("dragleave", () => {
+    missionCtaPanel.classList.remove("drag-over");
+  });
+  missionCtaPanel.addEventListener("drop", async e => {
+    e.preventDefault();
+    missionCtaPanel.classList.remove("drag-over");
+    if (liveCampaignPhase !== "ready_to_play") return;
+    const file = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+    if (file) await handleReplayFileObject(file);
+  });
+}
+
+if (window.LocalFolderBridge) {
+  window.LocalFolderBridge.onChange(syncFolderBridgeUi);
+  window.LocalFolderBridge.init();
+}
+
+// ============================================================
+// Auth & Account Profile UI (Section 5: Google OAuth / Local Test Account)
+// ============================================================
+function syncOnlineModeUi(isOnline) {
+  const online = !!isOnline;
+  const exitSlot = document.getElementById("menuSlotExit");
+  if (exitSlot) exitSlot.hidden = online;
+  const fieldInstall = document.getElementById("fieldInstallDir");
+  if (fieldInstall) fieldInstall.hidden = online;
+  const fieldReplays = document.getElementById("fieldReplaysDir");
+  if (fieldReplays) fieldReplays.hidden = online;
+  const cfgMapsInput = document.getElementById("cfgMapsDir");
+  if (cfgMapsInput) cfgMapsInput.hidden = online;
+}
+
+function syncAuthUi(state) {
+  syncOnlineModeUi(state?.onlineMode);
+  const btnTopAuth = document.getElementById("btnTopAuth");
+  const avatarEl = document.getElementById("topAuthAvatar");
+  const labelEl = document.getElementById("topAuthLabel");
+  if (!btnTopAuth || !avatarEl || !labelEl) return;
+
+  const user = state?.user || null;
+  const authed = !!user?.authenticated;
+  btnTopAuth.classList.toggle("signed-in", authed);
+
+  if (authed) {
+    const name = user.displayName || user.email || "Commander";
+    labelEl.textContent = name;
+    if (user.avatarUrl) {
+      avatarEl.innerHTML = `<img src="${escapeHtml(user.avatarUrl)}" alt="" />`;
+    } else {
+      avatarEl.textContent = name.trim().charAt(0).toUpperCase() || "C";
+    }
+  } else {
+    avatarEl.textContent = "G";
+    labelEl.textContent = t("auth_signin");
+  }
+}
+
+async function openAccountOrLoginModal() {
+  if (!window.AuthClient || location.protocol === "file:") return;
+  const state = window.AuthClient.getState();
+  const user = state.user;
+  if (user && user.authenticated) {
+    const accAvatar = document.getElementById("accAvatarLg");
+    const accName = document.getElementById("accDisplayName");
+    const accEmail = document.getElementById("accEmail");
+    const accProvider = document.getElementById("accProviderBadge");
+    const accStorage = document.getElementById("accStorageBadge");
+    const accQuota = document.getElementById("accQuotaInfo");
+    const name = user.displayName || "Commander";
+    if (accAvatar) {
+      if (user.avatarUrl) accAvatar.innerHTML = `<img src="${escapeHtml(user.avatarUrl)}" alt="" />`;
+      else accAvatar.textContent = name.trim().charAt(0).toUpperCase() || "C";
+    }
+    if (accName) accName.textContent = name;
+    if (accEmail) accEmail.textContent = user.email || `ID: ${user.userId}`;
+    if (accProvider) accProvider.textContent = (user.provider || "local").toUpperCase();
+    if (accStorage) accStorage.textContent = (state.storageProvider || "local_file").toUpperCase();
+    if (accQuota) accQuota.textContent = currentLang === "en" ? "Loading AI quota..." : "AI 한도 정보를 불러오는 중...";
+    document.getElementById("modalAccount").hidden = false;
+
+    const quota = await window.AuthClient.fetchAiQuota();
+    if (accQuota && quota && quota.ok) {
+      const lim = quota.userDailyLimit > 0 ? `${quota.userUsedToday} / ${quota.userDailyLimit}` : `${quota.userUsedToday}`;
+      accQuota.textContent = currentLang === "en"
+        ? `Today's AI requests: ${lim} · Storage: ${(state.storageProvider || "local_file").toUpperCase()}`
+        : `오늘 AI 사용량: ${lim} · 저장소: ${(state.storageProvider || "local_file").toUpperCase()}`;
+    } else if (accQuota) {
+      accQuota.textContent = currentLang === "en"
+        ? `Storage: ${(state.storageProvider || "local_file").toUpperCase()}`
+        : `저장소: ${(state.storageProvider || "local_file").toUpperCase()}`;
+    }
+    return;
+  }
+
+  const googleSec = document.getElementById("loginGoogleSection");
+  const devSec = document.getElementById("loginDevSection");
+  if (googleSec) googleSec.hidden = !state.supabaseEnabled;
+  if (devSec) devSec.hidden = !state.devAuthEnabled;
+  document.getElementById("modalLogin").hidden = false;
+  const nickInput = document.getElementById("inputDevLoginName");
+  if (nickInput && !devSec?.hidden) setTimeout(() => nickInput.focus(), 40);
+}
+
+async function refreshAfterAuthChange() {
+  serverScenarioStateCache.clear();
+  progressMap = {};
+  raceMap = {};
+  campaignCfgMap = {};
+  saveProgressMap(progressMap);
+  saveRaceMap(raceMap);
+  saveCampaignCfgMap(campaignCfgMap);
+  await syncServerScenariosSummary(true);
+  if (activeScreen === "select") renderScenarioSelect();
+}
+
+const btnTopAuthEl = document.getElementById("btnTopAuth");
+if (btnTopAuthEl) btnTopAuthEl.addEventListener("click", openAccountOrLoginModal);
+
+const btnLoginCancelEl = document.getElementById("btnLoginCancel");
+if (btnLoginCancelEl) btnLoginCancelEl.addEventListener("click", () => {
+  document.getElementById("modalLogin").hidden = true;
+});
+
+const btnLoginGoogleEl = document.getElementById("btnLoginGoogle");
+if (btnLoginGoogleEl) btnLoginGoogleEl.addEventListener("click", () => {
+  try {
+    window.AuthClient.loginWithGoogle();
+  } catch (err) {
+    toast(err.message || "Google OAuth error");
+  }
+});
+
+const btnLoginDevEl = document.getElementById("btnLoginDev");
+if (btnLoginDevEl) btnLoginDevEl.addEventListener("click", async () => {
+  const input = document.getElementById("inputDevLoginName");
+  const displayName = (input?.value || "").trim() || "Commander";
+  btnLoginDevEl.disabled = true;
+  try {
+    await window.AuthClient.loginDev(displayName);
+    document.getElementById("modalLogin").hidden = true;
+    await refreshAfterAuthChange();
+    toast(currentLang === "en" ? `Signed in as ${displayName}.` : `${displayName} 사령관으로 로그인되었습니다.`);
+  } catch (err) {
+    toast(err.message || "Login failed");
+  } finally {
+    btnLoginDevEl.disabled = false;
+  }
+});
+
+const btnAccountCloseEl = document.getElementById("btnAccountClose");
+if (btnAccountCloseEl) btnAccountCloseEl.addEventListener("click", () => {
+  document.getElementById("modalAccount").hidden = true;
+});
+
+const btnSyncGuestEl = document.getElementById("btnSyncGuestProgress");
+if (btnSyncGuestEl) btnSyncGuestEl.addEventListener("click", async () => {
+  btnSyncGuestEl.disabled = true;
+  try {
+    const res = await window.AuthClient.syncGuestProgress();
+    await refreshAfterAuthChange();
+    const cnt = Array.isArray(res.migratedScenarios) ? res.migratedScenarios.length : 0;
+    toast(currentLang === "en"
+      ? (cnt > 0 ? `Imported ${cnt} guest scenario(s) into your account.` : "No new guest progress to import.")
+      : (cnt > 0 ? `게스트 진행 데이터 ${cnt}개 시나리오를 계정으로 가져왔습니다.` : "가져올 새 게스트 진행 데이터가 없습니다."));
+  } catch (err) {
+    toast(err.message || "Sync failed");
+  } finally {
+    btnSyncGuestEl.disabled = false;
+  }
+});
+
+const btnAccountLogoutEl = document.getElementById("btnAccountLogout");
+if (btnAccountLogoutEl) btnAccountLogoutEl.addEventListener("click", async () => {
+  await window.AuthClient.logout();
+  document.getElementById("modalAccount").hidden = true;
+  await refreshAfterAuthChange();
+  toast(currentLang === "en" ? "Signed out." : "로그아웃되었습니다.");
+});
+
+if (window.AuthClient) {
+  window.AuthClient.onChange(syncAuthUi);
+  window.AuthClient.init().then(() => {
+    if (window.AuthClient.getState()?.user?.authenticated) {
+      refreshAfterAuthChange();
+    }
+  });
+}
+document.getElementById("btnUpdateBattlefield").addEventListener("click", () => onUpdateBattlefield());
 document.getElementById("btnDebugWin").addEventListener("click", onDebugWin);
 document.getElementById("btnNextMission").addEventListener("click", onNextMission);
 document.getElementById("btnInfoClose").addEventListener("click", () => {
@@ -4263,8 +5397,24 @@ document.addEventListener("keydown", e => {
     document.getElementById("btnSwitchConfirmNo").click();
     return;
   }
+  if (k === "escape" && !document.getElementById("modalDonation").hidden) {
+    document.getElementById("btnDonationClose").click();
+    return;
+  }
+  if (k === "escape" && !document.getElementById("modalInfo").hidden) {
+    document.getElementById("btnInfoClose").click();
+    return;
+  }
   if (k === "escape" && !document.getElementById("modalExitConfirm").hidden) {
     document.getElementById("btnExitNo").click();
+    return;
+  }
+  if (k === "escape" && !document.getElementById("modalLogin").hidden) {
+    document.getElementById("btnLoginCancel").click();
+    return;
+  }
+  if (k === "escape" && !document.getElementById("modalAccount").hidden) {
+    document.getElementById("btnAccountClose").click();
     return;
   }
   if (k === "escape" && !document.getElementById("modalSettings").hidden) {
@@ -4280,7 +5430,10 @@ document.addEventListener("keydown", e => {
     else if (k === "o") openSettingsModal();
     else if (k === "c") document.getElementById("btnMenuCommunity").click();
     else if (k === "d") document.getElementById("btnMenuDonation").click();
-    else if (k === "x") document.getElementById("btnMenuExit").click();
+    else if (k === "x") {
+      const exitSlot = document.getElementById("menuSlotExit");
+      if (!exitSlot || !exitSlot.hidden) document.getElementById("btnMenuExit").click();
+    }
   } else if (activeScreen === "about") {
     if (k === "escape") showScreen("menu");
     else if (k === "arrowleft" && aboutPageIndex > 0) { aboutPageIndex--; renderAboutPage(); }

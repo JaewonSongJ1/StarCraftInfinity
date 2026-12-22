@@ -1,0 +1,70 @@
+# StarCraft Infinity — 온라인 웹 배포 가이드
+
+StarCraft Infinity는 단일 Docker 컨테이너([Dockerfile](../Dockerfile))로 **웹 클라이언트(`client/`)**와 **캠페인 서버(`ScxTool`)**를 동시에 서빙합니다.  
+HTTPS 주소 하나로 배포되므로 Chrome/Edge의 **`Maps 폴더 연결`(File System Access API)**과 **Google OAuth 로그인**이 별도 프록시 없이 바로 동작합니다.
+
+---
+
+## 1단계: Supabase 무료 프로젝트 설정 (약 5분)
+
+1. [Supabase](https://supabase.com/)에서 무료 프로젝트 생성 (리전: `Northeast Asia (Seoul)` 권장).
+2. 좌측 **SQL Editor**에서 [docs/supabase_schema.sql](supabase_schema.sql) 전체 내용을 붙여넣고 **Run** 실행.
+3. 좌측 **Project Settings → API**에서 아래 3개 값을 복사해 둡니다:
+   - `SUPABASE_URL` (Project URL)
+   - `SUPABASE_ANON_KEY` (`anon` `public` key)
+   - `SUPABASE_SERVICE_ROLE_KEY` (`service_role` `secret` key — 절대 클라이언트/Git에 노출 금지)
+4. 좌측 **Authentication → Providers → Google** 활성화:
+   - Google Cloud Console에서 OAuth 2.0 Client ID 발급 후 Client ID / Secret 입력.
+   - **Authentication → URL Configuration**의 **Site URL** 및 **Redirect URLs**에 배포된 서비스 주소(`https://<your-domain>/`)를 추가합니다.
+
+> **참고**: Supabase 환경 변수를 넣지 않고 먼저 배포해도 서버는 정상 기동하며, 로컬 테스트 계정 로그인 모드로 바로 웹 동작을 검증할 수 있습니다.
+
+---
+
+## 2단계: 컨테이너 서버 배포 (택 1)
+
+### 옵션 A: Google Cloud Run *(추천 — 서울 리전 · 무료 티어 넉넉)*
+
+1. [Google Cloud Console → Cloud Run](https://console.cloud.google.com/run) → **서비스 만들기**.
+2. **저장소에서 지속적으로 배포** 선택 → GitHub `StarCraftInfinity` 저장소 연결 → 빌드 유형 **Dockerfile**(`/Dockerfile`).
+3. 기본 설정:
+   - 리전: `asia-northeast3 (서울)`
+   - 인증: **인증되지 않은 호출 허용** (공개 웹앱)
+   - 컨테이너 포트: `8080`
+   - 메모리: `512 MiB`, CPU: `1`, 최소 인스턴스: `0` (유휴 시 과금 0원)
+4. **변수 및 보안 비밀** 탭에 아래 환경 변수 추가 후 **만들기** 클릭.
+
+### 옵션 B: Render *(카드 등록 없이 빠른 테스트 가능)*
+
+1. [Render Dashboard](https://dashboard.render.com/) → **New + → Blueprint** (또는 **Web Service**).
+2. GitHub `StarCraftInfinity` 저장소 선택 시 루트의 [render.yaml](../render.yaml)이 자동 인식됩니다.
+3. 아래 환경 변수(Secret)만 입력하고 **Deploy** 클릭.
+
+---
+
+## 3단계: 필수 / 선택 환경 변수 목록
+
+| 환경 변수 | 필수 여부 | 예시 / 기본값 | 설명 |
+| :--- | :---: | :--- | :--- |
+| `SCX_ONLINE_MODE` | 자동 (`Dockerfile`) | `true` | 온라인 웹 모드 활성화 (원격 종료 차단 · 웹 UI 최적화) |
+| `SCX_BIND_HOST` | 자동 (`Dockerfile`) | `+` | 컨테이너 외부 요청 수신 바인딩 |
+| `SERVER_AI_PROVIDER` | 권장 | `gemini` | 서버 기본 제공 AI (`gemini` / `openai` / `claude`) |
+| `SERVER_AI_MODEL` | 권장 | `gemini-3.5-flash-lite` | 서버 기본 AI 모델 |
+| `SERVER_AI_KEY` | 권장 | `AIza...` | 서버 기본 AI API 키 (무료 티어 유저용) |
+| `SERVER_AI_USER_DAILY_LIMIT` | 선택 | `25` | 유저별 일일 서버 AI 호출 한도 (초과 시 무료 내장 폴백) |
+| `SERVER_AI_GLOBAL_DAILY_LIMIT` | 선택 | `500` | 전체 일일 서버 AI 호출 안전 상한 |
+| `SUPABASE_URL` | 클라우드 저장 시 | `https://xxx.supabase.co` | Supabase Project URL |
+| `SUPABASE_ANON_KEY` | 클라우드 저장 시 | `eyJ...` | Supabase Public Anon Key (Google JWT 검증) |
+| `SUPABASE_SERVICE_ROLE_KEY` | 클라우드 저장 시 | `eyJ...` | Supabase Service Role Key (클라우드 DB 저장) |
+
+---
+
+## 4단계: 배포 후 라이브 테스트 체크리스트
+
+1. `https://<your-domain>/healthz` 접속 → `{"ok": true, "status": "healthy", "onlineMode": true, ...}` 확인.
+2. Chrome 또는 Edge로 `https://<your-domain>/` 접속:
+   - 메인 메뉴에서 `프로그램 종료` 버튼이 숨겨져 있는지 확인.
+   - 우측 상단 **`로그인`** 버튼 → Google 로그인(또는 테스트 로그인) 동작 확인.
+   - **`환경 설정 → Maps 폴더 → Maps 폴더 연결`** 클릭 → PC의 `Documents\StarCraft\Maps` 선택.
+3. 시나리오 시작 → `.scx` 파일이 선택한 `Maps` 폴더에 자동 저장되는지 확인.
+4. 브라우저 새로고침 또는 다른 브라우저에서 동일 계정 로그인 → 클라우드 세이브 복원 확인.

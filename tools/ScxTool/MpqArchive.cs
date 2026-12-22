@@ -330,7 +330,7 @@ public class MpqArchive
     /// Using uncompressed files ensures 100% compatibility with both Classic 1.16.1 and Remastered!
     /// (Optional: zlib compression works in Remastered & SCMDraft 2, uncompressed works everywhere.)
     /// </summary>
-    public static void WriteArchive(string outputPath, Dictionary<string, byte[]> files, bool compressZlib = false)
+    public static byte[] WriteArchiveToBytes(Dictionary<string, byte[]> files, bool compressZlib = false)
     {
         // Include (listfile) automatically
         var allFiles = new Dictionary<string, byte[]>(files, StringComparer.OrdinalIgnoreCase);
@@ -479,19 +479,29 @@ public class MpqArchive
 
         uint archiveSize = blockTableOffset + (uint)btBytes.Length;
 
-        using var fs = File.Create(outputPath);
-        using var bw = new BinaryWriter(fs);
-        bw.Write(new byte[] { (byte)'M', (byte)'P', (byte)'Q', 0x1A });
-        bw.Write((uint)headerSize);
-        bw.Write(archiveSize);
-        bw.Write((ushort)0); // format version 0 (MPQ v1)
-        bw.Write(blockSizeShift);
-        bw.Write(hashTableOffset);
-        bw.Write(blockTableOffset);
-        bw.Write(hashTableCount);
-        bw.Write((uint)blockList.Count);
-        bw.Write(dataStream.ToArray());
-        bw.Write(htBytes);
-        bw.Write(btBytes);
+        using var outMs = new MemoryStream((int)archiveSize);
+        using (var bw = new BinaryWriter(outMs, Encoding.UTF8, leaveOpen: true))
+        {
+            bw.Write(new byte[] { (byte)'M', (byte)'P', (byte)'Q', 0x1A });
+            bw.Write((uint)headerSize);
+            bw.Write(archiveSize);
+            bw.Write((ushort)0); // format version 0 (MPQ v1)
+            bw.Write(blockSizeShift);
+            bw.Write(hashTableOffset);
+            bw.Write(blockTableOffset);
+            bw.Write(hashTableCount);
+            bw.Write((uint)blockList.Count);
+            bw.Write(dataStream.ToArray());
+            bw.Write(htBytes);
+            bw.Write(btBytes);
+        }
+        return outMs.ToArray();
+    }
+
+    public static void WriteArchive(string outputPath, Dictionary<string, byte[]> files, bool compressZlib = false)
+    {
+        byte[] bytes = WriteArchiveToBytes(files, compressZlib);
+        Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(outputPath))!);
+        File.WriteAllBytes(outputPath, bytes);
     }
 }

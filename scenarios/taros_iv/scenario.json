@@ -1,0 +1,964 @@
+{
+  "id": "taros_iv",
+  "kind": "generative",
+  "author": "Jaewon Song (jaewon.song.j1@gmail.com) · Co-developed with Gemini",
+  "name": "타로스-IV 대륙 전선",
+  "subtitle": "",
+  "badge": "",
+  "status": "active",
+  "arc": "단일 대륙 미니 시나리오 · 황혼 균열 대륙",
+  "missionCountOptions": [
+    5,
+    10,
+    15,
+    20
+  ],
+  "description": "외곽 변방 행성 타로스-IV의 단일 대륙(황혼 균열 대륙)을 무대로 펼쳐지는 단기 집중 정복 시나리오입니다. 베스핀-케이다린 광맥을 둘러싸고 칼락스 군체(저그), 헬리온 개척단(테란), 오린 수호회(프로토스)가 한 대륙의 패권을 놓고 격돌합니다.",
+  "playerFactionId": "kalax_brood",
+  "factions": [
+    {
+      "id": "kalax_brood",
+      "name": "칼락스 군체",
+      "race": "Zerg",
+      "color": "#a855f7",
+      "power": 30,
+      "status": "상륙 완료",
+      "leader": "여왕 비라쉬 / 추적자 크라크",
+      "doctrine": "확장·침식·기동 — 포자 지대를 중심으로 빠르게 군체를 번식시켜 행성 지각 에너지를 독점합니다.",
+      "finalGoal": "헬리온 개척단과 오린 수호회를 전멸시키고 타로스-IV 전역을 군체로 지배"
+    },
+    {
+      "id": "helion_syndicate",
+      "name": "헬리온 개척단",
+      "race": "Terran",
+      "color": "#3b82f6",
+      "power": 50,
+      "status": "북서부 장악",
+      "leader": "사령관 마르쿠스 반",
+      "doctrine": "공성·방어·채굴 — 베스핀-케이다린 혼합 광맥의 산업 독점과 궤도 보급선 장악을 최우선으로 합니다.",
+      "finalGoal": "칼락스 군체와 오린 수호회를 축출하고 타로스-IV 산업 패권 확립"
+    },
+    {
+      "id": "orin_conclave",
+      "name": "오린 수호회",
+      "race": "Protoss",
+      "color": "#f59e0b",
+      "power": 50,
+      "status": "북동부 장악",
+      "leader": "집행관 세라엘",
+      "doctrine": "정예·봉인·기습 — 케이다린 단층 아래 고대 균열의 폭주를 막고 타 종족의 무분별한 채굴을 저지합니다.",
+      "finalGoal": "칼락스 군체와 헬리온 개척단을 제압하고 타로스-IV의 고대 균열을 완전 봉인"
+    }
+  ],
+  "territoryMap": {
+    "kalax_core": "kalax_brood",
+    "spore_marsh": "kalax_brood",
+    "obsidian_ridge": "kalax_brood",
+    "crimson_hollow": "kalax_brood",
+    "acid_delta": "kalax_brood",
+    "venom_coast": "kalax_brood",
+    "brood_basin": "kalax_brood",
+    "west_isle": "kalax_brood",
+    "south_vanguard": "kalax_brood",
+    "north_basin": "helion_syndicate",
+    "iron_plateau": "helion_syndicate",
+    "orbital_ring": "helion_syndicate",
+    "mining_sector_a": "helion_syndicate",
+    "cinder_pass": "helion_syndicate",
+    "helix_spire": "helion_syndicate",
+    "rust_mesa": "helion_syndicate",
+    "nw_atoll": "helion_syndicate",
+    "north_bastion": "helion_syndicate",
+    "equator_jungle": "orin_conclave",
+    "khaydarin_vein": "orin_conclave",
+    "ash_wasteland": "orin_conclave",
+    "twilight_gate": "orin_conclave",
+    "crystal_basin": "orin_conclave",
+    "eastern_crag": "orin_conclave",
+    "sunken_archive": "orin_conclave",
+    "oracle_isle": "orin_conclave",
+    "prism_bay": "orin_conclave",
+    "silent_plateau": "orin_conclave"
+  },
+  "heroes": [
+    {
+      "id": "virash",
+      "name": "여왕 비라쉬",
+      "title": "전술 지휘관 (Queen)",
+      "race": "Zerg",
+      "status": "Alive",
+      "level": 1,
+      "xp": 0,
+      "nextXp": 100,
+      "hp": 120,
+      "armor": 0,
+      "damage": 0,
+      "avatar": "Q"
+    },
+    {
+      "id": "krakk",
+      "name": "추적자 크라크",
+      "title": "선봉 돌격대장 (Hunter Killer)",
+      "race": "Zerg",
+      "status": "Alive",
+      "level": 1,
+      "xp": 0,
+      "nextXp": 120,
+      "hp": 160,
+      "armor": 1,
+      "damage": 20,
+      "avatar": "H"
+    }
+  ],
+  "bonuses": [
+    "승리 시에만 다음 미션 진행 (패배 시 재도전)",
+    "일반/야전 영웅 전사 시 미션 계속 진행",
+    "전선 교전(리플레이 검증) + 생존 시 UNIx 스탯 강화"
+  ],
+  "routes": [
+    [
+      "kalax_core",
+      "kalax_core_b"
+    ],
+    [
+      "kalax_core_b",
+      "crimson_hollow"
+    ],
+    [
+      "kalax_core_b",
+      "obsidian_ridge"
+    ],
+    [
+      "kalax_core",
+      "obsidian_ridge"
+    ],
+    [
+      "kalax_core",
+      "crimson_hollow"
+    ],
+    [
+      "kalax_core",
+      "west_isle"
+    ],
+    [
+      "kalax_core",
+      "spore_marsh"
+    ],
+    [
+      "spore_marsh",
+      "west_isle"
+    ],
+    [
+      "spore_marsh",
+      "acid_delta"
+    ],
+    [
+      "spore_marsh",
+      "venom_coast"
+    ],
+    [
+      "spore_marsh",
+      "obsidian_ridge"
+    ],
+    [
+      "venom_coast",
+      "acid_delta"
+    ],
+    [
+      "venom_coast",
+      "nw_atoll"
+    ],
+    [
+      "acid_delta",
+      "north_basin"
+    ],
+    [
+      "acid_delta",
+      "mining_sector_a"
+    ],
+    [
+      "acid_delta",
+      "nw_atoll"
+    ],
+    [
+      "obsidian_ridge",
+      "north_basin"
+    ],
+    [
+      "obsidian_ridge",
+      "mining_sector_a"
+    ],
+    [
+      "obsidian_ridge",
+      "brood_basin"
+    ],
+    [
+      "obsidian_ridge",
+      "khaydarin_vein"
+    ],
+    [
+      "crimson_hollow",
+      "brood_basin"
+    ],
+    [
+      "crimson_hollow",
+      "sunken_archive"
+    ],
+    [
+      "brood_basin",
+      "khaydarin_vein"
+    ],
+    [
+      "brood_basin",
+      "sunken_archive"
+    ],
+    [
+      "nw_atoll",
+      "rust_mesa"
+    ],
+    [
+      "nw_atoll",
+      "north_basin"
+    ],
+    [
+      "rust_mesa",
+      "north_basin"
+    ],
+    [
+      "rust_mesa",
+      "iron_plateau"
+    ],
+    [
+      "north_basin",
+      "north_basin_b"
+    ],
+    [
+      "north_basin_b",
+      "mining_sector_a"
+    ],
+    [
+      "north_basin",
+      "iron_plateau"
+    ],
+    [
+      "north_basin",
+      "mining_sector_a"
+    ],
+    [
+      "iron_plateau",
+      "iron_plateau_b"
+    ],
+    [
+      "iron_plateau_b",
+      "orbital_ring"
+    ],
+    [
+      "iron_plateau",
+      "orbital_ring"
+    ],
+    [
+      "iron_plateau",
+      "mining_sector_a"
+    ],
+    [
+      "mining_sector_a",
+      "cinder_pass"
+    ],
+    [
+      "mining_sector_a",
+      "orbital_ring"
+    ],
+    [
+      "mining_sector_a",
+      "khaydarin_vein"
+    ],
+    [
+      "orbital_ring",
+      "cinder_pass"
+    ],
+    [
+      "orbital_ring",
+      "helix_spire"
+    ],
+    [
+      "cinder_pass",
+      "helix_spire"
+    ],
+    [
+      "cinder_pass",
+      "equator_jungle"
+    ],
+    [
+      "cinder_pass",
+      "khaydarin_vein"
+    ],
+    [
+      "helix_spire",
+      "north_bastion"
+    ],
+    [
+      "helix_spire",
+      "ash_wasteland"
+    ],
+    [
+      "helix_spire",
+      "equator_jungle"
+    ],
+    [
+      "north_bastion",
+      "ash_wasteland"
+    ],
+    [
+      "khaydarin_vein",
+      "equator_jungle"
+    ],
+    [
+      "khaydarin_vein",
+      "silent_plateau"
+    ],
+    [
+      "equator_jungle",
+      "twilight_gate"
+    ],
+    [
+      "equator_jungle",
+      "crystal_basin"
+    ],
+    [
+      "equator_jungle",
+      "silent_plateau"
+    ],
+    [
+      "twilight_gate",
+      "twilight_gate_b"
+    ],
+    [
+      "twilight_gate_b",
+      "eastern_crag"
+    ],
+    [
+      "twilight_gate",
+      "ash_wasteland"
+    ],
+    [
+      "twilight_gate",
+      "crystal_basin"
+    ],
+    [
+      "twilight_gate",
+      "eastern_crag"
+    ],
+    [
+      "ash_wasteland",
+      "prism_bay"
+    ],
+    [
+      "ash_wasteland",
+      "eastern_crag"
+    ],
+    [
+      "prism_bay",
+      "eastern_crag"
+    ],
+    [
+      "prism_bay",
+      "oracle_isle"
+    ],
+    [
+      "eastern_crag",
+      "oracle_isle"
+    ],
+    [
+      "eastern_crag",
+      "south_vanguard"
+    ],
+    [
+      "oracle_isle",
+      "south_vanguard"
+    ],
+    [
+      "sunken_archive",
+      "silent_plateau"
+    ],
+    [
+      "sunken_archive",
+      "crystal_basin"
+    ],
+    [
+      "silent_plateau",
+      "crystal_basin"
+    ],
+    [
+      "crystal_basin",
+      "south_vanguard"
+    ]
+  ],
+  "nodes": [
+    {
+      "id": "kalax_core",
+      "regionId": "kalax_core",
+      "name": "남서 군체 핵심부",
+      "lon": 22.5,
+      "lat": 18.8,
+      "owner": "kalax_brood",
+      "tileset": "Twilight",
+      "mission": "본거지",
+      "strength": "초기 교두보",
+      "brief": "유기물과 고농도 베스핀 가스가 지하 균열에서 끊임없이 분출되는 남서부 핵심 분지입니다. 행성 남부 전역으로 이어지는 지하 굴착망과 생체 보급의 중추적 가치를 지닙니다.",
+      "isIsland": false,
+      "strategicTags": [
+        "capital"
+      ]
+    },
+    {
+      "id": "kalax_core_b",
+      "regionId": "kalax_core",
+      "name": "남서 외곽 둥지",
+      "lon": 25,
+      "lat": 17.2,
+      "owner": "kalax_brood",
+      "tileset": "Twilight",
+      "mission": "외곽 둥지",
+      "strength": "보통",
+      "brief": "남서 핵심 분지의 동쪽 진입로를 감싸는 계단식 암반 지대입니다. 좁은 협곡과 천연 방벽이 겹쳐 있어 남서부 내륙을 지키는 관문 역할을 합니다.",
+      "isIsland": false,
+      "strategicTags": [
+        "choke"
+      ]
+    },
+    {
+      "id": "spore_marsh",
+      "regionId": "spore_marsh",
+      "name": "포자 늪지",
+      "lon": 14.6,
+      "lat": 28.4,
+      "owner": "kalax_brood",
+      "tileset": "Twilight",
+      "mission": "전선",
+      "strength": "보통",
+      "brief": "짙은 포자 안개와 발광 습지가 끝없이 펼쳐진 서부 저지대입니다. 탐지 장비의 시야가 극도로 제한되어 은밀한 기동로로 높은 전술적 가치를 지닙니다.",
+      "isIsland": false,
+      "strategicTags": []
+    },
+    {
+      "id": "obsidian_ridge",
+      "regionId": "obsidian_ridge",
+      "name": "흑요석 능선",
+      "lon": 28.1,
+      "lat": 25.7,
+      "owner": "kalax_brood",
+      "tileset": "Twilight",
+      "mission": "전진 둥지",
+      "strength": "보통",
+      "brief": "화산 유리질 암석이 날카롭게 솟은 중서부 고지대 능선입니다. 북부 분지와 남서부 평야를 동시에 내려다보는 천연 관측 요충지입니다.",
+      "isIsland": false,
+      "strategicTags": [
+        "choke"
+      ]
+    },
+    {
+      "id": "crimson_hollow",
+      "regionId": "crimson_hollow",
+      "name": "붉은 분화구",
+      "lon": 34.9,
+      "lat": 14.5,
+      "owner": "kalax_brood",
+      "tileset": "Ashworld",
+      "mission": "채취 거점",
+      "strength": "보통",
+      "brief": "활화산 지열이 끓어오르는 남부 대형 분화구 지대입니다. 고순도 광물과 희귀 동위원소가 밀집해 장기전을 지탱하는 핵심 자원고로 꼽힙니다.",
+      "isIsland": false,
+      "strategicTags": [
+        "resource"
+      ]
+    },
+    {
+      "id": "acid_delta",
+      "regionId": "acid_delta",
+      "name": "산성 삼각주",
+      "lon": 20.2,
+      "lat": 37.1,
+      "owner": "kalax_brood",
+      "tileset": "Ashworld",
+      "mission": "접경지",
+      "strength": "보통",
+      "brief": "부식성 화학 하천이 여러 갈래로 갈라지며 형성된 험준한 삼각주입니다. 북서부와 남서부를 잇는 유일한 육상 연결 통로로 전략적 중요도가 높습니다.",
+      "isIsland": false,
+      "strategicTags": [
+        "choke"
+      ]
+    },
+    {
+      "id": "venom_coast",
+      "regionId": "venom_coast",
+      "name": "맹독 해안",
+      "lon": 11.3,
+      "lat": 37.6,
+      "owner": "kalax_brood",
+      "tileset": "Ashworld",
+      "mission": "외곽 거점",
+      "strength": "보통",
+      "brief": "유독성 간헐천과 가파른 현무암 절벽이 이어지는 서부 외곽 해안지대입니다. 서쪽 해상 우회로와 측면 감시망을 통제하는 전초 가치의 땅입니다.",
+      "isIsland": false,
+      "strategicTags": [
+        "port"
+      ]
+    },
+    {
+      "id": "brood_basin",
+      "regionId": "brood_basin",
+      "name": "부화 분지",
+      "lon": 39.5,
+      "lat": 20.9,
+      "owner": "kalax_brood",
+      "tileset": "Twilight",
+      "mission": "증원 거점",
+      "strength": "높음",
+      "brief": "사방이 완만한 구릉으로 둘러싸인 중남부의 광활한 내륙 분지입니다. 다수의 수송로가 교차해 대병력이 집결하고 재보급하기에 최적의 입지를 갖춥니다.",
+      "isIsland": false,
+      "strategicTags": []
+    },
+    {
+      "id": "west_isle",
+      "regionId": "west_isle",
+      "name": "서부 포자섬",
+      "lon": 11.9,
+      "lat": 19.5,
+      "owner": "kalax_brood",
+      "tileset": "Twilight",
+      "mission": "고립 거점",
+      "strength": "보통",
+      "brief": "남서부 해역 너머에 홀로 떠 있는 외딴 군도 거점입니다. 육지와 격리되어 방어에 유리하며, 서해안 공중·해상 보급로를 감시하는 데 핵심적입니다.",
+      "isIsland": true,
+      "strategicTags": [
+        "island",
+        "port"
+      ]
+    },
+    {
+      "id": "south_vanguard",
+      "regionId": "south_vanguard",
+      "name": "남동부 선발대",
+      "lon": 72.7,
+      "lat": 19.4,
+      "owner": "kalax_brood",
+      "tileset": "Twilight",
+      "mission": "보조 목표",
+      "strength": "구조 가능",
+      "brief": "남동부 해안 절벽 위에 설치된 독립 전초 구역입니다. 동부 내륙의 배후를 찌를 수 있는 희소한 남방 교두보로서 높은 전략 가치를 지닙니다.",
+      "isIsland": false,
+      "strategicTags": []
+    },
+    {
+      "id": "north_basin",
+      "regionId": "north_basin",
+      "name": "북부 황혼 분지",
+      "lon": 24.9,
+      "lat": 45.8,
+      "owner": "helion_syndicate",
+      "flashpoint": true,
+      "tileset": "Twilight",
+      "mission": "EP01 M01",
+      "strength": "중간",
+      "file": "EP01_M01_TwilightLanding.scx",
+      "brief": "평탄한 고원과 안정적인 대기층을 지닌 북서부 대표 강하 평원입니다. 궤도 수송선 착륙과 초기 기지 건설에 가장 적합한 타로스-IV 북부의 관문입니다.",
+      "isIsland": false,
+      "strategicTags": [
+        "choke"
+      ]
+    },
+    {
+      "id": "north_basin_b",
+      "regionId": "north_basin",
+      "name": "황혼 전초지",
+      "lon": 27.2,
+      "lat": 43.2,
+      "owner": "helion_syndicate",
+      "tileset": "Twilight",
+      "mission": "전초지",
+      "strength": "보통",
+      "brief": "북부 황혼 분지의 남쪽 고갯길에 자리한 중계 요새 구역입니다. 북부 평원과 중부 채굴 지대를 잇는 주요 군수 도로가 이곳을 관통합니다.",
+      "isIsland": false,
+      "strategicTags": [
+        "resource",
+        "choke"
+      ]
+    },
+    {
+      "id": "iron_plateau",
+      "regionId": "iron_plateau",
+      "name": "강철 고원",
+      "lon": 35.4,
+      "lat": 47,
+      "owner": "helion_syndicate",
+      "tileset": "Badlands",
+      "mission": "방어 고원",
+      "strength": "높음",
+      "brief": "철광석 함량이 높은 암반으로 이루어진 북부 중앙의 천연 고지대입니다. 사방이 탁 트인 고지 지형 덕분에 북부 방어선 전체의 지휘 통제 거점으로 평가받습니다.",
+      "isIsland": false,
+      "strategicTags": [
+        "resource"
+      ]
+    },
+    {
+      "id": "iron_plateau_b",
+      "regionId": "iron_plateau",
+      "name": "고원 보급기지",
+      "lon": 38.2,
+      "lat": 45.2,
+      "owner": "helion_syndicate",
+      "tileset": "Badlands",
+      "mission": "보급 기지",
+      "strength": "보통",
+      "brief": "강철 고원 동남쪽 경사면에 건설된 대형 병참·정비 단지입니다. 북부 전역으로 탄약, 연료, 수리 부품을 분배하는 핵심 물류 허브입니다.",
+      "isIsland": false,
+      "strategicTags": []
+    },
+    {
+      "id": "orbital_ring",
+      "regionId": "orbital_ring",
+      "name": "폴 스타 궤도 항만",
+      "lon": 48.8,
+      "lat": 45.7,
+      "owner": "helion_syndicate",
+      "tileset": "Space Platform",
+      "mission": "항만 거점",
+      "strength": "높음",
+      "brief": "행성 정지궤도 엘리베이터와 지상 수송망이 직결되는 초대형 우주 항만입니다. 행성 외부 증원과 전역 공중 기동력을 좌우하는 최고급 전략 시설입니다.",
+      "isIsland": false,
+      "strategicTags": [
+        "capital",
+        "port"
+      ]
+    },
+    {
+      "id": "mining_sector_a",
+      "regionId": "mining_sector_a",
+      "name": "제1 채굴 구역",
+      "lon": 33.5,
+      "lat": 36.2,
+      "owner": "helion_syndicate",
+      "tileset": "Badlands",
+      "mission": "자원 요충",
+      "strength": "높음",
+      "brief": "타로스-IV에서 가장 풍부한 미네랄 노천광과 베스핀 간헐천이 공존하는 산업 심장부입니다. 행성 전역의 군수 경제력을 결정짓는 핵심 자원지입니다.",
+      "isIsland": false,
+      "strategicTags": [
+        "resource",
+        "capital"
+      ]
+    },
+    {
+      "id": "cinder_pass",
+      "regionId": "cinder_pass",
+      "name": "잿불 회랑",
+      "lon": 46.4,
+      "lat": 36.4,
+      "owner": "helion_syndicate",
+      "tileset": "Badlands",
+      "mission": "회랑 요충",
+      "strength": "높음",
+      "brief": "화산재 협곡 사이로 뚫린 행성 중앙의 좁은 대륙 관통로입니다. 북부·서부·동부를 모두 잇는 십자로 지형이라 지정학적 가치가 매우 높습니다.",
+      "isIsland": false,
+      "strategicTags": [
+        "choke"
+      ]
+    },
+    {
+      "id": "helix_spire",
+      "regionId": "helix_spire",
+      "name": "헬릭스 첨탑",
+      "lon": 59,
+      "lat": 44.6,
+      "owner": "helion_syndicate",
+      "tileset": "Space Platform",
+      "mission": "북동 관문",
+      "strength": "높음",
+      "brief": "행성 전역의 장거리 통신과 레이더 감시망을 중계하는 고고도 나선형 송신탑입니다. 정보전과 북동부 회랑 감시의 중심지 역할을 합니다.",
+      "isIsland": false,
+      "strategicTags": [
+        "choke"
+      ]
+    },
+    {
+      "id": "rust_mesa",
+      "regionId": "rust_mesa",
+      "name": "녹슨 메사",
+      "lon": 24.2,
+      "lat": 51.5,
+      "owner": "helion_syndicate",
+      "tileset": "Badlands",
+      "mission": "외곽 기지",
+      "strength": "보통",
+      "brief": "붉게 산화된 철광 절벽 위에 세워진 북서부 최외곽 산업 평원입니다. 천연 절벽이 사방을 둘러싸고 있어 안정적인 후방 생산 거점으로 손꼽힙니다.",
+      "isIsland": false,
+      "strategicTags": [
+        "resource"
+      ]
+    },
+    {
+      "id": "nw_atoll",
+      "regionId": "nw_atoll",
+      "name": "북서 환초",
+      "lon": 13.7,
+      "lat": 48.4,
+      "owner": "helion_syndicate",
+      "tileset": "Badlands",
+      "mission": "해안 기지",
+      "strength": "보통",
+      "brief": "북서 해역에 고리 모양으로 형성된 산호·암반 환초 지대입니다. 해안 방어와 서북부 해상 수송로의 안전을 책임지는 전략적 관문입니다.",
+      "isIsland": true,
+      "strategicTags": [
+        "island",
+        "port",
+        "choke"
+      ]
+    },
+    {
+      "id": "north_bastion",
+      "regionId": "north_bastion",
+      "name": "북부 요새",
+      "lon": 68.6,
+      "lat": 48.6,
+      "owner": "helion_syndicate",
+      "tileset": "Space Platform",
+      "mission": "최전방 요새",
+      "strength": "매우 높음",
+      "brief": "북동쪽 극지 경계에 건설된 중장갑 복합 방어 성채입니다. 동부 대륙의 북쪽 배후로 진입할 수 있는 핵심 요충지입니다.",
+      "isIsland": false,
+      "strategicTags": [
+        "choke"
+      ]
+    },
+    {
+      "id": "equator_jungle",
+      "regionId": "equator_jungle",
+      "name": "적도 정글 분지",
+      "lon": 55.6,
+      "lat": 30.4,
+      "owner": "orin_conclave",
+      "tileset": "Jungle",
+      "mission": "미개척",
+      "strength": "높음",
+      "brief": "거대 외계 수목과 깊은 협곡이 얽힌 적도 한복판의 밀림 지대입니다. 지형이 복잡하고 은폐처가 많아 중부와 동부를 가르는 천연 완충지대 역할을 합니다.",
+      "isIsland": false,
+      "strategicTags": [
+        "choke"
+      ]
+    },
+    {
+      "id": "khaydarin_vein",
+      "regionId": "khaydarin_vein",
+      "name": "케이다린 광맥",
+      "lon": 44.8,
+      "lat": 26.8,
+      "owner": "orin_conclave",
+      "tileset": "Twilight",
+      "mission": "광맥 분쟁지",
+      "strength": "높음",
+      "brief": "강력한 사이오닉 공명을 일으키는 고순도 케이다린 수정이 지표면까지 드러난 희귀 광맥지입니다. 기술과 에너지 패권을 좌우하는 행성 최고의 분쟁 요지입니다.",
+      "isIsland": false,
+      "strategicTags": [
+        "resource"
+      ]
+    },
+    {
+      "id": "ash_wasteland",
+      "regionId": "ash_wasteland",
+      "name": "잿빛 황무지",
+      "lon": 73.7,
+      "lat": 39.1,
+      "owner": "orin_conclave",
+      "tileset": "Badlands",
+      "mission": "미개척",
+      "strength": "매우 높음",
+      "brief": "오래전 궤도 폭격의 흔적이 남은 동북부의 광활한 화산재 평원입니다. 장애물이 적어 대규모 기갑·공중 부대가 전개하기 좋은 개활지입니다.",
+      "isIsland": false,
+      "strategicTags": []
+    },
+    {
+      "id": "twilight_gate",
+      "regionId": "twilight_gate",
+      "name": "황혼 관문",
+      "lon": 65.5,
+      "lat": 31.2,
+      "owner": "orin_conclave",
+      "tileset": "Twilight",
+      "mission": "요새 후보",
+      "strength": "매우 높음",
+      "brief": "고대 수정 첨탑과 겹겹의 방벽이 협곡을 가로막는 동부 대륙의 핵심 관문입니다. 동부 내륙 전역으로 통하는 대동맥을 장악하는 요새 지대입니다.",
+      "isIsland": false,
+      "strategicTags": [
+        "capital",
+        "choke"
+      ]
+    },
+    {
+      "id": "twilight_gate_b",
+      "regionId": "twilight_gate",
+      "name": "동부 성문",
+      "lon": 68.8,
+      "lat": 33.4,
+      "owner": "orin_conclave",
+      "tileset": "Twilight",
+      "mission": "성문 요새",
+      "strength": "높음",
+      "brief": "황혼 관문 동쪽 측면을 보완하는 이중 방어 성문과 감시 회랑입니다. 동부 핵심 지대와 해안 요충을 잇는 군사 교통의 요지입니다.",
+      "isIsland": false,
+      "strategicTags": [
+        "choke"
+      ]
+    },
+    {
+      "id": "crystal_basin",
+      "regionId": "crystal_basin",
+      "name": "수정 분지",
+      "lon": 62.4,
+      "lat": 23.8,
+      "owner": "orin_conclave",
+      "tileset": "Ice",
+      "mission": "방어선",
+      "strength": "높음",
+      "brief": "빙하와 수정 지층이 뒤섞여 푸른 빛을 발하는 남동부 내륙 분지입니다. 풍부한 수정 에너지와 견고한 천연 지형 덕분에 남동부 방어의 핵심축을 이룹니다.",
+      "isIsland": false,
+      "strategicTags": [
+        "resource"
+      ]
+    },
+    {
+      "id": "eastern_crag",
+      "regionId": "eastern_crag",
+      "name": "동부 단애",
+      "lon": 80.3,
+      "lat": 29.2,
+      "owner": "orin_conclave",
+      "tileset": "Twilight",
+      "mission": "절벽 요새",
+      "strength": "높음",
+      "brief": "동쪽 바다를 향해 깎아지른 듯 솟은 거대 해안 절벽 지대입니다. 동부 해역의 공중·해상 접근로를 한눈에 통제하는 천혜의 감시 거점입니다.",
+      "isIsland": false,
+      "strategicTags": [
+        "port",
+        "choke"
+      ]
+    },
+    {
+      "id": "sunken_archive",
+      "regionId": "sunken_archive",
+      "name": "침잠 기록보관소",
+      "lon": 50.5,
+      "lat": 9.1,
+      "owner": "orin_conclave",
+      "tileset": "Installation",
+      "mission": "유적 구역",
+      "strength": "보통",
+      "brief": "남부 해저 지각 융기로 드러난 고대 젤나가 계통 지하 연구 시설입니다. 미지의 성간 데이터와 고대 유물이 잠들어 있어 학술·전략적 가치가 막대합니다.",
+      "isIsland": false,
+      "strategicTags": []
+    },
+    {
+      "id": "oracle_isle",
+      "regionId": "oracle_isle",
+      "name": "신탁의 섬",
+      "lon": 86.1,
+      "lat": 23.8,
+      "owner": "orin_conclave",
+      "tileset": "Twilight",
+      "mission": "외곽 섬",
+      "strength": "높음",
+      "brief": "동쪽 외해에 자리한 신비로운 수정 성소 섬입니다. 해상 요새로서 방어력이 뛰어나며 동부 최외곽 차원 관문 역할을 수행합니다.",
+      "isIsland": true,
+      "strategicTags": [
+        "island",
+        "port",
+        "choke"
+      ]
+    },
+    {
+      "id": "prism_bay",
+      "regionId": "prism_bay",
+      "name": "프리즘 만",
+      "lon": 86.3,
+      "lat": 36.7,
+      "owner": "orin_conclave",
+      "tileset": "Ice",
+      "mission": "해안 요충",
+      "strength": "높음",
+      "brief": "빙결 해안과 수정 암초가 빛을 굴절시키는 동북부의 천연 양항입니다. 동부 함대의 보급선과 극지 항로를 연결하는 해군 거점입니다.",
+      "isIsland": false,
+      "strategicTags": [
+        "port"
+      ]
+    },
+    {
+      "id": "silent_plateau",
+      "regionId": "silent_plateau",
+      "name": "침묵의 고원",
+      "lon": 61.1,
+      "lat": 18.2,
+      "owner": "orin_conclave",
+      "tileset": "Twilight",
+      "mission": "중남부 고원",
+      "strength": "보통",
+      "brief": "대기 음파가 기이하게 흡수되는 중남부의 정적 고원지대입니다. 침잠 기록보관소와 수정 분지 사이의 고지 연결망을 장악하는 전략 요충지입니다.",
+      "isIsland": false,
+      "strategicTags": []
+    }
+  ],
+  "mapBackdrop": {
+    "type": "geojson",
+    "geoKey": "taros",
+    "bounds": {
+      "minLon": 2,
+      "maxLon": 96,
+      "minLat": 2,
+      "maxLat": 58
+    }
+  },
+  "history": [],
+  "raceStorylines": {
+    "Zerg": {
+      "goalShort": "타로스-IV 대륙 침식 및 발카리온 성역 군체 패권 확립",
+      "endingTitle": "타로스-IV 제1대륙 정복 완료",
+      "endingDesc": "칼락스 군체가 타로스-IV 황혼 균열 대륙 전역을 완전히 장악하며 대륙 전쟁을 종결지었습니다."
+    },
+    "Terran": {
+      "goalShort": "혼합 광맥 독점 및 타로스-IV 대륙 장악",
+      "endingTitle": "타로스-IV 제1대륙 정복 완료",
+      "endingDesc": "헬리온 개척단이 타로스-IV 황혼 균열 대륙 전역을 완전히 장악하며 대륙 전쟁을 종결지었습니다."
+    },
+    "Protoss": {
+      "goalShort": "고대 균열 봉인 및 타로스-IV 대륙 정화 완료",
+      "endingTitle": "타로스-IV 제1대륙 정복 완료",
+      "endingDesc": "오린 수호회가 타로스-IV 황혼 균열 대륙 전역을 완전히 장악하며 대륙 전쟁을 종결지었습니다."
+    }
+  },
+  "diplomacyDefaults": [
+    {
+      "factionA": "helion_syndicate",
+      "factionB": "kalax_brood",
+      "trust": -65,
+      "status": "Hostile",
+      "note": "광맥 지대를 둘러싼 전면 교전 중"
+    },
+    {
+      "factionA": "helion_syndicate",
+      "factionB": "orin_conclave",
+      "trust": -15,
+      "status": "Tense",
+      "note": "케이다린 광맥 채굴권과 봉인 정책을 두고 대립"
+    },
+    {
+      "factionA": "kalax_brood",
+      "factionB": "orin_conclave",
+      "trust": -70,
+      "status": "Hostile",
+      "note": "고대 균열 오염을 둘러싼 사생결단 대립"
+    }
+  ],
+  "sectorName": "변방 항성계",
+  "planetName": "타로스-IV",
+  "continents": [
+    "황혼 균열 대륙"
+  ]
+}
