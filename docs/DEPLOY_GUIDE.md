@@ -53,9 +53,9 @@ HTTPS 주소 하나로 배포되므로 Chrome/Edge의 **`Maps 폴더 연결`(Fil
 | `SERVER_AI_KEY` | 권장 | `AIza...` | 서버 기본 AI API 키 (무료 티어 유저용) |
 | `SERVER_AI_USER_DAILY_LIMIT` | 선택 | `25` | 유저별 일일 서버 AI 호출 한도 (초과 시 무료 내장 폴백) |
 | `SERVER_AI_GLOBAL_DAILY_LIMIT` | 선택 | `500` | 전체 일일 서버 AI 호출 안전 상한 |
-| `SUPABASE_URL` | 클라우드 저장 시 | `https://xxx.supabase.co` | Supabase Project URL |
-| `SUPABASE_ANON_KEY` | 클라우드 저장 시 | `eyJ...` | Supabase Public Anon Key (Google JWT 검증) |
-| `SUPABASE_SERVICE_ROLE_KEY` | 클라우드 저장 시 | `eyJ...` | Supabase Service Role Key (클라우드 DB 저장) |
+| `SUPABASE_URL` | 클라우드 저장 시 | `https://<project-id>.supabase.co` | Supabase Project URL |
+| `SUPABASE_PUBLISHABLE_KEY` *(또는 `SUPABASE_ANON_KEY`)* | 클라우드 저장 시 | `sb_publishable_...` | Supabase Publishable Key (Google JWT 검증) |
+| `SUPABASE_SECRET_KEY` *(또는 `SUPABASE_SERVICE_ROLE_KEY`)* | 클라우드 저장 시 | `sb_secret_...` | Supabase Secret Key (클라우드 DB 저장) |
 
 ---
 

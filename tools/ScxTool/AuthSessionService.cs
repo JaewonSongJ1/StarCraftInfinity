@@ -34,8 +34,14 @@ public static class AuthSessionService
     private static readonly ConcurrentDictionary<string, byte> RevokedDevTokens = new(StringComparer.Ordinal);
 
     public static string SupabaseUrl => (Environment.GetEnvironmentVariable("SUPABASE_URL") ?? "").Trim().TrimEnd('/');
-    public static string SupabaseAnonKey => (Environment.GetEnvironmentVariable("SUPABASE_ANON_KEY") ?? "").Trim();
-    public static string SupabaseServiceRoleKey => (Environment.GetEnvironmentVariable("SUPABASE_SERVICE_ROLE_KEY") ?? "").Trim();
+    public static string SupabaseAnonKey =>
+        (Environment.GetEnvironmentVariable("SUPABASE_PUBLISHABLE_KEY")
+         ?? Environment.GetEnvironmentVariable("SUPABASE_ANON_KEY")
+         ?? "").Trim();
+    public static string SupabaseServiceRoleKey =>
+        (Environment.GetEnvironmentVariable("SUPABASE_SECRET_KEY")
+         ?? Environment.GetEnvironmentVariable("SUPABASE_SERVICE_ROLE_KEY")
+         ?? "").Trim();
 
     public static bool IsSupabaseAuthEnabled =>
         !string.IsNullOrWhiteSpace(SupabaseUrl) && !string.IsNullOrWhiteSpace(SupabaseAnonKey);

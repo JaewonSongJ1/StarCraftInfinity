@@ -50,7 +50,10 @@ public sealed class SupabaseCampaignStore : ICampaignStore
     {
         var req = new HttpRequestMessage(method, $"{_supabaseUrl}/rest/v1/{relativeUrl}");
         req.Headers.Add("apikey", _serviceKey);
-        req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _serviceKey);
+        // New Supabase secret keys (sb_secret_...) are NOT JWTs and must only be sent via the apikey header.
+        // Legacy service_role keys (eyJ...) require both apikey and Authorization: Bearer.
+        if (!_serviceKey.StartsWith("sb_", StringComparison.OrdinalIgnoreCase))
+            req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _serviceKey);
         if (upsert) req.Headers.Add("Prefer", "resolution=merge-duplicates,return=minimal");
         if (jsonBody != null) req.Content = new StringContent(jsonBody, Encoding.UTF8, "application/json");
         return req;
