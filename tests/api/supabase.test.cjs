@@ -298,3 +298,20 @@ test("a used-up mission quota does not stop previews", { skip: !enabled }, async
     row.count = saved;
   }
 });
+
+test("a guest cannot dodge the IP limits by writing its own X-Forwarded-For entries", { skip: !enabled }, async () => {
+  await restartServer();
+  const g = guest();
+  const results = [];
+  // Only the last entry is what the trusted proxy (Cloud Run) appended; the front is up to the caller.
+  for (let i = 0; i < PER_MINUTE + 2; i++) {
+    const h = { ...g, "X-Forwarded-For": `198.51.100.${i + 1}, 203.0.113.7` };
+    const r = await call(B, "POST", "/api/preview-mission", { headers: h, body: previewBody() });
+    assert.equal(r.status, 200, r.text);
+    results.push(r.json.usedAi);
+  }
+  assert.deepEqual(results, [...Array(PER_MINUTE).fill(true), false, false]);
+  const keys = usageRows().map(r => r.usage_key).filter(k => k.startsWith("preview:ip:"));
+  assert.ok(keys.includes("preview:ip:203.0.113.7"), JSON.stringify(keys));
+  assert.ok(!keys.some(k => k.includes("198.51.100.")), `caller-written entries became quota keys: ${keys}`);
+});

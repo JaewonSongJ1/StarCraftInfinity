@@ -54,6 +54,7 @@ HTTPS 주소 하나로 배포되므로 Chrome/Edge의 **`Maps 폴더 연결`(Fil
 | `SERVER_AI_PREVIEW_GUEST_DAILY_LIMIT` | 선택 | `100` | 지역 미리보기 AI의 게스트 접속 IP별 일일 한도 |
 | `SERVER_AI_PREVIEW_GLOBAL_DAILY_LIMIT` | 선택 | `3000` | 지역 미리보기 AI의 전체 일일 상한 |
 | `SERVER_AI_PREVIEW_PER_MINUTE` | 선택 | `10` | 지역 미리보기 AI의 계정·IP별 1분 한도 (자동 반복 요청 차단) |
+| `SCX_TRUSTED_PROXY_HOPS` | 선택 | `1` | 게스트 접속 IP를 `X-Forwarded-For`의 오른쪽에서 몇 번째 값으로 읽을지. Cloud Run만 쓰면 `1`, 앞에 Google 부하 분산기를 두면 `2`. 서버 시작 후 첫 요청 때 로그에 `[접속 IP] X-Forwarded-For 값 N개 ...`가 남으니 배포 후 한 번 확인하세요 |
 | `SUPABASE_URL` | 클라우드 저장 시 | `https://<project-id>.supabase.co` | Supabase Project URL |
 | `SUPABASE_PUBLISHABLE_KEY` *(또는 `SUPABASE_ANON_KEY`)* | 클라우드 저장 시 | `sb_publishable_...` | Supabase Publishable Key (Google JWT 검증) |
 | `SUPABASE_SECRET_KEY` *(또는 `SUPABASE_SERVICE_ROLE_KEY`)* | 클라우드 저장 시 | `sb_secret_...` | Supabase Secret Key (클라우드 DB 저장) |

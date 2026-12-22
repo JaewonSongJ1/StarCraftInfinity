@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Concurrent;
+using System.Linq;
 using System.Net;
 using Microsoft.AspNetCore.Http;
 
@@ -55,16 +56,34 @@ public static class AiRuntimePolicy
         return provider != "none" && (provider == "ollama" || !string.IsNullOrWhiteSpace(key));
     }
 
-    private static string GetClientIp(HttpRequest req)
+    private static bool HasByokHeader(HttpRequest req)
     {
-        // Cloud Run puts the real client first in X-Forwarded-For.
+        string provider = AiMissionDirector.NormalizeProvider(req.Headers["X-AI-Provider"].ToString());
+        return provider != "none" && (provider == "ollama" || !string.IsNullOrWhiteSpace(req.Headers["X-AI-Key"].ToString()));
+    }
+
+    private static int _loggedForwardShape;
+
+    /// <summary>
+    /// The address guest quotas are counted by. Online (behind Cloud Run) it comes from X-Forwarded-For,
+    /// counted from the RIGHT: the caller can put anything at the front of that header, but each proxy we
+    /// trust appends the address it saw. SCX_TRUSTED_PROXY_HOPS = how many trusted proxies append
+    /// (default 1, Cloud Run alone; 2 with a Google load balancer in front). Locally the header is ignored.
+    /// </summary>
+    public static string GetClientIp(HttpRequest req)
+    {
+        string direct = req.HttpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown";
+        if (!CampaignServer.IsOnlineCloudMode) return direct;
+
         string fwd = req.Headers["X-Forwarded-For"].ToString();
-        if (!string.IsNullOrWhiteSpace(fwd))
-        {
-            string first = fwd.Split(',')[0].Trim();
-            if (first.Length > 0 && first.Length <= 64) return first;
-        }
-        return req.HttpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown";
+        if (string.IsNullOrWhiteSpace(fwd)) return direct;
+        var parts = fwd.Split(',').Select(x => x.Trim()).Where(x => x.Length > 0).ToArray();
+        int hops = GetEnvInt("SCX_TRUSTED_PROXY_HOPS", 1);
+        if (System.Threading.Interlocked.Exchange(ref _loggedForwardShape, 1) == 0)
+            Console.WriteLine($"[접속 IP] X-Forwarded-For 값 {parts.Length}개 중 오른쪽에서 {hops}번째를 접속 주소로 씁니다 (SCX_TRUSTED_PROXY_HOPS).");
+        if (parts.Length < hops) return direct;
+        string ip = parts[parts.Length - hops];
+        return ip.Length <= 64 ? ip : direct;
     }
 
     public static EffectiveAiResolution Resolve(
@@ -194,8 +213,8 @@ public static class AiRuntimePolicy
     /// </summary>
     public static EffectiveAiResolution ResolvePreview(HttpRequest req, CampaignServer.ServerSettings localSettings, string userId)
     {
-        var res = Resolve(req, localSettings, userId, consumeQuota: false);
-        if (res.ByokActive || !HasServerManagedAi()) return res; // the player's own key, or local settings: no preview limit
+        // The player's own key, or local settings: no preview limit (and no need to read mission counts).
+        if (HasByokHeader(req) || !HasServerManagedAi()) return Resolve(req, localSettings, userId, consumeQuota: false);
 
         string safeUser = LocalFileCampaignStore.SanitizeUserId(userId);
         bool guest = AuthSessionService.IsGuestUserId(safeUser);
