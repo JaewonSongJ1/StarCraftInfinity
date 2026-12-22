@@ -52,7 +52,7 @@ class Program
             Console.WriteLine("  ScxTool serve [workspaceRoot] [port]");
             Console.WriteLine("  ScxTool generate-base-maps [outputDir]");
             Console.WriteLine("  ScxTool catalog-base-maps [mapsDir]");
-            Console.WriteLine("  ScxTool import-official-maps <outDir> <official_maps_distinct.json>");
+            Console.WriteLine("  ScxTool import-official-maps <outDir> <list.json> [more lists ...]");
             Console.WriteLine("  ScxTool upload-map-pool [poolDir] [--apply]");
             Console.WriteLine("  ScxTool preview-base-map <file.scx>");
             Console.WriteLine("  ScxTool inspect <file.scx>");
@@ -78,17 +78,40 @@ class Program
                     args.Contains("--apply"));
             case "import-official-maps":
             {
-                // ScxTool import-official-maps <outDir> <official_maps_distinct.json>
-                if (args.Length < 3 || !args[2].EndsWith(".json", StringComparison.OrdinalIgnoreCase))
+                // ScxTool import-official-maps <outDir> <list.json> [more lists ...]
+                if (args.Length < 3 || !args.Skip(2).All(a => a.EndsWith(".json", StringComparison.OrdinalIgnoreCase)))
                 {
-                    Console.WriteLine("Usage: ScxTool import-official-maps <outDir> <official_maps_distinct.json>");
-                    Console.WriteLine("  The list (StarCraftInfinity-MapGenerator/data) names each map's zip, entry and SHA-256; only listed maps go in.");
+                    Console.WriteLine("Usage: ScxTool import-official-maps <outDir> <official_maps_distinct.json> [community_maps_distinct.json ...]");
+                    Console.WriteLine("  Each list (StarCraftInfinity-MapGenerator/data) names each map's zip, entry and SHA-256; only listed maps go in.");
+                    Console.WriteLine("  The lists become one pool; a map an earlier list already brought (same SHA-256 or file name) is left out.");
                     return 1;
                 }
-                var rep = OfficialMapImporter.ImportFromList(args[2], args[1]);
+                var rep = OfficialMapImporter.ImportFromLists(args.Skip(2).ToList(), args[1]);
                 Console.WriteLine($"[공식 맵] 목록 {rep.Listed}개 → 가져온 맵 {rep.Imported}개 ({rep.ImportedBytes / 1024.0 / 1024.0:0.0} MB) | 등급 {string.Join(", ", rep.ImportedByTier.Select(k => $"{k.Key} {k.Value}"))}");
+                foreach (var l in rep.Lists)
+                    Console.WriteLine($"  {Path.GetFileName(l.List)}: 목록 {l.Listed}개 → {l.Imported}개");
                 foreach (var kv in rep.RejectedByReason.OrderByDescending(k => k.Value))
                     Console.WriteLine($"  제외 {kv.Value,4}개: {kv.Key}");
+                return 0;
+            }
+            case "pick-base-maps":
+            {
+                // ScxTool pick-base-maps <mapsDir> <times> [missionType] [usedMap,usedMap,...] [tileset]
+                // Picks a map that many times (fresh random each time) and prints JSON counts per map, for tests.
+                var cat = BaseMapCatalog.Load(args[1]) ?? throw new InvalidOperationException("no catalog.json in " + args[1]);
+                var files = Directory.GetFiles(args[1], "*.scx").Select(Path.GetFileName).Cast<string>().ToList();
+                int times = int.Parse(args[2]);
+                var used = args.Length >= 5 && args[4].Length > 0 ? args[4].Split(',').ToList() : new List<string>();
+                var counts = new SortedDictionary<string, int>(StringComparer.Ordinal);
+                for (int i = 0; i < times; i++)
+                {
+                    var picked = BaseMapCatalog.Pick(cat, files, new BaseMapCatalog.PickRequest
+                    {
+                        MissionType = args.Length >= 4 ? args[3] : null, UsedMaps = used, Tileset = args.Length >= 6 ? args[5] : null, MinPlayers = 3, Seed = i
+                    });
+                    if (picked != null) counts[picked.File] = counts.GetValueOrDefault(picked.File) + 1;
+                }
+                Console.WriteLine(System.Text.Json.JsonSerializer.Serialize(counts));
                 return 0;
             }
             case "check-pool-missions":

@@ -3,7 +3,8 @@
 //   - "ScxTool import-official-maps" takes exactly the maps of a list in the form of
 //     StarCraftInfinity-MapGenerator/data/official_maps_distinct.json, checks each one's SHA-256 and says
 //     why it left any out
-//   - a server whose workspace has work/base_maps/official takes mission maps from it, higher tiers first
+//   - several lists (official and community) become one pool; a map an earlier list brought is left out
+//   - a server whose workspace has work/base_maps/official takes mission maps from it, variety first
 "use strict";
 
 const test = require("node:test");
@@ -133,6 +134,65 @@ test("import takes exactly the listed maps, checks their SHA-256 and says why it
   assert.equal(catalog.maps.find(m => m.file.startsWith("(3)")).tier, "extended");
 });
 
+// T028: the official and community lists become one pool. A map the first list already brought (same
+// SHA-256, or same file name) is left out of the second; the report counts each list.
+test("several lists make one pool, and a map an earlier list brought is not taken twice", { skip: !enabled }, () => {
+  const dir = path.join(LOCAL_WS, "..", "multi-import");
+  fs.rmSync(dir, { recursive: true, force: true });
+  for (const d of ["resources", "external", "data"]) fs.mkdirSync(path.join(dir, d), { recursive: true });
+  const jungle = fs.readFileSync(path.join(REPO_MAPS, "(4)Original_Jungle.scx"));
+  const desert = fs.readFileSync(path.join(REPO_MAPS, "(4)Original_Desert.scx"));
+  const ice = fs.readFileSync(path.join(REPO_MAPS, "(4)Original_Ice.scx"));
+  const twilight = fs.readFileSync(path.join(REPO_MAPS, "(4)Original_Twilight.scx"));
+  writeZip(path.join(dir, "resources", "official.zip"), [["2010/(4)Jungle.scx", jungle], ["2011/(4)Desert.scx", desert]]);
+  writeZip(path.join(dir, "external", "community.zip"), [
+    ["(4)Jungle Again_1111111111.scx", jungle],        // same bytes as the official Jungle
+    ["(4)Desert_2222222222.scx", ice],                   // file name the official list already uses
+    ["(8)Snow § Field [v2]_3333333333.scx", twilight]   // new; characters Storage keys do not take
+  ]);
+  const entry = (archive, index, entryName, data, file, tier, extra = {}) => ({
+    title: file, format: "scx", status: "ok", sha256: sha256(data), tier, file, suggestedMissions: [],
+    source: { archive, entryIndex: index, entryName, ...extra }, starts: []
+  });
+  const official = { version: 1, archiveRoot: "..", entryIndexBase: 0, zipLegacyEncoding: "cp949", maps: [
+    entry("resources/official.zip", 0, "2010/(4)Jungle.scx", jungle, "(4)Jungle_aaaaaaaaaa.scx", "primary"),
+    entry("resources/official.zip", 1, "2011/(4)Desert.scx", desert, "(4)Desert_2222222222.scx", "extended")
+  ] };
+  const origin = { origin: "gitlab.com/scmaps.net/starcraft_brood_war_maps_archive" };
+  const community = { version: 1, archiveRoot: "..", entryIndexBase: 0, zipLegacyEncoding: null, maps: [
+    entry("external/community.zip", 0, "(4)Jungle Again_1111111111.scx", jungle, "(4)Jungle Again_1111111111.scx", "community", { ...origin, originPath: "x/(4)Jungle Again.scx" }),
+    entry("external/community.zip", 1, "(4)Desert_2222222222.scx", ice, "(4)Desert_2222222222.scx", "community", { ...origin, originPath: "x/(4)Desert.scx" }),
+    entry("external/community.zip", 2, "(8)Snow § Field [v2]_3333333333.scx", twilight, "(8)Snow § Field [v2]_3333333333.scx", "community", { ...origin, originPath: "x/(8)Snow § Field [v2].scx" })
+  ] };
+  const officialList = path.join(dir, "data", "official_maps_distinct.json");
+  const communityList = path.join(dir, "data", "community_maps_distinct.json");
+  fs.writeFileSync(officialList, JSON.stringify(official));
+  fs.writeFileSync(communityList, JSON.stringify(community));
+
+  const out = path.join(dir, "official");
+  execFileSync("dotnet", [SCXTOOL, "import-official-maps", out, officialList, communityList], { stdio: "pipe" });
+  const files = fs.readdirSync(out).filter(f => f.endsWith(".scx")).sort();
+  assert.deepEqual(files, ["(4)Desert_2222222222.scx", "(4)Jungle_aaaaaaaaaa.scx", "(8)Snow § Field [v2]_3333333333.scx"]);
+  assert.equal(sha256(fs.readFileSync(path.join(out, "(4)Desert_2222222222.scx"))), sha256(desert), "the second list's map replaced the first's");
+
+  const report = JSON.parse(fs.readFileSync(path.join(out, "import_report.json"), "utf8"));
+  assert.equal(report.Listed, 5);
+  assert.equal(report.Imported, 3);
+  assert.deepEqual(report.Lists.map(l => [path.basename(l.List), l.Listed, l.Imported]),
+    [["official_maps_distinct.json", 2, 2], ["community_maps_distinct.json", 3, 1]]);
+  const why = name => report.Rejected.find(r => r.includes(name)) || "";
+  assert.match(why("Jungle Again"), /같은 맵\(SHA-256\)/);
+  assert.match(why("external/community.zip/(4)Desert"), /같은 파일 이름/);
+
+  const catalog = JSON.parse(fs.readFileSync(path.join(out, "catalog.json"), "utf8"));
+  assert.deepEqual(catalog.maps.map(m => m.file).sort(), files);
+  const snow = catalog.maps.find(m => m.file.startsWith("(8)Snow"));
+  assert.equal(snow.tier, "community");
+  assert.equal(snow.origin, origin.origin);
+  assert.equal(snow.originPath, "x/(8)Snow § Field [v2].scx");
+  assert.equal(catalog.maps.find(m => m.file.startsWith("(4)Jungle")).origin, undefined);
+});
+
 let proc, B, WS, logFile;
 
 function freePort() {
@@ -200,75 +260,54 @@ test("missions take their map from the official pool when there is one, and the 
   assert.match(fs.readFileSync(logFile, "latin1"), /work[\\/]base_maps[\\/]official \(3/);
 });
 
-// The list ranks maps primary > extended > unranked. A mission takes the highest tier that has a map not
-// used in the last three missions; inside a tier the usual score and rotation decide.
-test("missions take higher-tier maps first and move down a tier when those were just used", { skip: !enabled }, async () => {
-  assert.ok(B, "the pool server from the test above is not running");
-  const pool = path.join(WS, "work", "base_maps", "official");
-  const catalogPath = path.join(pool, "catalog.json");
-  const original = fs.readFileSync(catalogPath, "utf8");
-  const catalog = JSON.parse(original);
-  const tierOf = { "(4)Pool_Map_0_abcdef.scx": "unranked", "(4)Pool_Map_1_abcdef.scx": "primary", "(4)Pool_Map_2_abcdef.scx": "extended" };
-  // The unranked map gets everything else going for it: the tier must still win.
-  for (const m of catalog.maps) {
-    m.tier = tierOf[m.file];
-    m.tags = m.tier === "unranked" ? ["open", "rich", "choke", "fortress"] : ["small", "scarce"];
-    m.suggestedMissions = m.tier === "unranked" ? ["annihilation", "resource_quota", "survival", "timed_raid"] : [];
-  }
-  fs.writeFileSync(catalogPath, JSON.stringify(catalog, null, 2));
-  try {
-    for (let i = 0; i < 3; i++) {
-      await call(B, "POST", "/api/reset-campaign", { headers: USER, body: { scenarioId: "taros_iv" } });
-      const r = await call(B, "POST", "/api/start-campaign", { headers: USER, body: { scenarioId: "taros_iv", race: "Terran", missionLimit: 10 } });
-      assert.equal(r.status, 200, r.text);
-      assert.equal(r.json.baseMap, "(4)Pool_Map_1_abcdef.scx", r.json.baseMapReason);
-      assert.match(r.json.baseMapReason, /primary/);
-    }
-    // Next missions: primary was just used, so extended; then both, so unranked.
-    const played = ["(4)Pool_Map_1_abcdef.scx"];
-    for (const want of ["(4)Pool_Map_2_abcdef.scx", "(4)Pool_Map_0_abcdef.scx"]) {
-      const qs = new URLSearchParams({ scenarioId: "taros_iv", debugWin: "true", missionLimit: "10" });
-      const win = await call(B, "POST", `/api/complete-mission?${qs}`, { headers: USER, body: { scenarioId: "taros_iv", outcome: "victory", mode: "analyze", missionLimit: 10 } });
-      assert.equal(win.status, 200, win.text);
-      const st = await call(B, "GET", "/api/scenario-state?scenarioId=taros_iv", { headers: USER });
-      const target = st.json.worldState.selectedNodeId;
-      const nq = new URLSearchParams({ scenarioId: "taros_iv", nodeId: target, missionLimit: "10", enableVoice: "false" });
-      const next = await call(B, "POST", `/api/generate-next-mission?${nq}`, { headers: USER, body: { scenarioId: "taros_iv", nodeId: target, missionLimit: 10, enableVoice: false } });
-      assert.equal(next.status, 200, next.text);
-      assert.equal(next.json.baseMap, want, `after ${played.join(", ")}: ${next.json.baseMapReason}`);
-      played.push(next.json.baseMap);
-    }
-  } finally {
-    fs.writeFileSync(catalogPath, original);
-    await call(B, "POST", "/api/reset-campaign", { headers: USER, body: { scenarioId: "taros_iv" } });
-  }
+// T028: variety first. The pool is picked from at random among every map that fits the player count and
+// was not used in the last three missions; tiers no longer rank maps. A map suggested for the mission type
+// (or of the city's tileset) is twice as likely. "ScxTool pick-base-maps" picks many times in one process.
+function varietyPool(name, tiers, extra = () => ({})) {
+  const dir = path.join(LOCAL_WS, "..", name);
+  fs.rmSync(dir, { recursive: true, force: true });
+  fs.mkdirSync(dir, { recursive: true });
+  const repoCatalog = JSON.parse(fs.readFileSync(path.join(REPO_MAPS, "catalog.json"), "utf8"));
+  const base = repoCatalog.maps.find(m => m.file === "(4)Original_Jungle.scx");
+  const maps = tiers.map((tier, i) => {
+    const file = `(4)Variety_${i}_${tier}.scx`;
+    fs.copyFileSync(path.join(REPO_MAPS, base.file), path.join(dir, file));
+    return { ...base, file, tier, tags: ["open"], suggestedMissions: [], ...extra(i) };
+  });
+  fs.writeFileSync(path.join(dir, "catalog.json"), JSON.stringify({ ...repoCatalog, maps }, null, 2));
+  return dir;
+}
+function pickCounts(dir, times, missionType = "", used = [], tileset = "") {
+  const out = execFileSync("dotnet", [SCXTOOL, "pick-base-maps", dir, String(times), missionType, used.join(","), tileset], { encoding: "utf8" });
+  return JSON.parse(out.trim().split(/\r?\n/).pop());
+}
+
+test("picking spreads over every tier instead of keeping to the top one", { skip: !enabled }, () => {
+  const dir = varietyPool("variety-tiers", ["primary", "extended", "unranked", "unranked", "community", "community"]);
+  const counts = pickCounts(dir, 1200);
+  const files = fs.readdirSync(dir).filter(f => f.endsWith(".scx"));
+  // 200 each expected; 120 is far below any real draw (about 9 standard deviations).
+  for (const f of files) assert.ok((counts[f] || 0) >= 120, `${f} picked ${counts[f] || 0} of 1200: ${JSON.stringify(counts)}`);
+  assert.ok(counts["(4)Variety_0_primary.scx"] <= 300, `primary still preferred: ${JSON.stringify(counts)}`);
+
+  // The last three maps used are left out while others remain.
+  const used = files.slice(0, 3);
+  const later = pickCounts(dir, 300, "", used);
+  for (const f of used) assert.equal(later[f] || 0, 0, `${f} was just used: ${JSON.stringify(later)}`);
 });
 
-// The list suggests mission types for a map; a map suggested for the mission's type gets 10 points (T026).
-test("a map suggested for the mission type wins over an otherwise equal map", { skip: !enabled }, async () => {
-  assert.ok(B, "the pool server from the test above is not running");
-  const catalogPath = path.join(WS, "work", "base_maps", "official", "catalog.json");
-  const original = fs.readFileSync(catalogPath, "utf8");
-  const catalog = JSON.parse(original);
-  const allTypes = ["annihilation", "resource_quota", "survival", "timed_raid", "commando", "assassination", "three_way_choice", "ally_rescue_defense"];
-  for (const suggested of [0, 2]) {
-    const file = catalog.maps[suggested].file;
-    for (const m of catalog.maps) {
-      m.tier = "extended"; m.tileset = "Jungle"; m.tags = ["open"];
-      m.suggestedMissions = m.file === file ? allTypes : [];
-    }
-    fs.writeFileSync(catalogPath, JSON.stringify(catalog, null, 2));
-    try {
-      await call(B, "POST", "/api/reset-campaign", { headers: USER, body: { scenarioId: "taros_iv" } });
-      const r = await call(B, "POST", "/api/start-campaign", { headers: USER, body: { scenarioId: "taros_iv", race: "Terran", missionLimit: 10 } });
-      assert.equal(r.status, 200, r.text);
-      assert.equal(r.json.baseMap, file, `map ${suggested}: ${r.json.baseMapReason}`);
-      assert.match(r.json.baseMapReason, /이 미션 종류에 추천된 맵/);
-    } finally {
-      fs.writeFileSync(catalogPath, original);
-    }
-  }
-  await call(B, "POST", "/api/reset-campaign", { headers: USER, body: { scenarioId: "taros_iv" } });
+test("a map suggested for the mission type or of the city's tileset is picked about twice as often", { skip: !enabled }, () => {
+  const dir = varietyPool("variety-suggested", ["community", "community", "community"],
+    i => (i === 0 ? { suggestedMissions: ["annihilation"] } : {}));
+  const counts = pickCounts(dir, 1200, "annihilation");
+  const [s, a, b] = ["(4)Variety_0_community.scx", "(4)Variety_1_community.scx", "(4)Variety_2_community.scx"].map(f => counts[f] || 0);
+  // Expected 600 / 300 / 300.
+  assert.ok(s > 1.5 * a && s > 1.5 * b && a > 0 && b > 0, JSON.stringify(counts));
+
+  const ts = varietyPool("variety-tileset", ["community", "community", "community"], i => (i === 1 ? { tileset: "Desert" } : {}));
+  const byTileset = pickCounts(ts, 1200, "", [], "Desert");
+  const [x, d, y] = ["(4)Variety_0_community.scx", "(4)Variety_1_community.scx", "(4)Variety_2_community.scx"].map(f => byTileset[f] || 0);
+  assert.ok(d > 1.5 * x && d > 1.5 * y && x > 0 && y > 0, JSON.stringify(byTileset));
 });
 
 // Only on a machine that has imported the real pool (never on CI): every catalogued map is there, is the
@@ -281,11 +320,16 @@ test("the imported official pool matches its catalog", { skip: !hasRealPool && "
   for (const m of catalog.maps) {
     assert.ok(fs.existsSync(path.join(REAL_POOL, m.file)), `${m.file} is in the catalog but not in the folder`);
     assert.ok(m.startLocations >= 2 && m.startLocations <= 8, `${m.file}: ${m.startLocations} start locations`);
-    assert.match(m.file, /^\(\d\).+_[0-9a-f]{10}\.scx$/, "file names come from the official map list");
-    assert.ok(["primary", "extended", "unranked"].includes(m.tier), `${m.file}: tier ${m.tier}`);
+    assert.match(m.file, /_[0-9a-f]{10}\.scx$/, "file names come from the map lists");
+    assert.ok(["primary", "extended", "unranked", "community"].includes(m.tier), `${m.file}: tier ${m.tier}`);
+    if (m.tier === "community") assert.ok(m.origin && m.originPath, `${m.file}: community map without its origin`);
     assert.equal(sha256(fs.readFileSync(path.join(REAL_POOL, m.file))), m.sha256, `${m.file}: not the listed file`);
     // Observer start locations on empty ground (no minerals) are not counted as player starts (T026).
-    assert.equal(m.starts.filter(s => s.minerals > 0).length, m.startLocations, `${m.file}: listed starts with minerals`);
+    // The community list counts starts its own way (a few minerals by an observer spot count as a base,
+    // some maps list fewer starts than they have); ours need 4 mineral fields. Only the official list's
+    // count is compared exactly.
+    if (m.tier === "community") assert.ok(m.startLocations >= 2, `${m.file}: fewer than two player starts`);
+    else assert.equal(m.starts.filter(s => s.minerals > 0).length, m.startLocations, `${m.file}: listed starts with minerals`);
   }
 });
 
@@ -306,7 +350,7 @@ test("an unreadable pool map gives way to an original map instead of a 500, and 
   assert.equal(buf.toString("latin1", p, p + 4), "STRx");
   buf.writeInt32LE(0x7ffffff0, p + 4);
   fs.writeFileSync(path.join(pool, bad), buf);
-  fs.writeFileSync(path.join(pool, "catalog.json"), JSON.stringify({ ...catalog, maps: [{ ...catalog.maps[0], file: bad, tileset: "Jungle", tier: "primary" }, { ...good, tier: "unranked" }] }, null, 2));
+  fs.writeFileSync(path.join(pool, "catalog.json"), JSON.stringify({ ...catalog, maps: [{ ...catalog.maps[0], file: bad, tileset: "Jungle", tier: "community" }] }, null, 2));
 
   await call(B, "POST", "/api/reset-campaign", { headers: USER, body: { scenarioId: "taros_iv" } });
   const r = await call(B, "POST", "/api/start-campaign", { headers: USER, body: { scenarioId: "taros_iv", race: "Terran", missionLimit: 10 } });
@@ -315,9 +359,10 @@ test("an unreadable pool map gives way to an original map instead of a 500, and 
   assert.match(r.json.baseMapReason, /Protected_Map_ffffff/);
   assert.ok(r.json.scxSizeBytes > 1000);
 
-  // T026: the server remembers the map it could not read and picks the readable one from now on, though
-  // the unreadable one is in a higher tier.
-  for (let i = 0; i < 2; i++) {
+  // T026: the server remembers the map it could not read and from now on picks only the readable one,
+  // though both are in the catalog.
+  fs.writeFileSync(path.join(pool, "catalog.json"), JSON.stringify({ ...catalog, maps: [{ ...catalog.maps[0], file: bad, tileset: "Jungle", tier: "community" }, { ...good, tier: "community" }] }, null, 2));
+  for (let i = 0; i < 4; i++) {
     await call(B, "POST", "/api/reset-campaign", { headers: USER, body: { scenarioId: "taros_iv" } });
     const again = await call(B, "POST", "/api/start-campaign", { headers: USER, body: { scenarioId: "taros_iv", race: "Terran", missionLimit: 10 } });
     assert.equal(again.status, 200, again.text);
