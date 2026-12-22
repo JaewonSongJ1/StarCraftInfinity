@@ -21,7 +21,7 @@
   <a href="#빠른-시작">빠른 시작</a> •
   <a href="#프로젝트-구조">프로젝트 구조</a> •
   <a href="#핵심-설계-원칙">설계 원칙</a> •
-  <a href="#todo">TODO</a>
+  <a href="#로드맵">로드맵</a>
 </p>
 
 </div>
@@ -219,21 +219,21 @@ StarCraftInfinity/
 
 ---
 
-## TODO
+## 로드맵
 
-> 완료된 기능 및 패치 이력은 [PatchNote.md](PatchNote.md)에서 별도로 기록·관리합니다.  
-> 온라인 일원화 상세 설계 및 섹션별 테스트 계획은 [docs/ONLINE_ARCHITECTURE_PLAN.md](docs/ONLINE_ARCHITECTURE_PLAN.md)를 참고합니다.
+> 아직 작업으로 나누기 어려운 큰 계획과 장기 프로젝트만 둡니다. 총괄이 관리하며, 시작할 때가 되면 역할별 작업으로 나눠 `handoff/`로 옮깁니다.
+> 지금 진행할 작업은 `handoff/`의 작업 파일로 관리합니다 ([agents/README.md](agents/README.md)). 완료 이력은 [PatchNote.md](PatchNote.md)에 있습니다.
+> 온라인 일원화 상세 설계는 [docs/ONLINE_ARCHITECTURE_PLAN.md](docs/ONLINE_ARCHITECTURE_PLAN.md)를 참고합니다.
 
-### 진행 중 (In Progress)
-- [ ] **Google Cloud Run 라이브 서비스 연결 마무리** ([배포 가이드](docs/DEPLOY_GUIDE.md)):
-  - Supabase `Authentication → URL Configuration`에 서비스 URL 등록 및 `Providers → Google` OAuth 활성화
-  - 라이브 체크리스트: Google 로그인 → `Maps 폴더 연결` → 캠페인 시작 → `.scx` 자동 저장 → 새로고침 후 클라우드 세이브 복원
-  - 정식 오픈 전 Supabase 프로젝트를 서울 리전으로 이전 (현재 테스트 프로젝트는 `eu-west-1`)
-  - **공개 오픈 전 필수**: 미션 `.scx` 파일과 서버 AI 일일 사용량이 Cloud Run 인스턴스의 임시 디스크·메모리에만 있어, 인스턴스가 재시작되면 미션 파일이 사라지고 사용량이 초기화됨 → 미션 파일은 Supabase Storage, 사용량은 DB로 이전
-  - 도시 클릭 시 AI 미션 미리보기(`/api/preview-mission`)가 서버 AI를 일일 한도 없이 호출함 → 한도 적용 방식 결정 필요 (미리보기 별도 한도 또는 캐시)
-  - `tools/ScxTool/NuGet.Config`가 패키지 소스를 비워 두어 자립형(`build-release.ps1` 기본) 빌드에 필요한 런타임 팩을 받지 못하는 문제 정리
+### 공개 오픈 전 준비
+- [ ] **Supabase 프로젝트를 서울 리전으로 이전** — 현재 테스트 프로젝트는 `eu-west-1`. 새 프로젝트 생성, 테이블·데이터 이전, Google 로그인·Cloud Run 환경 변수 교체가 필요해 사용자 작업과 결정이 함께 필요함. 미션 파일·AI 사용량 저장(작업 T003·T004)을 마친 뒤 한 번에 옮기는 것이 효율적
 
-### 장기 로드맵 (Planned — 온라인 기반 단일 아키텍처 일원화)
+### 구조 개선
+- [ ] **시나리오 데이터와 규칙을 한곳으로** — 같은 시나리오 내용이 `scenarios/<id>/scenario.json`(서버)과 `client/data/scenarios.js`(화면)에 따로 있고, 점령 규칙도 화면(`territory-engine.js`)과 서버(`StrategicMapEngine.cs`)에 나뉘어 있어 한쪽만 바뀌면 지도와 실제 미션이 어긋남. 서버를 정본으로 두고 화면은 서버에서 받는 방향
+- [ ] **큰 파일 나누기** — `client/app.js`(약 5천3백 줄), `tools/ScxTool/CampaignServer.cs`(약 2천6백 줄). 자동 테스트(`node tests/run.cjs`)가 생겨 안전하게 나눌 수 있음. 나눈 뒤에는 프로그래밍 역할을 더 잘게 나눌 수 있음
+- [ ] **AI 호출 대기 줄이기** — 미션 생성 때 AI 응답을 4~6초 그대로 기다림. 진행 표시를 더 자세히 하거나 다음 턴 분석을 미리 해 두는 방식 검토
+
+### 기능 로드맵 (온라인 기반 단일 아키텍처)
 - [ ] **N파전(4·5파전 이상) 다세력 동시 교전 + 5~8인용 맵** — 삼국지처럼 한 도시에 4개 이상 세력이 몰리는 경우(예: 여남) `4파전`·`5파전`으로 표기하고 실제 `.scx` 미션도 다자전으로 생성. 필요 작업: 5~8인용 오리지널 베이스 맵 생성(현재 4인용 6종뿐), 미션 생성기의 다수 적 세력 시작 위치·승리 조건 지원, AI 전황 분석 규칙(`three_way_choice` → N-way) 확장. 그 전까지 지도는 실제 미션과 같은 3자전(가장 가까운 제3세력 1곳)만 표시
 - [ ] **사용자 개인 LLM API 키(BYOK) 옵션** — 서버 AI 사용량이 많아질 경우 도입 검토. 서버는 일회성 `X-AI-*` 요청 헤더(저장·로그 없음)를 이미 지원하므로, 클라이언트 `getByokRequestHeaders()`와 설정 UI만 다시 연결하면 됨
 - [ ] **[Section 6] 리플레이 부정 방지 · 업적(Achievements) · 글로벌 랭킹(Leaderboard)**:
