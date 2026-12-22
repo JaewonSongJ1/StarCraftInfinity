@@ -9,7 +9,8 @@ namespace ScxTool;
 
 /// <summary>
 /// Remembers which mission files the local build copied into the StarCraft Maps deploy folder, per
-/// account and scenario (T018). The deploy folder (Maps/TarosIV_Campaign) is shared by every scenario,
+/// account and scenario (T018). Each scenario has its own Maps folder since T030 (SCInfinity_ and its id; before,
+/// Maps/TarosIV_Campaign was shared by every scenario); each entry keeps the folder it went to,
 /// so a reset deletes only the files this record lists for that scenario, never "*.scx".
 /// Kept in the workspace (campaign/deployed_missions.json), not in the player's Maps folder.
 /// </summary>

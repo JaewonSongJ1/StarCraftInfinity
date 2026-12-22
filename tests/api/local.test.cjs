@@ -118,7 +118,7 @@ test("reset-campaign clears the scenario", async () => {
 });
 
 test("nothing was written outside the test workspace", () => {
-  // Every mission copy for StarCraft must be inside <ws>/starcraft/Maps/TestCampaign.
-  const deployDir = path.join(WS, "starcraft", "Maps", "TestCampaign");
+  // Every mission copy for StarCraft must be inside <ws>/starcraft/Maps/SCInfinity_TarosIV (the scenario's folder, T030).
+  const deployDir = path.join(WS, "starcraft", "Maps", "SCInfinity_TarosIV");
   assert.ok(fs.existsSync(deployDir), "missions were not deployed to the test Maps folder");
 });

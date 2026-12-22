@@ -10,6 +10,10 @@ class Program
 {
     static int Main(string[] args)
     {
+        // UTF-8 output whatever the console code page (949 on Korean Windows, 65001, Linux): tests and the
+        // Cloud Run log read one encoding (T029 review).
+        try { Console.OutputEncoding = new UTF8Encoding(false); } catch (IOException) { /* no console */ }
+
         if (args.Length >= 1 && args[0] == "serve")
         {
             string envRoot = Environment.GetEnvironmentVariable("WORKSPACE_ROOT") ?? "";
@@ -120,7 +124,7 @@ class Program
             case "check-mission":
             {
                 // ScxTool check-mission <mission.scx> [baseMap.scx]: what a player would miss (victory, briefing, texts)
-                // and, with the tileset files, units on terrain they cannot stand on (the base map's own units left out)
+                // and, with the tileset files, units on terrain they cannot stand on; with the base map, its players' units left in (T030)
                 var problems = MissionCheck.Problems(args[1], args.Length >= 3 ? args[2] : null);
                 Console.WriteLine(problems.Count == 0 ? "[미션 점검] 문제 없음" : "[미션 점검] " + string.Join("\n  ", problems));
                 return problems.Count == 0 ? 0 : 1;
@@ -163,12 +167,17 @@ class Program
                 // ScxTool paint-terrain <in.scx> <out.scx> <step>...: a copy with test terrain, for tests (T029).
                 // Steps: fill:<tile> | rect:<tile>:<x0>:<y0>:<x1>:<y1> (tiles, inclusive) | overlay:<tile>:<count>
                 // (an extra short MTXM section after the real one, as protected maps have) | sprite:<xPx>:<yPx> (THG2)
+                // | doodad:<xPx>:<yPx> (DD2)
+                // | minerals:<amount> / gas:<amount> (every mineral field above 64 / every geyser, T030)
+                // | unit:<id>:<owner>:<xPx>:<yPx> (a unit the map maker placed, T030)
                 var chk = ChkDocument.Parse(MpqArchive.Open(args[1]).ReadFile(@"staredit\scenario.chk"));
                 byte[] dimRaw = chk.GetSectionData("DIM ")!;
                 int w = BitConverter.ToUInt16(dimRaw, 0), h = BitConverter.ToUInt16(dimRaw, 2);
                 byte[] tiles = PlacementGrid.TerrainTiles(chk, w * h);
                 var overlays = new List<byte[]>();
                 var sprites = new List<byte>(chk.GetSectionData("THG2") ?? Array.Empty<byte>());
+                var doodads = new List<byte>(chk.GetSectionData("DD2 ") ?? Array.Empty<byte>());
+                var mapUnits = ChkUnit.ParseAll(chk.GetSectionData("UNIT") ?? Array.Empty<byte>());
                 foreach (string step in args.Skip(3))
                 {
                     int[] n = step.Split(':').Skip(1).Select(int.Parse).ToArray();
@@ -194,12 +203,31 @@ class Program
                             BitConverter.GetBytes((ushort)0x1000).CopyTo(s, 8);
                             sprites.AddRange(s);
                             break;
+                        case "doodad":
+                            var d = new byte[8];
+                            BitConverter.GetBytes((ushort)1).CopyTo(d, 0);
+                            BitConverter.GetBytes((ushort)n[0]).CopyTo(d, 2);
+                            BitConverter.GetBytes((ushort)n[1]).CopyTo(d, 4);
+                            d[6] = 11;
+                            doodads.AddRange(d);
+                            break;
+                        case "minerals":
+                            foreach (var u in mapUnits.Where(u => u.UnitId is 176 or 177 or 178 && u.ResourceAmount > 64)) u.ResourceAmount = (uint)n[0];
+                            break;
+                        case "gas":
+                            foreach (var u in mapUnits.Where(u => u.UnitId == 188)) u.ResourceAmount = (uint)n[0];
+                            break;
+                        case "unit":
+                            mapUnits.Add(new ChkUnit { Serial = (uint)(90000 + mapUnits.Count), UnitId = (ushort)n[0], Owner = (byte)n[1], X = (ushort)n[2], Y = (ushort)n[3], ValidProps = 0x0003 });
+                            break;
                         default: throw new ArgumentException("unknown step " + step);
                     }
                 }
                 chk.SetSectionData("MTXM", tiles);
                 foreach (var o in overlays) chk.Sections.Add(new ChkDocument.Section { Name = "MTXM", Data = o });
                 if (sprites.Count > 0) chk.SetSectionData("THG2", sprites.ToArray());
+                chk.SetSectionData("UNIT", ChkUnit.SerializeAll(mapUnits));
+                if (doodads.Count > 0) chk.SetSectionData("DD2 ", doodads.ToArray());
                 MpqArchive.WriteArchive(args[2], new Dictionary<string, byte[]> { [@"staredit\scenario.chk"] = chk.Serialize() }, compressZlib: false);
                 return 0;
             }

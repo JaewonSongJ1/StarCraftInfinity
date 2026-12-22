@@ -244,6 +244,8 @@ public static class OfficialMapImporter
             ushort v = ver != null && ver.Length >= 2 ? BitConverter.ToUInt16(ver, 0) : (ushort)0;
             if (v != 205 && v != 206) return $"Brood War 맵 정보가 아님 (VER {v})";
             title = ReadTitle(doc);
+            string? rich = RichResources(doc);
+            if (rich != null) return rich;
             string? buildError = TryTestBuild(tmp, scratchDir);
             return buildError == null ? null : "시험 미션을 만들 수 없음: " + buildError;
         }
@@ -251,6 +253,36 @@ public static class OfficialMapImporter
         {
             TryDelete(tmp);
         }
+    }
+
+    /// <summary>Mineral fields above this hold more than any official map's (189 of 190 are at most 1,600).</summary>
+    public const int MaxAverageMinerals = 3000;
+    /// <summary>Gas per geyser at the start bases above this is a high-resource map.</summary>
+    public const int MaxAverageStartGas = 10000;
+
+    /// <summary>
+    /// "무한·고자원 맵" when the mineral fields hold more than <see cref="MaxAverageMinerals"/> on average
+    /// (mineral walls of 64 or less left out) or the geysers at the playable starts more than
+    /// <see cref="MaxAverageStartGas"/>: a scenario mission on endless resources looks out of place (T030).
+    /// </summary>
+    internal static string? RichResources(ChkDocument doc)
+    {
+        var units = ChkUnit.ParseAll(doc.GetSectionData("UNIT") ?? Array.Empty<byte>());
+        var minerals = units.Where(u => u.UnitId is 176 or 177 or 178 && u.ResourceAmount > 64).ToList();
+        if (minerals.Count > 0)
+        {
+            double avg = minerals.Average(m => (double)m.ResourceAmount);
+            if (avg > MaxAverageMinerals) return $"무한·고자원 맵 (미네랄 덩이당 평균 {MaxAverageMinerals:N0} 초과)";
+        }
+        var starts = MissionSpecBuilder.PlayableStarts(units);
+        var gas = units.Where(u => u.UnitId == 188
+                                   && starts.Any(st => Math.Sqrt(Math.Pow(u.X - st.X, 2) + Math.Pow(u.Y - st.Y, 2)) <= 12 * 32)).ToList();
+        if (gas.Count > 0)
+        {
+            double avg = gas.Average(g => (double)g.ResourceAmount);
+            if (avg > MaxAverageStartGas) return $"무한·고자원 맵 (시작 위치 가스 평균 {MaxAverageStartGas:N0} 초과)";
+        }
+        return null;
     }
 
     private static void TryDelete(string path)

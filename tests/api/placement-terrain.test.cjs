@@ -29,8 +29,8 @@ function scxTool(env, ...args) {
   });
   return { status: r.status, out: (r.stdout || "") + (r.stderr || "") };
 }
-const cp949 = new TextDecoder("euc-kr");
-const korean = s => cp949.decode(Buffer.from(s, "latin1"));
+// ScxTool writes UTF-8 whatever the console code page (T029 review).
+const korean = s => Buffer.from(s, "latin1").toString("utf8");
 
 function writeTileset(dir) {
   fs.mkdirSync(dir, { recursive: true });
@@ -105,7 +105,7 @@ test.before(() => {
   starts = catalogOf(plain.dir)[0].starts;
 });
 
-test("the grid follows the tiles: cliffs, unbuildable groups, extra MTXM sections and sprites", { skip: !enabled }, () => {
+test("the grid follows the tiles: cliffs, unbuildable groups, extra MTXM sections, sprites and doodads", { skip: !enabled }, () => {
   const total = 128 * 128;
   const plain = path.join(DIR, "plain", BASE);
   assert.deepEqual(grid(plain), { width: 128, height: 128, walkable: total, buildable: total });
@@ -120,6 +120,10 @@ test("the grid follows the tiles: cliffs, unbuildable groups, extra MTXM section
   // A THG2 sprite blocks the tile under it.
   const s = pool("sprite", ["fill:0", "sprite:1000:1000"], TILES);
   assert.equal(grid(s.map).walkable, total - 1);
+
+  // So does a DD2 doodad (its tiles are in MTXM too; the tile under it is blocked on top of that).
+  const d = pool("doodad", ["fill:0", "doodad:1500:1500"], TILES);
+  assert.equal(grid(d.map).walkable, total - 1);
 });
 
 test("import stores the grid and the start spots read from the map; without tileset files there is no grid", { skip: !enabled }, () => {
@@ -174,4 +178,42 @@ test("the checks report units on terrain they cannot stand on", { skip: !enabled
   // The pool check says whether it looked at the terrain.
   assert.match(korean(scxTool(TILES, "check-pool-missions", old.dir).out), /지형 배치 점검 포함/);
   assert.match(korean(scxTool(NO_TILES, "check-pool-missions", old.dir).out), /지형 배치는 점검하지 않았습니다/);
+});
+
+// T030: units the map maker gave players 1-8 (turrets and heroes of UMS maps) are not part of our mission;
+// neutral units stay.
+function unitsOf(scx) {
+  const out = path.join(DIR, `chk-${process.hrtime.bigint()}.chk`);
+  assert.equal(scxTool(TILES, "dump-chk", scx, out).status, 0);
+  const b = fs.readFileSync(out);
+  fs.rmSync(out);
+  let unit = null;
+  for (let p = 0; p + 8 <= b.length;) {
+    const name = b.toString("latin1", p, p + 4), size = b.readInt32LE(p + 4);
+    if (name === "UNIT") unit = b.subarray(p + 8, p + 8 + size);
+    p += 8 + size;
+  }
+  const list = [];
+  for (let o = 0; unit && o + 36 <= unit.length; o += 36)
+    list.push({ x: unit.readUInt16LE(o + 4), y: unit.readUInt16LE(o + 6), id: unit.readUInt16LE(o + 8), owner: unit[o + 16] });
+  return list;
+}
+
+test("the map maker's units of players 1-8 are left out of the mission, neutral ones stay", { skip: !enabled }, () => {
+  const steps = ["fill:0", "unit:124:0:2000:2000", "unit:20:5:2100:2100", "unit:90:11:2200:2200"];
+  const p = pool("map-units", steps, TILES);
+  const keep = path.join(p.dir, "built");
+  const r = scxTool(TILES, "check-pool-missions", p.dir, keep);
+  assert.equal(r.status, 0, korean(r.out));
+  for (const f of fs.readdirSync(keep)) {
+    const units = unitsOf(path.join(keep, f));
+    assert.ok(!units.some(u => u.x === 2000 && u.y === 2000 && u.id === 124), `${f}: player 1's turret is still there`);
+    assert.ok(!units.some(u => u.x === 2100 && u.y === 2100 && u.id === 20), `${f}: player 6's unit is still there`);
+    assert.ok(units.some(u => u.x === 2200 && u.y === 2200 && u.id === 90 && u.owner === 11), `${f}: the neutral critter is gone`);
+    assert.ok(units.some(u => u.id >= 176 && u.id <= 178), `${f}: the minerals are gone`);
+  }
+  // The check finds such units when they are left in: the base map itself has two.
+  const self = scxTool(TILES, "check-mission", p.map, p.map);
+  assert.notEqual(self.status, 0);
+  assert.match(korean(self.out), /원본 맵의 플레이어 유닛이 2개 남음/);
 });

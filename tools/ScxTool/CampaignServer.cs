@@ -146,7 +146,6 @@ public static class CampaignServer
 
     private static (string? BaseMapsDir, List<string> MapFiles, bool IsOriginal) FindBaseMapsCore(string workspaceRoot, ServerSettings settings)
     {
-        string deployName = string.IsNullOrWhiteSpace(settings.DeployFolderName) ? "TarosIV_Campaign" : settings.DeployFolderName;
         string originalDir = Path.Combine(workspaceRoot, "base_maps", "original");
         // Online: the pool in the private Storage bucket (T022); map files come down when first used.
         if (IsOnlineCloudMode && OnlineMapPool.Files(workspaceRoot) is { Count: > 0 } onlineFiles)
@@ -184,7 +183,7 @@ public static class CampaignServer
                 if (files.Count == 0 && dir.StartsWith(settings.InstallPath, StringComparison.OrdinalIgnoreCase))
                 {
                     files = Directory.GetFiles(dir, "*.scx", SearchOption.AllDirectories)
-                        .Where(p => !p.Contains(Path.DirectorySeparatorChar + deployName + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
+                        .Where(p => !IsOurDeployFolder(Path.GetFileName(Path.GetDirectoryName(p)) ?? ""))
                         .Select(p => Path.GetRelativePath(dir, p))
                         .OrderBy(n => n, StringComparer.OrdinalIgnoreCase)
                         .ToList();
@@ -288,28 +287,71 @@ public static class CampaignServer
         AuthSessionService.ResolveRequestUser(req).UserId;
 
     /// <summary>
-    /// Mission file name: a scenario mark, then mission id, race and type, e.g.
-    /// TAROS_IV_EP01_M01_Zerg_annihilation.scx (T020). Scenarios share one Maps deploy folder, so without
-    /// the mark two scenarios' first missions could have the same name and overwrite each other.
-    /// The mark is the scenario id in capitals, letters/digits/underscore only, at most 16 characters.
-    /// Files made before T020 keep their old names; they are looked up by the name stored with the mission.
+    /// Mission file name: the mission's place in the campaign, the player's race and the mission type, e.g.
+    /// EP01_Zerg_Assassination.scx, EP02_Terran_ResourceQuota.scx (T030). Each scenario has its own Maps
+    /// folder (<see cref="ScenarioDeployFolder"/>), so the name needs no scenario mark any more.
+    /// Files made before keep their names (EP01_M01_..., TAROS_IV_EP01_M01_...): downloads and resets look
+    /// them up by the name stored with the mission and in the deploy record.
     /// </summary>
-    internal static string MissionFileName(string scenarioId, string missionId, string race, string missionType) =>
-        $"{ScenarioFileMark(scenarioId)}_{missionId}_{race}_{missionType}.scx";
+    internal static string MissionFileName(int episode, string race, string missionType) =>
+        $"EP{Math.Clamp(episode, 1, 99):D2}_{PascalWord(race, "Terran")}_{PascalWord(missionType, "Mission")}.scx";
 
-    internal static string ScenarioFileMark(string? scenarioId)
+    /// <summary>"resource_quota" → "ResourceQuota"; letters and digits only.</summary>
+    private static string PascalWord(string? text, string fallback)
     {
         var sb = new StringBuilder();
-        foreach (char c in (scenarioId ?? "").Trim().ToUpperInvariant())
+        foreach (string part in (text ?? "").Split(new[] { '_', '-', ' ' }, StringSplitOptions.RemoveEmptyEntries))
         {
-            char ch = (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') ? c : '_';
-            if (ch == '_' && (sb.Length == 0 || sb[^1] == '_')) continue;
-            sb.Append(ch);
-            if (sb.Length == 16) break;
+            string clean = new string(part.Where(c => c is >= 'a' and <= 'z' or >= 'A' and <= 'Z' or >= '0' and <= '9').ToArray());
+            if (clean.Length > 0) sb.Append(char.ToUpperInvariant(clean[0])).Append(clean[1..].ToLowerInvariant());
         }
-        string mark = sb.ToString().TrimEnd('_');
-        return mark.Length == 0 ? "SC" : mark;
+        return sb.Length == 0 ? fallback : sb.ToString();
     }
+
+    /// <summary>
+    /// Which mission of the campaign this is: one more than the victories so far, across race changes
+    /// (a defeat is retried under the same number). At least <paramref name="atLeast"/>.
+    /// </summary>
+    internal static int EpisodeNumber(CampaignWorldState world, int atLeast = 1) =>
+        Math.Max(atLeast, world.History.Count(h => h.Outcome.StartsWith("승리", StringComparison.Ordinal)) + 1);
+
+    /// <summary>The Maps sub-folder every mission went to before T030, for all scenarios.</summary>
+    internal const string LegacyDeployFolder = "TarosIV_Campaign";
+    internal const string DeployFolderPrefix = "SCInfinity_";
+
+    /// <summary>
+    /// The scenario's Maps sub-folder (T030): the scenario's deployFolder when it has one, else
+    /// "SCInfinity_" and its id in parts, each capitalised, Roman numerals in capitals:
+    /// taros_iv → SCInfinity_TarosIV, earth_invasion → SCInfinity_EarthInvasion.
+    /// The DeployFolderName setting is no longer used: with one folder for every scenario the new names
+    /// (no scenario mark) would overwrite each other.
+    /// </summary>
+    internal static string ScenarioDeployFolder(ScenarioDefinition? sc, string scenarioId)
+    {
+        string? own = sc?.DeployFolder;
+        if (!string.IsNullOrWhiteSpace(own))
+        {
+            string clean = new string(own.Trim().Where(c => !Path.GetInvalidFileNameChars().Contains(c)).ToArray()).Trim('.', ' ');
+            if (clean.Length > 0) return clean;
+        }
+        var sb = new StringBuilder(DeployFolderPrefix);
+        foreach (string part in (sc?.Id ?? scenarioId ?? "").Split(new[] { '_', '-', ' ' }, StringSplitOptions.RemoveEmptyEntries))
+        {
+            string clean = new string(part.Where(char.IsLetterOrDigit).ToArray());
+            if (clean.Length == 0) continue;
+            sb.Append(RomanNumeral.IsMatch(clean) ? clean.ToUpperInvariant()
+                : char.ToUpperInvariant(clean[0]) + clean[1..].ToLowerInvariant());
+        }
+        return sb.Length == DeployFolderPrefix.Length ? DeployFolderPrefix + "Campaign" : sb.ToString();
+    }
+
+    private static readonly System.Text.RegularExpressions.Regex RomanNumeral =
+        new("^(?=[ivxlcdm])m{0,3}(cm|cd|d?c{0,3})(xc|xl|l?x{0,3})(ix|iv|v?i{0,3})$",
+            System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+
+    private static bool IsOurDeployFolder(string folderName) =>
+        folderName.StartsWith(DeployFolderPrefix, StringComparison.OrdinalIgnoreCase)
+        || folderName.Equals(LegacyDeployFolder, StringComparison.OrdinalIgnoreCase);
 
     private static string BuildMissionDownloadUrl(string scenarioId, string fileName) =>
         $"/api/missions/download?scenarioId={Uri.EscapeDataString(StrategicMapEngine.SanitizeId(scenarioId))}&file={Uri.EscapeDataString(Path.GetFileName(fileName))}";
@@ -522,8 +564,7 @@ public static class CampaignServer
     private static string GetLastReplayPath(ServerSettings s) =>
         Path.Combine(s.ReplaysPath, "LastReplay.rep");
 
-    private static string GetDeployDir(ServerSettings s) =>
-        Path.Combine(s.MapsPath, string.IsNullOrWhiteSpace(s.DeployFolderName) ? "TarosIV_Campaign" : s.DeployFolderName);
+    private static string GetDeployDir(ServerSettings s, string deployFolder) => Path.Combine(s.MapsPath, deployFolder);
 
     private static bool _debugMode;
     private static WebApplication? _app;
@@ -633,7 +674,7 @@ public static class CampaignServer
         {
             Console.WriteLine($"  Settings: {settingsPath}");
             Console.WriteLine($"  Replay watch: {GetLastReplayPath(settings)}");
-            Console.WriteLine($"  Deploy dir: {GetDeployDir(settings)}");
+            Console.WriteLine($"  Deploy dir: {Path.Combine(settings.MapsPath, DeployFolderPrefix + "<시나리오>")}");
         }
         Console.WriteLine("Press Ctrl+C to stop.");
 
@@ -682,7 +723,6 @@ public static class CampaignServer
         }
         var settings = LoadSettings(settingsPath);
         string lastReplayPath = GetLastReplayPath(settings);
-        string deployDir = GetDeployDir(settings);
         // Local only: online the server cannot see the player's PC, so these stay null.
         bool? mapsDirExists = IsOnlineCloudMode ? null : Directory.Exists(settings.MapsPath);
         bool? installDirExists = IsOnlineCloudMode ? null : Directory.Exists(settings.InstallPath);
@@ -1111,6 +1151,7 @@ public static class CampaignServer
                     kind = sc.Kind,
                     arc = sc.Arc,
                     description = sc.Description,
+                    deployFolder = ScenarioDeployFolder(sc, sc.Id),
                     factionCount = sc.Factions.Count,
                     nodeCount = sc.Nodes.Count,
                     hasProgress = ws != null,
@@ -1155,6 +1196,7 @@ public static class CampaignServer
                 ok = true,
                 userId,
                 scenarioId,
+                deployFolder = ScenarioDeployFolder(sc, scenarioId),
                 hasProgress = world != null,
                 worldState = world,
                 choices,
@@ -1411,7 +1453,9 @@ public static class CampaignServer
                 ? ("(debug_mock_map).scx", "디버그 모의 (맵 없음)")
                 : PickBaseMap(baseMapsDir, allBaseMaps, null, startNodeDef, chosenOffer.MissionType, Random.Shared.Next(1 << 20));
             string missionId = "EP01_M01";
-            string fileName = MissionFileName(scenarioId, missionId, playerRace, chosenOffer.MissionType);
+            string fileName = MissionFileName(1, playerRace, chosenOffer.MissionType);
+            string deployFolder = ScenarioDeployFolder(scDef, scenarioId);
+            string deployDir = GetDeployDir(settings, deployFolder);
 
             swStep.Restart();
             var compiled = MissionSpecCompiler.Compile(
@@ -1469,7 +1513,6 @@ public static class CampaignServer
             Console.WriteLine($"[성능] 캠페인 시작 ({scenarioId}) | 총 {totalMs}ms | 전황 분석 AI {turnDirectorMs}ms | 미션 브리핑 AI {aiCompileMs}ms | 음성 {voiceMs}ms | 맵 빌드 {scxBuildMs}ms | AI={AiLogLabel(turnPlan.UsedAi || aiResult.UsedAi, turnPlan.Model)}");
 
             string p1Clock = MissionSpecBuilder.CornerToClockLabel(assignedCorners.GetValueOrDefault(0, "SW"));
-            string deployFolder = string.IsNullOrWhiteSpace(settings.DeployFolderName) ? "TarosIV_Campaign" : settings.DeployFolderName;
 
             world.UsedMaps = new List<string> { pickedBaseMap };
             world.CampaignPhase = "ready_to_play";
@@ -1630,7 +1673,9 @@ public static class CampaignServer
 
             int switchIndex = world.History.Count + 1;
             string missionId = $"SW{switchIndex:D2}_M01";
-            string fileName = MissionFileName(scenarioId, missionId, newRace, chosenOffer.MissionType);
+            string fileName = MissionFileName(EpisodeNumber(world), newRace, chosenOffer.MissionType);
+            string deployFolder = ScenarioDeployFolder(scDef, scenarioId);
+            string deployDir = GetDeployDir(settings, deployFolder);
             var switchNodeDef = scDef.Nodes.FirstOrDefault(n => n.Id.Equals(chosenOffer.NodeId, StringComparison.OrdinalIgnoreCase));
             var (pickedBaseMap, baseMapReason) = simulateMapBuild
                 ? ("(debug_mock_map).scx", "디버그 모의 (맵 없음)")
@@ -1682,7 +1727,6 @@ public static class CampaignServer
             }
 
             string p1Clock = MissionSpecBuilder.CornerToClockLabel(assignedCorners.GetValueOrDefault(0, "SW"));
-            string deployFolder = string.IsNullOrWhiteSpace(settings.DeployFolderName) ? "TarosIV_Campaign" : settings.DeployFolderName;
 
             world.CampaignPhase = "ready_to_play";
             world.CurrentMission = new CurrentMissionRuntime
@@ -1743,6 +1787,7 @@ public static class CampaignServer
                 baseMap = pickedBaseMap,
                 baseMapReason,
                 deployFolder,
+                deployPath = Path.Combine(deployDir, fileName),
                 deployWarning,
                 mapsDirMissing = mapsDirExists == false,
                 startClock = p1Clock,
@@ -2210,7 +2255,9 @@ public static class CampaignServer
             int nextNum = Math.Max(2, world.CompletedMissions + 1);
             int? missionLimit = StrategicMapEngine.ParseNumericLimit(world.MissionLimit);
             string nextId = $"EP02_M{nextNum:D2}";
-            string newFile = MissionFileName(scDef.Id, nextId, world.PlayerRace, chosenOffer.MissionType);
+            string newFile = MissionFileName(EpisodeNumber(world, atLeast: 2), world.PlayerRace, chosenOffer.MissionType);
+            string deployFolder = ScenarioDeployFolder(scDef, scDef.Id);
+            string deployDir = GetDeployDir(settings, deployFolder);
 
             var nextNodeDef = scDef.Nodes.FirstOrDefault(n => n.Id.Equals(chosenOffer.NodeId, StringComparison.OrdinalIgnoreCase));
             var (nextBaseMap, baseMapReason) = simulateMapBuild
@@ -2342,7 +2389,8 @@ public static class CampaignServer
                 scxSizeBytes,
                 baseMap = nextBaseMap,
                 baseMapReason,
-                deployFolder = string.IsNullOrWhiteSpace(settings.DeployFolderName) ? "TarosIV_Campaign" : settings.DeployFolderName,
+                deployFolder,
+                deployPath = Path.Combine(deployDir, newFile),
                 deployWarning,
                 mapsDirMissing = mapsDirExists == false,
                 startClock = p1Clock,

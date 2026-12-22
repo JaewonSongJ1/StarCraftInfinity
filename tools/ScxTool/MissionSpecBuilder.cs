@@ -251,6 +251,10 @@ public static class MissionSpecBuilder
     /// observers on empty ground; a force placed there had nothing to mine (T026). When fewer than two
     /// starts pass, all of them are used as before.
     /// </summary>
+    /// <summary>A unit of players 1-8 in a base map that is not a resource or a start location.</summary>
+    public static bool IsMapMakersPlayerUnit(ChkUnit u) =>
+        u.Owner < 8 && u.UnitId is not (UNIT_START_LOCATION or UNIT_MINERAL_1 or UNIT_MINERAL_2 or UNIT_MINERAL_3 or UNIT_GEYSER);
+
     /// <summary>Half width, half height (pixels) and whether it is a building, as unit placement sees it.</summary>
     public static (int HalfW, int HalfH, bool IsBuilding) Footprint(ushort uid) => uid switch
     {
@@ -465,6 +469,10 @@ public static class MissionSpecBuilder
             dimForSpots != null && dimForSpots.Length >= 4 ? BitConverter.ToUInt16(dimForSpots, 0) * 32 : 4096,
             dimForSpots != null && dimForSpots.Length >= 4 ? BitConverter.ToUInt16(dimForSpots, 2) * 32 : 4096);
         units.RemoveAll(u => u.UnitId == UNIT_START_LOCATION);
+        // Units and buildings the map maker gave players 1-8 (UMS maps have turrets, heroes and the like) are
+        // not part of our mission: only the spec's forces belong to players. Resources stay whoever owns them;
+        // neutral critters, structures and doodads stay too (T030).
+        units.RemoveAll(IsMapMakersPlayerUnit);
         // Base maps from before T023 marked resource amounts as not valid, so StarCraft gave every field 0.
         // Mark them valid; maps that already do (official maps) are left as they are.
         foreach (var u in units)

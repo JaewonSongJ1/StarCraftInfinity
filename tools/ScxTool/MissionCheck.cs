@@ -41,7 +41,7 @@ public static class MissionCheck
     }
 
     /// <summary>Problems a player would see in the mission at <paramref name="scxPath"/>; empty when none.</summary>
-    /// <param name="baseMapPath">The base map the mission was built on: its own units are the map maker's, not ours, and are not checked for terrain.</param>
+    /// <param name="baseMapPath">The base map the mission was built on: its units of players 1-8 must not be left in the mission (T030).</param>
     public static List<string> Problems(string scxPath, string? baseMapPath = null)
     {
         var problems = new List<string>();
@@ -81,14 +81,17 @@ public static class MissionCheck
         else CheckString("맵 이름", BitConverter.ToUInt16(sprp, 0));
 
         var grid = PlacementGrid.Compute(doc, PlacementGrid.TilesetDir());
-        if (grid != null)
+        // Units the map maker gave players 1-8 are removed when the mission is built (T030).
+        // Same serial, type, spot and owner: a unit we place may stand where a removed one stood (a CC on its start).
+        var mapOwn = new HashSet<(uint, ushort, ushort, ushort, byte)>();
+        if (baseMapPath != null)
         {
-            var mapOwn = new HashSet<(ushort, ushort, ushort, byte)>();
-            if (baseMapPath != null)
-                foreach (var u in ChkUnit.ParseAll(ChkDocument.Parse(MpqArchive.Open(baseMapPath).ReadFile(@"staredit\scenario.chk")).GetSectionData("UNIT") ?? Array.Empty<byte>()))
-                    mapOwn.Add((u.UnitId, u.X, u.Y, u.Owner));
-            problems.AddRange(PlacementProblems(doc, grid, mapOwn));
+            var baseUnits = ChkUnit.ParseAll(ChkDocument.Parse(MpqArchive.Open(baseMapPath).ReadFile(@"staredit\scenario.chk")).GetSectionData("UNIT") ?? Array.Empty<byte>());
+            foreach (var u in baseUnits.Where(MissionSpecBuilder.IsMapMakersPlayerUnit)) mapOwn.Add((u.Serial, u.UnitId, u.X, u.Y, u.Owner));
+            int left = ChkUnit.ParseAll(doc.GetSectionData("UNIT") ?? Array.Empty<byte>()).Count(u => mapOwn.Contains((u.Serial, u.UnitId, u.X, u.Y, u.Owner)));
+            if (left > 0) problems.Add($"원본 맵의 플레이어 유닛이 {left}개 남음");
         }
+        if (grid != null) problems.AddRange(PlacementProblems(doc, grid));
         return problems;
     }
 
@@ -96,12 +99,13 @@ public static class MissionCheck
     /// Units of players 1-8 standing where they cannot (T029): a unit whose middle is not on walkable tiles,
     /// a building not wholly on buildable tiles. Map-owned neutral units are the map's own and not checked.
     /// </summary>
-    public static List<string> PlacementProblems(ChkDocument doc, PlacementGrid grid, IReadOnlySet<(ushort, ushort, ushort, byte)>? mapOwn = null)
+    public static List<string> PlacementProblems(ChkDocument doc, PlacementGrid grid)
     {
         var problems = new List<string>();
         foreach (var u in ChkUnit.ParseAll(doc.GetSectionData("UNIT") ?? Array.Empty<byte>()))
         {
-            if (u.Owner >= 8 || u.UnitId == 214 || mapOwn?.Contains((u.UnitId, u.X, u.Y, u.Owner)) == true) continue;
+            // Resources are the map's (some maps give them to a player); we never place them.
+            if (!MissionSpecBuilder.IsMapMakersPlayerUnit(u)) continue;   // players 1-8, not resources or start locations
             var (hw, hh, isB) = MissionSpecBuilder.Footprint(u.UnitId);
             if (!MissionSpecBuilder.TerrainAllows(grid, u.X, u.Y, hw, hh, isB))
                 problems.Add($"P{u.Owner + 1} 유닛 {u.UnitId}이 ({u.X},{u.Y})에서 {(isB ? "지을 수 없는" : "걸을 수 없는")} 곳에 있음");

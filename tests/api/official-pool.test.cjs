@@ -198,6 +198,38 @@ test("several lists make one pool, and a map an earlier list brought is not take
   assert.equal(catalog.maps.find(m => m.file.startsWith("(4)Jungle")).origin, undefined);
 });
 
+// T030: maps with endless or very rich resources look out of place in a scenario and are left out.
+test("import leaves out maps with endless resources (minerals above 3,000 a field, start gas above 10,000)", { skip: !enabled }, () => {
+  const dir = path.join(LOCAL_WS, "..", "rich-import");
+  fs.rmSync(dir, { recursive: true, force: true });
+  for (const d of ["resources", "data", "maps"]) fs.mkdirSync(path.join(dir, d), { recursive: true });
+  const paint = (base, name, ...steps) => {
+    const out = path.join(dir, "maps", name);
+    execFileSync("dotnet", [SCXTOOL, "paint-terrain", path.join(REPO_MAPS, base), out, ...steps], { stdio: "pipe" });
+    return fs.readFileSync(out);
+  };
+  const maps = [
+    ["(4)Endless.scx", paint("(4)Original_Jungle.scx", "e.scx", "minerals:5000")],
+    ["(4)Gas.scx", paint("(4)Original_Desert.scx", "g.scx", "gas:20000")],
+    ["(4)Edge.scx", paint("(4)Original_Ice.scx", "x.scx", "minerals:3000", "gas:10000")],
+    ["(4)Plain.scx", paint("(4)Original_Twilight.scx", "p.scx")]
+  ];
+  writeZip(path.join(dir, "resources", "maps.zip"), maps);
+  const list = { version: 1, archiveRoot: "..", entryIndexBase: 0, zipLegacyEncoding: null, maps: maps.map(([name, data], i) => ({
+    title: name, format: "scx", status: "ok", sha256: sha256(data), tier: "community", file: name.replace(".scx", `_${i}${i}${i}${i}${i}${i}${i}${i}${i}${i}.scx`),
+    suggestedMissions: [], source: { archive: "resources/maps.zip", entryIndex: i, entryName: name, origin: "test", originPath: name }
+  })) };
+  const listPath = path.join(dir, "data", "community_maps_distinct.json");
+  fs.writeFileSync(listPath, JSON.stringify(list));
+  const out = path.join(dir, "official");
+  execFileSync("dotnet", [SCXTOOL, "import-official-maps", out, listPath], { stdio: "pipe" });
+  assert.deepEqual(fs.readdirSync(out).filter(f => f.endsWith(".scx")).sort(), ["(4)Edge_2222222222.scx", "(4)Plain_3333333333.scx"]);
+  const report = JSON.parse(fs.readFileSync(path.join(out, "import_report.json"), "utf8"));
+  const why = name => report.Rejected.find(r => r.includes(name)) || "";
+  assert.match(why("Endless"), /무한·고자원 맵 \(미네랄 덩이당 평균 3,000 초과\)/);
+  assert.match(why("Gas"), /무한·고자원 맵 \(시작 위치 가스 평균 10,000 초과\)/);
+});
+
 let proc, B, WS, logFile;
 
 function freePort() {
