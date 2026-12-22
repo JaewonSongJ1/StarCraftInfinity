@@ -146,17 +146,9 @@ public static class AiRuntimePolicy
                 globalUsed = after[globalKey];
             }
 
-            string srvProvider = AiMissionDirector.NormalizeProvider(Environment.GetEnvironmentVariable("SERVER_AI_PROVIDER"));
-            string srvModel = (Environment.GetEnvironmentVariable("SERVER_AI_MODEL") ?? "").Trim();
-            var srvSettings = CloneSettings(localSettings);
-            srvSettings.AiProvider = srvProvider;
-            srvSettings.AiModel = string.IsNullOrWhiteSpace(srvModel) ? AiMissionDirector.GetDefaultModel(srvProvider) : srvModel;
-            srvSettings.AiApiKey = (Environment.GetEnvironmentVariable("SERVER_AI_KEY") ?? "").Trim();
-            srvSettings.AiBaseUrl = (Environment.GetEnvironmentVariable("SERVER_AI_BASE_URL") ?? "").Trim();
-
             return new EffectiveAiResolution
             {
-                Settings = srvSettings,
+                Settings = ServerManagedSettings(localSettings),
                 Mode = "server_managed",
                 UserDailyLimit = userLimit,
                 UserUsedToday = userUsed,
@@ -175,6 +167,70 @@ public static class AiRuntimePolicy
             GlobalDailyLimit = globalLimit,
             GlobalUsedToday = globalUsed
         };
+    }
+
+    private static CampaignServer.ServerSettings ServerManagedSettings(CampaignServer.ServerSettings localSettings)
+    {
+        string srvProvider = AiMissionDirector.NormalizeProvider(Environment.GetEnvironmentVariable("SERVER_AI_PROVIDER"));
+        string srvModel = (Environment.GetEnvironmentVariable("SERVER_AI_MODEL") ?? "").Trim();
+        var srvSettings = CloneSettings(localSettings);
+        srvSettings.AiProvider = srvProvider;
+        srvSettings.AiModel = string.IsNullOrWhiteSpace(srvModel) ? AiMissionDirector.GetDefaultModel(srvProvider) : srvModel;
+        srvSettings.AiApiKey = (Environment.GetEnvironmentVariable("SERVER_AI_KEY") ?? "").Trim();
+        srvSettings.AiBaseUrl = (Environment.GetEnvironmentVariable("SERVER_AI_BASE_URL") ?? "").Trim();
+        return srvSettings;
+    }
+
+    // ---------------------------------------------------------------- region preview (T002)
+
+    private static readonly ConcurrentDictionary<string, (long Minute, int Count)> PreviewMinute = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// AI settings for one region preview. Previews have their own limits, separate from missions, and only
+    /// when the server's own AI key pays (a player's own key and local settings are not limited):
+    /// per day 300 per account / 100 per guest IP / 3000 in all, and 10 per minute per account or IP.
+    /// Over a limit the preview falls back to the built-in template (Settings.AiProvider = "none").
+    /// Allowed calls are counted here, before the AI is called.
+    /// </summary>
+    public static EffectiveAiResolution ResolvePreview(HttpRequest req, CampaignServer.ServerSettings localSettings, string userId)
+    {
+        var res = Resolve(req, localSettings, userId, consumeQuota: false);
+        if (res.ByokActive || !HasServerManagedAi()) return res; // the player's own key, or local settings: no preview limit
+
+        string safeUser = LocalFileCampaignStore.SanitizeUserId(userId);
+        bool guest = AuthSessionService.IsGuestUserId(safeUser);
+        string who = guest ? $"ip:{GetClientIp(req)}" : $"u:{safeUser}";
+        string userKey = "preview:" + who, globalKey = "preview:" + GlobalUsageKey;
+        int userLimit = guest ? GetEnvInt("SERVER_AI_PREVIEW_GUEST_DAILY_LIMIT", 100) : GetEnvInt("SERVER_AI_PREVIEW_USER_DAILY_LIMIT", 300);
+        int globalLimit = GetEnvInt("SERVER_AI_PREVIEW_GLOBAL_DAILY_LIMIT", 3000);
+        int perMinute = GetEnvInt("SERVER_AI_PREVIEW_PER_MINUTE", 10);
+        string today = TodayUtcKey();
+
+        string? blocked = null;
+        long minute = DateTime.UtcNow.Ticks / TimeSpan.TicksPerMinute;
+        var slot = PreviewMinute.AddOrUpdate(who, (minute, 1), (_, v) => v.Minute == minute ? (minute, v.Count + 1) : (minute, 1));
+        if (slot.Count > perMinute) blocked = $"미리보기 요청이 너무 잦아 잠시 기본 문구로 보여 드립니다 (1분에 {perMinute}회).";
+        if (PreviewMinute.Count > 10000) // drop old minute slots now and then
+            foreach (var kv in PreviewMinute) if (kv.Value.Minute < minute) PreviewMinute.TryRemove(kv.Key, out _);
+
+        if (blocked == null)
+        {
+            var used = Usage.Get(today, new[] { userKey, globalKey });
+            if (used[userKey] >= userLimit) blocked = $"오늘의 AI 미리보기 한도({userLimit}회)를 다 써서 기본 문구로 보여 드립니다.";
+            else if (used[globalKey] >= globalLimit) blocked = "오늘 서버의 AI 미리보기 예산을 다 써서 기본 문구로 보여 드립니다.";
+        }
+
+        if (blocked != null)
+        {
+            var fallback = CloneSettings(localSettings);
+            fallback.AiProvider = "none";
+            fallback.AiApiKey = "";
+            return new EffectiveAiResolution { Settings = fallback, Mode = "server_quota_fallback", QuotaExceeded = true, Notice = blocked };
+        }
+
+        Usage.Increment(today, new[] { userKey, globalKey });
+        // Counted apart from missions: a used-up mission quota does not stop previews.
+        return new EffectiveAiResolution { Settings = ServerManagedSettings(localSettings), Mode = "server_managed" };
     }
 
     /// <summary>

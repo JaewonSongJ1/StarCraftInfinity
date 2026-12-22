@@ -18,6 +18,8 @@ const enabled = !!ONLINE_WS && fs.existsSync(SCXTOOL);
 
 let fake, proc, B, WS, LOG;
 const LIMIT = 1000;
+const PER_MINUTE = 5;
+const PREVIEW_GUEST_LIMIT = 100;
 
 function freePort() {
   return new Promise((resolve, reject) => {
@@ -38,8 +40,10 @@ async function startServer(extraEnv = {}) {
   for (const k of Object.keys(env)) if (/^(SERVER_AI_|SUPABASE_|SCX_|GEMINI|OPENAI|ANTHROPIC)/i.test(k)) delete env[k];
   Object.assign(env, {
     SCX_ONLINE_MODE: "true", SUPABASE_URL: fake.url, SUPABASE_SECRET_KEY: fake.key, DOTNET_CLI_TELEMETRY_OPTOUT: "1",
-    // Server-managed AI is "on" so the daily quota applies; its address is the fake, which refuses, so missions use templates.
-    SERVER_AI_PROVIDER: "ollama", SERVER_AI_BASE_URL: fake.url + "/no-ai", SERVER_AI_USER_DAILY_LIMIT: String(LIMIT)
+    // Server-managed AI is "on" so the daily quotas apply. Its address is the fake, which answers region
+    // previews and refuses everything else, so missions still use templates.
+    SERVER_AI_PROVIDER: "ollama", SERVER_AI_BASE_URL: fake.url + "/ai", SERVER_AI_USER_DAILY_LIMIT: String(LIMIT),
+    SERVER_AI_PREVIEW_PER_MINUTE: String(PER_MINUTE), SERVER_AI_PREVIEW_GUEST_DAILY_LIMIT: String(PREVIEW_GUEST_LIMIT)
   }, extraEnv);
 
   const port = await freePort();
@@ -212,4 +216,85 @@ test("when the database is down the server counts in memory and says so in the l
   }
   // Only the ASCII part: on Windows the redirected console log is not UTF-8.
   assert.match(fs.readFileSync(LOG, "utf8"), /DB\(ai_usage\).*docs\/supabase_schema\.sql/);
+});
+
+// ---------------------------------------------------------------- region preview limits (T002)
+
+let previewSeq = 0;
+// A different city each time unless a body is reused on purpose.
+const previewBody = () => ({ scenarioId: SCENARIO, nodeId: "test_city_" + (++previewSeq), nodeName: "시험 도시 " + previewSeq, playerRace: "Terran", ownerFactionName: "적군" });
+const previewRow = () => usageRows().find(r => r.usage_key.startsWith("preview:ip:"));
+
+async function preview(h, body) {
+  const r = await call(B, "POST", "/api/preview-mission", { headers: h, body });
+  assert.equal(r.status, 200, r.text);
+  return r.json;
+}
+
+test("a region preview calls the AI once, then answers from the server's memory", { skip: !enabled }, async () => {
+  await restartServer(); // empty cache and per-minute counters
+  const g = guest();
+  const body = previewBody();
+  const missionCount = ipRow()?.count ?? 0;
+  const calls = fake.state.aiCalls;
+
+  const first = await preview(g, body);
+  assert.equal(first.usedAi, true, first.message);
+  assert.equal(first.cached, false);
+  assert.equal(fake.state.aiCalls, calls + 1);
+
+  const again = await preview(g, body); // e.g. after a page reload
+  assert.equal(again.usedAi, true);
+  assert.equal(again.cached, true);
+  assert.equal(again.overview, first.overview);
+  assert.equal(fake.state.aiCalls, calls + 1, "the remembered answer must not call the AI");
+
+  assert.equal(previewRow()?.count, 1, "previews are counted under their own key");
+  assert.equal(ipRow()?.count ?? 0, missionCount, "previews do not use the mission quota");
+});
+
+test("more than the per-minute limit falls back to the template, without an error", { skip: !enabled }, async () => {
+  await restartServer();
+  const g = guest();
+  const before = previewRow()?.count ?? 0;
+  const results = [];
+  for (let i = 0; i < PER_MINUTE + 2; i++) results.push(await preview(g, previewBody()));
+  assert.deepEqual(results.map(r => r.usedAi), [...Array(PER_MINUTE).fill(true), false, false]);
+  assert.match(results[PER_MINUTE].message, /1분에 5회/);
+  // With usedAi false the screen shows its own template text, as when no AI is set up.
+  assert.equal(results[PER_MINUTE].overview, null);
+  assert.equal(previewRow().count, before + PER_MINUTE, "blocked previews are not counted");
+});
+
+test("at the daily preview limit the template is used and nothing more is counted", { skip: !enabled }, async () => {
+  await restartServer();
+  const g = guest();
+  const row = previewRow();
+  const saved = row.count;
+  row.count = PREVIEW_GUEST_LIMIT;
+  const calls = fake.state.aiCalls;
+  try {
+    const r = await preview(g, previewBody());
+    assert.equal(r.usedAi, false);
+    assert.match(r.message, /한도\(100회\)/);
+    assert.equal(row.count, PREVIEW_GUEST_LIMIT);
+    assert.equal(fake.state.aiCalls, calls);
+  } finally {
+    row.count = saved;
+  }
+});
+
+test("a used-up mission quota does not stop previews", { skip: !enabled }, async () => {
+  await restartServer();
+  const g = guest();
+  const row = ipRow();
+  const saved = row.count;
+  row.count = LIMIT;
+  try {
+    assert.equal((await quota(g)).quotaExceeded, true);
+    const r = await preview(g, previewBody());
+    assert.equal(r.usedAi, true, r.message);
+  } finally {
+    row.count = saved;
+  }
 });
