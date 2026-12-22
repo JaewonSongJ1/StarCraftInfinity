@@ -257,12 +257,12 @@ public static class MissionSpecCompiler
         switch (mType)
         {
             case "ally_rescue_defense":
-                objectives.Add($"- {{P2_CLOCK}} {allyDisplayName} 기지 방어 ({timerSec / 60}분 사수)");
-                objectives.Add($"- 또는 {{P1_CLOCK}} {e1Fac.Name} 격파");
+                objectives.Add($"- {allyDisplayName} 기지 방어 ({timerSec / 60}분 사수)");
+                objectives.Add($"- 또는 {e1Fac.Name} 격파");
                 primarySummary = $"{allyDisplayName} 방어 또는 {e1Fac.Name} 격파";
                 break;
             case "timed_raid":
-                objectives.Add($"- {timerSec / 60}분 이내 {{P1_CLOCK}} {e1Fac.Name} 기지 파괴");
+                objectives.Add($"- {timerSec / 60}분 이내 {e1Fac.Name} 기지 파괴");
                 primarySummary = $"{timerSec / 60}분 내 {e1Fac.Name} 기습 파괴";
                 break;
             case "survival":
@@ -274,22 +274,22 @@ public static class MissionSpecCompiler
                 primarySummary = $"미네랄 {targetOre} / 가스 {targetGas} 채취";
                 break;
             case "assassination":
-                objectives.Add($"- {{P1_CLOCK}} 적 표적 [{targetBossName}] 제거");
+                objectives.Add($"- 적 표적 [{targetBossName}] 제거");
                 primarySummary = $"표적 [{targetBossName}] 제거";
                 break;
             case "three_way_choice":
-                objectives.Add($"- {{P1_CLOCK}} {e1Fac.Name} 또는 {{P2_CLOCK}} {e2Fac.Name} 격파");
+                objectives.Add($"- {e1Fac.Name} 또는 {e2Fac.Name} 격파");
                 primarySummary = $"{e1Fac.Name} 또는 {e2Fac.Name} 선택 격파";
                 break;
             case "commando":
-                objectives.Add($"- 정예 부대로 {{P1_CLOCK}} {e1Fac.Name} 기지 파괴");
+                objectives.Add($"- 정예 부대로 {e1Fac.Name} 기지 파괴");
                 primarySummary = $"특수 침투로 {e1Fac.Name} 파괴";
                 break;
             default:
                 objectives.Add(offer.BattleType == "interior_cleanup"
-                    ? $"- {{P1_CLOCK}} {e1Fac.Name} 잔당 소탕"
-                    : $"- {{P1_CLOCK}} {e1Fac.Name} 파괴");
-                if (useTwoEnemies) objectives.Add($"- {{P2_CLOCK}} {e2Fac.Name} 파괴");
+                    ? $"- {e1Fac.Name} 잔당 소탕"
+                    : $"- {e1Fac.Name} 파괴");
+                if (useTwoEnemies) objectives.Add($"- {e2Fac.Name} 파괴");
                 else if (hasAlliedPartner) objectives.Add($"- 동맹 {allyDisplayName}과 합동 작전");
                 primarySummary = useTwoEnemies ? $"{e1Fac.Name} · {e2Fac.Name} 격파" : $"{e1Fac.Name} 격파 ({offer.NodeName})";
                 break;
