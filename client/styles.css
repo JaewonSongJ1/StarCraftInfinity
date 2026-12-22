@@ -2237,6 +2237,70 @@ body {
   display: none;
 }
 
+/* T013: Maps folder is required for mission generation */
+.field-label-row {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+}
+
+.required-chip {
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.4px;
+  padding: 1px 6px;
+  border-radius: 3px;
+  color: #fecaca;
+  border: 1px solid rgba(248, 113, 113, 0.6);
+  background: rgba(127, 29, 29, 0.45);
+}
+
+.folder-bridge-bar.not-maps {
+  border-color: rgba(245, 158, 11, 0.45);
+}
+
+.maps-local-status,
+.fb-not-maps,
+.maps-manual-row {
+  margin-top: 6px;
+  font-size: 11.5px;
+  line-height: 1.5;
+}
+
+.maps-local-status.ok {
+  color: var(--sc-green);
+}
+
+.maps-local-status.missing,
+.fb-not-maps {
+  color: #fbbf24;
+}
+
+.maps-manual-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+  color: #cbd5e1;
+}
+
+.maps-local-status[hidden],
+.fb-not-maps[hidden],
+.maps-manual-row[hidden],
+.maps-gate-modal .sc-btn[hidden] {
+  display: none;
+}
+
+.maps-gate-modal .modal-text {
+  line-height: 1.65;
+}
+
+.maps-gate-modal .modal-actions {
+  flex-wrap: wrap;
+}
+
 .mission-cta.drag-over {
   outline: 2px dashed var(--sc-green);
   outline-offset: -3px;
