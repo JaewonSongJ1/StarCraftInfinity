@@ -1,6 +1,6 @@
 // T018: the local build reads folder settings with environment variables (%USERPROFILE%\...), deploys
 // missions to the Maps folder for any signed-in account, and a reset deletes only the files that
-// scenario deployed. Runs its own local server, because it changes settings.json and needs its own
+// scenario deployed; mission file names carry the scenario (T020). Runs its own local server, because it changes settings.json and needs its own
 // environment variable (the shared local server is used by other test files at the same time).
 "use strict";
 
@@ -103,4 +103,48 @@ test("reset deletes only the files that scenario deployed", { skip: !enabled }, 
   await call(B, "POST", "/api/reset-campaign", { headers: DEV, body: { scenarioId: "earth_invasion" } });
   assert.equal(fs.existsSync(path.join(deployDir, earth.fileName)), false);
   assert.ok(fs.existsSync(unrelated));
+});
+
+// Finds a file by name anywhere under a folder (the per-account mission store).
+function findFile(dir, name) {
+  for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+    const p = path.join(dir, e.name);
+    if (e.isDirectory()) { const hit = findFile(p, name); if (hit) return hit; }
+    else if (e.name === name) return p;
+  }
+  return null;
+}
+
+test("the same first mission in two scenarios gets two files that stay apart (T020)", { skip: !enabled }, async () => {
+  const taros = await start("taros_iv", "Terran");
+  const earth = await start("earth_invasion", "Terran");
+  assert.match(taros.fileName, /^TAROS_IV_EP01_M01_Terran_\w+\.scx$/);
+  assert.match(earth.fileName, /^EARTH_INVASION_EP01_M01_Terran_\w+\.scx$/);
+  const tarosFile = path.join(deployDir, taros.fileName);
+  const earthFile = path.join(deployDir, earth.fileName);
+  assert.ok(fs.existsSync(tarosFile) && fs.existsSync(earthFile));
+
+  // Each download still serves its own scenario's mission.
+  const dl = await call(B, "GET", taros.downloadUrl, { headers: DEV, raw: true });
+  assert.equal(dl.status, 200);
+  assert.ok(dl.bytes.equals(fs.readFileSync(tarosFile)));
+
+  await call(B, "POST", "/api/reset-campaign", { headers: DEV, body: { scenarioId: "taros_iv" } });
+  assert.equal(fs.existsSync(tarosFile), false);
+  assert.ok(fs.existsSync(earthFile), "resetting one scenario deleted the other's first mission");
+  await call(B, "POST", "/api/reset-campaign", { headers: DEV, body: { scenarioId: "earth_invasion" } });
+  assert.equal(fs.existsSync(earthFile), false);
+});
+
+test("a mission saved under the old name (before T020) still downloads", { skip: !enabled }, async () => {
+  const r = await start("taros_iv", "Zerg");
+  const stored = findFile(path.join(WS, "campaign"), r.fileName);
+  assert.ok(stored, "mission not found in the account's mission store");
+  const oldName = r.fileName.replace(/^TAROS_IV_/, "");
+  fs.copyFileSync(stored, path.join(path.dirname(stored), oldName));
+  const dl = await call(B, "GET", `/api/missions/download?scenarioId=taros_iv&file=${encodeURIComponent(oldName)}`, { headers: DEV, raw: true });
+  assert.equal(dl.status, 200);
+  assert.ok(dl.bytes.equals(fs.readFileSync(stored)));
+  const reset = await call(B, "POST", "/api/reset-campaign", { headers: DEV, body: { scenarioId: "taros_iv" } });
+  assert.equal(reset.status, 200, reset.text);
 });

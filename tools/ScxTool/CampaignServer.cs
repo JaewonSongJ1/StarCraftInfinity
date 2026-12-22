@@ -247,6 +247,30 @@ public static class CampaignServer
     private static string ResolveRequestUserId(HttpRequest req) =>
         AuthSessionService.ResolveRequestUser(req).UserId;
 
+    /// <summary>
+    /// Mission file name: a scenario mark, then mission id, race and type, e.g.
+    /// TAROS_IV_EP01_M01_Zerg_annihilation.scx (T020). Scenarios share one Maps deploy folder, so without
+    /// the mark two scenarios' first missions could have the same name and overwrite each other.
+    /// The mark is the scenario id in capitals, letters/digits/underscore only, at most 16 characters.
+    /// Files made before T020 keep their old names; they are looked up by the name stored with the mission.
+    /// </summary>
+    internal static string MissionFileName(string scenarioId, string missionId, string race, string missionType) =>
+        $"{ScenarioFileMark(scenarioId)}_{missionId}_{race}_{missionType}.scx";
+
+    internal static string ScenarioFileMark(string? scenarioId)
+    {
+        var sb = new StringBuilder();
+        foreach (char c in (scenarioId ?? "").Trim().ToUpperInvariant())
+        {
+            char ch = (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') ? c : '_';
+            if (ch == '_' && (sb.Length == 0 || sb[^1] == '_')) continue;
+            sb.Append(ch);
+            if (sb.Length == 16) break;
+        }
+        string mark = sb.ToString().TrimEnd('_');
+        return mark.Length == 0 ? "SC" : mark;
+    }
+
     private static string BuildMissionDownloadUrl(string scenarioId, string fileName) =>
         $"/api/missions/download?scenarioId={Uri.EscapeDataString(StrategicMapEngine.SanitizeId(scenarioId))}&file={Uri.EscapeDataString(Path.GetFileName(fileName))}";
 
@@ -1260,7 +1284,7 @@ public static class CampaignServer
                 ? ("(debug_mock_map).scx", "디버그 모의 (맵 없음)")
                 : PickBaseMap(baseMapsDir, allBaseMaps, null, startNodeDef, chosenOffer.MissionType, Random.Shared.Next(1 << 20));
             string missionId = "EP01_M01";
-            string fileName = $"{missionId}_{playerRace}_{chosenOffer.MissionType}.scx";
+            string fileName = MissionFileName(scenarioId, missionId, playerRace, chosenOffer.MissionType);
 
             swStep.Restart();
             var compiled = MissionSpecCompiler.Compile(
@@ -1478,7 +1502,7 @@ public static class CampaignServer
 
             int switchIndex = world.History.Count + 1;
             string missionId = $"SW{switchIndex:D2}_M01";
-            string fileName = $"{missionId}_{newRace}_{chosenOffer.MissionType}.scx";
+            string fileName = MissionFileName(scenarioId, missionId, newRace, chosenOffer.MissionType);
             var switchNodeDef = scDef.Nodes.FirstOrDefault(n => n.Id.Equals(chosenOffer.NodeId, StringComparison.OrdinalIgnoreCase));
             var (pickedBaseMap, baseMapReason) = simulateMapBuild
                 ? ("(debug_mock_map).scx", "디버그 모의 (맵 없음)")
@@ -2057,7 +2081,7 @@ public static class CampaignServer
             int nextNum = Math.Max(2, world.CompletedMissions + 1);
             int? missionLimit = StrategicMapEngine.ParseNumericLimit(world.MissionLimit);
             string nextId = $"EP02_M{nextNum:D2}";
-            string newFile = $"{nextId}_{world.PlayerRace}_{chosenOffer.MissionType}.scx";
+            string newFile = MissionFileName(scDef.Id, nextId, world.PlayerRace, chosenOffer.MissionType);
 
             var nextNodeDef = scDef.Nodes.FirstOrDefault(n => n.Id.Equals(chosenOffer.NodeId, StringComparison.OrdinalIgnoreCase));
             var (nextBaseMap, baseMapReason) = simulateMapBuild
