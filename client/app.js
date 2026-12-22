@@ -1725,13 +1725,33 @@ function showInfo(title, text, opts = {}) {
   document.getElementById("modalInfo").hidden = false;
 }
 
+function getScenarioGeoFeatures(sc) {
+  return (window.TerritoryEngine && window.TerritoryEngine.getScenarioGeoFeatures(sc)) || [];
+}
+
+function regionKeyOf(sc, node) {
+  return window.TerritoryEngine ? window.TerritoryEngine.regionKeyOf(sc, node) : (node.regionId || node.id);
+}
+
+// A split cell holds exactly one city, so its owner is that city's owner. This also fills cells
+// that a saved or server territory map (keyed by the original region ids) does not know.
+function ensureSplitRegionOwners(sc) {
+  if (!sc || !sc.territoryMap) return;
+  getScenarioGeoFeatures(sc).forEach(feat => {
+    if (!feat.splitFrom) return;
+    const node = (sc.nodes || []).find(n => n.id === feat.splitNodeId);
+    if (node) sc.territoryMap[feat.id] = node.owner;
+  });
+}
+
 function buildScenarioMapThumbSvg(sc) {
   const isGeo = sc.mapBackdrop && sc.mapBackdrop.type === "geojson" && window.MAP_GEOJSON && window.MAP_GEOJSON[sc.mapBackdrop.geoKey];
   if (!isGeo) return "";
+  ensureSplitRegionOwners(sc);
   const w = 240, h = 138;
   const project = makeProjector(sc.mapBackdrop.bounds, w, h, 8);
   const excludeSet = Array.isArray(sc.mapBackdrop.excludeIds) ? new Set(sc.mapBackdrop.excludeIds) : null;
-  const feats = window.MAP_GEOJSON[sc.mapBackdrop.geoKey].filter(feat => !excludeSet || !excludeSet.has(feat.id));
+  const feats = getScenarioGeoFeatures(sc).filter(feat => !excludeSet || !excludeSet.has(feat.splitFrom || feat.id));
   const tMap = sc.territoryMap || {};
 
   const polys = feats.map(feat => {
@@ -2131,7 +2151,10 @@ function buildAttackArrowsSvg(sc, targetNode, posMap, playerFacId) {
     const owned = allNodes.filter(n => n.owner === facId && n.id !== targetNode.id && posMap[n.id]);
     if (!owned.length) return null;
     // Prefer nodes whose GeoJSON region is also visually owned by facId so arrows NEVER appear to launch from unowned territory
-    const visuallyOwned = owned.filter(n => !n.regionId || !tMap[n.regionId] || tMap[n.regionId] === facId);
+    const visuallyOwned = owned.filter(n => {
+      const rk = regionKeyOf(sc, n);
+      return !rk || !tMap[rk] || tMap[rk] === facId;
+    });
     const verifiedOwned = visuallyOwned.length > 0 ? visuallyOwned : owned;
     const adjacent = verifiedOwned.filter(n => adjIds.has(n.id));
     const pool = adjacent.length > 0 ? adjacent : verifiedOwned;
@@ -2530,7 +2553,8 @@ function renderMap(sc) {
   let backdrop = "";
   if (isGeo) {
     const excludeSet = Array.isArray(sc.mapBackdrop.excludeIds) ? new Set(sc.mapBackdrop.excludeIds) : null;
-    const feats = window.MAP_GEOJSON[sc.mapBackdrop.geoKey].filter(feat => !excludeSet || !excludeSet.has(feat.id));
+    ensureSplitRegionOwners(sc);
+    const feats = getScenarioGeoFeatures(sc).filter(feat => !excludeSet || !excludeSet.has(feat.splitFrom || feat.id));
     mapMaxZoom = computeDynamicMaxZoom(feats, project);
     const tMap = sc.territoryMap || {};
     backdrop = feats.map(feat => {
@@ -3311,7 +3335,8 @@ function shouldSendMapSnapshot() {
 function captureMapSnapshotPng(sc) {
   try {
     if (!sc || !sc.mapBackdrop || sc.mapBackdrop.type !== "geojson") return null;
-    const feats = window.MAP_GEOJSON && window.MAP_GEOJSON[sc.mapBackdrop.geoKey];
+    ensureSplitRegionOwners(sc);
+    const feats = getScenarioGeoFeatures(sc);
     if (!Array.isArray(feats) || feats.length === 0) return null;
 
     const w = 640, h = 370;

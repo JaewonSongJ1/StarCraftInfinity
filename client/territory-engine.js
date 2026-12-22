@@ -10,6 +10,92 @@
 (function (global) {
   "use strict";
 
+  // --- One city per map region -------------------------------------------------------------
+  // A map region (GeoJSON feature) that contains several cities is split at runtime into one cell
+  // per city (Voronoi cells clipped to the region outline). Each city then owns exactly one region,
+  // so capturing it repaints its own area. Split cells get the id "<regionId>::<nodeId>".
+  const SPLIT_SEP = "::";
+
+  // Sutherland-Hodgman: keep the part of a closed ring where a*x + b*y <= c.
+  function clipRingHalfPlane(ring, a, b, c) {
+    const pts = ring.length > 1 && ring[0][0] === ring[ring.length - 1][0] && ring[0][1] === ring[ring.length - 1][1]
+      ? ring.slice(0, -1) : ring.slice();
+    const out = [];
+    const inside = p => a * p[0] + b * p[1] <= c + 1e-9;
+    for (let i = 0; i < pts.length; i++) {
+      const cur = pts[i];
+      const prev = pts[(i + pts.length - 1) % pts.length];
+      const curIn = inside(cur), prevIn = inside(prev);
+      if (curIn !== prevIn) {
+        const dp = a * prev[0] + b * prev[1] - c;
+        const dc = a * cur[0] + b * cur[1] - c;
+        const t = dp / (dp - dc);
+        out.push([+(prev[0] + (cur[0] - prev[0]) * t).toFixed(4), +(prev[1] + (cur[1] - prev[1]) * t).toFixed(4)]);
+      }
+      if (curIn) out.push(cur);
+    }
+    if (out.length < 3) return null;
+    out.push(out[0]);
+    return out;
+  }
+
+  // Cell of `node` inside `geometry`: every point closer to node than to the other cities of the region.
+  function voronoiCellGeometry(geometry, node, others) {
+    const polys = geometry.type === "MultiPolygon" ? geometry.coordinates : [geometry.coordinates];
+    const cellPolys = [];
+    polys.forEach(poly => {
+      let ring = poly[0];
+      for (const o of others) {
+        if (!ring) break;
+        // |p-n|^2 <= |p-o|^2  <=>  2(o-n).p <= |o|^2 - |n|^2
+        const a = 2 * (o.lon - node.lon), b = 2 * (o.lat - node.lat);
+        const c = (o.lon * o.lon + o.lat * o.lat) - (node.lon * node.lon + node.lat * node.lat);
+        ring = clipRingHalfPlane(ring, a, b, c);
+      }
+      if (ring) cellPolys.push([ring]);
+    });
+    if (!cellPolys.length) return null;
+    return cellPolys.length === 1
+      ? { type: "Polygon", coordinates: cellPolys[0] }
+      : { type: "MultiPolygon", coordinates: cellPolys };
+  }
+
+  // Region features for this scenario with shared regions split per city (cached per node layout).
+  function getScenarioGeoFeatures(sc) {
+    const geoKey = sc && sc.mapBackdrop && sc.mapBackdrop.geoKey;
+    const base = geoKey && global.MAP_GEOJSON ? global.MAP_GEOJSON[geoKey] : null;
+    if (!Array.isArray(base)) return null;
+    const nodes = (sc.nodes || []).filter(n => n.regionId && typeof n.lon === "number" && typeof n.lat === "number");
+    const sig = geoKey + "|" + nodes.map(n => n.id + "@" + n.regionId + "@" + n.lon + "," + n.lat).join(";");
+    if (sc._geoSplitCache && sc._geoSplitCache.sig === sig) return sc._geoSplitCache.feats;
+
+    const byRegion = {};
+    nodes.forEach(n => { (byRegion[n.regionId] = byRegion[n.regionId] || []).push(n); });
+    const keyByNode = {};
+    const feats = [];
+    base.forEach(feat => {
+      const cities = byRegion[feat.id];
+      if (!cities || cities.length < 2) { feats.push(feat); return; }
+      const cells = cities.map(n => ({ n, geometry: voronoiCellGeometry(feat.geometry, n, cities.filter(o => o !== n)) }));
+      if (cells.some(c => !c.geometry)) { feats.push(feat); return; } // degenerate: keep the region whole
+      cells.forEach(({ n, geometry }) => {
+        const id = feat.id + SPLIT_SEP + n.id;
+        keyByNode[n.id] = id;
+        feats.push({ ...feat, id, splitFrom: feat.id, splitNodeId: n.id, geometry });
+      });
+    });
+    sc._geoSplitCache = { sig, feats, keyByNode };
+    return feats;
+  }
+
+  // Region key a city belongs to (its split cell id when its region is shared).
+  function regionKeyOf(sc, node) {
+    if (!node) return null;
+    getScenarioGeoFeatures(sc);
+    const split = sc._geoSplitCache && sc._geoSplitCache.keyByNode[node.id];
+    return split || node.regionId || node.id;
+  }
+
   class StrategicGraph {
     constructor(scenario) {
       this.sc = scenario;
@@ -185,7 +271,7 @@
 
       const regionCities = {};
       (sc.nodes || []).forEach(n => {
-        const rid = n.regionId || n.id;
+        const rid = regionKeyOf(sc, n);
         if (!regionCities[rid]) regionCities[rid] = [];
         regionCities[rid].push(n);
       });
@@ -202,9 +288,7 @@
         return entries[0][0];
       };
 
-      const geoFeats = sc.mapBackdrop?.geoKey && global.MAP_GEOJSON
-        ? global.MAP_GEOJSON[sc.mapBackdrop.geoKey]
-        : null;
+      const geoFeats = getScenarioGeoFeatures(sc);
 
       const facNodeCounts = {};
       (sc.nodes || []).forEach(n => {
@@ -598,5 +682,5 @@
     }
   }
 
-  global.TerritoryEngine = { StrategicGraph };
+  global.TerritoryEngine = { StrategicGraph, getScenarioGeoFeatures, regionKeyOf };
 })(typeof window !== "undefined" ? window : globalThis);
