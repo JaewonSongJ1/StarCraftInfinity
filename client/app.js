@@ -212,7 +212,7 @@ const I18N = {
     auth_signin: "로그인",
     auth_login_title: "계정 로그인 · 클라우드 세이브",
     auth_login_desc: "로그인하면 캠페인 진행 상황, 영웅 성장, 전쟁 연대기가 계정별로 안전하게 분리 저장됩니다.",
-    auth_google_btn: "Google 계정으로 계속하기",
+    auth_google_btn: "Google 계정으로 로그인",
     auth_dev_note: "현재 로컬 서버 모드입니다. 닉네임을 입력해 멀티유저 계정 분리 및 클라우드 세이브 흐름을 바로 테스트할 수 있습니다. (Supabase 환경 변수 연결 시 Google OAuth로 자동 전환)",
     auth_nickname_label: "사령관 닉네임",
     auth_dev_btn: "테스트 계정으로 로그인",
@@ -423,7 +423,7 @@ const I18N = {
     auth_signin: "Sign In",
     auth_login_title: "Sign In · Cloud Save",
     auth_login_desc: "Sign in to isolate and save your campaign progress, hero progression, and war chronicles per account.",
-    auth_google_btn: "Continue with Google",
+    auth_google_btn: "Sign in with Google",
     auth_dev_note: "Running in local server mode. Enter a nickname to test multi-user isolation and cloud save sync immediately. (Automatically switches to Google OAuth when Supabase env vars are configured.)",
     auth_nickname_label: "Commander Nickname",
     auth_dev_btn: "Sign In with Test Account",
@@ -5216,6 +5216,23 @@ function syncOnlineModeUi(isOnline) {
   if (cfgMapsInput) cfgMapsInput.hidden = online;
 }
 
+// Renders a profile photo (e.g. Google avatar) or the name's initial into an avatar element.
+// Built with DOM APIs (no innerHTML); falls back to the initial if the image fails to load.
+function setAvatarContent(el, avatarUrl, name) {
+  const initial = String(name || "").trim().charAt(0).toUpperCase() || "C";
+  el.textContent = "";
+  if (!avatarUrl) {
+    el.textContent = initial;
+    return;
+  }
+  const img = document.createElement("img");
+  img.alt = "";
+  img.referrerPolicy = "no-referrer"; // Google profile photos may reject requests carrying a foreign Referer
+  img.addEventListener("error", () => { el.textContent = initial; }, { once: true });
+  img.src = avatarUrl;
+  el.appendChild(img);
+}
+
 function syncAuthUi(state) {
   syncOnlineModeUi(state?.onlineMode);
   const btnTopAuth = document.getElementById("btnTopAuth");
@@ -5230,11 +5247,7 @@ function syncAuthUi(state) {
   if (authed) {
     const name = user.displayName || user.email || "Commander";
     labelEl.textContent = name;
-    if (user.avatarUrl) {
-      avatarEl.innerHTML = `<img src="${escapeHtml(user.avatarUrl)}" alt="" />`;
-    } else {
-      avatarEl.textContent = name.trim().charAt(0).toUpperCase() || "C";
-    }
+    setAvatarContent(avatarEl, user.avatarUrl, name);
   } else {
     avatarEl.textContent = "G";
     labelEl.textContent = t("auth_signin");
@@ -5253,10 +5266,7 @@ async function openAccountOrLoginModal() {
     const accStorage = document.getElementById("accStorageBadge");
     const accQuota = document.getElementById("accQuotaInfo");
     const name = user.displayName || "Commander";
-    if (accAvatar) {
-      if (user.avatarUrl) accAvatar.innerHTML = `<img src="${escapeHtml(user.avatarUrl)}" alt="" />`;
-      else accAvatar.textContent = name.trim().charAt(0).toUpperCase() || "C";
-    }
+    if (accAvatar) setAvatarContent(accAvatar, user.avatarUrl, name);
     if (accName) accName.textContent = name;
     if (accEmail) accEmail.textContent = user.email || `ID: ${user.userId}`;
     if (accProvider) accProvider.textContent = (user.provider || "local").toUpperCase();

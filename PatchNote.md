@@ -5,6 +5,12 @@
 ---
 
 ## 온라인 아키텍처 전환 마일스톤 (완료)
+- [x] **Google 로그인 UI 개선 · 로그인 후 프로필 클릭 무반응(로그아웃 불가) 버그 수정**:
+  - 로그인 모달의 Google 버튼을 Google 표준 스타일(흰색 버튼 + 4색 `G` 로고 + `Google 계정으로 로그인` / `Sign in with Google`)로 교체해 시인성 강화
+  - 원인: 프로필 사진(`avatarUrl`)을 그리는 코드가 정의되지 않은 `escapeHtml()`을 호출해, 사진이 있는 Google 계정에서만 예외가 발생하고 프로필 모달이 열리지 않음 (사진이 없는 로컬 테스트 계정에서는 재현되지 않았음)
+  - 수정: DOM API로 아바타 이미지를 생성하는 `setAvatarContent()` 도입(`referrerPolicy=no-referrer`, 로드 실패 시 이름 첫 글자 폴백) → 상단 프로필 클릭 시 사령관 프로필 모달과 **로그아웃** 버튼 정상 표시
+  - 온라인(Supabase) 모드에서 숨겨져야 할 `테스트 계정으로 로그인` 영역이 CSS `display`에 덮여 계속 보이던 문제 수정, 로그인 상태 테두리 클래스(`signed-in`) CSS 불일치 수정
+  - 헤드리스 Chrome으로 Google 사용자(아바타 포함) 시뮬레이션: 수정 전 프로필 모달 미표시 재현 → 수정 후 모달 표시·로그아웃·Google 로그인 리디렉션 확인
 - [x] **Google Cloud Run 첫 배포 안정화 · `HttpListener` → Kestrel(ASP.NET Core) 서버 전환**:
   - Cloud Build 실패 수정: `ScxTool.csproj`의 `ApplicationIcon`을 아이콘 파일이 있을 때만 적용하도록 조건 처리 (Docker 빌드 단계에는 `tools/ScxTool/`만 복사되어 `CS7064`로 실패하던 문제)
   - 컨테이너 기동 직후 크래시 근본 해결: .NET 관리형(Linux) `HttpListener`는 `Start()` 시점에 이미 대기 중인 TCP 연결(Cloud Run 시작 프로브)이 있으면 내부 `ArgumentNullException`으로 프로세스가 종료되는 버그가 있어, 서버를 **Kestrel**(ASP.NET Core 공유 프레임워크 — NuGet 패키지 아님)로 전환
