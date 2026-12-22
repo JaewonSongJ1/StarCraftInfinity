@@ -65,6 +65,9 @@ public static class AiMissionDirector
         public string DifficultyLabel { get; set; } = "입문 (손풀기)";
         public int DifficultyTier { get; set; } = 1;
         public string PreviousBattleSummary { get; set; } = "";
+        /// <summary>Mission type instructions and the briefing pattern: who says each line (T033).</summary>
+        public string BriefingSection { get; set; } = "";
+        public int BriefingLineCount { get; set; } = 3;
     }
 
     public sealed class AiMissionCreative
@@ -589,10 +592,10 @@ public static class AiMissionDirector
         return "";
     }
 
-    private static string BuildSystemPrompt() =>
+    internal static string BuildSystemPrompt() =>
         """
         You are the Campaign Narrative Director for StarCraft Infinity, a dynamic single-player StarCraft: Brood War campaign engine.
-        Generate immersive, concise mission metadata and 3-line in-game briefing dialogue strictly matching the given scenario's tone, faction names, and battle history.
+        Generate immersive, concise mission metadata and a 3-6 line in-game briefing dialogue strictly matching the given scenario's tone, faction names, and battle history.
 
         HARD RULES:
         1. NEVER use official canon StarCraft characters (Raynor, Kerrigan, Zeratul, Fenix, Tassadar, Aldaris, Mengsk, Artanis, DuGalle, Stukov, Duke, etc.).
@@ -603,18 +606,18 @@ public static class AiMissionDirector
         6. In 'description', strictly use polite formal Korean endings ('~합니다.', '~입니다.', '~하십시오.') consistently across all sentences — NEVER mix '~한다.' / '~이다.' plain endings.
         7. ONLY when a 'Historical Event Match' field is explicitly provided in the user prompt, weave that exact event name and year into the mission title and briefing. If no 'Historical Event Match' field is provided, NEVER invent or mention unrelated historical events.
         8. NEVER say where any force's base or start location is on the battle map — not in the title, description or briefing lines: no clock directions ('7시', '11시 방향', "7 o'clock"), no compass directions for bases ('북서쪽 적 기지', 'northwest base'), no coordinates. The player finds the enemy by scouting.
-        9. JSON schema:
+        9. The user prompt gives the mission type and the briefing pattern: the exact number of lines, and who speaks each line and about what. Follow it line by line; the speakers' names are added by the game, never write them inside a line. Each line must fit the mission type's victory condition — a survival, resource or rescue briefing never orders the player to annihilate the enemy.
+        10. Enemy leaders speak in their own voice (taunts, threats, orders to their troops). Keep every line in character for its faction.
+        11. JSON schema:
         {
           "title": "Mission title in Korean (max 34 chars)",
           "description": "2-line Korean tactical overview (max 140 chars)",
-          "briefingSpeaker0": "Commander/HQ speaker name in Korean",
-          "briefingSpeaker1": "Frontline hero speaker name in Korean",
-          "briefingLinesKo": ["Line 1 by Speaker0 (situation report)", "Line 2 by Speaker1 (hero response)", "Line 3 by Speaker0 (launch order)"],
-          "briefingLinesEn": ["English TTS line 1", "English TTS line 2", "English TTS line 3"]
+          "briefingLinesKo": ["Korean line 1", "Korean line 2", "... exactly as many lines as the briefing pattern asks"],
+          "briefingLinesEn": ["English TTS line 1", "English TTS line 2", "... same count, same order"]
         }
         """;
 
-    private static string BuildUserPrompt(MissionPromptContext ctx, string lore)
+    internal static string BuildUserPrompt(MissionPromptContext ctx, string lore)
     {
         var sb = new StringBuilder();
         sb.AppendLine($"Scenario: {ctx.ScenarioName} (id: {ctx.ScenarioId})");
@@ -666,6 +669,13 @@ public static class AiMissionDirector
             sb.AppendLine();
             sb.AppendLine("--- SCENARIO LORE REFERENCE ---");
             sb.AppendLine(lore);
+        }
+
+        if (!string.IsNullOrWhiteSpace(ctx.BriefingSection))
+        {
+            sb.AppendLine();
+            sb.AppendLine("--- MISSION TYPE AND BRIEFING PATTERN ---");
+            sb.Append(ctx.BriefingSection);
         }
 
         sb.AppendLine();
