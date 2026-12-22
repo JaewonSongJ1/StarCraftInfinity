@@ -439,7 +439,7 @@ function applyLanguage(lang) {
   });
 
   const ver = document.getElementById("menuVersion");
-  if (ver) ver.textContent = `v0.1 · StarCraft Infinity | ${t("locale_tag")}`;
+  if (ver) ver.textContent = `v${window.SCI_VERSION || "0.0.0"} · StarCraft Infinity | ${t("locale_tag")}`;
   if (typeof updateSoundToggleUi === "function") updateSoundToggleUi();
   if (window.AuthClient) syncAuthUi(window.AuthClient.getState());
 
@@ -2258,13 +2258,6 @@ function buildAttackArrowsSvg(sc, targetNode, posMap, playerFacId) {
           <animate attributeName="opacity" values="0;1;1;0.92;0" keyTimes="${kt}" dur="${dur}" begin="${delay}" repeatCount="indefinite" />
         </g>
 
-        <!-- Impact flash ring on target arrival -->
-        <g class="zoom-anchor" data-cx="${targetPos.x.toFixed(1)}" data-cy="${targetPos.y.toFixed(1)}">
-          <circle cx="${targetPos.x.toFixed(1)}" cy="${targetPos.y.toFixed(1)}" r="12" fill="none" stroke="${color}" stroke-width="2.2" opacity="0">
-            <animate attributeName="r" values="12;12;16;26;26" keyTimes="0;0.56;0.64;0.92;1" dur="${dur}" begin="${delay}" repeatCount="indefinite" />
-            <animate attributeName="opacity" values="0;0;0.85;0;0" keyTimes="0;0.56;0.64;0.92;1" dur="${dur}" begin="${delay}" repeatCount="indefinite" />
-          </circle>
-        </g>
       </g>
     `;
   }).join("");
@@ -2605,7 +2598,13 @@ function renderMap(sc) {
     if (firstSel) selectedNodeId = firstSel;
   }
 
-  const lockedNodesSvg = sc.nodes.filter(n => !selectableIds.has(n.id)).map(n => {
+  // Arrows are drawn UNDER the cities so a fading arrow never passes over a city label.
+  // Their origin marks replace the plain dot of a locked origin city.
+  const selectedTargetNode = sc.nodes.find(n => n.id === selectedNodeId && selectableIds.has(n.id)) || null;
+  const attackArrowsSvg = buildAttackArrowsSvg(sc, selectedTargetNode, posMap, getPlayerFactionId(sc));
+  const arrowOriginIds = new Set(Array.from(attackArrowsSvg.matchAll(/data-from="([^"]+)"/g), m => m[1]));
+
+  const lockedNodesSvg = sc.nodes.filter(n => !selectableIds.has(n.id) && !arrowOriginIds.has(n.id)).map(n => {
     const p = posMap[n.id];
     const f = getFaction(sc, n.owner);
     return `
@@ -2645,10 +2644,7 @@ function renderMap(sc) {
 
   const nodesSvg = lockedNodesSvg + selectableNodesSvg;
 
-  const selectedTargetNode = sc.nodes.find(n => n.id === selectedNodeId && selectableIds.has(n.id)) || null;
-  const attackArrowsSvg = buildAttackArrowsSvg(sc, selectedTargetNode, posMap, getPlayerFactionId(sc));
-
-  svg.innerHTML = backdrop + routesSvg + nodesSvg + attackArrowsSvg;
+  svg.innerHTML = backdrop + routesSvg + attackArrowsSvg + nodesSvg;
   applyMapViewBox();
   if (typeof svg.setCurrentTime === "function") {
     try { svg.setCurrentTime(0); } catch {}

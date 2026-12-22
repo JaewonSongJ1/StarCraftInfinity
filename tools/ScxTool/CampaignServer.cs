@@ -55,6 +55,27 @@ public static class CampaignServer
         public bool AiSendMapImage { get; set; } = true;
     }
 
+    private static string? _appVersion;
+
+    /// <summary>App version from client/version.js (single source shared with the client and PatchNote).</summary>
+    private static string GetAppVersion(string workspaceRoot)
+    {
+        if (_appVersion != null) return _appVersion;
+        string version = "0.0.0";
+        try
+        {
+            string file = Path.Combine(workspaceRoot, "client", "version.js");
+            if (File.Exists(file))
+            {
+                var m = System.Text.RegularExpressions.Regex.Match(File.ReadAllText(file), "SCI_VERSION\\s*=\\s*\"([^\"]+)\"");
+                if (m.Success) version = m.Groups[1].Value;
+            }
+        }
+        catch (IOException) { }
+        _appVersion = version;
+        return version;
+    }
+
     private static string GetDefaultInstallDir()
     {
         string[] candidates =
@@ -408,7 +429,7 @@ public static class CampaignServer
             {
                 ok = true,
                 status = "healthy",
-                version = "0.5.0",
+                version = GetAppVersion(workspaceRoot),
                 onlineMode = IsOnlineCloudMode,
                 storage = StrategicMapEngine.GetStore(workspaceRoot).ProviderName,
                 serverManagedAi = AiRuntimePolicy.HasServerManagedAi()

@@ -1,10 +1,22 @@
 # StarCraft Infinity — Patch Notes (완료된 업데이트 기록)
 
 > `README.md`의 TODO에서 완료된 기능 및 마일스톤을 시간 역순으로 기록·관리합니다.
+>
+> **버전 규칙** (`MAJOR.MINOR.PATCH`, 기준 파일 `client/version.js` — 메인 화면·서버 `/health`에 표시)
+> - `0.x.y`: 정식 오픈 전 단계. 정식 오픈 시 `1.0.0`
+> - MINOR: 로드맵 Section(README TODO) 완료 시 올림 (Section 5 완료 = `0.5.0`)
+> - PATCH: 서버 배포(push) 묶음마다 올림 — 버그 수정·UI 개선 등
 
 ---
 
-## 온라인 아키텍처 전환 마일스톤 (완료)
+## v0.5.1 — 2026-12-22 (Cloud Run 첫 라이브 배포 이후 개선)
+- [x] **메인 화면 패널 표기 정리 · 버전 표시 연동 · 지도 화살표 도착 깜빡임 제거**:
+  - 우측 타이틀 패널의 `ORBITAL COMMAND NETWORK` 문구를 다른 패널과 같은 형식의 초록 불 + `SYS-02 // TITLE`로 교체
+  - 하단 콘솔 패널 `AUX-03 // COMMAND CONSOLE` → `SYS-03 // COMMAND CONSOLE`, 노란 불을 초록 불로 통일
+  - 타이틀 패널 문구 `DYNAMIC CAMPAIGN ENGINE` → `AI-POWERED CAMPAIGN GENERATION` (`소개` 화면 영어판 첫 장 제목과 일치)
+  - 메인 화면 버전 표기(`v0.1` 고정값)를 `client/version.js`의 버전과 연동하고, 서버 `/health`도 같은 파일의 버전을 표시
+  - 전장 지도에서 화살표 도착 후 대상 도시 이름이 깜빡이던 현상 제거: 도착 시 퍼지는 충격 링 효과를 삭제하고, 화살표를 도시 아래 층에 그려 화살표가 도시 이름 위를 지나가지 않도록 변경
+  - 하단 법적 고지가 화면 절반 너비로 줄어 어색하게 줄바꿈되던 문제 수정
 - [x] **전장 지도 종족 마크 개편 · 생성형 AI 사용 고지 · 환경 설정 `AI 미션 생성기` 섹션 제거(서버 제공 AI로 일원화)**:
   - 선택 가능한 공격 대상 도시의 마크를 플레이어 종족이 아닌 **그 도시를 장악한 종족 마크**로 표시 (안쪽 테두리도 장악 세력 색, 바깥 점멸 링은 플레이어 색으로 유지해 공격 가능 표시)
   - 공격 대상을 선택하면 화살표가 출발하는 **내 도시에 내 종족 마크**를 표시하고, 3파전이면 세 번째 세력의 출발 도시에도 **그 세력의 종족 마크**를 표시 (기존: 출발 도시 원이 살짝 커지는 효과만 있었음)
@@ -35,6 +47,7 @@
   - `GET /health` 추가 (Cloud Run은 `z`로 끝나는 `/healthz` 경로를 예약하므로 공개 상태 확인용; `/healthz`는 로컬 호환용으로 유지)
   - Docker 런타임 이미지는 기존과 동일(`aspnet:8.0`). `-FrameworkDependent` 배포본은 대상 PC에 **ASP.NET Core Runtime 8**이 필요
   - Cloud Run 라이브 서비스(`asia-northeast3`) 기동 확인: `/health`에서 `storage: supabase_postgres` · `serverManagedAi: true`, Supabase DB 연동 및 서버 AI 일일 한도 동작 확인
+## v0.5.0 및 이전 — 온라인 아키텍처 전환 마일스톤 (완료)
 - [x] **[Section 5] 온라인 플랫폼 코어 (Google 로그인 · 클라우드 세이브 · 플레이어 프로필)**:
   - PostgreSQL 클라우드 스키마 및 RLS 보안 정책([docs/supabase_schema.sql](docs/supabase_schema.sql)) 구축 (`profiles`, `campaign_states`, `campaign_choices`, `campaign_chronicles`)
   - 추가 NuGet 패키지 없이 순수 .NET 8 `HttpClient` 기반 `AuthSessionService.cs`(Supabase Auth Google OAuth JWT 검증·5분 캐시 + 로컬 개발용 결정론적 테스트 로그인/로그아웃 토큰 폐기) 및 `SupabaseCampaignStore.cs`(`ICampaignStore` PostgREST JSON 업서트/조회/삭제, 환경변수 감지 시 자동 활성화) 구현

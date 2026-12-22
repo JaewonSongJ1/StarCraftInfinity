@@ -1372,12 +1372,10 @@ body {
   100% { transform: translateY(40%); }
 }
 
-.billboard-tag {
-  font-family: Consolas, monospace;
-  font-size: 9.5px;
-  font-weight: 700;
-  letter-spacing: 2.2px;
-  color: rgba(230, 198, 117, 0.78);
+.billboard-head {
+  position: absolute;
+  top: 16px;
+  left: 24px;
 }
 
 .menu-logo-lg {
@@ -1702,6 +1700,11 @@ body {
   border-radius: 50%;
   background: var(--sc-gold);
   box-shadow: 0 0 8px rgba(230, 198, 117, 0.7);
+}
+
+.mech-led.led-green {
+  background: var(--sc-green);
+  box-shadow: 0 0 10px rgba(109, 255, 92, 0.9);
 }
 
 .mech-code {
@@ -2107,6 +2110,7 @@ body {
   bottom: 8px;
   transform: translateX(-50%);
   z-index: 30;
+  width: max-content;
   max-width: min(92vw, 960px);
   padding: 4px 14px;
   border-radius: 4px;
