@@ -3276,6 +3276,40 @@ body {
   background: rgba(10, 14, 20, 0.56);
 }
 
+/* Campaign won (T034): the right panel shows the result instead of a city. */
+.insp-complete-kicker {
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--sc-green);
+  margin-bottom: 4px;
+}
+
+.insp-complete-title {
+  font-size: 17px;
+  color: #fef3c7;
+}
+
+.insp-section.insp-complete-result {
+  border-left: 3px solid #fbbf24;
+  background: rgba(42, 30, 8, 0.45);
+}
+
+.insp-section.insp-complete-next {
+  border-left: 3px solid var(--sc-green);
+  background: rgba(12, 24, 18, 0.58);
+}
+
+.insp-complete-desc {
+  margin-top: 8px;
+}
+
+.insp-complete-btn {
+  margin-top: 10px;
+  width: 100%;
+}
+
 .insp-section.insp-lore {
   border-left: 3px solid rgba(148, 163, 184, 0.6);
 }

@@ -95,6 +95,17 @@ const I18N = {
     insp_region_label: "지역 정보",
     insp_owner_prefix: "현재 지배 세력",
     insp_mission_preview_label: "미션 개요",
+    ending_missions_won: "{n}개 미션 달성",
+    insp_complete_kicker: "캠페인 완료",
+    insp_complete_victor: "승리 세력",
+    insp_complete_result_label: "전역 결과",
+    insp_complete_missions: "치른 미션",
+    insp_complete_missions_value: "{n}개 (승리 {w}회)",
+    insp_complete_territory: "지배 지역",
+    insp_complete_next_label: "다음 캠페인",
+    insp_complete_next_text: "더 이상 공격할 도시가 없어 이 캠페인은 끝났습니다. 다른 시나리오를 고르거나, 시나리오 선택 화면에서 이 시나리오를 초기화하면 처음부터 다시 시작할 수 있습니다.",
+    insp_complete_to_select: "시나리오 선택으로",
+    toast_conquest_no_next: "정복을 마친 캠페인이라 다음 미션이 없습니다.",
     mission_banner_title: "미션이 생성되었습니다.",
     how_to_play_label: "플레이 방법",
     how_to_play_tip: "StarCraft 를 실행하고 싱글 플레이 > 브루드 워 > 사용자 지정 플레이에 들어간 다음, {folder} 폴더에서 {file} 를 선택하세요.",
@@ -321,6 +332,17 @@ const I18N = {
     insp_region_label: "Region Info",
     insp_owner_prefix: "Controlling Faction",
     insp_mission_preview_label: "Mission Overview",
+    ending_missions_won: "{n} missions won",
+    insp_complete_kicker: "Campaign Complete",
+    insp_complete_victor: "Victor",
+    insp_complete_result_label: "Campaign Result",
+    insp_complete_missions: "Missions fought",
+    insp_complete_missions_value: "{n} ({w} won)",
+    insp_complete_territory: "Regions held",
+    insp_complete_next_label: "Next Campaign",
+    insp_complete_next_text: "No city is left to attack, so this campaign is over. Pick another scenario, or reset this one on the scenario screen to start it again from the beginning.",
+    insp_complete_to_select: "To Scenario Select",
+    toast_conquest_no_next: "This campaign is already won, so there is no next mission.",
     mission_banner_title: "Mission Generated.",
     how_to_play_label: "How to Play",
     how_to_play_tip: "Launch StarCraft, go to Single Player > Brood War > Play Custom, open {folder}, and select {file}.",
@@ -934,6 +956,14 @@ function isScenarioCompleted(sc) {
   return cfg.limit !== "infinite" && (cfg.completed || 0) >= Number(cfg.limit || 10);
 }
 
+// The campaign is won for good (T034): the server says the ending was reached, or the scenario is
+// marked completed here (all missions of a limited campaign won). No city is left to pick then.
+function isConquestComplete(sc) {
+  if (!sc) return false;
+  if (getServerScenarioBundle(sc.id)?.worldState?.endingReached) return true;
+  return isScenarioCompleted(sc);
+}
+
 function getScenarioEndingInfo(sc) {
   const race = getScenarioRace(sc);
   const fac = getScenarioFactionForRace(sc, race);
@@ -945,7 +975,7 @@ function getScenarioEndingInfo(sc) {
     const desc = currentLang === "en"
       ? `Under ${fac.name}, the chaos ends and China is united.`
       : `${fac.name}의 기치 아래 난세가 종식되고 천하가 하나로 통일되었습니다.`;
-    return { headline, desc, fullBanner: `${headline} (${target}개 미션 달성)\n${desc}` };
+    return { headline, desc, fullBanner: `${headline} (${t("ending_missions_won", { n: target })})\n${desc}` };
   }
   if (sc.id === "taros_iv" || sc.id === "valkarion_sector") {
     const bundle = getServerScenarioBundle(sc.id);
@@ -955,27 +985,34 @@ function getScenarioEndingInfo(sc) {
     const desc = currentLang === "en"
       ? `${fac.name} has secured total dominance over ${contName} on ${planetName}.`
       : `${koJosa(fac.name, "이/가")} ${planetName}의 ${koJosa(contName, "을/를")} 완전히 장악하며 대륙 전쟁을 종결지었습니다.`;
-    return { headline, desc, fullBanner: `${headline} (${target}개 미션 달성)\n${desc}` };
+    return { headline, desc, fullBanner: `${headline} (${t("ending_missions_won", { n: target })})\n${desc}` };
   }
   if (sc.id === "earth_invasion") {
     const sl = sc.raceStorylines && sc.raceStorylines[race];
+    const en = currentLang === "en";
     if (race === "Zerg") {
-      const headline = currentLang === "en" ? "Earth Conquered!" : (sl?.endingTitle || "지구 정복 완료");
-      const desc = sl?.endingDesc || "인류 방위 연합과 프로토스 원정 함대를 모두 전멸시키고 지구를 완전히 정복했습니다.";
-      return { headline, desc, fullBanner: `${headline} (${target}개 미션 달성)\n${desc}` };
+      const headline = en ? "Earth Conquered!" : (sl?.endingTitle || "지구 정복 완료");
+      const desc = en
+        ? "The human defense coalition and the Protoss expedition fleet are wiped out, and Earth is fully conquered."
+        : (sl?.endingDesc || "인류 방위 연합과 프로토스 원정 함대를 모두 전멸시키고 지구를 완전히 정복했습니다.");
+      return { headline, desc, fullBanner: `${headline} (${t("ending_missions_won", { n: target })})\n${desc}` };
     }
     if (race === "Terran") {
-      const headline = currentLang === "en" ? "Earth Liberated!" : (sl?.endingTitle || "지구 해방 완료");
-      const desc = sl?.endingDesc || "저그와 프로토스 외계 세력을 모두 지구에서 몰아내고 인류의 고향을 해방했습니다.";
-      return { headline, desc, fullBanner: `${headline} (${target}개 미션 달성)\n${desc}` };
+      const headline = en ? "Earth Liberated!" : (sl?.endingTitle || "지구 해방 완료");
+      const desc = en
+        ? "The Zerg and Protoss invaders are driven off Earth, and humanity's homeworld is free again."
+        : (sl?.endingDesc || "저그와 프로토스 외계 세력을 모두 지구에서 몰아내고 인류의 고향을 해방했습니다.");
+      return { headline, desc, fullBanner: `${headline} (${t("ending_missions_won", { n: target })})\n${desc}` };
     }
-    const headline = currentLang === "en" ? "Zerg Eradicated!" : (sl?.endingTitle || "저그 박멸 완료");
-    const desc = sl?.endingDesc || "지구 전역의 저그를 박멸하고 적대 테란 세력을 병합해 질서를 회복한 뒤, 인류에게 지구를 돌려주고 귀환합니다.";
-    return { headline, desc, fullBanner: `${headline} (${target}개 미션 달성)\n${desc}` };
+    const headline = en ? "Zerg Eradicated!" : (sl?.endingTitle || "저그 박멸 완료");
+    const desc = en
+      ? "The Zerg are purged from Earth and the hostile Terrans brought to order; Earth is handed back to humanity."
+      : (sl?.endingDesc || "지구 전역의 저그를 박멸하고 적대 테란 세력을 병합해 질서를 회복한 뒤, 인류에게 지구를 돌려주고 귀환합니다.");
+    return { headline, desc, fullBanner: `${headline} (${t("ending_missions_won", { n: target })})\n${desc}` };
   }
 
   const headline = currentLang === "en" ? `${sc.name} Conquered!` : `${sc.name} 정복 완료`;
-  return { headline, desc: "", fullBanner: `${headline} (${target}개 미션 달성)` };
+  return { headline, desc: "", fullBanner: `${headline} (${t("ending_missions_won", { n: target })})` };
 }
 
 function renderMissionProgress(sc) {
@@ -2838,7 +2875,8 @@ function renderMap(sc) {
     }).join("");
 
   const fp = sc.nodes.find(n => n.id === selectedNodeId) || sc.nodes.find(n => selectableIds.has(n.id)) || sc.nodes[0];
-  document.getElementById("nextLabel").innerHTML = fp ? `${t("flashpoint_label")}: <strong>${fp.name}</strong>` : "";
+  // No flashpoint is left once the campaign is won (T034).
+  document.getElementById("nextLabel").innerHTML = fp && !isConquestComplete(sc) ? `${t("flashpoint_label")}: <strong>${fp.name}</strong>` : "";
 }
 
 function getNodeBattleContext(sc, node) {
@@ -3837,7 +3875,50 @@ function renderChronicleAndDiplomacy(sc) {
   histEl.innerHTML = recentHtml + eraHtml;
 }
 
+// Right panel once the campaign is won (T034): no city or mission preview is left, only the result.
+function renderConquestCompleteHtml(sc) {
+  const el = document.getElementById("mapInspector");
+  if (!el) return;
+  const endInfo = getScenarioEndingInfo(sc);
+  const ws = getServerScenarioBundle(sc.id)?.worldState;
+  const victor = getFaction(sc, getPlayerFactionId(sc));
+  const cfg = getScenarioCfg(sc);
+  const wins = Number(ws?.completedMissions ?? cfg.completed ?? 0) || 0;
+  const fought = Math.max(wins, Array.isArray(ws?.history) ? ws.history.length : 0);
+  const owned = sc.nodes.filter(n => n.owner === victor.id).length;
+  el.innerHTML = `
+    <div class="insp-complete" id="conquestCompletePanel">
+      <div class="insp-complete-kicker">${t("insp_complete_kicker")}</div>
+      <div class="insp-title insp-complete-title">${endInfo.headline}</div>
+      <div class="insp-sub-row">
+        <img class="insp-race-icon" src="${getRaceIcon(victor.race)}" alt="${victor.race}" />
+        <div class="insp-sub"><span class="insp-owner-label">${t("insp_complete_victor")} : </span><span style="color:${victor.color}">${victor.name}</span></div>
+      </div>
+      <div class="insp-section insp-complete-result">
+        <div class="insp-section-head"><span class="insp-section-label">${t("insp_complete_result_label")}</span></div>
+        <div class="insp-row"><span>${t("insp_complete_missions")}</span><span>${t("insp_complete_missions_value", { n: fought, w: wins })}</span></div>
+        <div class="insp-row"><span>${t("insp_complete_territory")}</span><span>${owned} / ${sc.nodes.length}</span></div>
+        ${endInfo.desc ? `<div class="insp-overview-text insp-complete-desc">${endInfo.desc}</div>` : ""}
+      </div>
+      <div class="insp-section insp-complete-next">
+        <div class="insp-section-head"><span class="insp-section-label">${t("insp_complete_next_label")}</span></div>
+        <div class="insp-overview-text">${t("insp_complete_next_text")}</div>
+        <button class="sc-btn insp-complete-btn" id="btnConquestToSelect">${t("insp_complete_to_select")}</button>
+      </div>
+    </div>
+  `;
+  document.getElementById("btnConquestToSelect")?.addEventListener("click", () => {
+    renderScenarioSelect();
+    showScreen("select");
+  });
+}
+
 function renderInspectorHtml(sc, node, preview, aiStatus) {
+  // A late mission preview (e.g. an AI answer) must not bring a city back after the campaign is won.
+  if (isConquestComplete(sc)) {
+    renderConquestCompleteHtml(sc);
+    return;
+  }
   const f = getFaction(sc, node.owner);
   const isAnalyzing = aiStatus === "loading";
   const histBadgeHtml = preview.historicalEvent
@@ -3979,6 +4060,10 @@ function getEffectiveMissionPreview(sc, node) {
 }
 
 function renderInspector(sc) {
+  if (isConquestComplete(sc)) {
+    renderConquestCompleteHtml(sc);
+    return;
+  }
   const node = sc.nodes.find(n => n.id === selectedNodeId) || sc.nodes.find(n => n.flashpoint) || sc.nodes[0];
   if (!node) return;
 
@@ -4095,14 +4180,17 @@ function updateActionButtonsUi() {
     btnSwitchRace.disabled = isScenarioCompleted(scCur) || liveCampaignPhase === "ending";
   }
 
-  if (liveCampaignPhase === "needs_next_mission") {
-    btnUpd.disabled = true;
-    btnNext.disabled = false;
-    if (btnDbgWin) btnDbgWin.disabled = true;
-    if (ctaHead) ctaHead.style.display = "none";
-  } else if (liveCampaignPhase === "ending") {
+  if (liveCampaignPhase === "ending" || isConquestComplete(scCur)) {
+    // The campaign is won (T034): no next mission and nothing to update, so the buttons go away.
     btnUpd.disabled = true;
     btnNext.disabled = true;
+    btnUpd.hidden = true;
+    btnNext.hidden = true;
+    if (btnDbgWin) { btnDbgWin.disabled = true; btnDbgWin.hidden = true; }
+    if (ctaHead) ctaHead.style.display = "none";
+  } else if (liveCampaignPhase === "needs_next_mission") {
+    btnUpd.disabled = true;
+    btnNext.disabled = false;
     if (btnDbgWin) btnDbgWin.disabled = true;
     if (ctaHead) ctaHead.style.display = "none";
   } else {
@@ -4121,6 +4209,11 @@ function renderWarRoom(sc) {
   renderChronicleAndDiplomacy(sc);
   renderMissionProgress(sc);
   updateActionButtonsUi();
+  // Keep the ending text under the map (a language switch re-applies the default banner text).
+  if (isConquestComplete(sc)) {
+    const bannerEl = document.getElementById("missionBannerText");
+    if (bannerEl) bannerEl.textContent = getScenarioEndingInfo(sc).fullBanner;
+  }
   const sv = document.getElementById("chkScenarioVoice");
   if (sv) sv.checked = !!getScenarioCfg(sc).enableVoice;
 }
@@ -4780,6 +4873,11 @@ async function onUpdateBattlefield(uploadedReplay = null) {
 async function onNextMission() {
   const sc = getScenario();
   const cfg = getScenarioCfg(sc);
+  if (isConquestComplete(sc)) {
+    toast(t("toast_conquest_no_next"));
+    updateActionButtonsUi();
+    return;
+  }
 
   if (sc.kind === "fixed") {
     const missions = sc.missions || [];
