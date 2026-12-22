@@ -9,6 +9,7 @@ HTTPS 주소 하나로 배포되므로 Chrome/Edge의 **`Maps 폴더 연결`(Fil
 
 1. [Supabase](https://supabase.com/)에서 무료 프로젝트 생성 (리전: `Northeast Asia (Seoul)` 권장).
 2. 좌측 **SQL Editor**에서 [docs/supabase_schema.sql](supabase_schema.sql) 전체 내용을 붙여넣고 **Run** 실행.
+   - 이미 쓰던 프로젝트라면 파일 끝의 **AI 사용량** 구역(`ai_usage` 표와 함수)만 붙여넣어 실행하세요. 앞부분을 다시 실행하면 이미 있는 정책 때문에 오류가 납니다. 이 구역이 없으면 서버 AI 사용량은 서버 메모리로만 세어져, 재시작하면 0으로 돌아갑니다 (로그에 `[AI 사용량]` 안내가 남습니다).
 3. 좌측 **Project Settings → API**에서 아래 3개 값을 복사해 둡니다:
    - `SUPABASE_URL` (Project URL)
    - `SUPABASE_ANON_KEY` (`anon` `public` key)

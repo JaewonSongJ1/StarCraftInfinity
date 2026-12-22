@@ -16,7 +16,8 @@ const SCXTOOL = ONLINE_WS ? path.join(ONLINE_WS, "..", "server", "ScxTool.dll") 
 const SCENARIO = "taros_iv";
 const enabled = !!ONLINE_WS && fs.existsSync(SCXTOOL);
 
-let fake, proc, B, WS;
+let fake, proc, B, WS, LOG;
+const LIMIT = 1000;
 
 function freePort() {
   return new Promise((resolve, reject) => {
@@ -35,10 +36,15 @@ async function startServer(extraEnv = {}) {
 
   const env = { ...process.env };
   for (const k of Object.keys(env)) if (/^(SERVER_AI_|SUPABASE_|SCX_|GEMINI|OPENAI|ANTHROPIC)/i.test(k)) delete env[k];
-  Object.assign(env, { SCX_ONLINE_MODE: "true", SUPABASE_URL: fake.url, SUPABASE_SECRET_KEY: fake.key, DOTNET_CLI_TELEMETRY_OPTOUT: "1" }, extraEnv);
+  Object.assign(env, {
+    SCX_ONLINE_MODE: "true", SUPABASE_URL: fake.url, SUPABASE_SECRET_KEY: fake.key, DOTNET_CLI_TELEMETRY_OPTOUT: "1",
+    // Server-managed AI is "on" so the daily quota applies; its address is the fake, which refuses, so missions use templates.
+    SERVER_AI_PROVIDER: "ollama", SERVER_AI_BASE_URL: fake.url + "/no-ai", SERVER_AI_USER_DAILY_LIMIT: String(LIMIT)
+  }, extraEnv);
 
   const port = await freePort();
   const log = fs.openSync(path.join(WS, "..", "ws-supabase.log"), "w");
+  LOG = path.join(WS, "..", "ws-supabase.log");
   proc = spawn("dotnet", [SCXTOOL, "serve", WS, String(port)], { cwd: WS, env, stdio: ["ignore", log, log], windowsHide: true });
   B = `http://127.0.0.1:${port}`;
   const deadline = Date.now() + 60000;
@@ -138,4 +144,72 @@ test("campaign state is saved in the database tables", { skip: !enabled }, async
   await start(g);
   const row = (fake.tables.get("campaign_states") || []).find(x => x.user_id === userOf(g) && x.scenario_id === SCENARIO);
   assert.ok(row && row.world_state_json, "no campaign_states row");
+});
+
+// ---------------------------------------------------------------- AI usage in the database (T004)
+
+const today = () => new Date().toISOString().slice(0, 10);
+const usageRows = () => (fake.tables.get("ai_usage") || []).filter(r => r.day === today());
+const ipRow = () => usageRows().find(r => r.usage_key.startsWith("ip:"));
+
+async function quota(h) {
+  const r = await call(B, "GET", "/api/ai-quota", { headers: h });
+  assert.equal(r.status, 200, r.text);
+  return r.json;
+}
+
+async function restartServer() {
+  const exited = new Promise(r => proc.once("exit", r));
+  proc.kill();
+  await exited;
+  await startServer();
+}
+
+test("server AI calls are counted in the ai_usage table", { skip: !enabled }, async () => {
+  const g = guest();
+  const before = (await quota(g)).userUsedToday;
+  await start(g);
+  const after = await quota(g);
+  assert.equal(after.mode, "server_managed");
+  assert.ok(after.userUsedToday > before, `${before} -> ${after.userUsedToday}`);
+  assert.equal(ipRow()?.count, after.userUsedToday, "guest count is kept per IP in the database");
+  assert.equal(usageRows().find(r => r.usage_key === "__global__")?.count, after.globalUsedToday);
+});
+
+test("the counts survive a server restart", { skip: !enabled }, async () => {
+  const g = guest();
+  const before = await quota(g);
+  assert.ok(before.userUsedToday > 0);
+  await restartServer();
+  const after = await quota(g);
+  assert.equal(after.userUsedToday, before.userUsedToday);
+  assert.equal(after.globalUsedToday, before.globalUsedToday);
+});
+
+test("a count at the limit, from any instance, switches to templates", { skip: !enabled }, async () => {
+  const g = guest();
+  const row = ipRow();
+  const saved = row.count;
+  row.count = LIMIT; // as if other instances used it up
+  try {
+    const q = await quota(g);
+    assert.equal(q.quotaExceeded, true);
+    assert.equal(q.mode, "server_quota_fallback");
+  } finally {
+    row.count = saved;
+  }
+});
+
+test("when the database is down the server counts in memory and says so in the log", { skip: !enabled }, async () => {
+  const g = guest();
+  fake.state.dbDown = true;
+  try {
+    const q = await quota(g);
+    assert.equal(q.mode, "server_managed");
+    assert.equal(q.userUsedToday, 0, "memory counter starts empty");
+  } finally {
+    fake.state.dbDown = false;
+  }
+  // Only the ASCII part: on Windows the redirected console log is not UTF-8.
+  assert.match(fs.readFileSync(LOG, "utf8"), /DB\(ai_usage\).*docs\/supabase_schema\.sql/);
 });
