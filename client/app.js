@@ -13,7 +13,6 @@ const I18N = {
     locale_tag: "koKR",
     fan_badge: "UNOFFICIAL FAN CAMPAIGN ENGINE",
     legal_disclaimer: "본 프로젝트는 Blizzard Entertainment와 무관한 비공식 팬 프로젝트이며, StarCraft의 상표권과 저작권은 Blizzard Entertainment에 있습니다.",
-    splash_sub: "시작하려면 클릭하세요",
     menu_scenarios: "시나리오 선택",
     menu_scenarios_sub: "동적 캠페인 작전 개시",
     menu_exit: "나가기",
@@ -217,14 +216,18 @@ const I18N = {
     auth_nickname_label: "사령관 닉네임",
     auth_dev_btn: "테스트 계정으로 로그인",
     auth_profile_title: "사령관 프로필",
-    auth_sync_guest: "게스트 진행 데이터 계정으로 가져오기",
-    auth_logout: "로그아웃"
+    auth_logout: "로그아웃",
+    splash_login_start: "로그인해서 시작하기",
+    splash_login_help: "로그인을 하면 미션 진행 기록이 서버에 저장됩니다.",
+    splash_start: "시작하기",
+    splash_signed_in: "{name} 계정으로 로그인됨",
+    settings_account: "계정",
+    settings_account_guest_hint: "로그인을 하면 미션 진행 기록이 서버에 저장됩니다."
   },
   en: {
     locale_tag: "enUS",
     fan_badge: "UNOFFICIAL FAN CAMPAIGN ENGINE",
     legal_disclaimer: "This is an unofficial, non-commercial fan project not affiliated with Blizzard Entertainment. StarCraft is a trademark and copyright of Blizzard Entertainment.",
-    splash_sub: "Click to Start",
     menu_scenarios: "Select Scenario",
     menu_scenarios_sub: "Launch Dynamic Campaign",
     menu_exit: "Exit",
@@ -428,8 +431,13 @@ const I18N = {
     auth_nickname_label: "Commander Nickname",
     auth_dev_btn: "Sign In with Test Account",
     auth_profile_title: "Commander Profile",
-    auth_sync_guest: "Import Guest Progress to Account",
-    auth_logout: "Sign Out"
+    auth_logout: "Sign Out",
+    splash_login_start: "Sign in and Start",
+    splash_login_help: "Signing in saves your mission progress to the server.",
+    splash_start: "Start",
+    splash_signed_in: "Signed in as {name}",
+    settings_account: "Account",
+    settings_account_guest_hint: "Signing in saves your mission progress to the server."
   }
 };
 
@@ -475,6 +483,7 @@ function applyLanguage(lang) {
   const ver = document.getElementById("menuVersion");
   if (ver) ver.textContent = `v0.1 · StarCraft Infinity | ${t("locale_tag")}`;
   if (typeof updateSoundToggleUi === "function") updateSoundToggleUi();
+  if (window.AuthClient) syncAuthUi(window.AuthClient.getState());
 
   if (activeScreen === "about") renderAboutPage();
   else if (activeScreen === "select") renderScenarioSelect();
@@ -4512,12 +4521,10 @@ if (btnSplashLang && splashLangDropdown && splashLangMenu) {
 }
 
 document.getElementById("screen-splash").addEventListener("click", () => {
-  if (splashLangMenu && !splashLangMenu.hidden) {
-    closeSplashLangMenu();
-    return;
-  }
-  showScreen("menu");
+  if (splashLangMenu && !splashLangMenu.hidden) closeSplashLangMenu();
 });
+document.getElementById("btnSplashStart").addEventListener("click", () => showScreen("menu"));
+document.getElementById("btnSplashLogin").addEventListener("click", () => startLogin({ enterMenuAfter: true }));
 
 document.getElementById("btnMenuScenarios").addEventListener("click", () => {
   renderScenarioSelect();
@@ -5244,17 +5251,72 @@ function syncAuthUi(state) {
   const authed = !!user?.authenticated;
   btnTopAuth.classList.toggle("signed-in", authed);
 
+  const name = authed ? (user.displayName || user.email || "Commander") : "";
   if (authed) {
-    const name = user.displayName || user.email || "Commander";
     labelEl.textContent = name;
     setAvatarContent(avatarEl, user.avatarUrl, name);
   } else {
     avatarEl.textContent = "G";
     labelEl.textContent = t("auth_signin");
   }
+
+  // Auth is unavailable when the page is opened as a plain file (no server).
+  const authAvailable = location.protocol !== "file:";
+
+  // Splash: "로그인해서 시작하기" for guests; a signed-in note once logged in.
+  const splashLoginRow = document.getElementById("splashLoginRow");
+  const splashSignedIn = document.getElementById("splashSignedIn");
+  if (splashLoginRow) splashLoginRow.hidden = !authAvailable || authed;
+  if (splashSignedIn) {
+    splashSignedIn.hidden = !authed;
+    splashSignedIn.textContent = authed ? t("splash_signed_in", { name }) : "";
+  }
+
+  // Settings > 계정: Guest + Google button, or a compact profile with sign-out.
+  const accField = document.getElementById("settingsAccountField");
+  const accGuest = document.getElementById("settingsAccountGuest");
+  const accUser = document.getElementById("settingsAccountUser");
+  if (accField) accField.hidden = !authAvailable;
+  if (accGuest) accGuest.hidden = authed;
+  if (accUser) accUser.hidden = !authed;
+  if (authed) {
+    const sAvatar = document.getElementById("settingsAccAvatar");
+    const sName = document.getElementById("settingsAccName");
+    const sEmail = document.getElementById("settingsAccEmail");
+    if (sAvatar) setAvatarContent(sAvatar, user.avatarUrl, name);
+    if (sName) sName.textContent = name;
+    if (sEmail) sEmail.textContent = user.email || "";
+  }
 }
 
-async function openAccountOrLoginModal() {
+const ENTER_MENU_AFTER_LOGIN_KEY = "sc_infinity_enter_menu_after_login";
+let enterMenuAfterDevLogin = false;
+
+// Google OAuth when Supabase is configured; otherwise the local test-account modal.
+function startLogin({ enterMenuAfter = false } = {}) {
+  if (!window.AuthClient || location.protocol === "file:") return;
+  const state = window.AuthClient.getState();
+  if (state.supabaseEnabled) {
+    try {
+      if (enterMenuAfter) sessionStorage.setItem(ENTER_MENU_AFTER_LOGIN_KEY, "1");
+      else sessionStorage.removeItem(ENTER_MENU_AFTER_LOGIN_KEY);
+    } catch {}
+    const res = window.AuthClient.loginWithGoogle();
+    if (res && !res.ok && res.error) toast(res.error);
+    return;
+  }
+  enterMenuAfterDevLogin = enterMenuAfter;
+  openLoginModal();
+}
+
+async function signOut() {
+  await window.AuthClient.logout();
+  document.getElementById("modalAccount").hidden = true;
+  await refreshAfterAuthChange();
+  toast(currentLang === "en" ? "Signed out." : "로그아웃되었습니다.");
+}
+
+function openAccountOrLoginModal() {
   if (!window.AuthClient || location.protocol === "file:") return;
   const state = window.AuthClient.getState();
   const user = state.user;
@@ -5262,32 +5324,18 @@ async function openAccountOrLoginModal() {
     const accAvatar = document.getElementById("accAvatarLg");
     const accName = document.getElementById("accDisplayName");
     const accEmail = document.getElementById("accEmail");
-    const accProvider = document.getElementById("accProviderBadge");
-    const accStorage = document.getElementById("accStorageBadge");
-    const accQuota = document.getElementById("accQuotaInfo");
     const name = user.displayName || "Commander";
     if (accAvatar) setAvatarContent(accAvatar, user.avatarUrl, name);
     if (accName) accName.textContent = name;
-    if (accEmail) accEmail.textContent = user.email || `ID: ${user.userId}`;
-    if (accProvider) accProvider.textContent = (user.provider || "local").toUpperCase();
-    if (accStorage) accStorage.textContent = (state.storageProvider || "local_file").toUpperCase();
-    if (accQuota) accQuota.textContent = currentLang === "en" ? "Loading AI quota..." : "AI 한도 정보를 불러오는 중...";
+    if (accEmail) accEmail.textContent = user.email || "";
     document.getElementById("modalAccount").hidden = false;
-
-    const quota = await window.AuthClient.fetchAiQuota();
-    if (accQuota && quota && quota.ok) {
-      const lim = quota.userDailyLimit > 0 ? `${quota.userUsedToday} / ${quota.userDailyLimit}` : `${quota.userUsedToday}`;
-      accQuota.textContent = currentLang === "en"
-        ? `Today's AI requests: ${lim} · Storage: ${(state.storageProvider || "local_file").toUpperCase()}`
-        : `오늘 AI 사용량: ${lim} · 저장소: ${(state.storageProvider || "local_file").toUpperCase()}`;
-    } else if (accQuota) {
-      accQuota.textContent = currentLang === "en"
-        ? `Storage: ${(state.storageProvider || "local_file").toUpperCase()}`
-        : `저장소: ${(state.storageProvider || "local_file").toUpperCase()}`;
-    }
     return;
   }
+  startLogin();
+}
 
+function openLoginModal() {
+  const state = window.AuthClient.getState();
   const googleSec = document.getElementById("loginGoogleSection");
   const devSec = document.getElementById("loginDevSection");
   if (googleSec) googleSec.hidden = !state.supabaseEnabled;
@@ -5318,13 +5366,10 @@ if (btnLoginCancelEl) btnLoginCancelEl.addEventListener("click", () => {
 });
 
 const btnLoginGoogleEl = document.getElementById("btnLoginGoogle");
-if (btnLoginGoogleEl) btnLoginGoogleEl.addEventListener("click", () => {
-  try {
-    window.AuthClient.loginWithGoogle();
-  } catch (err) {
-    toast(err.message || "Google OAuth error");
-  }
-});
+if (btnLoginGoogleEl) btnLoginGoogleEl.addEventListener("click", () => startLogin({ enterMenuAfter: enterMenuAfterDevLogin }));
+
+document.getElementById("btnSettingsLogin")?.addEventListener("click", () => startLogin());
+document.getElementById("btnSettingsLogout")?.addEventListener("click", () => signOut());
 
 const btnLoginDevEl = document.getElementById("btnLoginDev");
 if (btnLoginDevEl) btnLoginDevEl.addEventListener("click", async () => {
@@ -5336,6 +5381,8 @@ if (btnLoginDevEl) btnLoginDevEl.addEventListener("click", async () => {
     document.getElementById("modalLogin").hidden = true;
     await refreshAfterAuthChange();
     toast(currentLang === "en" ? `Signed in as ${displayName}.` : `${displayName} 사령관으로 로그인되었습니다.`);
+    if (enterMenuAfterDevLogin && activeScreen === "splash") showScreen("menu");
+    enterMenuAfterDevLogin = false;
   } catch (err) {
     toast(err.message || "Login failed");
   } finally {
@@ -5348,35 +5395,20 @@ if (btnAccountCloseEl) btnAccountCloseEl.addEventListener("click", () => {
   document.getElementById("modalAccount").hidden = true;
 });
 
-const btnSyncGuestEl = document.getElementById("btnSyncGuestProgress");
-if (btnSyncGuestEl) btnSyncGuestEl.addEventListener("click", async () => {
-  btnSyncGuestEl.disabled = true;
-  try {
-    const res = await window.AuthClient.syncGuestProgress();
-    await refreshAfterAuthChange();
-    const cnt = Array.isArray(res.migratedScenarios) ? res.migratedScenarios.length : 0;
-    toast(currentLang === "en"
-      ? (cnt > 0 ? `Imported ${cnt} guest scenario(s) into your account.` : "No new guest progress to import.")
-      : (cnt > 0 ? `게스트 진행 데이터 ${cnt}개 시나리오를 계정으로 가져왔습니다.` : "가져올 새 게스트 진행 데이터가 없습니다."));
-  } catch (err) {
-    toast(err.message || "Sync failed");
-  } finally {
-    btnSyncGuestEl.disabled = false;
-  }
-});
-
 const btnAccountLogoutEl = document.getElementById("btnAccountLogout");
-if (btnAccountLogoutEl) btnAccountLogoutEl.addEventListener("click", async () => {
-  await window.AuthClient.logout();
-  document.getElementById("modalAccount").hidden = true;
-  await refreshAfterAuthChange();
-  toast(currentLang === "en" ? "Signed out." : "로그아웃되었습니다.");
-});
+if (btnAccountLogoutEl) btnAccountLogoutEl.addEventListener("click", () => signOut());
 
 if (window.AuthClient) {
   window.AuthClient.onChange(syncAuthUi);
   window.AuthClient.init().then(() => {
+    let enterMenu = false;
+    try {
+      enterMenu = sessionStorage.getItem(ENTER_MENU_AFTER_LOGIN_KEY) === "1";
+      sessionStorage.removeItem(ENTER_MENU_AFTER_LOGIN_KEY);
+    } catch {}
     if (window.AuthClient.getState()?.user?.authenticated) {
+      // Returning from "로그인해서 시작하기" via Google OAuth: go straight to the main menu.
+      if (enterMenu && activeScreen === "splash") showScreen("menu");
       refreshAfterAuthChange();
     }
   });
@@ -5432,7 +5464,7 @@ document.addEventListener("keydown", e => {
     return;
   }
   if (e.target.tagName === "INPUT" || e.target.tagName === "SELECT") return;
-  if (activeScreen === "splash" && (k === "enter" || k === " ")) {
+  if (activeScreen === "splash" && (k === "enter" || k === " ") && e.target.tagName !== "BUTTON") {
     showScreen("menu");
   } else if (activeScreen === "menu") {
     if (k === "s") { renderScenarioSelect(); showScreen("select"); }

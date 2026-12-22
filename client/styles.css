@@ -246,19 +246,79 @@ body {
     0 3px 10px rgba(0, 0, 0, 0.95);
 }
 
-.splash-sub {
+.splash-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
   margin-top: 40px;
-  font-size: 16px;
-  font-weight: 700;
-  letter-spacing: 2.5px;
-  color: #e9ffec;
-  text-shadow: 0 0 16px rgba(109, 255, 92, 0.75), 0 2px 8px rgba(0, 0, 0, 0.95);
-  animation: blink 2.2s ease-in-out infinite;
 }
 
-@keyframes blink {
-  0%, 100% { opacity: 0.95; }
-  50% { opacity: 0.32; }
+.splash-login-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  /* offset the "?" icon so the login button stays centered over the start button */
+  margin-right: -32px;
+}
+
+.splash-login-row[hidden] {
+  display: none;
+}
+
+.splash-login-row .google-signin-btn {
+  min-width: 260px;
+}
+
+.splash-login-row .google-signin-label {
+  flex: 1;
+  text-align: center;
+  margin-right: 30px;
+}
+
+.splash-help-tip {
+  width: 22px;
+  height: 22px;
+  font-size: 12px;
+}
+
+.splash-start-btn {
+  min-width: 260px;
+  height: 44px;
+  padding: 0 22px;
+  border: 1px solid rgba(109, 255, 92, 0.6);
+  border-radius: 6px;
+  background: rgba(10, 26, 14, 0.82);
+  color: #e9ffec;
+  font-size: 15px;
+  font-weight: 800;
+  letter-spacing: 2px;
+  cursor: pointer;
+  text-shadow: 0 0 12px rgba(109, 255, 92, 0.6);
+  box-shadow: 0 0 18px rgba(109, 255, 92, 0.18), 0 2px 10px rgba(0, 0, 0, 0.6);
+  transition: background 0.15s, border-color 0.15s, box-shadow 0.15s;
+}
+
+.splash-start-btn:hover {
+  background: rgba(18, 48, 24, 0.92);
+  border-color: var(--sc-green);
+  box-shadow: 0 0 24px rgba(109, 255, 92, 0.35), 0 2px 10px rgba(0, 0, 0, 0.6);
+}
+
+.splash-start-btn:focus-visible {
+  outline: 2px solid var(--sc-green);
+  outline-offset: 2px;
+}
+
+.splash-signed-in {
+  font-size: 13px;
+  font-weight: 600;
+  color: #b8f5b0;
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.95);
+}
+
+.splash-signed-in[hidden] {
+  display: none;
 }
 
 /* Top-Right Language Dropdown (Splash Screen) */
@@ -759,45 +819,65 @@ body {
   text-align: left;
 }
 
-/* Google sign-in button (Google branding: white surface, colored "G" mark) */
-.auth-google-btn {
-  display: flex;
+/* Google sign-in button (Google dark theme: dark surface, white tile with colored "G") */
+.google-signin-btn {
+  display: inline-flex;
   align-items: center;
-  justify-content: center;
   gap: 12px;
-  width: 100%;
-  height: 46px;
-  margin: 6px 0 16px;
-  padding: 0 16px;
-  border: 1px solid #747775;
+  height: 44px;
+  padding: 0 18px 0 4px;
+  border: 1px solid #8e918f;
   border-radius: 6px;
-  background: #ffffff;
-  color: #1f1f1f;
+  background: #131314;
+  color: #e3e3e3;
   font-family: "Roboto", "Segoe UI", "Malgun Gothic", sans-serif;
   font-size: 15px;
   font-weight: 600;
   letter-spacing: 0.2px;
   cursor: pointer;
-  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.45);
-  transition: background 0.15s, box-shadow 0.15s;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.5);
+  transition: background 0.15s, border-color 0.15s, box-shadow 0.15s;
 }
 
-.auth-google-btn:hover {
-  background: #f2f2f2;
-  box-shadow: 0 0 0 2px rgba(109, 255, 92, 0.55), 0 2px 10px rgba(0, 0, 0, 0.45);
+.google-signin-btn.full {
+  display: flex;
+  width: 100%;
 }
 
-.auth-google-btn:active {
-  background: #e8e8e8;
+.google-signin-btn:hover {
+  background: #1f1f21;
+  border-color: #c4c7c5;
+  box-shadow: 0 0 0 2px rgba(109, 255, 92, 0.35), 0 2px 10px rgba(0, 0, 0, 0.5);
 }
 
-.auth-google-btn:focus-visible {
+.google-signin-btn:active {
+  background: #2a2a2d;
+}
+
+.google-signin-btn:focus-visible {
   outline: 2px solid var(--sc-green);
   outline-offset: 2px;
 }
 
-.google-g-logo {
+.google-g-tile {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 4px;
+  background: #ffffff;
   flex-shrink: 0;
+}
+
+.google-signin-btn.full .google-signin-label {
+  flex: 1;
+  text-align: center;
+  margin-right: 34px; /* balance the logo tile so the label sits centered */
+}
+
+#loginGoogleSection {
+  margin: 6px 0 16px;
 }
 
 .auth-modal-desc {
@@ -860,6 +940,67 @@ body {
   object-fit: cover;
 }
 
+.account-avatar-lg.small {
+  width: 38px;
+  height: 38px;
+  font-size: 16px;
+}
+
+.settings-account[hidden],
+.settings-account-guest[hidden],
+.settings-account-user[hidden] {
+  display: none;
+}
+
+.settings-account-guest {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.settings-account-status {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.settings-guest-chip {
+  padding: 2px 9px;
+  border-radius: 3px;
+  border: 1px solid rgba(148, 163, 184, 0.45);
+  background: rgba(148, 163, 184, 0.12);
+  color: #cbd5e1;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 1px;
+}
+
+.settings-account-hint {
+  font-size: 12px;
+  color: #94a3b8;
+}
+
+.settings-account-user {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: 6px;
+  border: 1px solid rgba(109, 255, 92, 0.3);
+  background: rgba(12, 22, 18, 0.6);
+}
+
+.settings-account-user .account-profile-meta {
+  flex: 1;
+  min-width: 0;
+}
+
+.settings-account-user .account-email {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .account-name {
   font-size: 16px;
   font-weight: 800;
@@ -870,39 +1011,6 @@ body {
   font-size: 12px;
   color: #94a3b8;
   margin-top: 2px;
-}
-
-.account-badges {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin-top: 6px;
-}
-
-.account-badge {
-  font-size: 10px;
-  font-weight: 800;
-  padding: 2px 7px;
-  border-radius: 3px;
-  border: 1px solid rgba(230, 198, 117, 0.4);
-  background: rgba(230, 198, 117, 0.12);
-  color: var(--sc-gold);
-  letter-spacing: 0.5px;
-}
-
-.account-quota-box {
-  padding: 10px 12px;
-  border-radius: 5px;
-  border: 1px solid rgba(148, 163, 184, 0.22);
-  background: rgba(12, 16, 24, 0.7);
-  font-size: 12px;
-  color: #dbe3ec;
-  line-height: 1.5;
-  margin-bottom: 12px;
-}
-
-.account-actions-stack {
-  margin-bottom: 14px;
 }
 
 .sound-toggle {
