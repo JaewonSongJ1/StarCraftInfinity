@@ -135,7 +135,19 @@ public static class OfficialMapImporter
             }
 
             Directory.CreateDirectory(outDir);
-            foreach (var old in Directory.GetFiles(outDir, "*.scx")) File.Delete(old);
+            // Replace only the maps of the last import (its catalog): any other .scx in the folder stays and
+            // is left out of the new catalog (T026).
+            var previous = BaseMapCatalog.Load(outDir)?.Maps.Select(m => m.File).Where(OnlineMapPool.IsSafeMapName).ToList()
+                           ?? new List<string>();
+            foreach (var old in previous)
+            {
+                string oldPath = Path.Combine(outDir, old);
+                if (File.Exists(oldPath)) File.Delete(oldPath);
+            }
+            var strays = Directory.GetFiles(outDir, "*.scx").Select(Path.GetFileName).Cast<string>()
+                .Where(f => !accepted.Any(a => string.Equals(a.File, f, StringComparison.OrdinalIgnoreCase))).ToList();
+            if (strays.Count > 0)
+                Console.WriteLine($"[공식 맵] 지난 목록에 없던 .scx {strays.Count}개는 지우지 않고 새 목록에서 뺍니다: {string.Join(", ", strays.Take(5))}");
             foreach (var a in accepted)
             {
                 File.WriteAllBytes(Path.Combine(outDir, a.File), a.Bytes);
@@ -146,7 +158,7 @@ public static class OfficialMapImporter
                 report.ImportedByTier[tier] = report.ImportedByTier.GetValueOrDefault(tier) + 1;
             }
 
-            var catalog = BaseMapCatalog.Build(outDir);
+            var catalog = BaseMapCatalog.Build(outDir, accepted.Select(a => a.File));
             var byFile = accepted.ToDictionary(a => a.File, StringComparer.OrdinalIgnoreCase);
             foreach (var m in catalog.Maps)
             {

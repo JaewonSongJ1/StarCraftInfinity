@@ -213,6 +213,12 @@ public static class CampaignServer
         string? baseMapsDir, List<string> allBaseMaps, List<string>? usedMaps,
         ScenarioNodeDef? node, string? missionType, int seed)
     {
+        // A map that failed to open in this process is not offered again until the server restarts (T026).
+        if (!UnreadableMaps.IsEmpty)
+        {
+            var readable = allBaseMaps.Where(f => !UnreadableMaps.ContainsKey(f)).ToList();
+            if (readable.Count > 0) allBaseMaps = readable;
+        }
         var catalog = BaseMapCatalog.Load(baseMapsDir);
         if (catalog != null && allBaseMaps.Count > 0)
         {
@@ -352,6 +358,9 @@ public static class CampaignServer
         return choices[Random.Shared.Next(choices.Count)];
     }
 
+    /// <summary>Base maps that could not be read in this process (file name, why); never picked again (T026).</summary>
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, string> UnreadableMaps = new(StringComparer.OrdinalIgnoreCase);
+
     /// <summary>True when the map's archive and scenario.chk can be read; otherwise false and why.</summary>
     private static bool CanReadBaseMap(string path, out string? error)
     {
@@ -392,6 +401,7 @@ public static class CampaignServer
         // sizes, such as Arcadia II 2.02) would end the request with a 500. Build on a stand-in instead.
         if (!CanReadBaseMap(Path.Combine(baseMapsDir, spec.BaseMap), out string? readError))
         {
+            UnreadableMaps[spec.BaseMap] = readError ?? "";
             string originalDir = Path.Combine(workspaceRoot, "base_maps", "original");
             string? tileset = BaseMapCatalog.Load(baseMapsDir)?.Maps.FirstOrDefault(m => m.File == spec.BaseMap)?.Tileset;
             var avoid = (recentMaps ?? Array.Empty<string>()).Append(spec.BaseMap).ToList();

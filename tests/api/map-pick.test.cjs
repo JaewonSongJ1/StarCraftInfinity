@@ -1,21 +1,58 @@
 // Base map pool: the feature catalog (base_maps/original/catalog.json) and mission-aware map picking.
-// Uses its own local test account (X-User-Id) and restores the catalog afterwards, so it can run
-// alongside local.test.cjs against the same local server. Both play Terran: since T014 each mission is
-// built in a folder of its own, so the same mission name at the same moment no longer collides.
+// Runs its own server on its own copy of the local test workspace (ws-mappick): the tests rewrite the
+// catalog, and doing that in the shared ws-local made other test files that read or copy it fail at
+// random (EBUSY, T026).
 "use strict";
 
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
-const { baseUrl, call } = require("../helpers/api.cjs");
+const net = require("node:net");
+const { spawn } = require("node:child_process");
+const { call } = require("../helpers/api.cjs");
 
-const B = baseUrl("SCI_LOCAL_BASE");
-const WS = process.env.SCI_LOCAL_WS;
+const LOCAL_WS = process.env.SCI_LOCAL_WS;
+const WS = path.join(LOCAL_WS, "..", "ws-mappick");
 const REPO_MAPS = path.resolve(__dirname, "..", "..", "base_maps", "original");
 const WS_CATALOG = path.join(WS, "base_maps", "original", "catalog.json");
 const USER = { "X-User-Id": "maptest" };
 const SCENARIO = "earth_invasion";
+let B, proc;
+
+function freePort() {
+  return new Promise((resolve, reject) => {
+    const srv = net.createServer();
+    srv.on("error", reject);
+    srv.listen(0, "127.0.0.1", () => { const { port } = srv.address(); srv.close(() => resolve(port)); });
+  });
+}
+
+test.before(async () => {
+  fs.rmSync(WS, { recursive: true, force: true });
+  for (const dir of ["client", "scenarios", "base_maps"]) fs.cpSync(path.join(LOCAL_WS, dir), path.join(WS, dir), { recursive: true });
+  fs.copyFileSync(path.join(REPO_MAPS, "catalog.json"), WS_CATALOG);
+  fs.mkdirSync(path.join(WS, "campaign"), { recursive: true });
+  fs.writeFileSync(path.join(WS, "campaign", "settings.json"), JSON.stringify({
+    installDir: path.join(WS, "no-starcraft"), mapsDir: path.join(WS, "no-starcraft", "Maps"),
+    replaysDir: path.join(WS, "no-starcraft", "Maps", "Replays"), deployFolderName: "TestCampaign", aiProvider: "none"
+  }, null, 2));
+  const env = { ...process.env };
+  for (const k of Object.keys(env)) if (/^(SERVER_AI_|SUPABASE_|SCX_|GEMINI|OPENAI|ANTHROPIC)/i.test(k)) delete env[k];
+  const port = await freePort();
+  const log = fs.openSync(path.join(WS, "..", "ws-mappick.log"), "w");
+  proc = spawn("dotnet", [path.join(LOCAL_WS, "..", "server", "ScxTool.dll"), "serve", WS, String(port), "-debug=true"],
+    { cwd: WS, env, stdio: ["ignore", log, log], windowsHide: true });
+  B = `http://127.0.0.1:${port}`;
+  const deadline = Date.now() + 60000;
+  while (Date.now() < deadline) {
+    try { if ((await fetch(B + "/health")).ok) return; } catch { /* starting */ }
+    await new Promise(r => setTimeout(r, 300));
+  }
+  throw new Error("map-pick test server did not start");
+});
+
+test.after(() => { if (proc && proc.exitCode === null) proc.kill(); });
 
 function readCatalog(file) {
   return JSON.parse(fs.readFileSync(file, "utf8"));

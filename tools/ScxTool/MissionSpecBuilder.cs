@@ -208,6 +208,21 @@ public static class MissionSpecBuilder
     }
 
     /// <summary>
+    /// Start locations a player can build from: at least 4 mineral fields (more than 64, so not walls)
+    /// within 12 tiles. Some tournament maps, such as (2)Crossing Field II, put extra start locations for
+    /// observers on empty ground; a force placed there had nothing to mine (T026). When fewer than two
+    /// starts pass, all of them are used as before.
+    /// </summary>
+    public static List<ChkUnit> PlayableStarts(IEnumerable<ChkUnit> units)
+    {
+        var list = units.ToList();
+        var starts = list.Where(u => u.UnitId == UNIT_START_LOCATION && u.Owner < 8).ToList();
+        var minerals = list.Where(u => u.UnitId is UNIT_MINERAL_1 or UNIT_MINERAL_2 or UNIT_MINERAL_3 && u.ResourceAmount > 64).ToList();
+        var playable = starts.Where(s => minerals.Count(m => Math.Sqrt(Math.Pow(m.X - s.X, 2) + Math.Pow(m.Y - s.Y, 2)) <= 12 * 32) >= 4).ToList();
+        return playable.Count >= 2 ? playable : starts;
+    }
+
+    /// <summary>
     /// Where a base could stand at each expansion of a map: mineral fields (more than 64, so not mineral
     /// walls) grouped within 10 tiles, leaving out the groups at a start location's main base. The spot is
     /// the group's middle moved 5 tiles toward the map centre, off the mineral line.
@@ -293,7 +308,14 @@ public static class MissionSpecBuilder
         byte[] rawChk = baseMpq.ReadFile(@"staredit\scenario.chk");
         var doc = ChkDocument.Parse(rawChk);
 
-        var strx = StrxTable.Parse(doc.GetSectionData("STRx") ?? Array.Empty<byte>());
+        // Our strings (title, objectives, briefing, trigger text) go into STRx, which StarCraft reads only in
+        // VER 206 maps. Many official maps are VER 205 with a legacy "STR " section only: StarCraft read STR
+        // and the mission had no objectives, briefing or trigger text (T026). Start from the map's STR
+        // strings, at the same indices, and mark the map VER 206 below.
+        byte[]? baseStrx = doc.GetSectionData("STRx");
+        var strx = baseStrx != null
+            ? StrxTable.Parse(baseStrx)
+            : StrxTable.FromLegacyStr(doc.GetSectionData("STR ") ?? Array.Empty<byte>());
         int sMapName = strx.Add(spec.Title);
         int sMapDesc = strx.Add(spec.Description);
         int sWavBeep = strx.Add(@"sound\Misc\UTmWht00.WAV");
@@ -358,7 +380,8 @@ public static class MissionSpecBuilder
 
         // Extract Start Locations geometrically from base map
         var units = ChkUnit.ParseAll(doc.GetSectionData("UNIT") ?? Array.Empty<byte>());
-        var origStarts = units.Where(u => u.UnitId == UNIT_START_LOCATION).ToList();
+        // Only starts with minerals nearby take a force; observer spots on empty ground are left out (T026).
+        var origStarts = PlayableStarts(units);
         // Read before resources are stripped: the free expansions stand in for missing corners and the centre.
         byte[]? dimForSpots = doc.GetSectionData("DIM ");
         var expansionSpots = ExpansionSpots(units,
@@ -922,6 +945,8 @@ public static class MissionSpecBuilder
 
         doc.SetSectionData("TRIG", ChkTrigger.SerializeAll(triggers));
         doc.SetSectionData("STRx", strx.Serialize());
+        // StarCraft: Remastered reads STRx only in a VER 206 map (T026).
+        doc.SetSectionData("VER ", BitConverter.GetBytes((ushort)206));
         // Always write the standard VCOD, so a mission plays even when its base map was made by an
         // older generator with an invalid table (T017).
         doc.SetSectionData("VCOD", Vcod.Standard());
