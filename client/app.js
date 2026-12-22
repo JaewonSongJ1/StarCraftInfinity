@@ -136,6 +136,7 @@ const I18N = {
     race_zerg: "저그",
     race_protoss: "프로토스",
     mission_count_label: "미션 개수를 선택해 주세요.",
+    mission_count_locked_label: "이 시나리오의 미션 개수는 정해져 있습니다.",
     mission_count_tooltip: "시나리오의 엔딩을 보기까지 미션 개수를 선택합니다.",
     bgm_on: "BGM ON",
     bgm_off: "BGM OFF",
@@ -331,6 +332,7 @@ const I18N = {
     race_zerg: "Zerg",
     race_protoss: "Protoss",
     mission_count_label: "Select number of missions.",
+    mission_count_locked_label: "This scenario has a set number of missions.",
     mission_count_tooltip: "Select how many missions to complete before reaching the scenario ending.",
     bgm_on: "BGM ON",
     bgm_off: "BGM OFF",
@@ -788,8 +790,21 @@ let campaignCfgMap = loadCampaignCfgMap();
 function getScenarioCfg(sc) {
   const opts = sc.missionCountOptions || [10, 20, "infinite"];
   const cur = campaignCfgMap[sc.id];
-  if (cur) return { limit: String(cur.limit || opts[0]), completed: cur.completed || 0, enableVoice: !!cur.enableVoice };
+  if (cur) {
+    let limit = String(cur.limit || opts[0]);
+    // A scenario that lists its own choices (e.g. Valkarion: only "infinite") ignores an old saved
+    // value that is no longer one of them. Fixed scenarios store their mission total, so skip them.
+    if (sc.kind !== "fixed" && Array.isArray(sc.missionCountOptions) && !sc.missionCountOptions.some(o => String(o) === limit)) {
+      limit = String(opts[0]);
+    }
+    return { limit, completed: cur.completed || 0, enableVoice: !!cur.enableVoice };
+  }
   return { limit: String(opts[0]), completed: 0, enableVoice: false };
+}
+
+// True when the scenario offers exactly one mission-count choice, so there is nothing to pick.
+function isMissionCountLocked(sc) {
+  return Array.isArray(sc.missionCountOptions) && sc.missionCountOptions.length === 1;
 }
 
 function formatMissionOption(val) {
@@ -817,6 +832,15 @@ function renderMissionCountSelect(sc) {
     const sv = String(v);
     return `<option value="${sv}" ${sv === String(cur) ? "selected" : ""}>${formatMissionOption(v)}</option>`;
   }).join("");
+  const locked = isMissionCountLocked(sc);
+  sel.disabled = locked;
+  sel.classList.toggle("is-locked", locked);
+  const label = document.querySelector('label[for="missionCountSelect"]');
+  if (label) {
+    // Swap the i18n key too, so a later language switch keeps the right sentence.
+    label.dataset.i18n = locked ? "mission_count_locked_label" : "mission_count_label";
+    label.textContent = t(label.dataset.i18n);
+  }
   updateMissionCountHint(sel.value);
 }
 
@@ -1831,7 +1855,10 @@ function renderScenarioSelect() {
   const completed = isScenarioCompleted(sc);
   const hasProgress = !!progressMap[sc.id];
   const isFixed = sc.kind === "fixed";
-  const thumbSvg = buildScenarioMapThumbSvg(sc);
+  // A scenario's own preview picture (e.g. Valkarion's planets) wins over the drawn territory map.
+  const thumbSvg = sc.previewImage
+    ? `<img class="preview-map-thumb preview-map-img" src="${String(sc.previewImage).replace(/"/g, "&quot;")}" alt="" />`
+    : buildScenarioMapThumbSvg(sc);
   const statusColor = completed ? "#facc15" : (hasProgress ? "var(--sc-green)" : "var(--muted)");
   const statusText = completed ? t("meta_completed") : (hasProgress ? t("meta_saved") : t("meta_unstarted"));
 
@@ -1990,6 +2017,9 @@ function renderSwitchRacePanel(sc) {
       const label = val === "infinite" ? t("mc_option_inf") : t("mc_option_n", { n: val });
       return `<option value="${val}" ${val === curVal ? "selected" : ""}>${label}</option>`;
     }).join("");
+    const locked = isMissionCountLocked(sc);
+    sel.disabled = locked;
+    sel.classList.toggle("is-locked", locked);
     updateSwitchMissionCountHint(sel.value);
   }
 }
