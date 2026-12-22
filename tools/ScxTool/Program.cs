@@ -91,6 +91,30 @@ class Program
                     Console.WriteLine($"  제외 {kv.Value,4}개: {kv.Key}");
                 return 0;
             }
+            case "check-pool-missions":
+                // ScxTool check-pool-missions <poolDir> [keepDir]
+                return MissionCheck.CheckPoolCommand(args[1], args.Length >= 3 ? args[2] : null);
+            case "check-mission":
+            {
+                // ScxTool check-mission <mission.scx>: what a player would miss (victory, briefing, texts)
+                var problems = MissionCheck.Problems(args[1]);
+                Console.WriteLine(problems.Count == 0 ? "[미션 점검] 문제 없음" : "[미션 점검] " + string.Join("\n  ", problems));
+                return problems.Count == 0 ? 0 : 1;
+            }
+            case "make-legacy-map":
+            {
+                // ScxTool make-legacy-map <in.scx> <out.scx>: a VER 205 copy whose strings are in a legacy
+                // "STR " section only, like many official maps. For tests (T026).
+                var mpq = MpqArchive.Open(args[1]);
+                var legacy = ChkDocument.Parse(mpq.ReadFile(@"staredit\scenario.chk"));
+                var table = StrxTable.Parse(legacy.GetSectionData("STRx") ?? Array.Empty<byte>());
+                System.Text.Encoding.RegisterProvider(System.Text.CodePagesEncodingProvider.Instance);
+                legacy.SetSectionData("STR ", table.SerializeLegacy(System.Text.Encoding.GetEncoding(949)));
+                legacy.Sections.RemoveAll(s => s.Name == "STRx");
+                legacy.SetSectionData("VER ", BitConverter.GetBytes((ushort)205));
+                MpqArchive.WriteArchive(args[2], new Dictionary<string, byte[]> { [@"staredit\scenario.chk"] = legacy.Serialize() }, compressZlib: false);
+                return 0;
+            }
             case "dump-chk":
                 File.WriteAllBytes(args[2], MpqArchive.Open(args[1]).ReadFile(@"staredit\scenario.chk"));
                 return 0;

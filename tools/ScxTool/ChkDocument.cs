@@ -128,6 +128,79 @@ public class StrxTable
         return table;
     }
 
+    /// <summary>
+    /// A STRx table holding the strings of a legacy "STR " section (VER 205 maps keep only that one), at the
+    /// same indices, so the map's unit, location and force names stay where its other sections point. Text
+    /// is read as UTF-8 when it is valid UTF-8, else as CP949 (Korean maps).
+    /// </summary>
+    public static StrxTable FromLegacyStr(byte[] raw)
+    {
+        var table = new StrxTable();
+        if (raw.Length < 2) return table;
+        Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
+        var utf8 = new UTF8Encoding(false, true);
+        var cp949 = Encoding.GetEncoding(949);
+        int count = BitConverter.ToUInt16(raw, 0);
+        for (int i = 1; i <= count; i++)
+        {
+            int at = i * 2;
+            int off = at + 2 <= raw.Length ? BitConverter.ToUInt16(raw, at) : raw.Length;
+            if (off >= raw.Length)
+            {
+                table._strings.Add("");
+                continue;
+            }
+            int end = Array.IndexOf(raw, (byte)0, off);
+            if (end < 0) end = raw.Length;
+            byte[] bytes = raw[off..end];
+            string text;
+            try { text = utf8.GetString(bytes); }
+            catch (DecoderFallbackException) { text = cp949.GetString(bytes); }
+            table._strings.Add(text);
+        }
+        return table;
+    }
+
+    /// <summary>
+    /// The string table StarCraft reads for this map: STRx for VER 206 maps that have one, else "STR ".
+    /// </summary>
+    public static StrxTable Effective(ChkDocument doc)
+    {
+        byte[]? ver = doc.GetSectionData("VER ");
+        bool remastered = ver != null && ver.Length >= 2 && BitConverter.ToUInt16(ver, 0) >= 206;
+        byte[]? strx = doc.GetSectionData("STRx");
+        if (remastered && strx != null) return Parse(strx);
+        return FromLegacyStr(doc.GetSectionData("STR ") ?? Array.Empty<byte>());
+    }
+
+    /// <summary>
+    /// The table as a legacy "STR " section (16-bit count and offsets, at most 64 KB) in the given encoding.
+    /// Only for making test maps in the old form (T026).
+    /// </summary>
+    public byte[] SerializeLegacy(Encoding encoding)
+    {
+        int count = _strings.Count - 1;
+        int header = 2 + count * 2;
+        using var pool = new MemoryStream();
+        pool.WriteByte(0);
+        var offsets = new ushort[count];
+        for (int i = 1; i <= count; i++)
+        {
+            if (string.IsNullOrEmpty(_strings[i])) { offsets[i - 1] = (ushort)header; continue; }
+            offsets[i - 1] = checked((ushort)(header + pool.Position));
+            byte[] b = encoding.GetBytes(_strings[i]);
+            pool.Write(b, 0, b.Length);
+            pool.WriteByte(0);
+        }
+        using var ms = new MemoryStream();
+        using var bw = new BinaryWriter(ms);
+        bw.Write(checked((ushort)count));
+        foreach (var o in offsets) bw.Write(o);
+        pool.Position = 0;
+        pool.CopyTo(ms);
+        return ms.ToArray();
+    }
+
     public string Get(int index) => (index >= 1 && index < _strings.Count) ? _strings[index] : "";
 
     public void Set(int index, string value)

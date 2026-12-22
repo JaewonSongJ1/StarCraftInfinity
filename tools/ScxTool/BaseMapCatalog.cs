@@ -149,7 +149,8 @@ public static class BaseMapCatalog
         entry.Title = ReadTitle(doc);
 
         var units = ChkUnit.ParseAll(doc.GetSectionData("UNIT") ?? Array.Empty<byte>());
-        var starts = units.Where(u => u.UnitId == UnitStartLocation).ToList();
+        // Observer start locations on empty ground are not player starts (T026).
+        var starts = MissionSpecBuilder.PlayableStarts(units);
         bool IsMineral(ChkUnit u) => u.UnitId is UnitMineral1 or UnitMineral2 or UnitMineral3;
         var minerals = units.Where(u => IsMineral(u) && u.ResourceAmount > WallMineralMax).ToList();
         var geysers = units.Where(u => u.UnitId == UnitGeyser).ToList();
@@ -224,10 +225,14 @@ public static class BaseMapCatalog
 
     // ---------------------------------------------------------------- catalog file
 
-    public static Catalog Build(string dir)
+    public static Catalog Build(string dir) =>
+        Build(dir, Directory.GetFiles(dir, "*.scx", SearchOption.TopDirectoryOnly).Select(Path.GetFileName).Cast<string>());
+
+    /// <summary>Catalog of the given map files in the folder only.</summary>
+    public static Catalog Build(string dir, IEnumerable<string> files)
     {
         var catalog = new Catalog();
-        foreach (string path in Directory.GetFiles(dir, "*.scx", SearchOption.TopDirectoryOnly).OrderBy(p => p, StringComparer.OrdinalIgnoreCase))
+        foreach (string path in files.Select(f => Path.Combine(dir, f)).OrderBy(p => p, StringComparer.OrdinalIgnoreCase))
         {
             try
             {
