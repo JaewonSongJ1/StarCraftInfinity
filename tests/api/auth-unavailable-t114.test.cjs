@@ -2,6 +2,8 @@
 //   - Supabase Auth refusing the token (4xx) → guest, as before; Supabase not reached (5xx, 429, connection
 //     dropped) → 503 auth_unavailable on the API, so the page keeps the session and the key and tries again
 //   - a token Supabase accepted shortly before still counts during an outage (grace); a refused one does not
+//   - T116: the grace never outlives the token's exp, and a token without a readable exp gets none; the cache
+//     keeps at most SCX_AUTH_CACHE_MAX tokens (the ones checked longest ago go first)
 //   - the CSP header lets the page connect only to this server and our own Supabase project
 //   - locally, another site cannot reach an /api GET either (Sec-Fetch-Site: cross-site), and an Origin such
 //     as localhost.evil.example is not this PC
@@ -33,6 +35,16 @@ function freePort() {
   });
 }
 
+// Test tokens are shaped like Supabase's JWTs (header.payload.signature) so the server can read exp; the fake
+// accepts any whose sub starts with "good-" (a plain "good-…" string too, a token without exp).
+const b64 = o => Buffer.from(JSON.stringify(o)).toString("base64url");
+const jwt = (sub, exp) => `${b64({ alg: "HS256", typ: "JWT" })}.${b64(exp === undefined ? { sub } : { sub, exp })}.c2lnbmF0dXJl`;
+function subOf(token) {
+  const parts = token.split(".");
+  if (parts.length !== 3) return token;
+  try { return JSON.parse(Buffer.from(parts[1], "base64url").toString("utf8")).sub || ""; } catch { return ""; }
+}
+
 function startAuth() {
   const srv = http.createServer((req, res) => {
     req.resume();
@@ -41,9 +53,10 @@ function startAuth() {
       state.calls += 1;
       if (state.mode === "drop") { req.socket.destroy(); return; }
       const token = (req.headers.authorization || "").replace(/^Bearer /, "");
-      let status = state.mode === "ok" ? (token.startsWith("good-") ? 200 : 401) : Number(state.mode);
+      const sub = subOf(token);
+      let status = state.mode === "ok" ? (sub.startsWith("good-") ? 200 : 401) : Number(state.mode);
       res.writeHead(status, { "Content-Type": "application/json" });
-      res.end(JSON.stringify(status === 200 ? { id: "user-" + token.slice(5), email: token.slice(5) + "@test.example", user_metadata: { full_name: "T114" } } : { msg: "fake auth " + status }));
+      res.end(JSON.stringify(status === 200 ? { id: "user-" + sub.slice(5), email: sub.slice(5) + "@test.example", user_metadata: { full_name: "T114" } } : { msg: "fake auth " + status }));
     });
   });
   return new Promise(r => srv.listen(0, "127.0.0.1", () => r(srv)));
@@ -61,7 +74,7 @@ test.before(async () => {
   for (const k of Object.keys(env)) if (/^(SERVER_AI_|SUPABASE_|SCX_|GEMINI|OPENAI|ANTHROPIC)/i.test(k)) delete env[k];
   Object.assign(env, {
     SCX_ONLINE_MODE: "true", SUPABASE_URL: `http://127.0.0.1:${auth.address().port}`, SUPABASE_PUBLISHABLE_KEY: "sb_publishable_test",
-    SCX_AUTH_CACHE_SECONDS: "1", DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+    SCX_AUTH_CACHE_SECONDS: "1", SCX_AUTH_CACHE_MAX: "4", DOTNET_CLI_TELEMETRY_OPTOUT: "1"
   });
   const port = await freePort();
   LOG = path.join(WS, "..", "ws-t114.log");
@@ -86,7 +99,8 @@ test.after(async () => {
 });
 
 let seq = 0;
-const token = () => `good-t114u${++seq}`;
+const nowSec = () => Math.floor(Date.now() / 1000);
+const token = (expIn = 3600) => jwt(`good-t114u${++seq}`, nowSec() + expIn);
 const as = t => ({ Authorization: "Bearer " + t });
 async function get(p, headers = {}) {
   const r = await fetch(B + p, { headers });
@@ -103,7 +117,7 @@ test("a token Supabase accepts is its account; one it refuses (401) is a guest, 
   const me = await get("/api/auth/me", as(t));
   assert.equal(me.status, 200);
   assert.equal(me.json.authenticated, true);
-  assert.equal(me.json.user.userId, "user-" + t.slice(5));
+  assert.equal(me.json.user.userId, "user-" + subOf(t).slice(5));
   const bad = await get("/api/auth/me", as("refused-token"));
   assert.equal(bad.status, 200);
   assert.equal(bad.json.authenticated, false);
@@ -147,6 +161,56 @@ test("a token checked shortly before still counts through an outage; a refused o
     assert.equal((await get("/api/auth/me", as(t))).json.authenticated, false);
     state.mode = "503";
     assert.equal((await get("/api/auth/me", as(t))).status, 503);
+  } finally {
+    state.mode = "ok";
+  }
+});
+
+test("T116: the grace ends at the token's exp", { skip: !enabled }, async () => {
+  state.mode = "ok";
+  const t = token(2);   // expires in 2 seconds
+  assert.equal((await get("/api/auth/me", as(t))).json.authenticated, true);
+  await wait(2600);
+  state.mode = "503";
+  try {
+    const me = await get("/api/auth/me", as(t));
+    assert.equal(me.status, 503, "an expired token was let in during the outage: " + me.text);
+  } finally {
+    state.mode = "ok";
+  }
+});
+
+test("T116: a token whose exp cannot be read gets no grace", { skip: !enabled }, async () => {
+  state.mode = "ok";
+  for (const t of [`good-plain-${++seq}`, jwt(`good-noexp-${++seq}`)]) {
+    assert.equal((await get("/api/auth/me", as(t))).json.authenticated, true, "the fake accepts it");
+    await wait(1300);
+    state.mode = "503";
+    try {
+      assert.equal((await get("/api/auth/me", as(t))).status, 503);
+    } finally {
+      state.mode = "ok";
+    }
+  }
+});
+
+test("T116: the token cache keeps at most SCX_AUTH_CACHE_MAX (4); the oldest checked loses its grace first", { skip: !enabled }, async () => {
+  state.mode = "ok";
+  const first = token();
+  assert.equal((await get("/api/auth/me", as(first))).json.authenticated, true);
+  const later = [];
+  for (let i = 0; i < 5; i++) {
+    later.push(token());
+    assert.equal((await get("/api/auth/me", as(later[i]))).json.authenticated, true);
+    await wait(20);
+  }
+  await wait(1300);
+  state.mode = "503";
+  try {
+    assert.equal((await get("/api/auth/me", as(first))).status, 503, "the oldest token was not dropped");
+    const last = await get("/api/auth/me", as(later[4]));
+    assert.equal(last.status, 200, last.text);
+    assert.equal(last.json.authenticated, true);
   } finally {
     state.mode = "ok";
   }

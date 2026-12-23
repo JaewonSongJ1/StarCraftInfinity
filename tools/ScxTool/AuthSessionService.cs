@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Concurrent;
+using System.Linq;
 using System.Net;
 using System.Net.Http;
 using System.Net.Http.Headers;
@@ -27,7 +28,9 @@ public static class AuthSessionService
         public string Provider { get; set; } = "local"; // "google" | "dev" | "local"
     }
 
-    private sealed record CachedToken(AuthUser User, DateTime ExpiresUtc);
+    /// <summary>A token Supabase accepted: trusted without asking until ExpiresUtc; during an outage until GraceUntilUtc
+    /// (null: no grace, the token's expiry is unknown). CheckedUtc orders eviction (T116).</summary>
+    private sealed record CachedToken(AuthUser User, DateTime ExpiresUtc, DateTime? GraceUntilUtc, DateTime CheckedUtc);
 
     private static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(8) };
     private static readonly ConcurrentDictionary<string, CachedToken> TokenCache = new(StringComparer.Ordinal);
@@ -187,7 +190,7 @@ public static class AuthSessionService
     /// The account a token belongs to, or null. unavailable says why null (T114): true when Supabase could not
     /// be asked or did not decide (no answer, 5xx, 429, time-out): then the player is not logged out, only told
     /// to try again. False when the token is refused (4xx, or an answer without a user).
-    /// During an outage a token checked in the last <see cref="OutageGrace"/> still counts as its account.
+    /// During an outage a token checked in the last 35 minutes still counts as its account, never past its exp (T116).
     /// </summary>
     public static AuthUser? VerifyBearerToken(string token, out bool unavailable)
     {
@@ -223,7 +226,8 @@ public static class AuthSessionService
         if (TokenCache.TryGetValue(cacheKey, out var cached) && cached.ExpiresUtc > DateTime.UtcNow)
             return cached.User;
         // A token Supabase accepted shortly before stays its account through a short outage.
-        AuthUser? grace = cached != null && cached.ExpiresUtc > DateTime.UtcNow - OutageGrace ? cached.User : null;
+        // T116: never past the token's own expiry (exp), and not at all when that is unknown.
+        AuthUser? grace = cached is { GraceUntilUtc: { } until } && until > DateTime.UtcNow ? cached.User : null;
 
         try
         {
@@ -269,7 +273,14 @@ public static class AuthSessionService
                 AvatarUrl = avatar,
                 Provider = "google"
             };
-            TokenCache[cacheKey] = new CachedToken(user, DateTime.UtcNow.AddSeconds(TokenCacheSeconds));
+            // T116: neither the cache nor the outage grace outlives the token's exp.
+            DateTime now = DateTime.UtcNow;
+            DateTime? exp = JwtExpiryUtc(token);
+            DateTime cacheUntil = now.AddSeconds(TokenCacheSeconds);
+            if (exp != null && exp.Value < cacheUntil) cacheUntil = exp.Value;
+            DateTime? graceUntil = exp == null ? null : (exp.Value < now + OutageGraceTotal ? exp.Value : now + OutageGraceTotal);
+            TokenCache[cacheKey] = new CachedToken(user, cacheUntil, graceUntil, now);
+            SweepTokenCache(now);
             return user;
         }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or OperationCanceledException or System.Net.Sockets.SocketException or IOException)
@@ -286,7 +297,62 @@ public static class AuthSessionService
     }
 
     /// <summary>How long after its last check a token still counts during a Supabase outage (T114).</summary>
-    private static readonly TimeSpan OutageGrace = TimeSpan.FromMinutes(30);
+    private static readonly TimeSpan OutageGraceTotal = TimeSpan.FromMinutes(35);   // T116: from the last check
+
+    /// <summary>
+    /// The exp claim of a JWT (seconds since 1970), read without checking the signature: used only to end the
+    /// cache and the outage grace early, never to accept a token (Supabase decides that). Null when unreadable.
+    /// </summary>
+    internal static DateTime? JwtExpiryUtc(string token)
+    {
+        try
+        {
+            var parts = token.Split('.');
+            if (parts.Length != 3) return null;
+            string p = parts[1].Replace('-', '+').Replace('_', '/');
+            p = p.PadRight(p.Length + (4 - p.Length % 4) % 4, '=');
+            var payload = JsonNode.Parse(Encoding.UTF8.GetString(Convert.FromBase64String(p)))?.AsObject();
+            var expNode = payload?["exp"];
+            if (expNode == null) return null;
+            double exp = expNode.GetValue<double>();
+            if (double.IsNaN(exp) || exp <= 0 || exp > 32503680000) return null;   // before 3000-01-01
+            return DateTime.UnixEpoch.AddSeconds(exp);
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    private static DateTime _lastSweepUtc = DateTime.MinValue;
+    private static readonly object SweepLock = new();
+
+    /// <summary>The most tokens kept: 5000, SCX_AUTH_CACHE_MAX for tests (T116).</summary>
+    private static int TokenCacheMax => int.TryParse(Environment.GetEnvironmentVariable("SCX_AUTH_CACHE_MAX"), out int v) && v > 0 ? v : 5000;
+
+    /// <summary>
+    /// Drops tokens past both their cache time and their grace (T116), at most once a minute or whenever the cache
+    /// is over its cap; then, if still over the cap, the ones checked longest ago.
+    /// </summary>
+    private static void SweepTokenCache(DateTime now)
+    {
+        int max = TokenCacheMax;
+        if (TokenCache.Count <= max && now - _lastSweepUtc < TimeSpan.FromMinutes(1)) return;
+        lock (SweepLock)
+        {
+            _lastSweepUtc = now;
+            foreach (var kv in TokenCache)
+            {
+                var c = kv.Value;
+                DateTime keepUntil = c.GraceUntilUtc is { } g && g > c.ExpiresUtc ? g : c.ExpiresUtc;
+                if (keepUntil <= now) TokenCache.TryRemove(kv.Key, out _);
+            }
+            int over = TokenCache.Count - max;
+            if (over > 0)
+                foreach (var kv in TokenCache.OrderBy(kv => kv.Value.CheckedUtc).Take(over).ToList())
+                    TokenCache.TryRemove(kv.Key, out _);
+        }
+    }
 
     /// <summary>How long a checked token is trusted without asking again: 5 minutes; SCX_AUTH_CACHE_SECONDS for tests.</summary>
     private static int TokenCacheSeconds => int.TryParse(Environment.GetEnvironmentVariable("SCX_AUTH_CACHE_SECONDS"), out int v) && v > 0 ? v : 300;
