@@ -138,56 +138,42 @@ function getScenarioWinCount(sc) {
   return Number(ws?.completedMissions ?? getScenarioCfg(sc).completed ?? 0) || 0;
 }
 
+// Fills an ending text from the scenario data (T069; docs/SCENARIO_GUIDE.md, raceStorylines): {planet} is
+// the server's current planet, else planetName; {continent} the current continent, else continents[0];
+// {faction} the player faction's name. A text that names a value nobody knows counts as missing.
+function fillEndingText(text, vars) {
+  if (!text) return "";
+  let missing = false;
+  const out = String(text).replace(/\{(planet|continent|faction)\}/g, (m, k) => {
+    if (!vars[k]) missing = true;
+    return vars[k] || "";
+  });
+  return missing ? "" : out;
+}
+
+// The ending banner: raceStorylines[race].endingTitle / endingDesc (endingTitleEn / endingDescEn in
+// English), else "{scenario} 정복 완료" without a description. No scenario ids in code (T069).
 function getScenarioEndingInfo(sc) {
   const race = getScenarioRace(sc);
   const fac = getScenarioFactionForRace(sc, race);
   const cfg = getScenarioCfg(sc);
   // The banner counts the same victories as the conquest panel (T042); the goal only when none are known.
   const target = getScenarioWinCount(sc) || (cfg.limit === "infinite" ? (cfg.completed || 0) : Number(cfg.limit || 10));
-
-  if (sc.id === "three_kingdoms") {
-    const headline = currentLang === "en" ? "China Unified!" : "천하 통일 완료";
-    const desc = currentLang === "en"
-      ? `Under ${fac.name}, the chaos ends and China is united.`
-      : `${fac.name}의 기치 아래 난세가 종식되고 천하가 하나로 통일되었습니다.`;
-    return { headline, desc, fullBanner: `${headline} (${t("ending_missions_won", { n: target })})\n${desc}` };
-  }
-  if (sc.id === "taros_iv" || sc.id === "valkarion_sector") {
-    const bundle = getServerScenarioBundle(sc.id);
-    const planetName = bundle?.worldState?.currentPlanetName || sc.planetName || (sc.id === "taros_iv" ? "타로스-IV" : "오리온-IX");
-    const contName = bundle?.worldState?.currentContinentName || (sc.continents && sc.continents[0]) || (sc.id === "taros_iv" ? "황혼 균열 대륙" : "여명 협곡 대륙");
-    const headline = currentLang === "en" ? `${planetName} (${contName}) Conquered!` : `${planetName} ${contName} 정복 완료`;
-    const desc = currentLang === "en"
-      ? `${fac.name} has secured total dominance over ${contName} on ${planetName}.`
-      : `${koJosa(fac.name, "이/가")} ${planetName}의 ${koJosa(contName, "을/를")} 완전히 장악하며 대륙 전쟁을 종결지었습니다.`;
-    return { headline, desc, fullBanner: `${headline} (${t("ending_missions_won", { n: target })})\n${desc}` };
-  }
-  if (sc.id === "earth_invasion") {
-    const sl = sc.raceStorylines && sc.raceStorylines[race];
-    const en = currentLang === "en";
-    if (race === "Zerg") {
-      const headline = en ? "Earth Conquered!" : (sl?.endingTitle || "지구 정복 완료");
-      const desc = en
-        ? "The human defense coalition and the Protoss expedition fleet are wiped out, and Earth is fully conquered."
-        : (sl?.endingDesc || "인류 방위 연합과 프로토스 원정 함대를 모두 전멸시키고 지구를 완전히 정복했습니다.");
-      return { headline, desc, fullBanner: `${headline} (${t("ending_missions_won", { n: target })})\n${desc}` };
-    }
-    if (race === "Terran") {
-      const headline = en ? "Earth Liberated!" : (sl?.endingTitle || "지구 해방 완료");
-      const desc = en
-        ? "The Zerg and Protoss invaders are driven off Earth, and humanity's homeworld is free again."
-        : (sl?.endingDesc || "저그와 프로토스 외계 세력을 모두 지구에서 몰아내고 인류의 고향을 해방했습니다.");
-      return { headline, desc, fullBanner: `${headline} (${t("ending_missions_won", { n: target })})\n${desc}` };
-    }
-    const headline = en ? "Zerg Eradicated!" : (sl?.endingTitle || "저그 박멸 완료");
-    const desc = en
-      ? "The Zerg are purged from Earth and the hostile Terrans brought to order; Earth is handed back to humanity."
-      : (sl?.endingDesc || "지구 전역의 저그를 박멸하고 적대 테란 세력을 병합해 질서를 회복한 뒤, 인류에게 지구를 돌려주고 귀환합니다.");
-    return { headline, desc, fullBanner: `${headline} (${t("ending_missions_won", { n: target })})\n${desc}` };
-  }
-
-  const headline = currentLang === "en" ? `${sc.name} Conquered!` : `${sc.name} 정복 완료`;
-  return { headline, desc: "", fullBanner: `${headline} (${t("ending_missions_won", { n: target })})` };
+  const en = currentLang === "en";
+  const storylines = sc.raceStorylines || {};
+  const slKey = Object.keys(storylines).find(k => k.toLowerCase() === String(race).toLowerCase());
+  const sl = slKey ? storylines[slKey] : null;
+  const ws = getServerScenarioBundle(sc.id)?.worldState;
+  const vars = {
+    planet: ws?.currentPlanetName || sc.planetName || "",
+    continent: ws?.currentContinentName || (Array.isArray(sc.continents) ? sc.continents[0] : "") || "",
+    faction: (fac && fac.name) || ""
+  };
+  const headline = fillEndingText(sl && (en ? sl.endingTitleEn : sl.endingTitle), vars)
+    || (en ? `${sc.name} Conquered!` : `${sc.name} 정복 완료`);
+  const desc = fillEndingText(sl && (en ? sl.endingDescEn : sl.endingDesc), vars);
+  const head = `${headline} (${t("ending_missions_won", { n: target })})`;
+  return { headline, desc, fullBanner: desc ? `${head}\n${desc}` : head };
 }
 
 function renderMissionProgress(sc) {

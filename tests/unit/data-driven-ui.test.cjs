@@ -110,3 +110,62 @@ test("a hero sent by the server still wins over the default", () => {
   app.run(`liveActiveHero = { name: "서버 영웅", race: "Zerg", hp: 1, armor: 0, damage: 0 }; renderHeroes(getScenario())`);
   assert.ok(app.el("heroList").innerHTML.includes("서버 영웅"));
 });
+
+test("the ending fills {planet} and {continent} from the server, else from the scenario data", () => {
+  const app = loadApp();
+  open(app, "taros_iv", "Terran");
+  let e = ending(app);
+  assert.equal(e.headline, "타로스-IV 황혼 균열 대륙 정복 완료");
+  assert.ok(e.desc.includes("타로스-IV의 황혼 균열 대륙"), e.desc);
+  assert.equal(e.fullBanner, `${e.headline} (승리 4회)\n${e.desc}`);
+
+  open(app, "taros_iv", "Terran", { currentPlanetName: "시험 행성", currentContinentName: "시험 대륙", completedMissions: 20 });
+  e = ending(app);
+  assert.equal(e.headline, "시험 행성 시험 대륙 정복 완료");
+  assert.ok(e.fullBanner.startsWith("시험 행성 시험 대륙 정복 완료 (승리 20회)\n"), e.fullBanner);
+
+  app.run(`currentLang = "en"`);
+  e = ending(app);
+  assert.equal(e.headline, "시험 행성 (시험 대륙) Conquered!");
+  assert.ok(e.fullBanner.includes("(20 wins)"));
+
+  // What the data says is what the banner shows (no text kept in code for this scenario).
+  app.run(`currentLang = "ko"; Object.assign(getScenario().raceStorylines.Terran, {
+    endingTitle: "{continent} 장악 — {planet}", endingDesc: "{faction} 개선" })`);
+  e = ending(app);
+  assert.equal(e.headline, "시험 대륙 장악 — 시험 행성");
+  assert.equal(e.desc, `${app.run(`getScenarioFactionForRace(getScenario(), "Terran").name`)} 개선`);
+});
+
+test("{faction} is the player faction's name; every playable race reads its own storyline", () => {
+  const app = loadApp();
+  open(app, "three_kingdoms", "Zerg");
+  const facName = app.run(`getScenarioFactionForRace(getScenario(), "Zerg").name`);
+  let e = ending(app);
+  assert.equal(e.headline, "천하 통일 완료");
+  assert.equal(e.desc, `${facName}의 기치 아래 난세가 종식되고 천하가 하나로 통일되었습니다.`);
+  app.run(`currentLang = "en"`);
+  assert.equal(ending(app).desc, `Under ${facName}, the chaos ends and China is united.`);
+
+  app.run(`currentLang = "ko"`);
+  for (const [race, title] of [["Zerg", "지구 정복 완료"], ["Terran", "지구 해방 완료"], ["Protoss", "저그 박멸 완료"]]) {
+    open(app, "earth_invasion", race);
+    assert.equal(ending(app).headline, title, race);
+  }
+});
+
+test("no storyline, or a placeholder nobody can fill: \"{scenario} 정복 완료\" without a description", () => {
+  const app = loadApp();
+  open(app, "earth_invasion", "Zerg");
+  app.run(`getScenario().raceStorylines = {}`);
+  let e = ending(app);
+  const name = app.run(`getScenario().name`);
+  assert.equal(e.headline, `${name} 정복 완료`);
+  assert.equal(e.desc, "");
+  assert.equal(e.fullBanner, `${name} 정복 완료 (승리 4회)`);
+
+  app.run(`getScenario().raceStorylines = { zerg: { endingTitle: "{planet} 함락", endingDesc: "{faction} 승리" } }`);
+  e = ending(app); // no planetName in this scenario: the title is not shown half-filled
+  assert.equal(e.headline, `${name} 정복 완료`);
+  assert.ok(e.desc.endsWith(" 승리") && !e.desc.includes("{"), e.desc);
+});
