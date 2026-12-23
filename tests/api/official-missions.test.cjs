@@ -3,7 +3,7 @@
 // trigger text into STRx alone showed none of them. Some maps also put observer start locations on empty
 // ground. Our own original maps stand in for the tournament maps (never on test machines):
 //   - "ScxTool make-legacy-map" turns one into the VER 205 / STR-only form
-//   - "ScxTool check-pool-missions" builds four mission types on every map of a folder and reads each file
+//   - "ScxTool check-pool-missions" builds five mission types (rescue too, T035) on every map of a folder and reads each file
 //     the way StarCraft does (victory trigger, briefing objectives, every text and sound name)
 "use strict";
 
@@ -82,7 +82,7 @@ test("missions on a VER 205 map with STR only carry their objectives, briefing a
   const r = scxTool("check-pool-missions", pool, keep);
   assert.equal(r.status, 0, r.out);
   const missions = fs.readdirSync(keep).filter(f => f.endsWith(".scx"));
-  assert.equal(missions.length, 4);
+  assert.equal(missions.length, 5);
   for (const m of missions) {
     const s = chkOf(path.join(keep, m));
     assert.equal(ver(s), 206, `${m}: StarCraft would read STR, not our STRx`);
@@ -90,6 +90,46 @@ test("missions on a VER 205 map with STR only carry their objectives, briefing a
     const strx = strxStrings(s.STRx);
     legacyText.forEach((t, i) => { if (t) assert.equal(strx[i], t, `${m}: string ${i} moved`); });
     assert.equal(scxTool("check-mission", path.join(keep, m)).status, 0, m);
+  }
+});
+
+// T035: the pool check also sees the map's own strings keep their numbers (before, only the test above did).
+test("check-mission with the base map reports the map's strings at other numbers", { skip: !enabled }, () => {
+  const keep = path.join(DIR, "legacy-missions");
+  const m = path.join(keep, fs.readdirSync(keep).find(f => f.endsWith(".scx")));
+  assert.equal(scxTool("check-mission", m, path.join(DIR, "legacy-pool", "(4)Legacy_Jungle.scx")).status, 0);
+  // Against another map, whose name and description are other strings, the numbers do not match.
+  const other = scxTool("check-mission", m, path.join(REPO_MAPS, "(4)Original_Desert.scx"));
+  assert.notEqual(other.status, 0, other.out);
+  assert.match(Buffer.from(other.out, "latin1").toString("utf8"), /원본 맵 문자열 \d+개의 번호가 바뀜/);
+});
+
+// T035 (T032 follow-up): the builder once wrote wrong action numbers (Set Score for the countdown, Unmute for the
+// minimap ping, Set Next Scenario for the alliance). The numbers are pinned here, and a rescue mission really pings
+// the ally's base, not the player's own.
+test("trigger action numbers are the ones StarCraft reads, and a rescue mission pings the ally's base", { skip: !enabled }, () => {
+  const ids = JSON.parse(scxTool("trigger-action-ids", "x").out.trim().split(/\r?\n/).pop());
+  assert.deepEqual(ids, { victory: 1, defeat: 2, wait: 4, text: 9, centerView: 10, objectives: 12, countdown: 14, resources: 26, minimapPing: 28, createUnits: 44, alliance: 57, removeUnit: 24 });
+  const keep = path.join(DIR, "legacy-missions");
+  const WRONG = new Set([27, 31, 41]);   // the old numbers: Set Score, Unmute, Set Next Scenario
+  for (const m of fs.readdirSync(keep).filter(f => f.endsWith(".scx"))) {
+    const trig = chkOf(path.join(keep, m)).TRIG;
+    const pings = [];
+    for (let t = 0; t + 2400 <= trig.length; t += 2400) {
+      const acts = [];
+      for (let i = 0; i < 64; i++) {
+        const a = t + 320 + i * 32, type = trig.readUInt8(a + 26);
+        if (!type) continue;
+        assert.ok(!WRONG.has(type), `${m}: action ${type}`);
+        acts.push({ type, loc: trig.readUInt32LE(a) });
+      }
+      const view = acts.find(a => a.type === 10);
+      for (const p of acts.filter(a => a.type === 28)) pings.push({ loc: p.loc, own: view ? view.loc : -1 });
+    }
+    if (/ally_rescue_defense/.test(m)) {
+      assert.equal(pings.length, 1, `${m}: ${JSON.stringify(pings)}`);
+      assert.ok(pings[0].loc > 0 && pings[0].loc !== pings[0].own, `${m}: the ping is at the player's own start`);
+    } else assert.equal(pings.length, 0, `${m}: a ping gives the enemy away (T027)`);
   }
 });
 

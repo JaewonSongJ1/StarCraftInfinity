@@ -379,6 +379,9 @@ test("early missions are played on small maps, big maps come later (T037)", { sk
   assert.ok(late[256] > 0 && late[192] > 0 && late[128] > 0, JSON.stringify(late));
   // A 20-mission campaign: mission 6 is still early.
   assert.ok(!bySize(pickCounts(dir, 300, "", [], "", 6, 20))[192]);
+  // An endless campaign (no limit) grows over its first 20 missions and then stays on every size (T035).
+  assert.ok(!bySize(pickCounts(dir, 300, "", [], "", 3, "endless"))[192]);
+  for (const m of [14, 21, 25, 41]) assert.ok(bySize(pickCounts(dir, 400, "", [], "", m, "endless"))[256] > 0, `endless mission ${m}`);
   // Without a mission number (old callers) every size stays.
   assert.ok(bySize(pickCounts(dir, 400))[256] > 0);
 

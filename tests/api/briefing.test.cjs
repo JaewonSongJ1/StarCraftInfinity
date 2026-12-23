@@ -336,12 +336,11 @@ async function winAndNext(scenarioId, extra = {}) {
   return r.json;
 }
 
+// The saved spec's briefing, read from this account's own folder only (another test's reset may remove folders, T035).
 function specBriefing(scenarioId, file) {
-  const found = [];
-  const walk = d => { for (const e of fs.readdirSync(d, { withFileTypes: true })) { const f = path.join(d, e.name); if (e.isDirectory()) walk(f); else if (e.name === file && f.includes(USER_ID) && f.includes(scenarioId)) found.push(f); } };
-  walk(path.join(LOCAL_WS, "campaign"));
-  assert.equal(found.length, 1, `${file}: ${found}`);
-  return JSON.parse(fs.readFileSync(found[0], "utf8")).briefing;
+  const f = path.join(LOCAL_WS, "campaign", "users", USER_ID, "scenarios", scenarioId, "generated_specs", file);
+  assert.ok(fs.existsSync(f), `${file} not at ${f}`);
+  return JSON.parse(fs.readFileSync(f, "utf8")).briefing;
 }
 
 const castNames = (scenarioId, factionPred) => {

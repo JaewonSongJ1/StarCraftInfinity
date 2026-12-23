@@ -90,13 +90,32 @@ public static class MissionCheck
         var mapOwn = new HashSet<(uint, ushort, ushort, ushort, byte)>();
         if (baseMapPath != null)
         {
-            var baseUnits = ChkUnit.ParseAll(ChkDocument.Parse(MpqArchive.Open(baseMapPath).ReadFile(@"staredit\scenario.chk")).GetSectionData("UNIT") ?? Array.Empty<byte>());
+            var baseDoc = ChkDocument.Parse(MpqArchive.Open(baseMapPath).ReadFile(@"staredit\scenario.chk"));
+            problems.AddRange(StringNumberProblems(StrxTable.Effective(baseDoc), strings));
+            var baseUnits = ChkUnit.ParseAll(baseDoc.GetSectionData("UNIT") ?? Array.Empty<byte>());
             foreach (var u in baseUnits.Where(MissionSpecBuilder.IsMapMakersPlayerUnit)) mapOwn.Add((u.Serial, u.UnitId, u.X, u.Y, u.Owner));
             int left = ChkUnit.ParseAll(doc.GetSectionData("UNIT") ?? Array.Empty<byte>()).Count(u => mapOwn.Contains((u.Serial, u.UnitId, u.X, u.Y, u.Owner)));
             if (left > 0) problems.Add($"원본 맵의 플레이어 유닛이 {left}개 남음");
         }
         if (grid != null) problems.AddRange(PlacementProblems(doc, grid));
         return problems;
+    }
+
+    /// <summary>
+    /// The map's own strings keep their numbers in the mission (T026, checked over the pool since T035): unit,
+    /// location and force names point at them by number, so a shifted string would show the wrong name.
+    /// The builder only adds strings after them.
+    /// </summary>
+    public static List<string> StringNumberProblems(StrxTable baseStrings, StrxTable missionStrings)
+    {
+        var moved = new List<int>();
+        for (int i = 1; i <= baseStrings.Count; i++)
+        {
+            string b = baseStrings.Get(i);
+            if (b.Length > 0 && missionStrings.Get(i) != b) moved.Add(i);
+        }
+        return moved.Count == 0 ? new List<string>()
+            : new List<string> { $"원본 맵 문자열 {moved.Count}개의 번호가 바뀜 (예: {string.Join(", ", moved.Take(5))}번)" };
     }
 
     /// <summary>
@@ -351,10 +370,30 @@ public static class MissionCheck
     }
 
     /// <summary>The mission types the pool check builds on every map.</summary>
-    public static readonly string[] CheckedTypes = { "annihilation", "resource_quota", "survival", "timed_raid" };
+    public static readonly string[] CheckedTypes = { "annihilation", "resource_quota", "survival", "timed_raid", "ally_rescue_defense" };
 
-    /// <summary>A three-player mission (human, computer, rescue) with briefing lines, for checks.</summary>
-    public static MissionSpecBuilder.MissionSpec SampleSpec(string baseMap, string missionType, string outputFile) => new()
+    /// <summary>
+    /// A three-player mission (human, computer, rescue) with briefing lines, for checks. A rescue mission (T035) also
+    /// has the allied computer base to defend in slot 2, as the compiler builds it.
+    /// </summary>
+    public static MissionSpecBuilder.MissionSpec SampleSpec(string baseMap, string missionType, string outputFile)
+    {
+        var spec = BaseSampleSpec(baseMap, missionType, outputFile);
+        if (missionType == "ally_rescue_defense")
+        {
+            spec.Players.Add(new() { Slot = 2, Type = "Computer", Race = "Protoss", Color = 4, Force = 0, Corner = "Random", AiScript = "PMCx", Units =
+            {
+                new() { UnitId = 154 }, new() { UnitId = 64, Count = 4 },
+                new() { UnitId = 156, Dx = 224, Dy = 0 }, new() { UnitId = 160, Dx = 0, Dy = 224 },
+                new() { UnitId = 65, Count = 4, Dx = 160, Dy = 160 }
+            } });
+            spec.TypeConfig.AllyProtectSlot = 2;
+            spec.TypeConfig.AllyProtectLabel = "동맹 기지";
+        }
+        return spec;
+    }
+
+    private static MissionSpecBuilder.MissionSpec BaseSampleSpec(string baseMap, string missionType, string outputFile) => new()
     {
         MissionId = "CHECK",
         Title = "점검 미션",

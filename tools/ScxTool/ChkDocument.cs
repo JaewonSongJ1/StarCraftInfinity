@@ -203,6 +203,9 @@ public class StrxTable
 
     public string Get(int index) => (index >= 1 && index < _strings.Count) ? _strings[index] : "";
 
+    /// <summary>The highest string number in the table.</summary>
+    public int Count => _strings.Count - 1;
+
     public void Set(int index, string value)
     {
         while (_strings.Count <= index) _strings.Add("");

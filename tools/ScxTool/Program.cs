@@ -131,6 +131,33 @@ class Program
                 Console.WriteLine(System.Text.Json.JsonSerializer.Serialize(counts));
                 return 0;
             }
+            case "preview-window":
+            {
+                // T035 tests: ScxTool preview-window <second,second,...> → how many previews a fresh caller has made in
+                // the last minute at each of those times (seconds from an arbitrary start)
+                string who = "test:" + Guid.NewGuid().ToString("N");
+                var counts = args[1].Split(",").Select(x => AiRuntimePolicy.CountPreviewInLastMinute(who, (long)(double.Parse(x, System.Globalization.CultureInfo.InvariantCulture) * TimeSpan.TicksPerSecond)));
+                Console.WriteLine(string.Join(",", counts));
+                return 0;
+            }
+            case "trigger-action-ids":
+                // T035 tests: the action numbers the builder writes, so a wrong number (T032) is caught even for an
+                // action no mission uses yet. ScxTool trigger-action-ids <anything>
+                Console.WriteLine(System.Text.Json.JsonSerializer.Serialize(new Dictionary<string, int>
+                {
+                    ["victory"] = TriggerAction.Victory().ActionType, ["defeat"] = TriggerAction.Defeat().ActionType,
+                    ["wait"] = TriggerAction.Wait(1).ActionType, ["text"] = TriggerAction.DisplayText(1).ActionType,
+                    ["centerView"] = TriggerAction.CenterView(1).ActionType, ["objectives"] = TriggerAction.SetMissionObjectives(1).ActionType,
+                    ["countdown"] = TriggerAction.SetCountdownTimer(1).ActionType, ["resources"] = TriggerAction.SetResources(0, 1, 0).ActionType,
+                    ["minimapPing"] = TriggerAction.MinimapPing(1).ActionType, ["createUnits"] = TriggerAction.CreateUnits(0, 0, 1, 1).ActionType,
+                    ["alliance"] = TriggerAction.SetAllianceStatus(0, 1).ActionType, ["removeUnit"] = TriggerAction.RemoveUnit(0, 0).ActionType
+                }));
+                return 0;
+            case "remove-scenario-folder":
+                // T035 tests: ScxTool remove-scenario-folder <workspaceRoot> <deployDir> → prints the mission files deleted
+                if (args.Length < 3) return 1;
+                Console.WriteLine(DeployedMissionLog.RemoveScenarioFolder(args[1], args[2]));
+                return 0;
             case "check-pool-missions":
                 // ScxTool check-pool-missions <poolDir> [keepDir]
                 return MissionCheck.CheckPoolCommand(args[1], args.Length >= 3 ? args[2] : null);

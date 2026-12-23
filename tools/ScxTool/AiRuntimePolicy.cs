@@ -202,7 +202,30 @@ public static class AiRuntimePolicy
 
     // ---------------------------------------------------------------- region preview (T002)
 
-    private static readonly ConcurrentDictionary<string, (long Minute, int Count)> PreviewMinute = new(StringComparer.OrdinalIgnoreCase);
+    /// <summary>
+    /// Times of each caller's previews in the last minute: a window that slides with each request (T035). The
+    /// calendar-minute count before it let a caller make twice the limit across a minute boundary (and failed the
+    /// limit test now and then when its requests crossed one).
+    /// </summary>
+    private static readonly ConcurrentDictionary<string, Queue<long>> PreviewMinute = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>Counts this request and says how many the caller made in the last 60 seconds, this one included.</summary>
+    internal static int CountPreviewInLastMinute(string who, long nowTicks)
+    {
+        var times = PreviewMinute.GetOrAdd(who, _ => new Queue<long>());
+        int count;
+        lock (times)
+        {
+            while (times.Count > 0 && nowTicks - times.Peek() >= TimeSpan.TicksPerMinute) times.Dequeue();
+            times.Enqueue(nowTicks);
+            count = times.Count;
+        }
+        if (PreviewMinute.Count > 10000) // drop callers quiet for a minute now and then
+            foreach (var kv in PreviewMinute)
+                lock (kv.Value)
+                    if (kv.Value.Count == 0 || nowTicks - kv.Value.Last() >= TimeSpan.TicksPerMinute) PreviewMinute.TryRemove(kv.Key, out _);
+        return count;
+    }
 
     /// <summary>
     /// AI settings for one region preview. Previews have their own limits, separate from missions, and only
@@ -226,11 +249,7 @@ public static class AiRuntimePolicy
         string today = TodayUtcKey();
 
         string? blocked = null;
-        long minute = DateTime.UtcNow.Ticks / TimeSpan.TicksPerMinute;
-        var slot = PreviewMinute.AddOrUpdate(who, (minute, 1), (_, v) => v.Minute == minute ? (minute, v.Count + 1) : (minute, 1));
-        if (slot.Count > perMinute) blocked = $"미리보기 요청이 너무 잦아 잠시 기본 문구로 보여 드립니다 (1분에 {perMinute}회).";
-        if (PreviewMinute.Count > 10000) // drop old minute slots now and then
-            foreach (var kv in PreviewMinute) if (kv.Value.Minute < minute) PreviewMinute.TryRemove(kv.Key, out _);
+        if (CountPreviewInLastMinute(who, DateTime.UtcNow.Ticks) > perMinute) blocked = $"미리보기 요청이 너무 잦아 잠시 기본 문구로 보여 드립니다 (1분에 {perMinute}회).";
 
         if (blocked == null)
         {
