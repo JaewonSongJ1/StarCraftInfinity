@@ -188,8 +188,10 @@ public static partial class CampaignServer
 
         if (method == "GET" && path == "/api/settings")
         {
-            var safeOut = IsOnlineCloudMode ? CreateDefaultSettings() : settings;
-            WriteJson(ctx.Response, 200, new { ok = true, onlineMode = IsOnlineCloudMode, settings = safeOut, defaultSettings = CreateDefaultSettings(), mapsDirExists, installDirExists });
+            // T077: the saved key never goes back to the page (as in /api/state and the POST answer); aiKeySaved says whether there is one.
+            var safeOut = IsOnlineCloudMode ? CreateDefaultSettings() : AiRuntimePolicy.RedactForClient(settings);
+            bool keySaved = !IsOnlineCloudMode && !string.IsNullOrWhiteSpace(settings.AiApiKey);
+            WriteJson(ctx.Response, 200, new { ok = true, onlineMode = IsOnlineCloudMode, settings = safeOut, aiKeySaved = keySaved, defaultSettings = CreateDefaultSettings(), mapsDirExists, installDirExists });
             return true;
         }
 
@@ -207,38 +209,21 @@ public static partial class CampaignServer
             }
             using var reader = new StreamReader(ctx.Request.Body, Encoding.UTF8);
             string body = reader.ReadToEnd();
-            var incoming = JsonSerializer.Deserialize<ServerSettings>(
-                body,
-                ReadJson) ?? CreateDefaultSettings();
+            // T077: a field changes only when the body has it; every other field keeps its saved value. Before, one
+            // "ai…" field (aiThinkingLevel alone) replaced the whole AI block and wiped the saved API key, and a body
+            // without the folders reset them. The key is cleared only on purpose: "aiApiKey": "" (or null).
+            var incoming = MergeSettings(settings, body);
+            if (incoming == null)
+            {
+                WriteJson(ctx.Response, 400, new { ok = false, error = "설정 본문이 JSON 객체가 아닙니다." });
+                return true;
+            }
 
             if (string.IsNullOrWhiteSpace(incoming.InstallDir)) incoming.InstallDir = GetDefaultInstallDir();
             if (string.IsNullOrWhiteSpace(incoming.MapsDir)) incoming.MapsDir = GetDefaultMapsDir();
             if (string.IsNullOrWhiteSpace(incoming.ReplaysDir)) incoming.ReplaysDir = GetDefaultReplaysDir();
             if (string.IsNullOrWhiteSpace(incoming.DeployFolderName)) incoming.DeployFolderName = "TarosIV_Campaign";
 
-            // 클라이언트 설정 화면에서 AI 항목이 빠졌으므로, 요청에 AI 필드가 없으면 기존 서버 AI 설정을 유지한다.
-            bool bodyHasAiFields = false;
-            try
-            {
-                using var doc = JsonDocument.Parse(string.IsNullOrWhiteSpace(body) ? "{}" : body);
-                if (doc.RootElement.ValueKind == JsonValueKind.Object)
-                {
-                    foreach (var prop in doc.RootElement.EnumerateObject())
-                    {
-                        if (prop.Name.StartsWith("ai", StringComparison.OrdinalIgnoreCase)) { bodyHasAiFields = true; break; }
-                    }
-                }
-            }
-            catch (JsonException) { }
-            if (!bodyHasAiFields)
-            {
-                incoming.AiProvider = settings.AiProvider;
-                incoming.AiModel = settings.AiModel;
-                incoming.AiApiKey = settings.AiApiKey;
-                incoming.AiBaseUrl = settings.AiBaseUrl;
-                incoming.AiSendMapImage = settings.AiSendMapImage;
-                incoming.AiThinkingLevel = settings.AiThinkingLevel;
-            }
             incoming.AiThinkingLevel = string.IsNullOrWhiteSpace(incoming.AiThinkingLevel) ? "" : AiThinking.Normalize(incoming.AiThinkingLevel);
 
             incoming.AiProvider = AiMissionDirector.NormalizeProvider(incoming.AiProvider);
@@ -253,6 +238,7 @@ public static partial class CampaignServer
             {
                 ok = true,
                 settings = AiRuntimePolicy.RedactForClient(incoming),
+                aiKeySaved = !string.IsNullOrWhiteSpace(incoming.AiApiKey),
                 defaultSettings = CreateDefaultSettings(),
                 mapsDirExists = IsOnlineCloudMode ? (bool?)null : Directory.Exists(incoming.MapsPath),
                 installDirExists = IsOnlineCloudMode ? (bool?)null : Directory.Exists(incoming.InstallPath),
@@ -343,5 +329,25 @@ public static partial class CampaignServer
         }
 
         return false;
+    }
+
+    /// <summary>
+    /// The saved settings with the body's fields laid over them (T077): a field missing from the body keeps its saved
+    /// value; names match without regard to case, unknown names are ignored. Null when the body is not a JSON object.
+    /// </summary>
+    internal static ServerSettings? MergeSettings(ServerSettings saved, string body)
+    {
+        JsonObject? patch;
+        try { patch = JsonNode.Parse(string.IsNullOrWhiteSpace(body) ? "{}" : body) as JsonObject; }
+        catch (JsonException) { return null; }
+        if (patch == null) return null;
+        var merged = JsonSerializer.SerializeToNode(saved, ReadJson)!.AsObject();
+        foreach (var (name, value) in patch.ToList())
+        {
+            string? key = merged.Select(p => p.Key).FirstOrDefault(k => string.Equals(k, name, StringComparison.OrdinalIgnoreCase));
+            if (key != null) merged[key] = value?.DeepClone();
+        }
+        try { return merged.Deserialize<ServerSettings>(ReadJson); }
+        catch (JsonException) { return null; }
     }
 }
