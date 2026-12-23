@@ -63,7 +63,7 @@ test(`a ${N}-line conference is one briefing trigger of at most 64 actions, its 
   const acts = [];
   for (let i = 0; i < 64; i++) {
     const a = 320 + i * 32, type = mbrf.readUInt8(a + 26);
-    if (type) acts.push({ type, slot: mbrf.readUInt32LE(a + 16), text: mbrf.readUInt32LE(a + 4), wav: mbrf.readUInt32LE(a + 8), dur: mbrf.readUInt32LE(a + 20), mod: mbrf.readUInt8(a + 27) });
+    if (type) acts.push({ type, slot: mbrf.readUInt32LE(a + 16), text: mbrf.readUInt32LE(a + 4), wav: mbrf.readUInt32LE(a + 8), time: mbrf.readUInt32LE(a + 12), num: mbrf.readUInt32LE(a + 20), mod: mbrf.readUInt8(a + 27) });
   }
   assert.ok(acts.length <= 64);
   // No old four-action lines: no play-wav, no talking portrait, no text message but the scene and the end.
@@ -76,8 +76,10 @@ test(`a ${N}-line conference is one briefing trigger of at most 64 actions, its 
     if (a.type === 6) shown.delete(a.slot);
     if (a.type !== 8) continue;
     assert.ok(shown.has(a.slot), `slot ${a.slot} speaks off screen`);
-    assert.equal(a.mod, 7, "duration set to");
-    assert.ok(a.dur >= 3000, `duration ${a.dur}`);
+    // T083: the briefing waits for the Time field; the modifier is left at subtract 0, as in Blizzard's briefings
+    assert.equal(a.mod, 9, "duration modifier");
+    assert.equal(a.num, 0, "duration modifier amount");
+    assert.ok(a.time >= 3000, `line time ${a.time}`);
     assert.ok(a.wav > 0, "a transmission without a sound");
     lines.push({ text: plain(str(a.text)), wav: str(a.wav) });
   }
