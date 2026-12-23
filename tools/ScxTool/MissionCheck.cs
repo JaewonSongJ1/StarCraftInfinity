@@ -697,6 +697,50 @@ public static class MissionCheck
 
     private static readonly (string Race, string Ai)[] PoolEnemyRaces = { ("Zerg", "ZMCx"), ("Terran", "TMCx"), ("Protoss", "PMCx") };
 
+    /// <summary>How many enemy sides SCI_POOL_COMP's composition has (0: none).</summary>
+    public static int PoolCompositionCamps(string? composition) => composition?.Trim().ToLowerInvariant() switch
+    {
+        "mirror" => 1,
+        "ffa" or "coalition" => 2,
+        _ => 0
+    };
+
+    /// <summary>
+    /// T122: a sample mission's enemy sides for an opponent composition (T121), as the compiler makes them: mirror
+    /// an enemy of the player's race; ffa a second enemy that is hostile to the first too (its own force); coalition
+    /// a second enemy in the first one's force (allied, shared vision). Ally rescue keeps its allied computer and
+    /// no composition, as in the campaign. Nothing for an empty or unknown composition.
+    /// </summary>
+    public static void PoolComposition(MissionSpecBuilder.MissionSpec spec, string? composition, int index)
+    {
+        composition = composition?.Trim().ToLowerInvariant();
+        if (composition is not ("mirror" or "ffa" or "coalition") || spec.MissionType == "ally_rescue_defense") return;
+        var human = spec.Players.First(p => p.Type == "Human");
+        var e1 = spec.Players.First(p => p.Slot == 1);
+        spec.Composition = composition;
+        if (composition == "mirror")
+        {
+            e1.Race = human.Race;
+            e1.AiScript = PoolEnemyRaces.First(r => r.Race == human.Race).Ai;
+            return;
+        }
+        // the second side: another race than the first (the player's own every third mission, as ffaKinShare mixes in)
+        var (race2, ai2) = index % 3 == 0 ? PoolEnemyRaces.First(r => r.Race == human.Race) : PoolEnemyRaces.First(r => r.Race != e1.Race && r.Race != human.Race);
+        bool allied = composition == "coalition";
+        // no support squad: it comes in the campaign's first two missions, which have one enemy side (T121 early phase)
+        spec.Players.RemoveAll(p => p.Type == "RescuePassive");
+        spec.TypeConfig.RescuePlayerSlot = -1;
+        while (spec.Forces.Count < 3) spec.Forces.Add(new MissionSpecBuilder.ForceSpec { Name = $"Force {spec.Forces.Count + 1}" });
+        spec.Forces[1].Allied = allied;
+        if (!allied) spec.Forces[2] = new MissionSpecBuilder.ForceSpec { Name = "적 2" };
+        spec.Players.Add(new MissionSpecBuilder.PlayerSpec
+        {
+            Slot = 2, Type = "Computer", Race = race2, Color = 7, Force = allied ? 1 : 2, Corner = "Random", AiScript = ai2,
+            Units = { new() { UnitId = EnemyForces.HqOf(race2, 1) } }
+        });
+        spec.TypeConfig.VictoryDestroyOwners = new List<int> { 1, 2 };
+    }
+
     /// <summary>More "no room" notes than this share of the missions fail check-pool-missions all the same (T052).</summary>
     public const double NoteShareMax = 0.01;
 
@@ -905,7 +949,7 @@ public static class MissionCheck
         counts?.WriteLine("tier,race,type,map,buildings,defense,army,bases,workers,squads,largestSquad,waves,playerArmy,playerWorkers,playerDefense,ruleBuildings,ruleDefense,ruleArmy,leftOut,crowded,farLost,buildMs,farTiles,nearestTiles,nearestPathTiles,farShare,farSharePath,clusters,chokeClusters,ambushAtChoke");
         // SCI_POOL_SEED=n: another set of random draws (each mission's seed plus n), to see a rule's spread (T109)
         int seedShift = int.TryParse(Environment.GetEnvironmentVariable("SCI_POOL_SEED"), out int ss) ? ss : 0;
-        long buildMsTotal = 0; int leftOutTotal = 0, crowdedTotal = 0, farLostTotal = 0;
+        long buildMsTotal = 0; int leftOutTotal = 0, crowdedTotal = 0, farLostTotal = 0, compSkipped = 0;
         int clustersTotal = 0, chokeClustersTotal = 0, ambushTotal = 0, chokeWantedTotal = 0, chokeSitesTotal = 0;
         var savedOut = Console.Out;
         try
@@ -915,6 +959,11 @@ public static class MissionCheck
                 // SCI_POOL_ONLY=part of a file name: only those maps, each mission keeping its number (tier and seed) of a full run
                 string? only = Environment.GetEnvironmentVariable("SCI_POOL_ONLY");
                 if (!string.IsNullOrEmpty(only) && !map.Contains(only, StringComparison.OrdinalIgnoreCase)) { built += CheckedTypes.Length; continue; }
+                // T122: two enemy sides are built only on maps with three starts or more, as the campaign picks its maps
+                // (BaseMapCatalog MinPlayers 3); each mission keeps its number
+                if (PoolCompositionCamps(Environment.GetEnvironmentVariable("SCI_POOL_COMP")) > 1
+                    && catalog?.Maps.FirstOrDefault(m => string.Equals(m.File, map, StringComparison.OrdinalIgnoreCase)) is { StartLocations: > 0 and < 3 })
+                { built += CheckedTypes.Length; compSkipped++; continue; }
                 foreach (string type in CheckedTypes)
                 {
                     string outName = $"CHECK_{type}_{built:D4}.scx";
@@ -928,6 +977,8 @@ public static class MissionCheck
                         // the enemy's race in turn, so the protoss (power) and terran paths are checked too
                         var (eRace, eAi) = PoolEnemyRaces[built % PoolEnemyRaces.Length];
                         foreach (var ep in spec.Players.Where(p => p.Slot == 1)) { ep.Race = eRace; ep.AiScript = eAi; }
+                        // SCI_POOL_COMP=mirror|ffa|coalition (T122): the enemy sides of that opponent composition
+                        PoolComposition(spec, Environment.GetEnvironmentVariable("SCI_POOL_COMP"), built);
                         var entry = catalog?.Maps.FirstOrDefault(m => string.Equals(m.File, map, StringComparison.OrdinalIgnoreCase));
                         int tiles = entry != null && entry.Width > 0 ? entry.Width * entry.Height : CampaignServer.BaseMapTiles(poolDir, map);
                         // tiers 3-4 come from the middle of the campaign on, when narrow maps are not picked (T052)
@@ -1000,6 +1051,7 @@ public static class MissionCheck
             if (keepDir == null) try { Directory.Delete(outDir, recursive: true); } catch { /* temp */ }
         }
         foreach (string n in notes) Console.WriteLine(n);
+        if (compSkipped > 0) Console.WriteLine($"[미션 점검] 적 두 진영(SCI_POOL_COMP): 시작 위치 3개 미만 맵 {compSkipped}개는 캠페인이 고르지 않아 뺐습니다.");
         // T058: what the placer gave up, and how long a mission took to build, for before/after comparisons
         // T059: defense clusters standing at a choke on the way from the player to the enemy's main base (terrain layers only)
         if (clustersTotal > 0)
