@@ -258,32 +258,36 @@ window.SCENARIOS = [
         "kalax_core_b"
       ],
       [
-        "kalax_core_b",
-        "crimson_hollow"
-      ],
-      [
-        "kalax_core_b",
-        "obsidian_ridge"
-      ],
-      [
-        "kalax_core",
-        "obsidian_ridge"
-      ],
-      [
-        "kalax_core",
-        "crimson_hollow"
-      ],
-      [
-        "kalax_core",
-        "west_isle"
-      ],
-      [
         "kalax_core",
         "spore_marsh"
       ],
       [
+        "kalax_core",
+        "obsidian_ridge"
+      ],
+      [
+        "kalax_core",
+        "crimson_hollow"
+      ],
+      [
+        "kalax_core",
+        "venom_coast"
+      ],
+      [
+        "kalax_core_b",
+        "obsidian_ridge"
+      ],
+      [
+        "kalax_core_b",
+        "crimson_hollow"
+      ],
+      [
+        "kalax_core_b",
+        "brood_basin"
+      ],
+      [
         "spore_marsh",
-        "west_isle"
+        "obsidian_ridge"
       ],
       [
         "spore_marsh",
@@ -294,44 +298,12 @@ window.SCENARIOS = [
         "venom_coast"
       ],
       [
-        "spore_marsh",
-        "obsidian_ridge"
-      ],
-      [
-        "venom_coast",
-        "acid_delta"
-      ],
-      [
-        "venom_coast",
-        "nw_atoll"
-      ],
-      [
-        "acid_delta",
-        "north_basin"
-      ],
-      [
-        "acid_delta",
-        "mining_sector_a"
-      ],
-      [
-        "acid_delta",
-        "nw_atoll"
-      ],
-      [
-        "obsidian_ridge",
-        "north_basin"
-      ],
-      [
-        "obsidian_ridge",
-        "mining_sector_a"
-      ],
-      [
         "obsidian_ridge",
         "brood_basin"
       ],
       [
         "obsidian_ridge",
-        "khaydarin_vein"
+        "cinder_pass"
       ],
       [
         "crimson_hollow",
@@ -339,46 +311,70 @@ window.SCENARIOS = [
       ],
       [
         "crimson_hollow",
-        "sunken_archive"
+        "west_isle"
       ],
       [
-        "brood_basin",
-        "khaydarin_vein"
+        "acid_delta",
+        "venom_coast"
       ],
       [
-        "brood_basin",
-        "sunken_archive"
+        "acid_delta",
+        "north_basin"
       ],
       [
-        "nw_atoll",
+        "acid_delta",
+        "north_basin_b"
+      ],
+      [
+        "acid_delta",
         "rust_mesa"
       ],
       [
-        "nw_atoll",
-        "north_basin"
+        "venom_coast",
+        "west_isle"
       ],
       [
-        "rust_mesa",
-        "north_basin"
+        "brood_basin",
+        "khaydarin_vein"
       ],
       [
-        "rust_mesa",
-        "iron_plateau"
+        "brood_basin",
+        "sunken_archive"
+      ],
+      [
+        "south_vanguard",
+        "crystal_basin"
+      ],
+      [
+        "south_vanguard",
+        "eastern_crag"
+      ],
+      [
+        "south_vanguard",
+        "silent_plateau"
       ],
       [
         "north_basin",
         "north_basin_b"
       ],
       [
-        "north_basin_b",
-        "mining_sector_a"
-      ],
-      [
         "north_basin",
         "iron_plateau"
       ],
       [
         "north_basin",
+        "rust_mesa"
+      ],
+      [
+        "north_basin",
+        "nw_atoll"
+      ],
+      [
+        "north_basin_b",
+        "iron_plateau"
+      ],
+      [
+        "north_basin_b",
         "mining_sector_a"
       ],
       [
@@ -386,10 +382,6 @@ window.SCENARIOS = [
         "iron_plateau_b"
       ],
       [
-        "iron_plateau_b",
-        "orbital_ring"
-      ],
-      [
         "iron_plateau",
         "orbital_ring"
       ],
@@ -398,24 +390,28 @@ window.SCENARIOS = [
         "mining_sector_a"
       ],
       [
-        "mining_sector_a",
-        "cinder_pass"
-      ],
-      [
-        "mining_sector_a",
+        "iron_plateau_b",
         "orbital_ring"
       ],
       [
-        "mining_sector_a",
-        "khaydarin_vein"
+        "iron_plateau_b",
+        "mining_sector_a"
       ],
       [
-        "orbital_ring",
+        "iron_plateau_b",
         "cinder_pass"
+      ],
+      [
+        "iron_plateau_b",
+        "helix_spire"
       ],
       [
         "orbital_ring",
         "helix_spire"
+      ],
+      [
+        "mining_sector_a",
+        "cinder_pass"
       ],
       [
         "cinder_pass",
@@ -439,19 +435,19 @@ window.SCENARIOS = [
       ],
       [
         "helix_spire",
-        "equator_jungle"
+        "twilight_gate"
+      ],
+      [
+        "rust_mesa",
+        "nw_atoll"
       ],
       [
         "north_bastion",
         "ash_wasteland"
       ],
       [
-        "khaydarin_vein",
-        "equator_jungle"
-      ],
-      [
-        "khaydarin_vein",
-        "silent_plateau"
+        "equator_jungle",
+        "khaydarin_vein"
       ],
       [
         "equator_jungle",
@@ -466,68 +462,60 @@ window.SCENARIOS = [
         "silent_plateau"
       ],
       [
-        "twilight_gate",
+        "khaydarin_vein",
+        "sunken_archive"
+      ],
+      [
+        "khaydarin_vein",
+        "silent_plateau"
+      ],
+      [
+        "ash_wasteland",
+        "twilight_gate"
+      ],
+      [
+        "ash_wasteland",
         "twilight_gate_b"
-      ],
-      [
-        "twilight_gate_b",
-        "eastern_crag"
-      ],
-      [
-        "twilight_gate",
-        "ash_wasteland"
-      ],
-      [
-        "twilight_gate",
-        "crystal_basin"
-      ],
-      [
-        "twilight_gate",
-        "eastern_crag"
       ],
       [
         "ash_wasteland",
         "prism_bay"
       ],
       [
-        "ash_wasteland",
+        "twilight_gate",
+        "twilight_gate_b"
+      ],
+      [
+        "twilight_gate",
+        "crystal_basin"
+      ],
+      [
+        "twilight_gate",
         "eastern_crag"
       ],
       [
-        "prism_bay",
+        "twilight_gate_b",
         "eastern_crag"
       ],
       [
-        "prism_bay",
-        "oracle_isle"
+        "crystal_basin",
+        "eastern_crag"
+      ],
+      [
+        "crystal_basin",
+        "silent_plateau"
       ],
       [
         "eastern_crag",
         "oracle_isle"
-      ],
-      [
-        "eastern_crag",
-        "south_vanguard"
-      ],
-      [
-        "oracle_isle",
-        "south_vanguard"
       ],
       [
         "sunken_archive",
         "silent_plateau"
       ],
       [
-        "sunken_archive",
-        "crystal_basin"
-      ],
-      [
-        "silent_plateau",
-        "crystal_basin"
-      ],
-      [
-        "crystal_basin",
-        "south_vanguard"
+        "oracle_isle",
+        "prism_bay"
       ]
     ],
     "nodes": [
@@ -535,8 +523,8 @@ window.SCENARIOS = [
         "id": "kalax_core",
         "regionId": "kalax_core",
         "name": "여명 강하 사령부",
-        "lon": 22.5,
-        "lat": 18.8,
+        "lon": 23.5,
+        "lat": 20.5,
         "owner": "valk_terran",
         "tileset": "Twilight",
         "mission": "본거지",
@@ -551,8 +539,8 @@ window.SCENARIOS = [
         "id": "kalax_core_b",
         "regionId": "kalax_core",
         "name": "강하장 외곽 방벽",
-        "lon": 25,
-        "lat": 17.2,
+        "lon": 29,
+        "lat": 21.5,
         "owner": "valk_terran",
         "tileset": "Twilight",
         "mission": "외곽 방벽",
@@ -567,8 +555,8 @@ window.SCENARIOS = [
         "id": "spore_marsh",
         "regionId": "spore_marsh",
         "name": "새벽 안개 습지",
-        "lon": 14.6,
-        "lat": 28.4,
+        "lon": 16.5,
+        "lat": 27,
         "owner": "valk_terran",
         "tileset": "Twilight",
         "mission": "전선",
@@ -581,8 +569,8 @@ window.SCENARIOS = [
         "id": "obsidian_ridge",
         "regionId": "obsidian_ridge",
         "name": "유리 능선",
-        "lon": 28.1,
-        "lat": 25.7,
+        "lon": 30.5,
+        "lat": 28.2,
         "owner": "valk_terran",
         "tileset": "Twilight",
         "mission": "전진 기지",
@@ -597,8 +585,8 @@ window.SCENARIOS = [
         "id": "crimson_hollow",
         "regionId": "crimson_hollow",
         "name": "적광 분화구",
-        "lon": 34.9,
-        "lat": 14.5,
+        "lon": 30,
+        "lat": 11.5,
         "owner": "valk_terran",
         "tileset": "Ashworld",
         "mission": "채취 거점",
@@ -613,8 +601,8 @@ window.SCENARIOS = [
         "id": "acid_delta",
         "regionId": "acid_delta",
         "name": "갈래 삼각주",
-        "lon": 20.2,
-        "lat": 37.1,
+        "lon": 11.5,
+        "lat": 33.4,
         "owner": "valk_terran",
         "tileset": "Ashworld",
         "mission": "접경지",
@@ -629,8 +617,8 @@ window.SCENARIOS = [
         "id": "venom_coast",
         "regionId": "venom_coast",
         "name": "현무 절벽 해안",
-        "lon": 11.3,
-        "lat": 37.6,
+        "lon": 9.6,
+        "lat": 22.5,
         "owner": "valk_terran",
         "tileset": "Ashworld",
         "mission": "외곽 거점",
@@ -645,8 +633,8 @@ window.SCENARIOS = [
         "id": "brood_basin",
         "regionId": "brood_basin",
         "name": "집결 분지",
-        "lon": 39.5,
-        "lat": 20.9,
+        "lon": 39,
+        "lat": 18.5,
         "owner": "valk_terran",
         "tileset": "Twilight",
         "mission": "증원 거점",
@@ -659,8 +647,8 @@ window.SCENARIOS = [
         "id": "west_isle",
         "regionId": "west_isle",
         "name": "서해 등대섬",
-        "lon": 11.9,
-        "lat": 19.5,
+        "lon": 4.4,
+        "lat": 11,
         "owner": "valk_terran",
         "tileset": "Twilight",
         "mission": "고립 거점",
@@ -676,8 +664,8 @@ window.SCENARIOS = [
         "id": "south_vanguard",
         "regionId": "south_vanguard",
         "name": "남동 절벽 초소",
-        "lon": 72.7,
-        "lat": 19.4,
+        "lon": 70.5,
+        "lat": 8.5,
         "owner": "valk_terran",
         "tileset": "Twilight",
         "mission": "보조 목표",
@@ -690,8 +678,8 @@ window.SCENARIOS = [
         "id": "north_basin",
         "regionId": "north_basin",
         "name": "북부 여명 평원",
-        "lon": 24.9,
-        "lat": 45.8,
+        "lon": 20,
+        "lat": 44.5,
         "owner": "valk_protoss",
         "flashpoint": true,
         "tileset": "Twilight",
@@ -708,8 +696,8 @@ window.SCENARIOS = [
         "id": "north_basin_b",
         "regionId": "north_basin",
         "name": "여명 고개 초소",
-        "lon": 27.2,
-        "lat": 43.2,
+        "lon": 25.5,
+        "lat": 39,
         "owner": "valk_protoss",
         "tileset": "Twilight",
         "mission": "전초지",
@@ -725,8 +713,8 @@ window.SCENARIOS = [
         "id": "iron_plateau",
         "regionId": "iron_plateau",
         "name": "백광 고원",
-        "lon": 35.4,
-        "lat": 47,
+        "lon": 37,
+        "lat": 48,
         "owner": "valk_protoss",
         "tileset": "Badlands",
         "mission": "방어 고원",
@@ -741,8 +729,8 @@ window.SCENARIOS = [
         "id": "iron_plateau_b",
         "regionId": "iron_plateau",
         "name": "고원 보급 성소",
-        "lon": 38.2,
-        "lat": 45.2,
+        "lon": 42.5,
+        "lat": 43.5,
         "owner": "valk_protoss",
         "tileset": "Badlands",
         "mission": "보급 기지",
@@ -755,8 +743,8 @@ window.SCENARIOS = [
         "id": "orbital_ring",
         "regionId": "orbital_ring",
         "name": "고대 궤도 관문",
-        "lon": 48.8,
-        "lat": 45.7,
+        "lon": 50,
+        "lat": 52,
         "owner": "valk_protoss",
         "tileset": "Space Platform",
         "mission": "항만 거점",
@@ -773,7 +761,7 @@ window.SCENARIOS = [
         "regionId": "mining_sector_a",
         "name": "광휘 채굴 지대",
         "lon": 33.5,
-        "lat": 36.2,
+        "lat": 38.5,
         "owner": "valk_protoss",
         "tileset": "Badlands",
         "mission": "자원 요충",
@@ -789,8 +777,8 @@ window.SCENARIOS = [
         "id": "cinder_pass",
         "regionId": "cinder_pass",
         "name": "대협곡 회랑",
-        "lon": 46.4,
-        "lat": 36.4,
+        "lon": 44,
+        "lat": 33.4,
         "owner": "valk_protoss",
         "tileset": "Badlands",
         "mission": "회랑 요충",
@@ -805,8 +793,8 @@ window.SCENARIOS = [
         "id": "helix_spire",
         "regionId": "helix_spire",
         "name": "성좌 첨탑",
-        "lon": 59,
-        "lat": 44.6,
+        "lon": 58,
+        "lat": 45.5,
         "owner": "valk_protoss",
         "tileset": "Space Platform",
         "mission": "북동 관문",
@@ -821,8 +809,8 @@ window.SCENARIOS = [
         "id": "rust_mesa",
         "regionId": "rust_mesa",
         "name": "적철 메사",
-        "lon": 24.2,
-        "lat": 51.5,
+        "lon": 13.5,
+        "lat": 49.5,
         "owner": "valk_protoss",
         "tileset": "Badlands",
         "mission": "외곽 기지",
@@ -837,8 +825,8 @@ window.SCENARIOS = [
         "id": "nw_atoll",
         "regionId": "nw_atoll",
         "name": "북서 산호 환초",
-        "lon": 13.7,
-        "lat": 48.4,
+        "lon": 4.5,
+        "lat": 53.5,
         "owner": "valk_protoss",
         "tileset": "Badlands",
         "mission": "해안 기지",
@@ -855,8 +843,8 @@ window.SCENARIOS = [
         "id": "north_bastion",
         "regionId": "north_bastion",
         "name": "북극광 성채",
-        "lon": 68.6,
-        "lat": 48.6,
+        "lon": 70,
+        "lat": 51,
         "owner": "valk_protoss",
         "tileset": "Space Platform",
         "mission": "최전방 요새",
@@ -871,8 +859,8 @@ window.SCENARIOS = [
         "id": "equator_jungle",
         "regionId": "equator_jungle",
         "name": "적도 덩굴 밀림",
-        "lon": 55.6,
-        "lat": 30.4,
+        "lon": 55,
+        "lat": 28.5,
         "owner": "valk_zerg",
         "tileset": "Jungle",
         "mission": "미개척",
@@ -887,8 +875,8 @@ window.SCENARIOS = [
         "id": "khaydarin_vein",
         "regionId": "khaydarin_vein",
         "name": "공명 수정 광맥",
-        "lon": 44.8,
-        "lat": 26.8,
+        "lon": 46.5,
+        "lat": 24,
         "owner": "valk_zerg",
         "tileset": "Twilight",
         "mission": "광맥 분쟁지",
@@ -903,8 +891,8 @@ window.SCENARIOS = [
         "id": "ash_wasteland",
         "regionId": "ash_wasteland",
         "name": "폭격 잿벌판",
-        "lon": 73.7,
-        "lat": 39.1,
+        "lon": 72.5,
+        "lat": 42.5,
         "owner": "valk_zerg",
         "tileset": "Badlands",
         "mission": "미개척",
@@ -917,8 +905,8 @@ window.SCENARIOS = [
         "id": "twilight_gate",
         "regionId": "twilight_gate",
         "name": "동녘 대관문",
-        "lon": 65.5,
-        "lat": 31.2,
+        "lon": 66.5,
+        "lat": 31,
         "owner": "valk_zerg",
         "tileset": "Twilight",
         "mission": "요새 후보",
@@ -934,8 +922,8 @@ window.SCENARIOS = [
         "id": "twilight_gate_b",
         "regionId": "twilight_gate",
         "name": "동녘 이중 성문",
-        "lon": 68.8,
-        "lat": 33.4,
+        "lon": 72,
+        "lat": 33.5,
         "owner": "valk_zerg",
         "tileset": "Twilight",
         "mission": "성문 요새",
@@ -950,8 +938,8 @@ window.SCENARIOS = [
         "id": "crystal_basin",
         "regionId": "crystal_basin",
         "name": "청빙 분지",
-        "lon": 62.4,
-        "lat": 23.8,
+        "lon": 62.5,
+        "lat": 20.5,
         "owner": "valk_zerg",
         "tileset": "Ice",
         "mission": "방어선",
@@ -966,8 +954,8 @@ window.SCENARIOS = [
         "id": "eastern_crag",
         "regionId": "eastern_crag",
         "name": "해돋이 단애",
-        "lon": 80.3,
-        "lat": 29.2,
+        "lon": 83,
+        "lat": 29.5,
         "owner": "valk_zerg",
         "tileset": "Twilight",
         "mission": "절벽 요새",
@@ -983,8 +971,8 @@ window.SCENARIOS = [
         "id": "sunken_archive",
         "regionId": "sunken_archive",
         "name": "해저 고대 유적",
-        "lon": 50.5,
-        "lat": 9.1,
+        "lon": 50,
+        "lat": 9.5,
         "owner": "valk_zerg",
         "tileset": "Installation",
         "mission": "유적 구역",
@@ -997,8 +985,8 @@ window.SCENARIOS = [
         "id": "oracle_isle",
         "regionId": "oracle_isle",
         "name": "외해 관문섬",
-        "lon": 86.1,
-        "lat": 23.8,
+        "lon": 92.5,
+        "lat": 24,
         "owner": "valk_zerg",
         "tileset": "Twilight",
         "mission": "외곽 섬",
@@ -1015,8 +1003,8 @@ window.SCENARIOS = [
         "id": "prism_bay",
         "regionId": "prism_bay",
         "name": "무지개 빙만",
-        "lon": 86.3,
-        "lat": 36.7,
+        "lon": 82.5,
+        "lat": 42,
         "owner": "valk_zerg",
         "tileset": "Ice",
         "mission": "해안 요충",
@@ -1031,8 +1019,8 @@ window.SCENARIOS = [
         "id": "silent_plateau",
         "regionId": "silent_plateau",
         "name": "고요의 고원",
-        "lon": 61.1,
-        "lat": 18.2,
+        "lon": 56.5,
+        "lat": 15,
         "owner": "valk_zerg",
         "tileset": "Twilight",
         "mission": "중남부 고원",

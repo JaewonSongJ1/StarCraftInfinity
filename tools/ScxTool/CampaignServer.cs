@@ -1550,7 +1550,7 @@ public static class CampaignServer
             if (enableVoice && !simulateMapBuild)
             {
                 swStep.Restart();
-                var (okVoice, vDir, vMsg) = TryGenerateBriefingVoices(workspaceRoot, missionId, playerRace, spec, chosenOffer.EnemyRace1, chosenOffer.EnemyRace2, world.ActiveHero.Name, aiResult.Creative?.BriefingLinesEn);
+                var (okVoice, vDir, vMsg) = TryGenerateBriefingVoices(workspaceRoot, missionId, playerRace, spec, chosenOffer.EnemyRace1, chosenOffer.EnemyRace2, world.ActiveHero.Name, null);
                 voiceMs = swStep.ElapsedMilliseconds;
                 if (okVoice) wavDir = vDir;
                 else voiceNote = $" ({vMsg})";
@@ -1772,7 +1772,7 @@ public static class CampaignServer
             string? wavDir = null;
             if (enableVoice && !simulateMapBuild)
             {
-                var (okVoice, vDir, _) = TryGenerateBriefingVoices(workspaceRoot, missionId, newRace, spec, chosenOffer.EnemyRace1, chosenOffer.EnemyRace2, world.ActiveHero.Name, aiResult.Creative?.BriefingLinesEn);
+                var (okVoice, vDir, _) = TryGenerateBriefingVoices(workspaceRoot, missionId, newRace, spec, chosenOffer.EnemyRace1, chosenOffer.EnemyRace2, world.ActiveHero.Name, null);
                 if (okVoice) wavDir = vDir;
             }
 
@@ -2383,7 +2383,7 @@ public static class CampaignServer
             if (world.EnableVoice && !simulateMapBuild)
             {
                 swNextStep.Restart();
-                var (okVoice, vDir, vMsg) = TryGenerateBriefingVoices(workspaceRoot, nextId, world.PlayerRace, spec, chosenOffer.EnemyRace1, chosenOffer.EnemyRace2, world.ActiveHero.Name, aiResult.Creative?.BriefingLinesEn);
+                var (okVoice, vDir, vMsg) = TryGenerateBriefingVoices(workspaceRoot, nextId, world.PlayerRace, spec, chosenOffer.EnemyRace1, chosenOffer.EnemyRace2, world.ActiveHero.Name, null);
                 nextVoiceMs = swNextStep.ElapsedMilliseconds;
                 if (okVoice) wavDir = vDir;
                 else voiceNote = $" ({vMsg})";
@@ -2882,7 +2882,7 @@ public static class CampaignServer
                 _ => "zerg_brute"
             };
 
-            var speakSteps = spec.Briefing.Steps.Where(s => s.Action == "speak").ToList();
+            var speakSteps = spec.Briefing.Steps.Where(s => s.Action == "speak" && !s.Continued).ToList();
             if (speakSteps.Count == 0)
                 return (false, null, "음성 대사 없음");
 
@@ -2901,9 +2901,9 @@ public static class CampaignServer
             {
                 string fileName = $"{missionId.ToLowerInvariant()}_b{i + 1}.wav";
                 // Enemy leaders (T033) speak with their own race's voice.
-                string preset = speakSteps[i].Speaker is "enemy1" or "enemy2"
+                string preset = speakSteps[i].Speaker is "enemy" or "enemy1" or "enemy2"
                     ? (speakSteps[i].Race switch { "Terran" => "terran_radio", "Protoss" => "protoss_psi", _ => "zerg_queen" })
-                    : speakSteps[i].Slot == 0 ? cmdrPreset : heroPreset;
+                    : speakSteps[i].Speaker == "adjutant" || (speakSteps[i].Speaker != "ally" && speakSteps[i].Slot == 0) ? cmdrPreset : heroPreset;
                 string text = !string.IsNullOrWhiteSpace(speakSteps[i].VoiceText) ? speakSteps[i].VoiceText!
                     : i < lines.Count ? lines[i] : "Orders confirmed. Move out.";
                 speakSteps[i].WavFile = fileName;

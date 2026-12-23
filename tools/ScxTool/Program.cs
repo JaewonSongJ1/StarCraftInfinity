@@ -52,10 +52,14 @@ class Program
 
         if (args.Length >= 1 && args[0] == "briefing-samples")
         {
-            // T033 tests: for every mission type and briefing pattern, the AI prompt part and the built-in lines.
-            Console.WriteLine(BriefingSamplesJson());
+            // T039 tests: conference samples for every scenario, race, mission type and meeting type.
+            Console.OutputEncoding = new UTF8Encoding(false);
+            Console.WriteLine(BriefingSamplesJson(args.Length >= 2 ? args[1] : Directory.GetCurrentDirectory()));
             return 0;
         }
+
+        if (args.Length >= 9 && args[0] == "check-conference-script")
+            return CheckConferenceScript(args);
 
         if (args.Length < 2)
         {
@@ -324,44 +328,112 @@ class Program
         }
     }
 
-    static string BriefingSamplesJson()
+    /// <summary>
+    /// T039 tests and the handoff record: for every scenario, playable race, mission type and meeting type the cast
+    /// allows, the conference plan, the AI prompt part, the built-in script with its problems (none expected) and the
+    /// briefing steps it becomes.
+    /// </summary>
+    static readonly string[] SampleTypes = { "annihilation", "survival", "resource_quota", "ally_rescue_defense", "timed_raid", "assassination", "three_way_choice", "commando" };
+
+    /// <summary>Scenarios that mark no playable faction are played as the first major faction of each race.</summary>
+    static IEnumerable<ScenarioFactionDef> SampleFactions(ScenarioDefinition sc) => sc.Factions.Any(x => x.Playable)
+        ? sc.Factions.Where(x => x.Playable)
+        : sc.Factions.Where(x => !x.Minor).GroupBy(x => x.Race).Select(g => g.First());
+
+    /// <summary>The conference cast and facts the samples use for one scenario, player faction and mission type.</summary>
+    static (ConferenceDirector.Cast Cast, BriefingDirector.Facts Facts)? SampleCast(ScenarioDefinition sc, ScenarioFactionDef pFac, string type, string focus)
     {
-        string[] types = { "annihilation", "survival", "resource_quota", "ally_rescue_defense", "timed_raid", "assassination", "three_way_choice", "commando" };
-        var cast = new Dictionary<string, BriefingDirector.Speaker>
+        var enemies = sc.Factions.Where(x => x.Id != pFac.Id && !x.Minor).OrderByDescending(x => x.Power).ToList();
+        if (enemies.Count == 0) return null;
+        var e1 = enemies[0];
+        var e2 = enemies.Count > 1 ? enemies[1] : null;
+        int missionNum = Array.IndexOf(SampleTypes, type) + 1;
+        bool two = type == "three_way_choice" && e2 != null;
+        var cast = ConferenceDirector.BuildCast(sc, pFac.Race, pFac, e1, two ? e2 : null, missionNum,
+            new ConferenceDirector.Defaults("사령부", 106, "강유진 사령관 Lv.3", 0),
+            type == "assassination" ? "포식자 군주" : null, e1.Race, two ? e2!.Race : null);
+        var facts = new BriefingDirector.Facts
         {
-            ["hq"] = new("hq", "사령부", "Terran", 106, BriefingDirector.SlotHq),
-            ["hero"] = new("hero", "강유진 사령관 Lv.3", "Terran", 0, BriefingDirector.SlotHero),
-            ["enemy1"] = new("enemy1", "정신체 카르온", "Zerg", BriefingDirector.EnemyPortrait("Zerg"), BriefingDirector.SlotEnemy1),
-            ["enemy2"] = new("enemy2", "집행관 아르타", "Protoss", BriefingDirector.EnemyPortrait("Protoss"), BriefingDirector.SlotEnemy2)
+            Node = "중앙 고원", PlayerFaction = pFac.Name, Enemy1 = e1.Name, Enemy2 = e2?.Name ?? e1.Name,
+            Ally = cast.Allies.FirstOrDefault()?.FactionName ?? pFac.Name, Target = "포식자 군주",
+            Minutes = type == "survival" ? 20u : type == "timed_raid" ? 18u : 11u, ResourceFocus = focus,
+            RecentSetback = missionNum % 2 == 0, WarSituation = "Player holds 3 of 9 sectors"
         };
-        var samples = new System.Text.Json.Nodes.JsonArray();
-        foreach (string type in types)
-        foreach (string focus in type == "resource_quota" ? new[] { "minerals", "gas", "both" } : new[] { "" })
-        foreach (bool setback in new[] { false, true })
-        foreach (string pattern in BriefingDirector.Patterns)
-        foreach (string relation in pattern == "three_way" ? new[] { "allied", "hostile" } : new[] { "hostile" })
-        {
-            var plan = BriefingDirector.MakePlan(pattern, type, cast, relation, playerNoDiplomacy: setback);
-            var facts = new BriefingDirector.Facts
-            {
-                Node = "서울 방어 구역", PlayerFaction = "지구 방위 연합", Enemy1 = "행성 포식 군체", Enemy2 = "황금 집행 함대",
-                Ally = "자유 함대", Target = "포식자 군주", Minutes = type == "survival" ? 20u : 11u, ResourceFocus = focus,
-                RecentSetback = setback, WarSituation = "Player holds 3 of 9 sectors"
-            };
-            var lines = BriefingDirector.FallbackLines(plan, facts);
-            var steps = BriefingDirector.BuildSteps(plan, lines);
-            var stepArr = new System.Text.Json.Nodes.JsonArray();
-            foreach (var s in steps)
-                stepArr.Add(new System.Text.Json.Nodes.JsonObject { ["action"] = s.Action, ["slot"] = s.Slot, ["unitId"] = s.UnitId, ["subtitle"] = s.Subtitle, ["speaker"] = s.Speaker, ["voice"] = s.VoiceText });
-            samples.Add(new System.Text.Json.Nodes.JsonObject
-            {
-                ["type"] = type, ["focus"] = focus, ["setback"] = setback, ["pattern"] = plan.Pattern, ["relation"] = relation,
-                ["prompt"] = AiMissionDirector.BuildSystemPrompt() + "\n" + BriefingDirector.PromptSection(plan, facts),
-                ["steps"] = stepArr
-            });
-        }
-        return samples.ToJsonString(new System.Text.Json.JsonSerializerOptions { Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping });
+        return (cast, facts);
     }
+
+    /// <summary>
+    /// T039 tests and the handoff record: for every scenario, playable race, mission type and meeting type the cast
+    /// allows, the conference plan, the AI prompt part, the built-in script with its problems (none expected) and the
+    /// briefing steps it becomes.
+    /// </summary>
+    static string BriefingSamplesJson(string workspaceRoot)
+    {
+        var samples = new System.Text.Json.Nodes.JsonArray();
+        foreach (var sc in StrategicMapEngine.ListScenarioDefinitions(workspaceRoot, bypassCache: true))
+        foreach (var pFac in SampleFactions(sc))
+        foreach (string type in SampleTypes)
+        foreach (string focus in type == "resource_quota" ? new[] { "minerals", "gas", "both" } : new[] { "" })
+        {
+            if (SampleCast(sc, pFac, type, focus) is not var (cast, facts)) continue;
+            foreach (string meeting in ConferenceDirector.UsableTypes(cast))
+            foreach (string relation in meeting == "three_way" ? new[] { "allied", "hostile" } : new[] { "hostile" })
+            {
+                var plan = ConferenceDirector.MakePlan(meeting, type, cast, relation, pFac.NoDiplomacy);
+                var script = ConferenceDirector.Builtin(plan, facts);
+                var problems = ConferenceDirector.Check(script, plan);
+                var steps = ConferenceDirector.ToSteps(script, plan);
+                samples.Add(new System.Text.Json.Nodes.JsonObject
+                {
+                    ["scenario"] = sc.Id, ["race"] = pFac.Race, ["faction"] = pFac.Id, ["type"] = type, ["focus"] = focus,
+                    ["meeting"] = meeting, ["relation"] = relation, ["playerAddress"] = cast.PlayerAddress,
+                    ["cast"] = System.Text.Json.JsonSerializer.SerializeToNode(plan.Everyone.Select(m => new { m.Id, m.Name, m.Side, m.FactionId, m.Portrait }), Json),
+                    ["prompt"] = ConferenceDirector.PromptSection(plan, facts, ""),
+                    ["script"] = System.Text.Json.JsonSerializer.SerializeToNode(script, Json),
+                    ["problems"] = System.Text.Json.JsonSerializer.SerializeToNode(problems, Json),
+                    ["actions"] = ConferenceDirector.ActionCount(steps),
+                    ["steps"] = System.Text.Json.JsonSerializer.SerializeToNode(steps.Select(st => new
+                    {
+                        st.Action, st.Slot, st.UnitId, st.Subtitle, st.Speaker, Voice = st.VoiceText, st.Continued, st.Objective
+                    }), Json)
+                });
+            }
+        }
+        var root = new System.Text.Json.Nodes.JsonObject { ["systemPrompt"] = AiMissionDirector.BuildSystemPrompt(), ["samples"] = samples };
+        return root.ToJsonString(Json);
+    }
+
+    /// <summary>
+    /// T039 tests: checks a script (as the AI would send it) against the plan briefing-samples makes for the same
+    /// scenario, faction, mission type and meeting type. Prints the problems and the tidied script.
+    /// </summary>
+    static int CheckConferenceScript(string[] a)
+    {
+        // check-conference-script <workspaceRoot> <scenarioId> <factionId> <missionType> <focus|-> <meeting> <relation> <script.json>
+        var sc = StrategicMapEngine.LoadScenario(a[1], a[2], bypassCache: true) ?? throw new ArgumentException("scenario " + a[2]);
+        var pFac = sc.Factions.First(x => x.Id == a[3]);
+        string focus = a[5] == "-" ? "" : a[5];
+        var (cast, _) = SampleCast(sc, pFac, a[4], focus) ?? throw new ArgumentException("no enemies");
+        var plan = ConferenceDirector.MakePlan(a[6], a[4], cast, a[7], pFac.NoDiplomacy);
+        var script = System.Text.Json.JsonSerializer.Deserialize<ConferenceDirector.Script>(File.ReadAllText(a[8], Encoding.UTF8),
+            new System.Text.Json.JsonSerializerOptions { PropertyNameCaseInsensitive = true })!;
+        var problems = ConferenceDirector.Check(script, plan);
+        Console.OutputEncoding = new UTF8Encoding(false);
+        Console.WriteLine(new System.Text.Json.Nodes.JsonObject
+        {
+            ["problems"] = System.Text.Json.JsonSerializer.SerializeToNode(problems, Json),
+            ["script"] = System.Text.Json.JsonSerializer.SerializeToNode(script, Json),
+            ["steps"] = problems.Count > 0 ? null : System.Text.Json.JsonSerializer.SerializeToNode(
+                ConferenceDirector.ToSteps(script, plan).Select(st => new { st.Action, st.Slot, st.Subtitle, st.Speaker, st.Continued, st.Objective }), Json)
+        }.ToJsonString(Json));
+        return 0;
+    }
+
+    static readonly System.Text.Json.JsonSerializerOptions Json = new()
+    {
+        Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
+        PropertyNamingPolicy = System.Text.Json.JsonNamingPolicy.CamelCase
+    };
 
     static void InspectBaseTiles(string path)
     {

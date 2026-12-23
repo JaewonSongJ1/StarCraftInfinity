@@ -118,12 +118,16 @@ public static class MissionCheck
             : new List<string> { $"원본 맵 문자열 {moved.Count}개의 번호가 바뀜 (예: {string.Join(", ", moved.Take(5))}번)" };
     }
 
-    /// <summary>Most briefing lines a mission shows, and the most characters of one (speaker name included, T033).</summary>
-    public const int MaxBriefingLines = 6, MaxBriefingLineChars = 130;
+    /// <summary>
+    /// Most briefing text lines a mission shows (a conference: scene, up to twelve spoken lines each split in at most two,
+    /// the closing line; T039), and the most characters of one (speaker name included, T033).
+    /// </summary>
+    public const int MaxBriefingLines = 28, MaxBriefingLineChars = 130;
 
     /// <summary>
-    /// The briefing as StarCraft plays it (T033): a talking portrait must be on screen (shown and not hidden since),
-    /// at most six lines, none longer than the briefing box holds.
+    /// The briefing as StarCraft plays it (T033, T039): a talking portrait must be on screen (shown and not hidden since),
+    /// a slot is not shown twice without being hidden, every portrait has left when the briefing ends,
+    /// not too many lines, none longer than the briefing box holds.
     /// </summary>
     private static List<string> BriefingProblems(ChkDocument doc, StrxTable strings)
     {
@@ -141,8 +145,12 @@ public static class MissionCheck
                 uint slot = BitConverter.ToUInt32(data, o + 16);
                 switch (type)
                 {
-                    case 5: shown.Add(slot); break;
-                    case 6: shown.Remove(slot); break;
+                    case 5:
+                        if (!shown.Add(slot)) problems.Add($"브리핑: 초상화 {slot}번 자리에 이미 다른 초상화가 있음");
+                        break;
+                    case 6:
+                        if (!shown.Remove(slot)) problems.Add($"브리핑: 화면에 없는 초상화 {slot}번을 내림");
+                        break;
                     case 7:
                         if (!shown.Contains(slot)) problems.Add($"브리핑: 화면에 없는 초상화 {slot}번이 말함");
                         break;
@@ -156,6 +164,7 @@ public static class MissionCheck
             }
         }
         if (lines > MaxBriefingLines) problems.Add($"브리핑: 대사가 {lines}줄 (최대 {MaxBriefingLines}줄)");
+        if (shown.Count > 0) problems.Add($"브리핑: 끝날 때 초상화 {string.Join(", ", shown.OrderBy(x => x))}번이 화면에 남음");
         return problems;
     }
 
