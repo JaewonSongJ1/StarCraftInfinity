@@ -4053,3 +4053,118 @@ body {
     grid-template-columns: 1fr;
   }
 }
+
+/* T094: the war room fits the window height. The map takes the leftover height;
+   long text scrolls inside its own box, and the sidebar buttons stay at the bottom.
+   Narrow or very short windows keep the old page scroll. */
+@media (min-width: 961px) and (min-height: 540px) {
+  #screen-warroom.active {
+    height: 100vh;
+    height: 100dvh;
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  #screen-warroom .warroom-layout {
+    height: 100%;
+    min-height: 0;
+  }
+
+  #screen-warroom .warroom-sidebar {
+    min-height: 0;
+    overflow-y: auto;
+  }
+
+  #screen-warroom .warroom-main {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    padding-bottom: 8px;
+  }
+
+  #screen-warroom .wr-view.active {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+  }
+
+  #screen-warroom #wr-view-map.active {
+    display: flex;
+    flex-direction: column;
+    overflow: visible;
+  }
+
+  #screen-warroom .turn-situation-banner {
+    flex: none;
+  }
+
+  #screen-warroom .tsb-summary {
+    max-height: calc(1.55em * 4);
+    overflow-y: auto;
+    padding-right: 6px;
+  }
+
+  #screen-warroom .wr-map-grid {
+    flex: 1 1 auto;
+    min-height: 0;
+    grid-template-rows: minmax(0, 1fr);
+  }
+
+  #screen-warroom .wr-map-panel {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+
+  #screen-warroom .map-viewport {
+    flex: 1 1 auto;
+    min-height: 0;
+    container-type: size;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  /* Keep the map box at the 860:500 view ratio so wheel zoom and drag stay exact. */
+  #screen-warroom #strategicMap {
+    width: min(100cqw, calc(100cqh * 860 / 500));
+    height: auto;
+    aspect-ratio: 860 / 500;
+    max-height: none;
+  }
+
+  #screen-warroom .map-legend-row {
+    flex: none;
+  }
+
+  #screen-warroom .wr-inspector-panel {
+    min-height: 0;
+  }
+
+  #screen-warroom .wr-inspector-panel .map-inspector {
+    min-height: 0;
+    overflow-y: auto;
+  }
+
+  #screen-warroom .mission-cta {
+    flex: none;
+    margin-top: 14px;
+    padding: 14px 22px;
+  }
+
+  #screen-warroom .mission-cta-text {
+    margin-bottom: 10px;
+    max-height: calc(1.55em * 3);
+    overflow-y: auto;
+  }
+
+  #screen-warroom .warroom-legal-footer {
+    flex: none;
+    margin-top: 8px;
+    padding-top: 6px;
+  }
+
+  #screen-warroom .switch-race-stage {
+    min-height: 100%;
+  }
+}
