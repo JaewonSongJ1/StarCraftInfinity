@@ -3,8 +3,9 @@
 // so no AI credits are spent and no key is needed. The fake answers the conference prompt with a script built
 // from the participants the prompt names; each case breaks it a different way:
 //   - a good script is used (source "ai")
-//   - a script that breaks a conference rule (T056: a guest speaks without having joined) is replaced by the
-//     built-in one (source "builtin")
+//   - T105: a guest who speaks without having joined enters just before that line (the server mends it, source "ai",
+//     log "(고침)"); a script that still breaks a rule is asked for once more with the problems listed, and the
+//     built-in one goes in only when the second answer fails too (log "→ 기본 대본(검사 탈락)")
 //   - "adjutant" for the adjutant's id (the real AI did this, T039) is read as the adjutant
 //   - unquoted JSON keys (the real AI did this too) are read leniently
 //   - an answer that cannot be read is asked for once more; two such answers fall back to the built-in script
@@ -26,10 +27,12 @@ const SCXTOOL = LOCAL_WS ? path.join(LOCAL_WS, "..", "server", "ScxTool.dll") : 
 const enabled = !!LOCAL_WS && fs.existsSync(SCXTOOL);
 const USER = { "X-User-Id": "aitester" };
 
-let WS, B, proc, fake;
+let WS, B, proc, fake, LOG;
+let logText = "";
 let mode = "good";
 let conferenceCalls = 0;
 let lastPrompt = "";
+let prompts = [];
 const COMPASS = /(북서|북동|남서|남동|[동서남북]{1,2})\s*(쪽|방향)|\d{1,2}\s*시\s*방향/;
 
 function freePort() {
@@ -64,11 +67,14 @@ function answer(prompt) {
   if (!/VIDEO CONFERENCE/.test(prompt)) return "{}";   // other AI calls fall back to their built-in text
   conferenceCalls++;
   lastPrompt = prompt;
+  prompts.push(prompt);
   const s = scriptFor(prompt);
   const json = () => JSON.stringify({ title: s.title, scene: s.scene, events: s.events });
   switch (mode) {
     case "good": return json();
     case "broken": s.events = s.events.filter(e => !(e.type === "enter" && e.who !== s.adj)); return json();   // guests speak without joining
+    case "unknown": s.events.splice(1, 0, { type: "say", who: "nobody", ko: "누구도 아닌 자의 말.", en: "x" }); return json();   // no fix for a stranger
+    case "unknown-then-good": if (conferenceCalls % 2 === 1) s.events.splice(1, 0, { type: "say", who: "nobody", ko: "누구도 아닌 자의 말.", en: "x" }); return json();
     case "alias": for (const e of s.events) if (e.who === s.adj) e.who = "adjutant"; return json();
     case "bare-keys": return json().replace(/"(title|scene|events|type|who|ko|en|objective)":/g, "$1:");
     case "garbage-then-good": return conferenceCalls % 2 === 1 ? "작전 브리핑을 준비 중입니다" : json();
@@ -121,7 +127,8 @@ test.before(async () => {
   const env = { ...process.env };
   for (const k of Object.keys(env)) if (/^(SERVER_AI_|SUPABASE_|SCX_|GEMINI|OPENAI|ANTHROPIC)/i.test(k)) delete env[k];
   const port = await freePort();
-  const log = fs.openSync(path.join(WS, "..", "ws-briefing-ai.log"), "w");
+  LOG = path.join(WS, "..", "ws-briefing-ai.log");
+  const log = fs.openSync(LOG, "w");
   proc = spawn("dotnet", [SCXTOOL, "serve", WS, String(port), "-debug=true"], { cwd: WS, env, stdio: ["ignore", log, log], windowsHide: true });
   B = `http://127.0.0.1:${port}`;
   const deadline = Date.now() + 60000;
@@ -149,29 +156,49 @@ async function missionTwo(m) {
   const st = await call(B, "GET", `/api/scenario-state?scenarioId=${scenarioId}`, { headers: USER });
   mode = m;
   conferenceCalls = 0;
+  prompts = [];
+  const logFrom = fs.statSync(LOG).size;
   const n = await call(B, "POST", "/api/generate-next-mission", { headers: USER, body: { scenarioId, nodeId: st.json.worldState.selectedNodeId, missionLimit: 10, enableVoice: false } });
   assert.equal(n.status, 200, n.text);
+  await new Promise(r => setTimeout(r, 300));
+  logText = fs.readFileSync(LOG).subarray(logFrom).toString("utf8");
   const dir = path.join(WS, "campaign", "users", USER["X-User-Id"], "scenarios", scenarioId, "generated_specs");
   const file = fs.readdirSync(dir).filter(f => /^EP02_/.test(f) && f.endsWith(".json")).sort().pop();
   assert.ok(file, `no EP02 spec in ${fs.readdirSync(dir)}`);
   return JSON.parse(fs.readFileSync(path.join(dir, file), "utf8").replace(/^\uFEFF/, "")).briefing;
 }
 
+// [mode, script source, conference prompts, the log label after "미션 브리핑=fake(생각 없음)" (null: "미션 브리핑=내장")]
 const cases = [
-  ["good", "ai", 1],
-  ["broken", "builtin", 1],
-  ["alias", "ai", 1],
-  ["bare-keys", "ai", 1],
-  ["garbage-then-good", "ai", 2],
-  ["garbage", "builtin", 2],
-  ["copy-lore", "ai", 1],
+  ["good", "ai", 1, ""],
+  ["broken", "ai", 1, "(고침)"],
+  ["unknown", "builtin", 2, " 재요청 → 기본 대본(검사 탈락)"],
+  ["unknown-then-good", "ai", 2, " 재요청"],
+  ["alias", "ai", 1, ""],
+  ["bare-keys", "ai", 1, ""],
+  ["garbage-then-good", "ai", 2, " 재요청"],
+  ["garbage", "builtin", 2, null],
+  ["copy-lore", "ai", 1, ""],
 ];
 
-for (const [m, source, calls] of cases) {
+for (const [m, source, calls, label] of cases) {
   test(`the AI's briefing script: ${m} → ${source} (T035)`, { skip: !enabled }, async () => {
     const b = await missionTwo(m);
     assert.equal(b.script.source, source, JSON.stringify(b.script).slice(0, 400));
     assert.equal(conferenceCalls, calls, "conference prompts sent to the AI");
+    // T105: the log names what became of the script, on the [성능] and the debug line both
+    const lines = logText.split(/\r?\n/).filter(l => /다음 미션 생성/.test(l));
+    assert.equal(lines.length, 2, logText.slice(-1500));
+    for (const l of lines) {
+      const got = (l.match(/미션 브리핑=([^|]+?)\s*(?:\||$)/) || [])[1];
+      assert.equal(got, label === null ? "내장" : "fake(생각 없음)" + label, l);
+    }
+    if (m === "broken") assert.match(logText, /\[브리핑\] 대본 고침: 들어오지 않은 .+이\(가\) 말하기 전에 들어옴을 넣음/);
+    if (m === "unknown" || m === "unknown-then-good") {
+      // the second prompt is the first one with the check's problems added
+      assert.ok(prompts[1].startsWith(prompts[0]), "the retry prompt is not the first prompt plus the problems");
+      assert.match(prompts[1].slice(prompts[0].length), /YOUR PREVIOUS ANSWER BROKE THESE RULES[\s\S]*- 사건 2: 모르는 인물 "nobody"/);
+    }
     if (source === "ai") {
       assert.ok(b.script.events.every(e => e.who !== "adjutant"), JSON.stringify(b.script.events));
       // T092: the first white line is the server's "faction, place", not the AI's mood sentence
