@@ -92,7 +92,7 @@ function scriptProblems(s, script) {
   });
   if (lastObjective < 0) out.push("no goal");
   if (present.size) out.push(`still on screen: ${[...present]}`);
-  if (speech > 30) out.push(`${speech} lines`);
+  if (speech > 20) out.push(`${speech} lines`);   // T075: at most 20
   return out;
 }
 
@@ -211,12 +211,6 @@ test("check-conference-script passes the built-in scripts and catches each broke
     "enters twice": [taunt, s => { const i = s.events.findIndex(e => e.type === "enter" && e.who === enemy); s.events.splice(i + 1, 0, { type: "enter", who: enemy }); }, /이미 들어와/],
     "too many lines": [taunt, s => { const i = s.events.findIndex(e => e.objective); for (let k = 0; k < 30; k++) s.events.splice(i, 0, { type: "say", who: adj, ko: "버텨야 합니다.", en: "Hold." }); }, /대사 \d+줄/],
     "a guest says nothing": [taunt, s => { s.events = s.events.filter(e => !(e.type === "say" && e.who === enemy)); }, /말하지 않음/],
-    // Lines that each take two briefing lines: more than one trigger's 64 actions (T039 review; T056 one action a line).
-    "more than 64 actions": [taunt, s => {
-      const i = s.events.findIndex(e => e.objective);
-      for (let k = 0; k < 24; k++) s.events.splice(i, 0, { type: "say", who: adj, ko: long(k), en: "Hold." });
-      for (const e of s.events) if (e.ko && e.type === "say" && e.who === adj) e.ko = e.objective ? long("20분") : long("x");
-    }, /64/],
   };
   for (const [name, [sample, mutate, want]] of Object.entries(cases)) {
     const script = copy(sample);
@@ -224,6 +218,15 @@ test("check-conference-script passes the built-in scripts and catches each broke
     const problems = checkScript(sample, script).problems;
     assert.ok(problems.some(p => want.test(p)), `${name}: ${JSON.stringify(problems)}`);
   }
+  // T075: with at most 20 lines, even 20 lines that each take two briefing lines stay within one trigger's 64 actions
+  // (T039 review, T056 one action a line). The action check stays in the checker as a guard.
+  const full = copy(taunt);
+  const i = full.events.findIndex(e => e.objective);
+  const speech = () => full.events.filter(e => e.type === "say" || e.type === "notice").length;
+  for (let k = 0; speech() < 20; k++) full.events.splice(i, 0, { type: "say", who: adj, ko: long(k), en: "Hold." });
+  for (const e of full.events) if (e.ko && e.type === "say" && e.who === adj) e.ko = e.objective ? long("20분") : long("x");
+  assert.equal(speech(), 20);
+  assert.deepEqual(checkScript(taunt, full).problems, []);
 });
 
 test("check-conference-script tidies what the AI writes: names in front, colour codes, the adjutant's role for its id", () => {
@@ -280,7 +283,7 @@ test("the AI prompt names the cast, the rules and the script format", () => {
     assert.match(s.prompt, /STORY OF THIS MISSION[\s\S]*Why here: [\s\S]*If the player loses: /);
     assert.match(s.prompt, /PURPOSE OF THIS MEETING: /);
     assert.match(s.prompt, /These are only EXAMPLES/);
-    assert.match(s.prompt, /Write AT LEAST 20 and at most 28 say\/notice events/);
+    assert.match(s.prompt, /Write AT LEAST 14 and at most 18 say\/notice events/);
     if (s.medium === "in_person") assert.match(s.prompt, /MEETING IN PERSON[\s\S]*never 통신, 연결, 채널, 화상/, id(s));
     else assert.doesNotMatch(s.prompt, /MEETING IN PERSON/, id(s));
   }

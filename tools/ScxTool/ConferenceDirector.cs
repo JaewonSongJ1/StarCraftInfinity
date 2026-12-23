@@ -19,10 +19,10 @@ public static class ConferenceDirector
     public static readonly string[] MeetingTypes = { "superior_order", "ally_proposal", "enemy_taunt", "intercepted", "three_way" };
 
     public const int MaxPresent = 4;
-    /// <summary>Most lines (say and notice) a script may have (T056: 30; the briefing writes one action a line).</summary>
-    public const int MaxSpeechEvents = 30;
-    /// <summary>Lines the AI is asked for: a conversation, not a line each (T056).</summary>
-    public const int WantSpeechMin = 20, WantSpeechMax = 28;
+    /// <summary>Most lines (say and notice) a script may have (T056: 30; T075: 20, briefings were too long).</summary>
+    public const int MaxSpeechEvents = 20;
+    /// <summary>Lines the AI is asked for: a conversation, not a line each (T056: 20 to 28; T075: 70% of that, 14 to 18).</summary>
+    public const int WantSpeechMin = 14, WantSpeechMax = 18;
     /// <summary>Longest briefing line, speaker name not counted (T033); longer lines become two.</summary>
     public const int MaxLineChars = BriefingDirector.MaxLineChars;
     /// <summary>StarCraft runs at most 64 actions in a trigger; the briefing is one trigger.</summary>
@@ -438,7 +438,7 @@ public static class ConferenceDirector
         sb.AppendLine("  3. Never say where anything is on the map — not in the title, the scene or any line: no compass words at all (북쪽, 동쪽, 남서쪽, 북부, 남부, 동방 ...), no clock directions, no coordinates. A place name given above may be said as it is.");
         sb.AppendLine("  4. While an enemy is present, never tell the mission goal or the plan.");
         sb.AppendLine("  5. The last spoken line gives the mission goal, said by the adjutant or an ally, marked \"objective\": true. After it only \"leave\" events.");
-        sb.AppendLine($"  6. Write AT LEAST {WantSpeechMin} and at most {WantSpeechMax} say/notice events (never more than {MaxSpeechEvents}); count them before you answer: ten or twelve lines are far too few. Each Korean line one or two short sentences, at most {MaxLineChars} chars (a longer line takes two briefing lines and uses up the briefing's room); never write the speaker's name inside a line. Each line has \"ko\" and \"en\" (short English voice line, max 130 chars).");
+        sb.AppendLine($"  6. Write AT LEAST {WantSpeechMin} and at most {WantSpeechMax} say/notice events (never more than {MaxSpeechEvents}); count them before you answer: eight or ten lines are too few, more than {WantSpeechMax} too long. Keep it tight: leave out long enemy threats and repeated agreement; keep the reactions, the feelings and each speaker's register. Each Korean line one or two short sentences, at most {MaxLineChars} chars (a longer line takes two briefing lines and uses up the briefing's room); never write the speaker's name inside a line. Each line has \"ko\" and \"en\" (short English voice line, max 130 chars).");
         sb.AppendLine("  7. Correct standard Korean spelling and grammar; no made-up words. Every \"who\" is one of the ids above.");
         if (plan.InPerson)
             sb.AppendLine("  8. No words of calls or devices anywhere: never 통신, 연결, 채널, 화상, 교신, 무전, 송신, 수신, 신호, 회선. People come in person, messengers ride, spies report.");
