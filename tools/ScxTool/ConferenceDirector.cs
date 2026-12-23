@@ -506,8 +506,8 @@ public static class ConferenceDirector
     public static bool HasCallWords(string? text) => !string.IsNullOrWhiteSpace(text) && CallWords.IsMatch(text);
 
     /// <summary>Survival, resource and rescue missions are not won by wiping the enemy out (T033).</summary>
-    // Spaced forms too ("쓸어 버리", "전부 처치", T035).
-    private static readonly Regex AssaultWords = new(@"섬멸|쓸어\s*버|전멸\s*시|궤멸\s*시|박살|초토화|(모조리|전부|모두|싹\s*다|싹)\s*(처치|파괴|없애|죽이|쓸어|부수|부숴|짓밟)|wipe\s*out|annihilate", RegexOptions.IgnoreCase);
+    // Spaced forms too ("쓸어 버리", "전부 처치", T035). "쓸어" stops before "버…" so the tail is "버려…" (T073).
+    private static readonly Regex AssaultWords = new(@"섬멸|쓸어(?=\s*버)|전멸\s*시|궤멸\s*시|박살|초토화|(모조리|전부|모두|싹\s*다|싹)\s*(처치|파괴|없애|죽이|쓸어|부수|부숴|짓밟)|wipe\s*out|annihilate", RegexOptions.IgnoreCase);
     // An order ends like one (T062): "…하십시오", "…하라", "…합시다", "…하세요". "모조리 짓밟아 주마!" is a feeling, not the goal.
     private static readonly Regex OrderEnding = new(@"(십시오|시오|하라|해라|거라|어라|아라|세요|합시다|읍시다|하자|해야\s*합니다|해야\s*한다|입니다\s*목표|목표입니다)\s*[.!?…~]*$");
 
@@ -525,7 +525,7 @@ public static class ConferenceDirector
     // "박살 내 버리자!", "섬멸한다.", "섬멸합니다.", "섬멸할 것입니다." (missed since T062). The tail after the assault
     // word is short (one verb), so "박살 내기엔 시간이 부족해" is not one.
     private static readonly Regex AssaultTail = new(
-        @"^\s?[가-힣]{0,3}(\s[가-힣]{1,4}){0,2}?\s?(버려|버리자|버린다|버립니다|버리겠다|버리겠습니다|해|해라|하자|한다|합니다|하겠다|하겠습니다|할\s*것이다|할\s*것입니다|할\s*거다|할\s*겁니다|켜|키자|킨다|킵니다|키겠다|키겠습니다|킬\s*것이다|킬\s*것입니다|내|내자|낸다|냅니다|내겠다|내겠습니다|낼\s*것이다|낼\s*것입니다)$");
+        @"^\s?[가-힣]{0,3}(\s[가-힣]{1,4}){0,2}?\s?(버려|버려라|버리자|버린다|버립니다|버리겠다|버리겠습니다|해|해라|하자|한다|합니다|하겠다|하겠습니다|할\s*것이다|할\s*것입니다|할\s*거다|할\s*겁니다|켜|켜라|키자|킨다|킵니다|키겠다|키겠습니다|킬\s*것이다|킬\s*것입니다|내|내라|내자|낸다|냅니다|내겠다|내겠습니다|낼\s*것이다|낼\s*것입니다)$");
     // Not orders: a feeling ("짓밟아 주마", "…주겠습니다"), what someone means to do ("섬멸하려 한다"), the enemy's aim
     // ("우리를 섬멸할 것이다"), a question.
     private static readonly Regex NotAnOrder = new(@"주마|주겠|주지|줄\s*테|주리라|려\s*(고\s*)?(한다|합니다|해|든다)|우리를|우릴|아군을|우리\s*기지를|본진을");
@@ -538,7 +538,30 @@ public static class ConferenceDirector
         var last = AssaultWords.Matches(body).LastOrDefault();
         if (last == null || Negated(body, last.Index + last.Length)) return false;
         string tail = body[(last.Index + last.Length)..];
-        return tail.Length <= 10 && AssaultTail.IsMatch(tail);
+        if (tail.Length > 10 || !AssaultTail.IsMatch(tail)) return false;
+        // "칼락스 군체가 마을을 섬멸한다.": someone else is the subject of a statement, so it tells, not orders (T073).
+        return !(Declarative.IsMatch(tail) && OtherSubject(body[..last.Index]));
+    }
+
+    private static readonly Regex Declarative = new(@"(버린다|버립니다|버리겠다|버리겠습니다|한다|합니다|하겠다|하겠습니다|할\s*것이다|할\s*것입니다|할\s*거다|할\s*겁니다|킨다|킵니다|키겠다|키겠습니다|킬\s*것이다|킬\s*것입니다|낸다|냅니다|내겠다|내겠습니다|낼\s*것이다|낼\s*것입니다)$");
+    // A word marked as the subject (이/가), not an adverb such as "남김없이", "같이", and not "-다가".
+    private static readonly Regex SubjectWord = new(@"(?<![가-힣])([가-힣]+?)(이|가)(?=\s)");
+    private static readonly Regex NotSubject = new(@"^([가-힣]*없|같|깊|높|많|굳|일찍|낱낱|샅샅|겹겹|곳곳|[가-힣]*다)$");
+    // We, you, the commander: "우리 함대가 적을 섬멸한다" is still a resolve.
+    private static readonly Regex OwnSide = new(@"우리|아군|아측|본대|우군|^(나|내|저|제|너|네|너희|자네|그대|귀관|당신|여러분|사령관님?|각하)$");
+
+    private static bool OtherSubject(string before)
+    {
+        foreach (Match m in SubjectWord.Matches(before))
+        {
+            string word = m.Groups[1].Value;
+            if (NotSubject.IsMatch(word)) continue;
+            string prev = before[..m.Index].TrimEnd();
+            string prevWord = prev.Length == 0 ? "" : prev[(prev.LastIndexOf(' ') + 1)..];
+            if (OwnSide.IsMatch(word) || OwnSide.IsMatch(prevWord)) return false;
+            return true;
+        }
+        return false;
     }
 
     // "전멸시킬 필요는 없다", "섬멸하지 말고", "박살 내지 않아도": the assault word is denied, not ordered (T062 samples).
@@ -859,6 +882,8 @@ public static class ConferenceDirector
         return Regex.Replace(line, @"([가-힣])(다|라|자|마|나|냐|군|고|데)(?=\s*[.!?…,]*\s*$|\s*[.!?…]+\s)", m =>
         {
             char syl = m.Groups[1].Value[0];
+            char before = m.Index > 0 ? line[m.Index - 1] : ' ';
+            bool question = line[(m.Index + m.Length)..].TrimStart().StartsWith('?');
             string end = m.Groups[2].Value;
             int jong = Jong(syl);
             switch (end)
@@ -869,7 +894,12 @@ public static class ConferenceDirector
                     if (jong == 4) return WithJong(syl, 17) + "니다";                 // 한다 → 합니다, 낸다 → 냅니다
                     // No final consonant: a noun with 이다 dropped ("작은 부대다" → "부대입니다", "거기까지다"), except
                     // 이다 itself and adjective stems ("크다" → "큽니다", "아니다" → "아닙니다").
-                    if (jong == 0) return syl == '이' || "크쁘프니".Contains(syl) ? WithJong(syl, 17) + "니다" : syl + "입니다";
+                    // T073: …하다 ("필요하다" → "필요합니다", but "부하다" → "부하입니다"), …르다 ("다르다" → "다릅니다"),
+                    // …리다 after ㄹ or in "느리다" and the like ("밀리다" → "밀립니다", "자리다" → "자리입니다").
+                    if (jong == 0 && (syl == '이' || "크쁘프니르".Contains(syl) || (syl == '하' && !"부지".Contains(before))
+                        || (syl == '리' && (Jong(before) == 8 || "느흐어드버그가내부".Contains(before)))))
+                        return WithJong(syl, 17) + "니다";
+                    if (jong == 0) return syl + "입니다";
                     return syl + "습니다";                                            // 겠다 → 겠습니다, 었다 → 었습니다
                 case "라":
                     if (jong != 0 || syl == '이') return m.Value;
@@ -881,9 +911,11 @@ public static class ConferenceDirector
                 case "나":
                 case "냐":
                     if (syl == '니') return m.Value;
+                    if (end == "나" && !question) return m.Value;                     // "둘 중 하나." is no question (T073)
                     return jong == 0 ? WithJong(syl, 17) + "니까" : syl + "습니까";  // 아나 → 압니까, 같나 → 같습니까
                 case "군":
-                    return syl + "군요";
+                    // "어리석군" → "어리석군요"; "아군.", "적군", "원군" are nouns (T073).
+                    return "아적대우본합란원해공육장규병맹국왕귀".Contains(syl) ? m.Value : syl + "군요";
                 case "고":
                     return syl == '다' ? "다고요" : m.Value;                          // 노린다고? → 노린다고요?
                 default: // 데
