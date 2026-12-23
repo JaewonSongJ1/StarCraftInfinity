@@ -95,7 +95,7 @@ const I18N = {
     insp_region_label: "지역 정보",
     insp_owner_prefix: "현재 지배 세력",
     insp_mission_preview_label: "미션 개요",
-    ending_missions_won: "{n}개 미션 달성",
+    ending_missions_won: "승리 {n}회",
     insp_complete_kicker: "캠페인 완료",
     insp_complete_victor: "승리 세력",
     insp_complete_result_label: "전역 결과",
@@ -171,6 +171,7 @@ const I18N = {
     maps_local_missing: "✕ 이 경로에 Maps 폴더가 없습니다. 폴더를 맞게 지정해야 미션을 만들 수 있습니다.",
     maps_local_missing_bridge: "ⓘ 미션은 브라우저로 연결한 [{name}] 폴더에 저장됩니다. (위 경로는 서버가 이 PC에서 찾지 못했지만, 연결한 폴더를 쓰므로 미션을 만들 수 있습니다.)",
     toast_reset_bridge_removed: "시나리오를 초기화하고, 연결한 Maps 폴더에서 이 시나리오의 미션 파일 {n}개를 지웠습니다.",
+    toast_reset_bridge_removed_folder: "시나리오를 초기화하고, 연결한 Maps 폴더에서 이 시나리오의 미션 파일 {n}개와 {folder} 폴더를 지웠습니다.",
     reset_bridge_title: "Maps 폴더의 미션 파일",
     reset_bridge_needs_reauth: "시나리오는 초기화했지만, 연결한 Maps 폴더의 사용 권한이 만료되어 이 시나리오의 미션 파일 {n}개를 지우지 못했습니다. 환경 설정에서 [권한 재승인]을 누른 뒤 직접 지우거나, 다음 초기화 때 다시 지웁니다.",
     reset_bridge_partial: "시나리오는 초기화했지만, 이 시나리오의 미션 파일 {n}개는 지우지 못했습니다 (다른 폴더에 저장됐거나 파일을 사용 중). 다음 초기화 때 다시 시도합니다.",
@@ -191,7 +192,7 @@ const I18N = {
     event_expansion: "영토 확장: [{node}] 확보!",
     event_counterattack: "기습 상실: [{gain}] 확보, 하지만 [{loss}] 거점을 적에게 빼앗겼습니다!",
     event_rebellion: "내부 반란: [{gain}] 확보, 그러나 [{loss}]에서 반란이 일어나 상실했습니다!",
-    event_ending: "지역 정복 완료! ({target}개 미션 달성)",
+    event_ending: "지역 정복 완료! (승리 {target}회)",
     btn_yes: "예",
     btn_no: "아니오",
     btn_restart: "처음부터",
@@ -332,12 +333,12 @@ const I18N = {
     insp_region_label: "Region Info",
     insp_owner_prefix: "Controlling Faction",
     insp_mission_preview_label: "Mission Overview",
-    ending_missions_won: "{n} missions won",
+    ending_missions_won: "{n} wins",
     insp_complete_kicker: "Campaign Complete",
     insp_complete_victor: "Victor",
     insp_complete_result_label: "Campaign Result",
     insp_complete_missions: "Missions fought",
-    insp_complete_missions_value: "{n} ({w} won)",
+    insp_complete_missions_value: "{n} ({w} wins)",
     insp_complete_territory: "Regions held",
     insp_complete_next_label: "Next Campaign",
     insp_complete_next_text: "No city is left to attack, so this campaign is over. Pick another scenario, or reset this one on the scenario screen to start it again from the beginning.",
@@ -408,6 +409,7 @@ const I18N = {
     maps_local_missing: "✕ No Maps folder at this path. Set the correct folder to create missions.",
     maps_local_missing_bridge: "ⓘ Missions are saved to the folder you connected in the browser [{name}]. (The server could not find the path above on this PC, but missions can still be created because the connected folder is used.)",
     toast_reset_bridge_removed: "Scenario reset. Deleted {n} mission file(s) of this scenario from the connected Maps folder.",
+    toast_reset_bridge_removed_folder: "Scenario reset. Deleted {n} mission file(s) of this scenario and the {folder} folder from the connected Maps folder.",
     reset_bridge_title: "Mission Files in the Maps Folder",
     reset_bridge_needs_reauth: "The scenario was reset, but access to the connected Maps folder has expired, so {n} mission file(s) of this scenario were not deleted. Click [Re-authorize] in Settings and delete them yourself, or they will be deleted at the next reset.",
     reset_bridge_partial: "The scenario was reset, but {n} mission file(s) of this scenario could not be deleted (saved in another folder, or in use). They will be tried again at the next reset.",
@@ -428,7 +430,7 @@ const I18N = {
     event_expansion: "Expanded: Captured [{node}]!",
     event_counterattack: "Counterattack: Captured [{gain}], but lost [{loss}] to rivals!",
     event_rebellion: "Rebellion: Captured [{gain}], but [{loss}] rebelled and was lost!",
-    event_ending: "Region Conquered! ({target} missions completed)",
+    event_ending: "Region Conquered! ({target} wins)",
     btn_yes: "Yes",
     btn_no: "No",
     btn_restart: "Restart",
@@ -964,11 +966,18 @@ function isConquestComplete(sc) {
   return isScenarioCompleted(sc);
 }
 
+// Victories so far: the server's count when it has one, else this browser's.
+function getScenarioWinCount(sc) {
+  const ws = getServerScenarioBundle(sc.id)?.worldState;
+  return Number(ws?.completedMissions ?? getScenarioCfg(sc).completed ?? 0) || 0;
+}
+
 function getScenarioEndingInfo(sc) {
   const race = getScenarioRace(sc);
   const fac = getScenarioFactionForRace(sc, race);
   const cfg = getScenarioCfg(sc);
-  const target = cfg.limit === "infinite" ? (cfg.completed || 0) : Number(cfg.limit || 10);
+  // The banner counts the same victories as the conquest panel (T042); the goal only when none are known.
+  const target = getScenarioWinCount(sc) || (cfg.limit === "infinite" ? (cfg.completed || 0) : Number(cfg.limit || 10));
 
   if (sc.id === "three_kingdoms") {
     const headline = currentLang === "en" ? "China Unified!" : "천하 통일 완료";
@@ -3883,7 +3892,7 @@ function renderConquestCompleteHtml(sc) {
   const ws = getServerScenarioBundle(sc.id)?.worldState;
   const victor = getFaction(sc, getPlayerFactionId(sc));
   const cfg = getScenarioCfg(sc);
-  const wins = Number(ws?.completedMissions ?? cfg.completed ?? 0) || 0;
+  const wins = getScenarioWinCount(sc);
   const fought = Math.max(wins, Array.isArray(ws?.history) ? ws.history.length : 0);
   const owned = sc.nodes.filter(n => n.owner === victor.id).length;
   el.innerHTML = `
@@ -4627,6 +4636,49 @@ function recordBridgeWrittenFile(scenarioId, entry) {
 // "other_folder", "needs_reauth" or "not_connected". Entries not deleted stay recorded, so a later
 // reset can retry.
 async function deleteScenarioBridgeFiles(scenarioId) {
+  const res = await deleteScenarioBridgeRecordedFiles(scenarioId);
+  // Then the scenario's own folder in the connected folder, when nothing is left in it (T041/T042).
+  // Quiet when it cannot: the files above are what the player is told about.
+  let folder = { removed: false, files: 0 };
+  try { folder = await removeScenarioBridgeFolder(scenarioId); } catch {}
+  const removed = res.removed + (folder.files || 0);
+  // An empty folder removed with no recorded files is not worth a message: the status stays as it was.
+  return { status: res.status, removed, left: res.left, folderRemoved: folder.removed ? folder.name : "" };
+}
+
+// Removes <connected>/<scenario folder> once it is empty after the recorded files went (T041, T042),
+// unless another scenario uses a folder of that name or this browser still has another scenario's
+// files recorded there. Returns { removed, files, name }.
+async function removeScenarioBridgeFolder(scenarioId) {
+  const none = { removed: false, files: 0, name: "" };
+  const bridge = window.LocalFolderBridge;
+  if (!scenarioId || !bridge || !bridge.removeScenarioFolder || !bridge.matchRootKeys || !bridge.getStatus().connected) return none;
+  const name = getScenarioDeployFolder(scenarioId);
+  if (!name) return none;
+  const lower = name.toLowerCase();
+  const others = (window.SCENARIOS || []).filter(s => s && s.id && s.id !== scenarioId);
+  if (others.some(s => String(getScenarioDeployFolder(s) || "").toLowerCase() === lower)) return none;
+  const map = loadBridgeWrittenMap();
+  const keys = new Set();
+  for (const id of Object.keys(map)) {
+    if (id === scenarioId) continue;
+    for (const e of map[id] || []) {
+      if (e && String(e.folder || "").toLowerCase() === lower) keys.add(e.rootKey || "");
+    }
+  }
+  if (keys.size) {
+    // A record with no key could be in this folder; one whose key is this folder certainly is.
+    if (keys.has("")) return none;
+    const match = await bridge.matchRootKeys([...keys]);
+    if ([...keys].some(k => match[k] !== false)) return none;
+  }
+  // Only an empty folder (T042): EP files this browser did not record may be another account's missions
+  // copied there by a local server using the same Maps folder, so they and their folder stay.
+  const res = await bridge.removeScenarioFolder(name, { emptyOnly: true });
+  return { removed: !!(res && res.removed), files: (res && res.files) || 0, name };
+}
+
+async function deleteScenarioBridgeRecordedFiles(scenarioId) {
   const entries = loadBridgeWrittenMap()[scenarioId] || [];
   if (!entries.length) return { status: "none", removed: 0, left: 0 };
   const bridge = window.LocalFolderBridge;
@@ -5289,7 +5341,9 @@ async function resetScenarioCompletely(sc, openIntroAfter = false) {
     toast(t("toast_scenario_reset", { name: sc.name }));
   }
   if (bridgeCleanup.status === "done") {
-    toast(t("toast_reset_bridge_removed", { n: bridgeCleanup.removed }));
+    toast(bridgeCleanup.folderRemoved
+      ? t("toast_reset_bridge_removed_folder", { n: bridgeCleanup.removed, folder: bridgeCleanup.folderRemoved })
+      : t("toast_reset_bridge_removed", { n: bridgeCleanup.removed }));
   } else if (bridgeCleanup.status !== "none") {
     // A lasting message (not a toast) so the player knows files may be left in the Maps folder.
     const key = {
