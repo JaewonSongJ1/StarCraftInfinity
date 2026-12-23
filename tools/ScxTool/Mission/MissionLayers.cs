@@ -8,8 +8,8 @@ namespace ScxTool;
 /// The mission's own layers over a base map's terrain layers v2 (T058), in memory while a mission is placed or checked:
 /// - occupied: per mini-tile (8px), how many placed things stand on it (buildings by their tile footprint, units and
 ///   the map's resources and neutral buildings by their box);
-/// - power / creep: per owner, the mini-tiles a building's centre may stand on to be powered (pylons) or on creep
-///   (hatcheries and creep colonies), each an ellipse round its source;
+/// - power: per owner, the mini-tiles a building's centre may stand on to be powered, an ellipse round each pylon
+///   (no creep field since T084: the game spreads creep under pre-placed zerg buildings);
 /// - reserved: tiles no building may take (a terran add-on's spot, a mineral line).
 /// With the terrain's ground, clearance, build, reserve, region and start distances, placing becomes layer lookups:
 /// a building fits where its tiles are buildable, not reserved and free; a unit where its middle is ground and free.
@@ -32,7 +32,7 @@ public sealed class MissionLayers
     // summed-area tables of the tiles a building may never take: 0 any building, 1 a town hall
     private readonly int[][] _badSum = new int[2][];
 
-    public const int FieldPower = 0, FieldCreep = 1;
+    public const int FieldPower = 0;
 
     /// <summary>Building to building gap (pixels) the placer keeps, so units can walk out between them.</summary>
     public const int BuildingGapPx = 16;
@@ -120,19 +120,9 @@ public sealed class MissionLayers
     public static bool IsAir(ushort uid) => uid is 8 or 9 or 11 or 12 or 21 or 22 or 27 or 28 or 29 or 42 or 43 or 44 or 45 or 47 or 55 or 56 or 57 or 58
         or 60 or 62 or 69 or 70 or 71 or 72 or 73 or 80 or 84 or 86 or 87 or 88 or 98 or 102;
 
-    /// <summary>Zerg buildings that must stand on creep here: the creep colony and the two colonies made from it (T058 request).</summary>
-    public static bool NeedsCreep(ushort uid) => uid is 143 or 144 or 146;
-
-    /// <summary>Creep sources: hatchery, lair, hive (a wide field) and the colonies (a small one).</summary>
-    public static (int Rx, int Ry)? CreepField(ushort uid, bool check) => uid switch
-    {
-        131 or 132 or 133 => check ? (CreepHqCheckRx, CreepHqCheckRy) : (CreepHqBuildRx, CreepHqBuildRy),
-        143 or 144 or 146 => check ? (CreepColonyCheckRx, CreepColonyCheckRy) : (CreepColonyBuildRx, CreepColonyBuildRy),
-        _ => null
-    };
-    // The game's creep is wider than these (no exact figure at hand): the builder keeps well inside, the check a little wider.
-    public const int CreepHqBuildRx = 8 * 32, CreepHqBuildRy = 5 * 32, CreepHqCheckRx = 9 * 32, CreepHqCheckRy = 6 * 32;
-    public const int CreepColonyBuildRx = 4 * 32, CreepColonyBuildRy = 3 * 32, CreepColonyCheckRx = 5 * 32, CreepColonyCheckRy = 4 * 32;
+    // No creep field (T084): the game spreads creep under every pre-placed zerg building, far from any hatchery too,
+    // and the buildings do not decay (the user checked T058_test/T058_creep_check.scx in the game), so zerg buildings
+    // have no creep rule in placing or in the check.
 
     // ------------------------------------------------------------------ terrain lookups
 
@@ -304,12 +294,11 @@ public sealed class MissionLayers
         return true;
     }
 
-    /// <summary>After a building is placed: its add-on's spot is kept free of other buildings, and its field (pylon, hatchery, colony) is added.</summary>
+    /// <summary>After a building is placed: its add-on's spot is kept free of other buildings, and a pylon's power field is added.</summary>
     public void Placed(ushort uid, byte owner, int cx, int cy, int hw, int hh)
     {
         if (HasAddon(uid)) { var (ax, ay) = AddonTile(cx, cy, hw, hh); Reserve(ax, ay, 2, 2); }
         if (uid == EnemyForces.Pylon) AddField(FieldPower, owner, cx, cy, MissionSpecBuilder.PowerBuildRx, MissionSpecBuilder.PowerBuildRy);
-        if (CreepField(uid, false) is { } c) AddField(FieldCreep, owner, cx, cy, c.Rx, c.Ry);
     }
 
     // ------------------------------------------------------------------ the check
@@ -318,7 +307,7 @@ public sealed class MissionLayers
     /// The placement check on the layers (T058): every unit of players 1-8 we placed against the terrain, the others
     /// and the rules: overlaps (two footprints on one mini-tile, against the map's resources and neutral buildings
     /// too), unbuildable or unwalkable spots, a building on a mining path or a town hall within 3 tiles of a resource,
-    /// protoss buildings out of power, zerg colonies off creep, ground units and buildings on ground their owner's
+    /// protoss buildings out of power (no creep check since T084), ground units and buildings on ground their owner's
     /// start cannot reach, and wave starting points with no ground path to the player's start.
     /// </summary>
     public List<string> Problems(ChkDocument doc)
@@ -356,7 +345,6 @@ public sealed class MissionLayers
         foreach (var u in units.Where(Placed))
         {
             if (u.UnitId == EnemyForces.Pylon) power.AddField(FieldPower, u.Owner, u.X, u.Y, MissionSpecBuilder.PowerCheckRx, MissionSpecBuilder.PowerCheckRy);
-            if (CreepField(u.UnitId, true) is { } c) power.AddField(FieldCreep, u.Owner, u.X, u.Y, c.Rx, c.Ry);
         }
 
         var startOf = units.Where(u => u.UnitId == MissionSpecBuilder.UNIT_START_LOCATION && u.Owner < 8).GroupBy(u => u.Owner).ToDictionary(g => g.Key, g => g.Last());
@@ -383,13 +371,8 @@ public sealed class MissionLayers
                 if (near > 0) problems.Add($"P{u.Owner + 1} 본부 {u.UnitId}이 ({u.X},{u.Y})에서 자원 3타일 안에 있음");
                 if (MissionSpecBuilder.NeedsPower(u.UnitId) && !power.InField(FieldPower, u.Owner, u.X, u.Y))
                     problems.Add($"P{u.Owner + 1} 건물 {u.UnitId}이 ({u.X},{u.Y})에서 파일런 전원 밖에 있음");
-                // creep from the owner's other zerg buildings (a colony's own field does not count for itself)
-                if (NeedsCreep(u.UnitId) && units.Any(q => q.Owner == u.Owner && q.UnitId is 131 or 132 or 133))
-                {
-                    bool on = units.Any(q => q != u && q.Owner == u.Owner && Placed(q) && CreepField(q.UnitId, true) is { } c
-                        && MissionSpecBuilder.InPowerField(u.X, u.Y, q.X, q.Y, c.Rx, c.Ry));
-                    if (!on) problems.Add($"P{u.Owner + 1} 건물 {u.UnitId}이 ({u.X},{u.Y})에서 크립 밖에 있음");
-                }
+                // no creep check (T084): the game spreads creep under pre-placed zerg buildings, even with no
+                // hatchery near, and they do not decay (checked in the game with T058_test/T058_creep_check.scx)
             }
             else if (!UnitStands(u.X, u.Y, hw, hh))
                 problems.Add($"P{u.Owner + 1} 유닛 {u.UnitId}이 ({u.X},{u.Y})에서 걸을 수 없는 곳에 있음");
