@@ -463,21 +463,14 @@ function buildNodeMissionPreview(sc, node) {
     ]);
   }
 
-  // Track eliminated vs remaining rival factions (for Taros-IV and Earth Invasion — excluding Three Kingdoms)
+  // Track eliminated vs remaining rival factions, unless the scenario turns this off (eliminationSummary:
+  // false, as Three Kingdoms does). A faction still waiting for its arrival event is not "eliminated" (T079).
   let eliminatedFactionsSummary = "";
   let remainingEnemiesSummary = "";
   let eliminatedLeadSentence = "";
-  if (sc.id === "taros_iv" || sc.id === "valkarion_sector" || sc.id === "earth_invasion") {
+  if (sc.eliminationSummary !== false) {
     const rivalFacs = (sc.factions || []).filter(f => !f.minor && f.id !== playerFacId);
-    const eliminatedFacs = rivalFacs.filter(f => {
-      const alive = allNodes.some(n => n.owner === f.id);
-      if (alive) return false;
-      // In Earth Invasion, don't claim Protoss is "eliminated" before they even arrive at 1/3 progress!
-      if (sc.id === "earth_invasion" && f.id === "protoss_exped" && !(sc._triggeredEvents && sc._triggeredEvents.has("earth_protoss_arrival"))) {
-        return false;
-      }
-      return true;
-    });
+    const eliminatedFacs = rivalFacs.filter(f => !allNodes.some(n => n.owner === f.id) && !isFactionAwaitingArrival(sc, f.id));
     const aliveFacs = rivalFacs.filter(f => allNodes.some(n => n.owner === f.id));
     if (eliminatedFacs.length > 0 && aliveFacs.length > 0) {
       eliminatedFactionsSummary = eliminatedFacs.map(f => f.name).join("·");

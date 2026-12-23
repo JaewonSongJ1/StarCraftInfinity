@@ -234,3 +234,34 @@ test("in English {faction} needs the faction's English name; without it the text
   app.run(`getScenarioFactionForRace(getScenario(), "Zerg").nameEn = "The Swarm"`);
   assert.equal(ending(app).desc, "The Swarm wins");
 });
+
+// T079: the mission preview and the map legend read two rules from the data, not from scenario ids.
+test("a faction waiting for its arrival event is not counted as wiped out", () => {
+  const app = loadApp();
+  open(app, "earth_invasion", "Zerg");
+  const waiting = id => app.run(`isFactionAwaitingArrival(getScenario(), ${JSON.stringify(id)})`);
+  assert.equal(waiting("protoss_exped"), true);
+  assert.equal(waiting("earth_un"), false);
+  app.run(`getScenario()._triggeredEvents = new Set(["earth_protoss_arrival"])`);
+  assert.equal(waiting("protoss_exped"), false);
+  // Any scenario can have one: the rule comes from historicalEvents[].arrivals.
+  open(app, "taros_iv", "Terran");
+  const rival = app.run(`getScenario().factions.find(f => f.id !== getPlayerFactionId(getScenario())).id`);
+  app.run(`getScenario().historicalEvents = [{ id: "test_arrival", arrivals: [{ factionId: ${JSON.stringify(rival)} }] }]`);
+  assert.equal(waiting(rival), true);
+});
+
+test("the preview's \"X is gone, only Y is left\" line follows eliminationSummary and pending arrivals", () => {
+  const app = loadApp();
+  open(app, "taros_iv", "Terran");
+  // Wipe out one rival (its nodes go to the player) and preview a node of the other one.
+  const [gone, left] = JSON.parse(app.run(`JSON.stringify(getScenario().factions.filter(f => !f.minor && f.id !== getPlayerFactionId(getScenario())).map(f => f.id))`));
+  app.run(`getScenario().nodes.forEach(n => { if (n.owner === ${JSON.stringify(gone)}) n.owner = getPlayerFactionId(getScenario()); })`);
+  const overview = () => app.run(`buildNodeMissionPreview(getScenario(), getScenario().nodes.find(n => n.owner === ${JSON.stringify(left)})).missionOverview`);
+  assert.match(overview(), /완전히 정리되었고, 이제 .+만 남았습니다/);
+  app.run(`getScenario().historicalEvents = [{ id: "later", arrivals: [{ factionId: ${JSON.stringify(gone)} }] }]`);
+  assert.doesNotMatch(overview(), /완전히 정리/, "not arrived yet is not wiped out");
+  app.run(`getScenario().historicalEvents = []; getScenario().eliminationSummary = false`);
+  assert.doesNotMatch(overview(), /완전히 정리/, "the scenario turned the line off");
+  assert.equal(app.run(`window.SCENARIOS.find(s => s.id === "three_kingdoms").eliminationSummary`), false);
+});

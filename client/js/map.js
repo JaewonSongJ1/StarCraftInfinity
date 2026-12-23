@@ -664,11 +664,9 @@ function renderMap(sc) {
   document.getElementById("mapLegend").innerHTML = sc.factions
     .filter(f => {
       const alive = (sc.nodes || []).some(n => n.owner === f.id);
-      // Hide minor warlords when absent, and hide Protoss in Earth Invasion before their 1/3 orbital arrival!
+      // Hide minor warlords when absent, and a faction that has not arrived yet (its event has not fired, T079).
       if (f.minor && !alive) return false;
-      if (sc.id === "earth_invasion" && f.id === "protoss_exped" && !alive && !(sc._triggeredEvents && sc._triggeredEvents.has("earth_protoss_arrival"))) {
-        return false;
-      }
+      if (!alive && isFactionAwaitingArrival(sc, f.id)) return false;
       return true;
     })
     .map(f => {

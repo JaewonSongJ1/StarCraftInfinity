@@ -1553,6 +1553,8 @@ window.SCENARIOS = [
   {
     id: "three_kingdoms",
     kind: "generative",
+    // No "X is gone, only Y is left" line in the mission preview (T079): warlords rise and fall by era here.
+    eliminationSummary: false,
     author: "Jaewon Song · Co-developed with Gemini",
     originalWork: "나관중 《삼국지연의》 / 진수 《삼국지》",
     name: "삼국지: 중원쟁패",
