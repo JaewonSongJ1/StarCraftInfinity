@@ -343,6 +343,20 @@ test("world-situation plans of all accounts stop at the day's cap (1500)", { ski
   }
 });
 
+test("many world-situation plans at once with one left under the day's cap: only one asks the AI (T111)", { skip: !enabled }, async () => {
+  const h = await account();
+  await start(h);
+  const restore = setUsage("turnplan:__global__", 1499);
+  try {
+    const before = fake.state.chatCalls;
+    const all = await Promise.all(Array.from({ length: 6 }, () => call(B, "POST", "/api/generate-turn-plan", { headers: h, body: { scenarioId: SCENARIO } })));
+    for (const r of all) assert.equal(r.status, 200, r.text);
+    assert.equal(fake.state.chatCalls - before, 1, "more plans than the cap allows asked the AI");
+  } finally {
+    restore();
+  }
+});
+
 test("an account with no trial missions left gets no world-situation plan from the server's AI", { skip: !enabled }, async () => {
   const h = await account();
   await start(h);

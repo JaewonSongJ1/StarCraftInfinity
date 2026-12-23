@@ -383,7 +383,14 @@ public static class AiRuntimePolicy
             }
             else if (charge == Charge.TurnPlan)
             {
-                userUsed = Usage.Increment(today, new[] { userKey, GlobalTurnPlanKey })[userKey];
+                // T111: the counts after this request's +1, in one step in the database, so many requests at once
+                // cannot all pass the check above and go over the caps; one past a cap is turned away.
+                var after = Usage.Increment(today, new[] { userKey, GlobalTurnPlanKey });
+                userUsed = after[userKey];
+                if (userUsed > userLimit)
+                    return Builtin("server_quota_fallback", "builtin_daily_limit", $"오늘의 서버 AI 전황 분석 한도({userLimit}회)에 도달해 기본 전황을 씁니다.");
+                if (after[GlobalTurnPlanKey] > turnPlanGlobalLimit)
+                    return Builtin("server_quota_fallback", "builtin_daily_limit", "오늘 서버의 AI 전황 분석 예산을 다 써서 기본 전황을 씁니다.");
             }
 
             return new EffectiveAiResolution
