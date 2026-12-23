@@ -6,6 +6,7 @@
   "subtitle": "",
   "badge": "",
   "status": "active",
+  "order": 2,
   "arc": "발카리온 섹터 · 오리온-IX (제1대륙: 여명 협곡 대륙)",
   "missionCountOptions": [
     "infinite"
@@ -36,6 +37,10 @@
           "바스크"
         ],
         "addressNote": "존댓말을 쓰는 인물은 직책이나 이름 뒤에 \"님\"을 붙인다(예: 정신체님). 반말을 쓰는 상관·적은 붙이지 않는다."
+      },
+      "fieldHero": {
+        "name": "강하 중사 브렌 하로",
+        "title": "발카리온 성간 함대 궤도 강하 돌격대장"
       }
     },
     {
@@ -61,6 +66,10 @@
           "넥사르"
         ],
         "addressNote": "존댓말을 쓰는 인물은 직책이나 이름 뒤에 \"님\"을 붙인다(예: 정신체님). 반말을 쓰는 상관·적은 붙이지 않는다."
+      },
+      "fieldHero": {
+        "name": "갈퀴손 비렉",
+        "title": "심연 포식 군체 선봉 사냥 개체"
       }
     },
     {
@@ -86,6 +95,10 @@
           "이산테르"
         ],
         "addressNote": "존댓말을 쓰는 인물은 직책이나 이름 뒤에 \"님\"을 붙인다(예: 정신체님). 반말을 쓰는 상관·적은 붙이지 않는다."
+      },
+      "fieldHero": {
+        "name": "선봉 기사 칼레온",
+        "title": "아스트라 성단 원정대 선봉 기사"
       }
     }
   ],
@@ -1215,20 +1228,26 @@
     "Zerg": {
       "goalShort": "발카리온 섹터 13개 행성 포식 및 심연 군체 번식",
       "missionDirective": "한 대륙의 생체 자원을 모두 흡수한 뒤 궤도 포자로 다음 대륙과 다음 행성에 번식해, 발카리온 섹터 13개 행성 전체를 심연 포식 군체의 둥지로 만드는 끝없는 포식 원정입니다.",
-      "endingTitle": "대륙 포식 완료",
-      "endingDesc": "심연 포식 군체가 이 대륙의 생체 자원을 모두 흡수했습니다. 궤도 포자는 이미 다음 대륙을 향해 퍼지고 있습니다."
+      "endingTitle": "{planet} {continent} 포식 완료",
+      "endingDesc": "심연 포식 군체가 {planet}의 {continent}에서 생체 자원을 모두 흡수했습니다. 궤도 포자는 이미 다음 대륙을 향해 퍼지고 있습니다.",
+      "endingTitleEn": "{planet} ({continent}) Consumed!",
+      "endingDescEn": "The Abyssal Devourer Swarm has absorbed every living resource of {continent} on {planet}. Its orbital spores are already drifting toward the next continent."
     },
     "Terran": {
       "goalShort": "13개 행성 항로 거점 확보 및 발카리온 섹터 패권 구축",
       "missionDirective": "기함 함대의 궤도 포격과 병참선을 앞세워 대륙마다 항로 거점과 자원 지대를 확보하고, 오리온-IX에서 오메가 헤이븐까지 발카리온 섹터 13개 행성을 차례로 평정하는 성간 정복 작전입니다.",
-      "endingTitle": "대륙 평정 완료",
-      "endingDesc": "발카리온 성간 함대가 이 대륙의 항로 거점과 자원 지대를 모두 확보했습니다. 함대는 보급을 마치는 대로 다음 대륙으로 강하합니다."
+      "endingTitle": "{planet} {continent} 평정 완료",
+      "endingDesc": "발카리온 성간 함대가 {planet}의 {continent}에서 항로 거점과 자원 지대를 모두 확보했습니다. 함대는 보급을 마치는 대로 다음 대륙으로 강하합니다.",
+      "endingTitleEn": "{planet} ({continent}) Pacified!",
+      "endingDescEn": "The Valkarion Interstellar Fleet holds every route outpost and resource field of {continent} on {planet}. Once resupplied, the fleet drops onto the next continent."
     },
     "Protoss": {
       "goalShort": "고대 성간 관문망 장악 및 발카리온 섹터 질서 확립",
       "missionDirective": "발카리온 섹터 전역에 흩어진 고대 성간 관문을 하나씩 되찾고, 관문을 더럽히는 저그와 유적을 약탈하는 테란을 몰아내 13개 행성에 성단의 질서를 세우는 원정입니다.",
-      "endingTitle": "대륙 관문 수복 완료",
-      "endingDesc": "아스트라 성단 원정대가 이 대륙의 고대 관문을 모두 되찾았습니다. 되살아난 관문이 다음 대륙으로 가는 길을 엽니다."
+      "endingTitle": "{planet} {continent} 관문 수복 완료",
+      "endingDesc": "아스트라 성단 원정대가 {planet}의 {continent}에서 고대 관문을 모두 되찾았습니다. 되살아난 관문이 다음 대륙으로 가는 길을 엽니다.",
+      "endingTitleEn": "{planet} ({continent}) Gates Restored!",
+      "endingDescEn": "The Astra Cluster Expedition has reclaimed every ancient gate of {continent} on {planet}. The reawakened gates open the way to the next continent."
     }
   },
   "diplomacyDefaults": [

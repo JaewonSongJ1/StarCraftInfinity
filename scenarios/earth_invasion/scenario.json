@@ -6,6 +6,7 @@
   "subtitle": "",
   "badge": "",
   "status": "draft",
+  "order": 3,
   "arc": "작전명: 블루 마블 수호",
   "missionCountOptions": [
     5,
@@ -20,13 +21,17 @@
       "goalShort": "테란·프로토스 전멸 및 지구 정복",
       "missionDirective": "인류 방위 연합과 프로토스 원정 함대를 모두 전멸시키고 지구 전역을 군체의 영토로 정복하는 침식 공세입니다.",
       "endingTitle": "지구 정복 완료",
-      "endingDesc": "인류 방위 연합과 프로토스 원정 함대를 모두 궤멸시켰습니다. 푸른 행성 지구는 이제 완전히 행성 포식 군체의 영토가 되었습니다."
+      "endingDesc": "인류 방위 연합과 프로토스 원정 함대를 모두 궤멸시켰습니다. 푸른 행성 지구는 이제 완전히 행성 포식 군체의 영토가 되었습니다.",
+      "endingTitleEn": "Earth Conquered!",
+      "endingDescEn": "The human defense coalition and the Protoss expedition fleet are wiped out, and Earth is fully conquered."
     },
     "Terran": {
       "goalShort": "외계 종족 축출 및 지구 해방",
       "missionDirective": "지구를 침략한 저그 군체와 프로토스 외계 함대를 모두 몰아내고 인류의 고향 지구를 해방하는 반격 작전입니다.",
       "endingTitle": "지구 해방 완료",
-      "endingDesc": "저그 군체와 프로토스 외계 함대를 모두 지구에서 몰아냈습니다. 인류는 스스로의 힘으로 고향 지구의 주권과 자유를 되찾았습니다."
+      "endingDesc": "저그 군체와 프로토스 외계 함대를 모두 지구에서 몰아냈습니다. 인류는 스스로의 힘으로 고향 지구의 주권과 자유를 되찾았습니다.",
+      "endingTitleEn": "Earth Liberated!",
+      "endingDescEn": "The Zerg and Protoss invaders are driven off Earth, and humanity's homeworld is free again."
     },
     "Protoss": {
       "goalShort": "저그 박멸 · 적대 테란 병합 후 지구 반환",
@@ -34,7 +39,9 @@
       "vsTerranDirective": "프로토스의 구원 의도를 불신하며 적대하는 테란 거점을 제압해 임시 보호령으로 병합해야 합니다. 저그 박멸 사명을 완수하면 지구는 온전히 인류에게 반환될 것입니다.",
       "vsZergDirective": "인류에게 깨끗한 지구를 되돌려주기 위해 행성을 오염시키는 저그 군체를 뿌리째 박멸하는 정화 작전입니다.",
       "endingTitle": "저그 박멸 완료",
-      "endingDesc": "지구 전역의 저그 군체를 남김없이 박멸하고 적대하던 테란 세력까지 모두 제압·병합하여 평화를 되찾았습니다. 사명을 완수한 황금 집행 함대는 정화된 지구를 인류에게 돌려주고 성간 너머로 귀환합니다."
+      "endingDesc": "지구 전역의 저그 군체를 남김없이 박멸하고 적대하던 테란 세력까지 모두 제압·병합하여 평화를 되찾았습니다. 사명을 완수한 황금 집행 함대는 정화된 지구를 인류에게 돌려주고 성간 너머로 귀환합니다.",
+      "endingTitleEn": "Zerg Eradicated!",
+      "endingDescEn": "The Zerg are purged from Earth and the hostile Terrans brought to order; Earth is handed back to humanity."
     }
   },
   "compactFootholdFactions": [
@@ -137,6 +144,10 @@
           "서 사령관"
         ],
         "addressNote": "존댓말을 쓰는 인물은 직책이나 이름 뒤에 \"님\"을 붙인다(예: 정신체님). 반말을 쓰는 상관·적은 붙이지 않는다."
+      },
+      "fieldHero": {
+        "name": "강유진",
+        "title": "저항군 야전 지휘관"
       }
     },
     {
@@ -163,6 +174,10 @@
           "우르가스"
         ],
         "addressNote": "존댓말을 쓰는 인물은 직책이나 이름 뒤에 \"님\"을 붙인다(예: 정신체님). 반말을 쓰는 상관·적은 붙이지 않는다."
+      },
+      "fieldHero": {
+        "name": "포식자 볼그",
+        "title": "침식 군체 선봉"
       }
     },
     {
@@ -188,6 +203,10 @@
           "솔레아"
         ],
         "addressNote": "존댓말을 쓰는 인물은 직책이나 이름 뒤에 \"님\"을 붙인다(예: 정신체님). 반말을 쓰는 상관·적은 붙이지 않는다."
+      },
+      "fieldHero": {
+        "name": "심판관 바렐",
+        "title": "선봉 함대 집행관"
       }
     }
   ],

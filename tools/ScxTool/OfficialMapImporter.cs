@@ -76,8 +76,6 @@ public static class OfficialMapImporter
     /// import_report.json. A map whose SHA-256 or file name an earlier list (or earlier in the same list)
     /// already brought is left out: the first one stays (T028).
     /// </summary>
-    public static Report ImportFromList(string listPath, string outDir) => ImportFromLists(new[] { listPath }, outDir);
-
     public static Report ImportFromLists(IReadOnlyList<string> listPaths, string outDir)
     {
         var report = new Report();

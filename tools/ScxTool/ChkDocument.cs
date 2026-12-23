@@ -392,8 +392,6 @@ public struct TriggerCondition
         => new() { Group = player, Amount = amount, Comparison = 0, ConditionType = 4, ResourceOrScoreType = resourceType };
     public static TriggerCondition CountdownTimerAtMost(uint seconds)
         => new() { Amount = seconds, Comparison = 1, ConditionType = 1 };
-    public static TriggerCondition CountdownTimerAtLeast(uint seconds)
-        => new() { Amount = seconds, Comparison = 0, ConditionType = 1 };
 }
 
 public struct TriggerAction
@@ -456,12 +454,9 @@ public struct TriggerAction
     /// <summary>Remove Unit: every unit of the type the player owns, without a death (T036: map revealers).</summary>
     public static TriggerAction RemoveUnit(uint player, ushort unitType)
         => new() { FirstGroup = player, UnitType = unitType, ActionType = 24 };
-    public static TriggerAction PreserveTrigger()
-        => new() { ActionType = 3 };
 
     // --- Mission Briefing (MBRF) Actions ---
     public static TriggerAction BriefingWait(uint ms) => new() { Time = ms, ActionType = 1 };
-    public static TriggerAction BriefingPlayWav(uint wavStrId, uint wavMs = 0) => new() { WavString = wavStrId, Time = wavMs, ActionType = 2 };
     public static TriggerAction BriefingTextMessage(uint textStrId, uint durationMs)
         => new() { TextString = textStrId, Time = durationMs, ActionType = 3, Flags = 0x04 };
     public static TriggerAction BriefingMissionObjectives(uint textStrId) => new() { TextString = textStrId, ActionType = 4 };
@@ -469,8 +464,6 @@ public struct TriggerAction
         => new() { FirstGroup = slot0Based, UnitType = unitId, ActionType = 5 };
     public static TriggerAction BriefingHidePortrait(uint slot0Based)
         => new() { FirstGroup = slot0Based, ActionType = 6 };
-    public static TriggerAction BriefingTalkingPortrait(uint slot0Based, uint durationMs)
-        => new() { FirstGroup = slot0Based, Time = durationMs, ActionType = 7 };
     /// <summary>
     /// A whole briefing line in one action (T056), as the official campaign briefings write theirs: the portrait in
     /// the slot talks, the text shows and the sound plays, and the briefing goes on when the line is done. Time is

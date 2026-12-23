@@ -7,6 +7,7 @@
   "subtitle": "",
   "badge": "",
   "status": "in_development",
+  "order": 4,
   "arc": "제1장: 황건적의 난 & 군웅할거 (184년)",
   "missionCountOptions": [
     5,
@@ -120,7 +121,11 @@
           "adjutantId": "sima_yi",
           "successionNote": "조비가 병사하고 태자 조예가 황제에 올랐다."
         }
-      ]
+      ],
+      "fieldHero": {
+        "name": "하후돈",
+        "title": "위 선봉 대장"
+      }
     },
     {
       "id": "shu",
@@ -214,7 +219,11 @@
           "adjutantId": "zhuge_liang",
           "successionNote": "유비가 백제성에서 죽고 태자 유선이 즉위했다. 나라의 일은 승상 제갈량이 맡았다."
         }
-      ]
+      ],
+      "fieldHero": {
+        "name": "관우",
+        "title": "촉 선봉 장수"
+      }
     },
     {
       "id": "wu",
@@ -338,7 +347,11 @@
           "adjutantId": "lu_xun",
           "successionNote": "손권이 무창에서 황제에 올랐다."
         }
-      ]
+      ],
+      "fieldHero": {
+        "name": "손책",
+        "title": "강동 소패왕"
+      }
     },
     {
       "id": "yellow_turbans",
@@ -3311,17 +3324,23 @@
     "Terran": {
       "goalShort": "조조군(위)의 패권으로 중원·천하 통일",
       "endingTitle": "천하 통일 완료",
-      "endingDesc": "조조군(위)의 기치 아래 난세가 종식되고 천하가 하나로 통일되었습니다."
+      "endingDesc": "{faction}의 기치 아래 난세가 종식되고 천하가 하나로 통일되었습니다.",
+      "endingTitleEn": "China Unified!",
+      "endingDescEn": "Under {faction}, the chaos ends and China is united."
     },
     "Zerg": {
       "goalShort": "유비군(촉)의 대의로 한실 부흥 및 천하 통일",
       "endingTitle": "천하 통일 완료",
-      "endingDesc": "유비군(촉)의 기치 아래 난세가 종식되고 천하가 하나로 통일되었습니다."
+      "endingDesc": "{faction}의 기치 아래 난세가 종식되고 천하가 하나로 통일되었습니다.",
+      "endingTitleEn": "China Unified!",
+      "endingDescEn": "Under {faction}, the chaos ends and China is united."
     },
     "Protoss": {
       "goalShort": "손견군(오)의 강동 패업으로 천하 통일",
       "endingTitle": "천하 통일 완료",
-      "endingDesc": "손견군(오)의 기치 아래 난세가 종식되고 천하가 하나로 통일되었습니다."
+      "endingDesc": "{faction}의 기치 아래 난세가 종식되고 천하가 하나로 통일되었습니다.",
+      "endingTitleEn": "China Unified!",
+      "endingDescEn": "Under {faction}, the chaos ends and China is united."
     }
   },
   "diplomacyDefaults": [

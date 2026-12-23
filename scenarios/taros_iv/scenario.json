@@ -6,6 +6,7 @@
   "subtitle": "",
   "badge": "",
   "status": "active",
+  "order": 1,
   "arc": "단일 대륙 미니 시나리오 · 황혼 균열 대륙",
   "missionCountOptions": [
     5,
@@ -39,6 +40,10 @@
           "모르딕스"
         ],
         "addressNote": "존댓말을 쓰는 인물은 직책이나 이름 뒤에 \"님\"을 붙인다(예: 정신체님). 반말을 쓰는 상관·적은 붙이지 않는다."
+      },
+      "fieldHero": {
+        "name": "파쇄자 보라크",
+        "title": "칼락스 군체 돌격 개체"
       }
     },
     {
@@ -64,6 +69,10 @@
           "하딘"
         ],
         "addressNote": "존댓말을 쓰는 인물은 직책이나 이름 뒤에 \"님\"을 붙인다(예: 정신체님). 반말을 쓰는 상관·적은 붙이지 않는다."
+      },
+      "fieldHero": {
+        "name": "선임 중사 브래독 헤일",
+        "title": "헬리온 광구 방위대 돌격대장"
       }
     },
     {
@@ -89,6 +98,10 @@
           "카엘로스"
         ],
         "addressNote": "존댓말을 쓰는 인물은 직책이나 이름 뒤에 \"님\"을 붙인다(예: 정신체님). 반말을 쓰는 상관·적은 붙이지 않는다."
+      },
+      "fieldHero": {
+        "name": "수호 기사 오렌딜",
+        "title": "오린 수호회 선봉 기사"
       }
     }
   ],
@@ -1213,18 +1226,24 @@
   "raceStorylines": {
     "Zerg": {
       "goalShort": "타로스-IV 대륙 침식 및 발카리온 성역 군체 패권 확립",
-      "endingTitle": "타로스-IV 제1대륙 정복 완료",
-      "endingDesc": "칼락스 군체가 타로스-IV 황혼 균열 대륙 전역을 완전히 장악하며 대륙 전쟁을 종결지었습니다."
+      "endingTitle": "{planet} {continent} 정복 완료",
+      "endingDesc": "칼락스 군체가 {planet}의 {continent} 전역을 완전히 장악하며 대륙 전쟁을 종결지었습니다.",
+      "endingTitleEn": "{planet} ({continent}) Conquered!",
+      "endingDescEn": "The Kalax Brood has secured total dominance over {continent} on {planet}."
     },
     "Terran": {
       "goalShort": "혼합 광맥 독점 및 타로스-IV 대륙 장악",
-      "endingTitle": "타로스-IV 제1대륙 정복 완료",
-      "endingDesc": "헬리온 개척단이 타로스-IV 황혼 균열 대륙 전역을 완전히 장악하며 대륙 전쟁을 종결지었습니다."
+      "endingTitle": "{planet} {continent} 정복 완료",
+      "endingDesc": "헬리온 개척단이 {planet}의 {continent} 전역을 완전히 장악하며 대륙 전쟁을 종결지었습니다.",
+      "endingTitleEn": "{planet} ({continent}) Conquered!",
+      "endingDescEn": "The Helion Syndicate has secured total dominance over {continent} on {planet}."
     },
     "Protoss": {
       "goalShort": "고대 균열 봉인 및 타로스-IV 대륙 정화 완료",
-      "endingTitle": "타로스-IV 제1대륙 정복 완료",
-      "endingDesc": "오린 수호회가 타로스-IV 황혼 균열 대륙 전역을 완전히 장악하며 대륙 전쟁을 종결지었습니다."
+      "endingTitle": "{planet} {continent} 정복 완료",
+      "endingDesc": "오린 수호회가 {planet}의 {continent} 전역을 완전히 장악하며 대륙 전쟁을 종결지었습니다.",
+      "endingTitleEn": "{planet} ({continent}) Conquered!",
+      "endingDescEn": "The Orin Conclave has secured total dominance over {continent} on {planet}."
     }
   },
   "diplomacyDefaults": [

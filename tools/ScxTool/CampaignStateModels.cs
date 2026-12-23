@@ -43,6 +43,14 @@ public sealed class ScenarioDefinition
     public string BriefingMedium { get; set; } = "video";
     /// <summary>Which enemy factions may fight as allies (T055 data, T056); null = any. Two enemies not listed are hostile to each other.</summary>
     public EnemyAlliancesDef? EnemyAlliances { get; set; }
+    /// <summary>"in_development": shown but no new campaign (T064 screen, T062 server); saved campaigns go on.</summary>
+    public string Status { get; set; } = "";
+    /// <summary>The words of this world for the briefing (T063 data, T062): use these, avoid those.</summary>
+    public VocabularyDef? Vocabulary { get; set; }
+
+    /// <summary>Where the scenario stands in the list (T067); null: after those with one.</summary>
+    public int? Order { get; set; }
+    public bool InDevelopment => string.Equals(Status, "in_development", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>A copy with another continent's cities, routes and regions (T048); everything else is shared.</summary>
     public ScenarioDefinition WithMap(List<ScenarioNodeDef> nodes, List<List<string>> routes, Dictionary<string, string> territoryMap)
@@ -65,6 +73,29 @@ public sealed class ContinentMapDef
     public List<ScenarioNodeDef> Nodes { get; set; } = new();
     public List<List<string>> Routes { get; set; } = new();
     public Dictionary<string, string> TerritoryMap { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+}
+
+/// <summary>"vocabulary": { "note", "use": [...], "avoid": [...] } (T063).</summary>
+public sealed class VocabularyDef
+{
+    public string Note { get; set; } = "";
+    public List<string> Use { get; set; } = new();
+    public List<string> Avoid { get; set; } = new();
+}
+
+/// <summary>
+/// factions[].playerCharacter (T063): who the player is when playing that faction. Present at every briefing, never
+/// speaking; the goal is given to them by one of the address forms.
+/// </summary>
+public sealed class PlayerCharacterDef
+{
+    public string Id { get; set; } = "";
+    public string Name { get; set; } = "";
+    public string Title { get; set; } = "";
+    public string Identity { get; set; } = "";
+    public ushort PortraitUnitId { get; set; }
+    public List<string> AddressForms { get; set; } = new();
+    public string AddressNote { get; set; } = "";
 }
 
 /// <summary>"enemyAlliances": { "allowed": [["factionA", "factionB"], ...] } (T055).</summary>
@@ -98,6 +129,10 @@ public class BriefingMemberDef
     public List<string> Traits { get; set; } = new();
     /// <summary>[first, last] year the person was active for this faction (Three Kingdoms, T055); empty: always.</summary>
     public List<int> ActiveYears { get; set; } = new();
+    /// <summary>"formal" (존댓말) | "informal" (반말), kept to the last line (T063); empty: the first trait's.</summary>
+    public string SpeechRegister { get; set; } = "";
+    /// <summary>When the register changes with whom they speak to ("아군일 때 정신체에게는 존댓말").</summary>
+    public string RegisterNote { get; set; } = "";
 
     /// <summary>Active in that year, or no years given, or no year known (T056).</summary>
     public bool ActiveIn(int? year) => year == null || ActiveYears.Count == 0
@@ -135,6 +170,17 @@ public sealed class ScenarioFactionDef
     public bool NoDiplomacy { get; set; }
     public string Doctrine { get; set; } = "";
     public string FinalGoal { get; set; } = "";
+    /// <summary>Who the player is on this side (T063); null: an unnamed commander.</summary>
+    public PlayerCharacterDef? PlayerCharacter { get; set; }
+    /// <summary>The hero unit the player takes into missions (T067); null: "{faction} 영웅".</summary>
+    public FieldHeroDef? FieldHero { get; set; }
+}
+
+/// <summary>factions[].fieldHero (T067): the name and title of the side's hero unit in missions. The unit and its stats are by race.</summary>
+public sealed class FieldHeroDef
+{
+    public string Name { get; set; } = "";
+    public string Title { get; set; } = "";
 }
 
 public sealed class DiplomacyDefaultDef

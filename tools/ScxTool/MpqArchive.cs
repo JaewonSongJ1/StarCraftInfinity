@@ -178,8 +178,6 @@ public class MpqArchive
         return new MpqArchive(raw, headerOffset, sectorSize, hashTable, blockTable);
     }
 
-    public bool HasFile(string fileName) => FindBlockIndex(fileName) >= 0;
-
     private int FindBlockIndex(string fileName)
     {
         uint mask = (uint)(_hashTable.Length - 1);

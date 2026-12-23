@@ -15,10 +15,37 @@ window.SCENARIOS = [
     subtitle: "",
     badge: "",
     status: "active",
+    order: 1,
     arc: "단일 대륙 미니 시나리오 · 황혼 균열 대륙",
     missionCountOptions: [5, 10, 15, 20],
     description: "외곽 변방 행성 타로스-IV의 단일 대륙(황혼 균열 대륙)을 무대로 펼쳐지는 단기 집중 정복 시나리오입니다. 베스핀-케이다린 광맥을 둘러싸고 칼락스 군체(저그), 헬리온 개척단(테란), 오린 수호회(프로토스)가 한 대륙의 패권을 놓고 격돌합니다.",
     playerFactionId: "kalax_brood",
+    sectorName: "변방 항성계",
+    planetName: "타로스-IV",
+    continents: ["황혼 균열 대륙"],
+    raceStorylines: {
+      Zerg: {
+        goalShort: "타로스-IV 대륙 침식 및 발카리온 성역 군체 패권 확립",
+        endingTitle: "{planet} {continent} 정복 완료",
+        endingDesc: "칼락스 군체가 {planet}의 {continent} 전역을 완전히 장악하며 대륙 전쟁을 종결지었습니다.",
+        endingTitleEn: "{planet} ({continent}) Conquered!",
+        endingDescEn: "The Kalax Brood has secured total dominance over {continent} on {planet}."
+      },
+      Terran: {
+        goalShort: "혼합 광맥 독점 및 타로스-IV 대륙 장악",
+        endingTitle: "{planet} {continent} 정복 완료",
+        endingDesc: "헬리온 개척단이 {planet}의 {continent} 전역을 완전히 장악하며 대륙 전쟁을 종결지었습니다.",
+        endingTitleEn: "{planet} ({continent}) Conquered!",
+        endingDescEn: "The Helion Syndicate has secured total dominance over {continent} on {planet}."
+      },
+      Protoss: {
+        goalShort: "고대 균열 봉인 및 타로스-IV 대륙 정화 완료",
+        endingTitle: "{planet} {continent} 정복 완료",
+        endingDesc: "오린 수호회가 {planet}의 {continent} 전역을 완전히 장악하며 대륙 전쟁을 종결지었습니다.",
+        endingTitleEn: "{planet} ({continent}) Conquered!",
+        endingDescEn: "The Orin Conclave has secured total dominance over {continent} on {planet}."
+      }
+    },
     factions: [
       { id: "kalax_brood", name: "칼락스 군체", race: "Zerg", color: "#a855f7", power: 30, status: "상륙 완료", leader: "여왕 비라쉬 / 추적자 크라크" },
       { id: "helion_syndicate", name: "헬리온 개척단", race: "Terran", color: "#3b82f6", power: 50, status: "북서부 장악", leader: "사령관 마르쿠스 반" },
@@ -132,6 +159,7 @@ window.SCENARIOS = [
     "subtitle": "",
     "badge": "",
     "status": "active",
+    "order": 2,
     "arc": "발카리온 섹터 · 오리온-IX (제1대륙: 여명 협곡 대륙)",
     "missionCountOptions": [
       "infinite"
@@ -1046,20 +1074,26 @@ window.SCENARIOS = [
       "Zerg": {
         "goalShort": "발카리온 섹터 13개 행성 포식 및 심연 군체 번식",
         "missionDirective": "한 대륙의 생체 자원을 모두 흡수한 뒤 궤도 포자로 다음 대륙과 다음 행성에 번식해, 발카리온 섹터 13개 행성 전체를 심연 포식 군체의 둥지로 만드는 끝없는 포식 원정입니다.",
-        "endingTitle": "대륙 포식 완료",
-        "endingDesc": "심연 포식 군체가 이 대륙의 생체 자원을 모두 흡수했습니다. 궤도 포자는 이미 다음 대륙을 향해 퍼지고 있습니다."
+        "endingTitle": "{planet} {continent} 포식 완료",
+        "endingDesc": "심연 포식 군체가 {planet}의 {continent}에서 생체 자원을 모두 흡수했습니다. 궤도 포자는 이미 다음 대륙을 향해 퍼지고 있습니다.",
+        "endingTitleEn": "{planet} ({continent}) Consumed!",
+        "endingDescEn": "The Abyssal Devourer Swarm has absorbed every living resource of {continent} on {planet}. Its orbital spores are already drifting toward the next continent."
       },
       "Terran": {
         "goalShort": "13개 행성 항로 거점 확보 및 발카리온 섹터 패권 구축",
         "missionDirective": "기함 함대의 궤도 포격과 병참선을 앞세워 대륙마다 항로 거점과 자원 지대를 확보하고, 오리온-IX에서 오메가 헤이븐까지 발카리온 섹터 13개 행성을 차례로 평정하는 성간 정복 작전입니다.",
-        "endingTitle": "대륙 평정 완료",
-        "endingDesc": "발카리온 성간 함대가 이 대륙의 항로 거점과 자원 지대를 모두 확보했습니다. 함대는 보급을 마치는 대로 다음 대륙으로 강하합니다."
+        "endingTitle": "{planet} {continent} 평정 완료",
+        "endingDesc": "발카리온 성간 함대가 {planet}의 {continent}에서 항로 거점과 자원 지대를 모두 확보했습니다. 함대는 보급을 마치는 대로 다음 대륙으로 강하합니다.",
+        "endingTitleEn": "{planet} ({continent}) Pacified!",
+        "endingDescEn": "The Valkarion Interstellar Fleet holds every route outpost and resource field of {continent} on {planet}. Once resupplied, the fleet drops onto the next continent."
       },
       "Protoss": {
         "goalShort": "고대 성간 관문망 장악 및 발카리온 섹터 질서 확립",
         "missionDirective": "발카리온 섹터 전역에 흩어진 고대 성간 관문을 하나씩 되찾고, 관문을 더럽히는 저그와 유적을 약탈하는 테란을 몰아내 13개 행성에 성단의 질서를 세우는 원정입니다.",
-        "endingTitle": "대륙 관문 수복 완료",
-        "endingDesc": "아스트라 성단 원정대가 이 대륙의 고대 관문을 모두 되찾았습니다. 되살아난 관문이 다음 대륙으로 가는 길을 엽니다."
+        "endingTitle": "{planet} {continent} 관문 수복 완료",
+        "endingDesc": "아스트라 성단 원정대가 {planet}의 {continent}에서 고대 관문을 모두 되찾았습니다. 되살아난 관문이 다음 대륙으로 가는 길을 엽니다.",
+        "endingTitleEn": "{planet} ({continent}) Gates Restored!",
+        "endingDescEn": "The Astra Cluster Expedition has reclaimed every ancient gate of {continent} on {planet}. The reawakened gates open the way to the next continent."
       }
     },
     "diplomacyDefaults": [
@@ -1235,6 +1269,167 @@ window.SCENARIOS = [
   },
 
   {
+    id: "earth_invasion",
+    kind: "generative",
+    author: "Jaewon Song · Co-developed with Gemini",
+    name: "지구 침공 전선",
+    subtitle: "",
+    badge: "",
+    status: "draft",
+    order: 3,
+    arc: "작전명: 블루 마블 수호",
+    missionCountOptions: [5, 10, 15, 20, "infinite"],
+    description: "25세기 지구 전역에 저그 군체와 프로토스 원정 함대가 동시 강하했다. 저그는 완전 정복을, 테란은 외계 종족 축출과 지구 해방을, 프로토스는 저그 박멸 및 적대 테란 병합 후 인류에게 지구를 반환하는 사명을 걸고 세계 지도 위에서 격돌한다.",
+    raceStorylines: {
+      Zerg: {
+        goalShort: "테란·프로토스 전멸 및 지구 정복",
+        missionDirective: "인류 방위 연합과 프로토스 원정 함대를 모두 전멸시키고 지구 전역을 군체의 영토로 정복하는 침식 공세입니다.",
+        endingTitle: "지구 정복 완료",
+        endingDesc: "인류 방위 연합과 프로토스 원정 함대를 모두 궤멸시켰습니다. 푸른 행성 지구는 이제 완전히 행성 포식 군체의 영토가 되었습니다.",
+        endingTitleEn: "Earth Conquered!",
+        endingDescEn: "The human defense coalition and the Protoss expedition fleet are wiped out, and Earth is fully conquered."
+      },
+      Terran: {
+        goalShort: "외계 종족 축출 및 지구 해방",
+        missionDirective: "지구를 침략한 저그 군체와 프로토스 외계 함대를 모두 몰아내고 인류의 고향 지구를 해방하는 반격 작전입니다.",
+        endingTitle: "지구 해방 완료",
+        endingDesc: "저그 군체와 프로토스 외계 함대를 모두 지구에서 몰아냈습니다. 인류는 스스로의 힘으로 고향 지구의 주권과 자유를 되찾았습니다.",
+        endingTitleEn: "Earth Liberated!",
+        endingDescEn: "The Zerg and Protoss invaders are driven off Earth, and humanity's homeworld is free again."
+      },
+      Protoss: {
+        goalShort: "저그 박멸 · 적대 테란 병합 후 지구 반환",
+        missionDirective: "지구 전역의 저그를 완전히 박멸하고, 프로토스에 적대적인 테란 세력을 제압·병합해 질서를 회복한 뒤 인류에게 지구를 돌려주고 떠나기 위한 원정 작전입니다.",
+        vsTerranDirective: "프로토스의 구원 의도를 불신하며 적대하는 테란 거점을 제압해 임시 보호령으로 병합해야 합니다. 저그 박멸 사명을 완수하면 지구는 온전히 인류에게 반환될 것입니다.",
+        vsZergDirective: "인류에게 깨끗한 지구를 되돌려주기 위해 행성을 오염시키는 저그 군체를 뿌리째 박멸하는 정화 작전입니다.",
+        endingTitle: "저그 박멸 완료",
+        endingDesc: "지구 전역의 저그 군체를 남김없이 박멸하고 적대하던 테란 세력까지 모두 제압·병합하여 평화를 되찾았습니다. 사명을 완수한 황금 집행 함대는 정화된 지구를 인류에게 돌려주고 성간 너머로 귀환합니다.",
+        endingTitleEn: "Zerg Eradicated!",
+        endingDescEn: "The Zerg are purged from Earth and the hostile Terrans brought to order; Earth is handed back to humanity."
+      }
+    },
+    // Keep small foothold factions (1-2 cities) compact on the world map so Zerg/Protoss start as authentic beachheads
+    compactFootholdFactions: ["zerg_swarm", "protoss_exped"],
+    // When playing Terran or Protoss, Zerg is ALWAYS the final mission enemy (never eradicate Zerg first then fight Terran/Protoss alone)
+    finalBossFactionId: "zerg_swarm",
+    // Phased global events: At ~1/3 progress, Protoss arrives from orbit proclaiming planetary purification!
+    historicalEvents: [
+      {
+        id: "earth_protoss_arrival",
+        minProgress: 0.30,
+        title: "황금 집행 함대(프로토스) 궤도 강림 — 행성 정화 선포",
+        arrivals: [
+          { factionId: "protoss_exped", preferredNodes: ["cairo", "sydney"], count: 2 }
+        ]
+      }
+    ],
+    // Race-specific initial Earth territory layouts:
+    // - Zerg: starts from a tiny 1-city spore foothold (Singapore), NO Protoss yet — Protoss arrives at ~1/3!
+    // - Terran: Zerg already dominates most of Earth (9 cities), Terran clings to 3 strongholds, NO Protoss yet — Protoss arrives at ~1/3 (ally -> conflict)!
+    // - Protoss: arrives in a compact 1-city beachhead (Cairo) while Zerg holds most of Earth and Terran resists in 3 strongholds!
+    initialLayoutsByRace: {
+      Zerg: {
+        nodeOwners: {
+          singapore: "zerg_swarm",
+          la: "earth_un", dc: "earth_un", saopaulo: "earth_un", london: "earth_un",
+          moscow: "earth_un", beijing: "earth_un", seoul: "earth_un", tokyo: "earth_un",
+          cairo: "earth_un", delhi: "earth_un", sydney: "earth_un"
+        },
+        flashpointId: "beijing"
+      },
+      Terran: {
+        nodeOwners: {
+          seoul: "earth_un", tokyo: "earth_un", dc: "earth_un",
+          la: "zerg_swarm", saopaulo: "zerg_swarm", london: "zerg_swarm",
+          moscow: "zerg_swarm", delhi: "zerg_swarm", beijing: "zerg_swarm",
+          singapore: "zerg_swarm", cairo: "zerg_swarm", sydney: "zerg_swarm"
+        },
+        flashpointId: "beijing"
+      },
+      Protoss: {
+        nodeOwners: {
+          cairo: "protoss_exped",
+          seoul: "earth_un", tokyo: "earth_un", dc: "earth_un",
+          la: "zerg_swarm", saopaulo: "zerg_swarm", london: "zerg_swarm",
+          moscow: "zerg_swarm", delhi: "zerg_swarm", beijing: "zerg_swarm",
+          singapore: "zerg_swarm", sydney: "zerg_swarm"
+        },
+        flashpointId: "delhi"
+      }
+    },
+    playerFactionId: "earth_un",
+    factions: [
+      { id: "earth_un", name: "지구 방위 연합", race: "Terran", color: "#3b82f6", power: 45, status: "대륙 방어선", leader: "연합 사령관" },
+      { id: "zerg_swarm", name: "행성 포식 군체", race: "Zerg", color: "#a855f7", power: 45, status: "유라시아·남미 침투", leader: "정신체 카르온" },
+      { id: "protoss_exped", name: "황금 집행 함대", race: "Protoss", color: "#f59e0b", power: 35, status: "아프리카·호주 정화", leader: "집행관 아르타" }
+    ],
+    // Vectorized directly from scenarios/earth_invasion/reference/world_map.jpg (166 regions)
+    territoryMap: {
+      // Earth UN (Terran): North America, Western Europe, Korea, Japan
+      "wld_001": "earth_un", "wld_002": "earth_un", "wld_007": "earth_un", "wld_008": "earth_un", "wld_010": "earth_un",
+      "wld_011": "earth_un", "wld_037": "earth_un", "wld_076": "earth_un",
+      "wld_013": "earth_un", "wld_014": "earth_un", "wld_015": "earth_un", "wld_016": "earth_un", "wld_018": "earth_un",
+      "wld_023": "earth_un", "wld_027": "earth_un", "wld_028": "earth_un", "wld_029": "earth_un", "wld_031": "earth_un",
+      "wld_033": "earth_un", "wld_043": "earth_un", "wld_051": "earth_un", "wld_057": "earth_un",
+      "wld_060": "earth_un", "wld_063": "earth_un", "wld_049": "earth_un", "wld_070": "earth_un",
+      // Zerg Swarm: Russia, China, Southeast Asia, South America
+      "wld_004": "zerg_swarm", "wld_026": "zerg_swarm", "wld_030": "zerg_swarm", "wld_032": "zerg_swarm", "wld_054": "zerg_swarm",
+      "wld_084": "zerg_swarm", "wld_093": "zerg_swarm", "wld_095": "zerg_swarm", "wld_097": "zerg_swarm", "wld_098": "zerg_swarm",
+      "wld_109": "zerg_swarm", "wld_126": "zerg_swarm", "wld_128": "zerg_swarm", "wld_134": "zerg_swarm",
+      "wld_114": "zerg_swarm", "wld_115": "zerg_swarm", "wld_131": "zerg_swarm", "wld_139": "zerg_swarm",
+      "wld_147": "zerg_swarm", "wld_156": "zerg_swarm", "wld_157": "zerg_swarm",
+      // Protoss Expedition: India, Middle East, Africa, Australia
+      "wld_056": "protoss_exped", "wld_062": "protoss_exped", "wld_064": "protoss_exped", "wld_066": "protoss_exped",
+      "wld_069": "protoss_exped", "wld_072": "protoss_exped", "wld_077": "protoss_exped", "wld_099": "protoss_exped",
+      "wld_067": "protoss_exped", "wld_071": "protoss_exped", "wld_074": "protoss_exped", "wld_078": "protoss_exped",
+      "wld_086": "protoss_exped", "wld_088": "protoss_exped", "wld_091": "protoss_exped", "wld_092": "protoss_exped",
+      "wld_094": "protoss_exped", "wld_108": "protoss_exped", "wld_110": "protoss_exped", "wld_113": "protoss_exped",
+      "wld_117": "protoss_exped", "wld_130": "protoss_exped", "wld_132": "protoss_exped", "wld_141": "protoss_exped",
+      "wld_144": "protoss_exped", "wld_146": "protoss_exped", "wld_148": "protoss_exped", "wld_151": "protoss_exped",
+      "wld_152": "protoss_exped", "wld_153": "protoss_exped", "wld_154": "protoss_exped", "wld_158": "protoss_exped",
+      "wld_143": "protoss_exped", "wld_149": "protoss_exped", "wld_161": "protoss_exped"
+    },
+    heroes: [
+      { id: "cmd_earth", name: "연합 사령관", title: "지구 방위 사령부 (Terran)", race: "Terran", status: "Alive", level: 1, xp: 0, nextXp: 100, hp: 220, armor: 2, damage: 22, avatar: "E" },
+      { id: "karion", name: "정신체 카르온", title: "행성 포식 군체 (Zerg)", race: "Zerg", status: "Alive", level: 1, xp: 0, nextXp: 100, hp: 320, armor: 3, damage: 28, avatar: "K" },
+      { id: "arta", name: "집행관 아르타", title: "황금 집행 함대 (Protoss)", race: "Protoss", status: "Alive", level: 1, xp: 0, nextXp: 100, hp: 300, armor: 3, damage: 30, avatar: "A" }
+    ],
+    bonuses: [
+      "서울·도쿄 방어선 유지 시: 동아시아 보급선 확보",
+      "런던·뉴욕 연결 시: 대서양 함대 증원",
+      "카이로·뉴델리 돌파 시: 프로토스 관문 차단"
+    ],
+    routes: [
+      ["dc", "la"], ["dc", "london"], ["dc", "saopaulo"],
+      ["london", "moscow"], ["london", "cairo"],
+      ["moscow", "beijing"], ["cairo", "delhi"],
+      ["beijing", "seoul"], ["seoul", "tokyo"],
+      ["beijing", "delhi"], ["beijing", "singapore"], ["delhi", "singapore"],
+      ["singapore", "sydney"], ["la", "tokyo"]
+    ],
+    nodes: [
+      { id: "la", regionId: "wld_037", name: "로스앤젤레스", lon: 8.60, lat: 33.40, owner: "earth_un", tileset: "Badlands", mission: "태평양 사령부", strength: "높음", brief: "북미 서해안의 거대 항공우주 산업 단지와 태평양 해군 항만이 집결한 대도시입니다. 태평양 전역으로 향하는 보급선과 위성 통신망의 서쪽 관문입니다." },
+      { id: "dc", regionId: "wld_037", name: "워싱턴 D.C.", lon: 18.80, lat: 34.10, owner: "earth_un", tileset: "Space Platform", mission: "연합 수도", strength: "강함", brief: "북미 동부 해안의 행정·지휘 중추이자 대서양 방위망의 심장부입니다. 범지구 전략 통신망과 궤도 방어 포대 통제 시설이 밀집한 핵심 수도입니다." },
+      { id: "saopaulo", regionId: "wld_131", name: "상파울루", lon: 27.20, lat: 11.60, owner: "zerg_swarm", tileset: "Jungle", mission: "남미 군체 둥지", strength: "높음", brief: "남미 최대의 메갈로폴리스이자 풍부한 열대 생물 자원과 산업 인프라가 공존하는 고원 도시입니다. 남대서양과 남미 대륙 전체를 관할하는 핵심 거점입니다." },
+      { id: "london", regionId: "wld_023", name: "런던", lon: 42.34, lat: 38.80, owner: "earth_un", tileset: "Badlands", mission: "유럽 방어 거점", strength: "높음", brief: "대서양과 유럽 대륙을 잇는 해상·항공 물류의 중심지입니다. 촘촘한 방공망과 금융·산업 시설이 집약되어 서유럽 전역의 지휘 거점 가치를 지닙니다." },
+      { id: "moscow", regionId: "wld_004", name: "모스크바", lon: 54.40, lat: 40.30, owner: "zerg_swarm", tileset: "Ice", mission: "북방 저그 전선", strength: "매우 높음", brief: "광활한 유라시아 북방 평원의 철도·에너지 수송망이 모이는 대륙 중심 도시입니다. 혹독한 한랭 기후와 거대한 중공업 단지가 특징적인 전략 요충입니다." },
+      { id: "cairo", regionId: "wld_078", name: "카이로", lon: 51.94, lat: 30.60, owner: "protoss_exped", tileset: "Desert", mission: "프로토스 관문", strength: "높음", brief: "나일강 삼각주와 수에즈 운하를 끼고 유럽·아시아·아프리카 세 대륙을 연결하는 관문입니다. 전 세계 해상 보급로의 목줄을 쥔 지정학적 핵심지입니다." },
+      { id: "delhi", regionId: "wld_072", name: "뉴델리", lon: 66.80, lat: 29.40, owner: "protoss_exped", tileset: "Ashworld", mission: "남아시아 거점", strength: "높음", brief: "인도 아대륙 북부 평야의 행정·군사 중심지이자 방대한 인구와 공업 역량을 지닌 대도시입니다. 중동과 동아시아를 잇는 육상 대동맥의 요충입니다." },
+      { id: "beijing", regionId: "wld_030", name: "베이징", lon: 76.20, lat: 34.80, owner: "zerg_swarm", tileset: "Twilight", mission: "동아시아 주둥지", strength: "매우 높음", brief: "화북 평원 북단에 자리한 동아시아 최대 규모의 정치·교통·군수 허브입니다. 유라시아 동부와 한반도·태평양을 연결하는 대륙 전략의 중심축입니다." },
+      { id: "seoul", regionId: "wld_063", name: "서울", lon: 81.36, lat: 33.40, owner: "earth_un", flashpoint: true, tileset: "Badlands", mission: "1차 방어 결전지", strength: "최우선 사수", brief: "첨단 반도체·방산 산업과 험준한 산악 방어선이 어우러진 한반도의 핵심 메갈로폴리스입니다. 유라시아 대륙과 태평양 해역을 잇는 동아시아 최요충지입니다." },
+      { id: "tokyo", regionId: "wld_060", name: "도쿄", lon: 84.80, lat: 33.20, owner: "earth_un", tileset: "Space Platform", mission: "태평양 최전선", strength: "보통", brief: "서태평양 최대 규모의 첨단 조선·항공 인프라와 심해 항만을 갖춘 해양 대도시입니다. 북미와 동아시아를 잇는 태평양 보급선의 핵심 중계 거점입니다." },
+      { id: "singapore", regionId: "wld_126", name: "싱가포르", lon: 75.50, lat: 21.11, owner: "zerg_swarm", tileset: "Jungle", mission: "해상 통로", strength: "보통", brief: "말라카 해협 최남단에서 인도양과 남중국해를 가르는 세계 최대 해상 관문입니다. 전 지구적 해운 물류와 에너지 수송로가 집중되는 전략적 목줄입니다." },
+      { id: "sydney", regionId: "wld_149", name: "시드니", lon: 88.80, lat: 7.90, owner: "protoss_exped", tileset: "Desert", mission: "남반구 교두보", strength: "높음", brief: "천연 양항과 남반구 최대 우주 추적·통신 기지를 품은 오세아니아의 중심 도시입니다. 남태평양 전역의 궤도 감시와 후방 보급을 뒷받침하는 핵심 거점입니다." }
+    ],
+    mapBackdrop: {
+      type: "geojson",
+      geoKey: "world",
+      bounds: { minLon: 0, maxLon: 100, minLat: 0, maxLat: 48.3 }
+    },
+    history: []
+  },
+
+  {
     id: "three_kingdoms",
     kind: "generative",
     author: "Jaewon Song · Co-developed with Gemini",
@@ -1243,10 +1438,34 @@ window.SCENARIOS = [
     subtitle: "",
     badge: "",
     status: "in_development",
+    order: 4,
     arc: "제1장: 황건적의 난 & 군웅할거 (184년)",
     missionCountOptions: [5, 10, 15, 20, "infinite"],
     description: "후한 13주·군 지도 위에서 황건적의 난과 군웅할거로 시작해, 관도·적벽·입촉 등 역사 연표와 병행하며 조조(테란)·유비(저그)·손견(프로토스) 3국으로 압축되어 천하통일까지 격돌한다.",
     playerFactionId: "wei",
+    raceStorylines: {
+      Terran: {
+        goalShort: "조조군(위)의 패권으로 중원·천하 통일",
+        endingTitle: "천하 통일 완료",
+        endingDesc: "{faction}의 기치 아래 난세가 종식되고 천하가 하나로 통일되었습니다.",
+        endingTitleEn: "China Unified!",
+        endingDescEn: "Under {faction}, the chaos ends and China is united."
+      },
+      Zerg: {
+        goalShort: "유비군(촉)의 대의로 한실 부흥 및 천하 통일",
+        endingTitle: "천하 통일 완료",
+        endingDesc: "{faction}의 기치 아래 난세가 종식되고 천하가 하나로 통일되었습니다.",
+        endingTitleEn: "China Unified!",
+        endingDescEn: "Under {faction}, the chaos ends and China is united."
+      },
+      Protoss: {
+        goalShort: "손견군(오)의 강동 패업으로 천하 통일",
+        endingTitle: "천하 통일 완료",
+        endingDesc: "{faction}의 기치 아래 난세가 종식되고 천하가 하나로 통일되었습니다.",
+        endingTitleEn: "China Unified!",
+        endingDescEn: "Under {faction}, the chaos ends and China is united."
+      }
+    },
     factions: [
       { id: "wei", name: "조조군 (위)", race: "Terran", color: "#3b82f6", power: 20, status: "연주·예주 거병", leader: "조조", playable: true },
       { id: "shu", name: "유비군 (촉)", race: "Zerg", color: "#a855f7", power: 15, status: "탁군·평원 의병", leader: "유비", playable: true },
@@ -1608,160 +1827,6 @@ window.SCENARIOS = [
       type: "geojson",
       geoKey: "china",
       bounds: { minLon: 1, maxLon: 99, minLat: 1, maxLat: 99 }
-    },
-    history: []
-  },
-
-  {
-    id: "earth_invasion",
-    kind: "generative",
-    author: "Jaewon Song · Co-developed with Gemini",
-    name: "지구 침공 전선",
-    subtitle: "",
-    badge: "",
-    status: "draft",
-    arc: "작전명: 블루 마블 수호",
-    missionCountOptions: [5, 10, 15, 20, "infinite"],
-    description: "25세기 지구 전역에 저그 군체와 프로토스 원정 함대가 동시 강하했다. 저그는 완전 정복을, 테란은 외계 종족 축출과 지구 해방을, 프로토스는 저그 박멸 및 적대 테란 병합 후 인류에게 지구를 반환하는 사명을 걸고 세계 지도 위에서 격돌한다.",
-    raceStorylines: {
-      Zerg: {
-        goalShort: "테란·프로토스 전멸 및 지구 정복",
-        missionDirective: "인류 방위 연합과 프로토스 원정 함대를 모두 전멸시키고 지구 전역을 군체의 영토로 정복하는 침식 공세입니다.",
-        endingTitle: "지구 정복 완료",
-        endingDesc: "인류 방위 연합과 프로토스 원정 함대를 모두 궤멸시켰습니다. 푸른 행성 지구는 이제 완전히 행성 포식 군체의 영토가 되었습니다."
-      },
-      Terran: {
-        goalShort: "외계 종족 축출 및 지구 해방",
-        missionDirective: "지구를 침략한 저그 군체와 프로토스 외계 함대를 모두 몰아내고 인류의 고향 지구를 해방하는 반격 작전입니다.",
-        endingTitle: "지구 해방 완료",
-        endingDesc: "저그 군체와 프로토스 외계 함대를 모두 지구에서 몰아냈습니다. 인류는 스스로의 힘으로 고향 지구의 주권과 자유를 되찾았습니다."
-      },
-      Protoss: {
-        goalShort: "저그 박멸 · 적대 테란 병합 후 지구 반환",
-        missionDirective: "지구 전역의 저그를 완전히 박멸하고, 프로토스에 적대적인 테란 세력을 제압·병합해 질서를 회복한 뒤 인류에게 지구를 돌려주고 떠나기 위한 원정 작전입니다.",
-        vsTerranDirective: "프로토스의 구원 의도를 불신하며 적대하는 테란 거점을 제압해 임시 보호령으로 병합해야 합니다. 저그 박멸 사명을 완수하면 지구는 온전히 인류에게 반환될 것입니다.",
-        vsZergDirective: "인류에게 깨끗한 지구를 되돌려주기 위해 행성을 오염시키는 저그 군체를 뿌리째 박멸하는 정화 작전입니다.",
-        endingTitle: "저그 박멸 완료",
-        endingDesc: "지구 전역의 저그 군체를 남김없이 박멸하고 적대하던 테란 세력까지 모두 제압·병합하여 평화를 되찾았습니다. 사명을 완수한 황금 집행 함대는 정화된 지구를 인류에게 돌려주고 성간 너머로 귀환합니다."
-      }
-    },
-    // Keep small foothold factions (1-2 cities) compact on the world map so Zerg/Protoss start as authentic beachheads
-    compactFootholdFactions: ["zerg_swarm", "protoss_exped"],
-    // When playing Terran or Protoss, Zerg is ALWAYS the final mission enemy (never eradicate Zerg first then fight Terran/Protoss alone)
-    finalBossFactionId: "zerg_swarm",
-    // Phased global events: At ~1/3 progress, Protoss arrives from orbit proclaiming planetary purification!
-    historicalEvents: [
-      {
-        id: "earth_protoss_arrival",
-        minProgress: 0.30,
-        title: "황금 집행 함대(프로토스) 궤도 강림 — 행성 정화 선포",
-        arrivals: [
-          { factionId: "protoss_exped", preferredNodes: ["cairo", "sydney"], count: 2 }
-        ]
-      }
-    ],
-    // Race-specific initial Earth territory layouts:
-    // - Zerg: starts from a tiny 1-city spore foothold (Singapore), NO Protoss yet — Protoss arrives at ~1/3!
-    // - Terran: Zerg already dominates most of Earth (9 cities), Terran clings to 3 strongholds, NO Protoss yet — Protoss arrives at ~1/3 (ally -> conflict)!
-    // - Protoss: arrives in a compact 1-city beachhead (Cairo) while Zerg holds most of Earth and Terran resists in 3 strongholds!
-    initialLayoutsByRace: {
-      Zerg: {
-        nodeOwners: {
-          singapore: "zerg_swarm",
-          la: "earth_un", dc: "earth_un", saopaulo: "earth_un", london: "earth_un",
-          moscow: "earth_un", beijing: "earth_un", seoul: "earth_un", tokyo: "earth_un",
-          cairo: "earth_un", delhi: "earth_un", sydney: "earth_un"
-        },
-        flashpointId: "beijing"
-      },
-      Terran: {
-        nodeOwners: {
-          seoul: "earth_un", tokyo: "earth_un", dc: "earth_un",
-          la: "zerg_swarm", saopaulo: "zerg_swarm", london: "zerg_swarm",
-          moscow: "zerg_swarm", delhi: "zerg_swarm", beijing: "zerg_swarm",
-          singapore: "zerg_swarm", cairo: "zerg_swarm", sydney: "zerg_swarm"
-        },
-        flashpointId: "beijing"
-      },
-      Protoss: {
-        nodeOwners: {
-          cairo: "protoss_exped",
-          seoul: "earth_un", tokyo: "earth_un", dc: "earth_un",
-          la: "zerg_swarm", saopaulo: "zerg_swarm", london: "zerg_swarm",
-          moscow: "zerg_swarm", delhi: "zerg_swarm", beijing: "zerg_swarm",
-          singapore: "zerg_swarm", sydney: "zerg_swarm"
-        },
-        flashpointId: "delhi"
-      }
-    },
-    playerFactionId: "earth_un",
-    factions: [
-      { id: "earth_un", name: "지구 방위 연합", race: "Terran", color: "#3b82f6", power: 45, status: "대륙 방어선", leader: "연합 사령관" },
-      { id: "zerg_swarm", name: "행성 포식 군체", race: "Zerg", color: "#a855f7", power: 45, status: "유라시아·남미 침투", leader: "정신체 카르온" },
-      { id: "protoss_exped", name: "황금 집행 함대", race: "Protoss", color: "#f59e0b", power: 35, status: "아프리카·호주 정화", leader: "집행관 아르타" }
-    ],
-    // Vectorized directly from scenarios/earth_invasion/reference/world_map.jpg (166 regions)
-    territoryMap: {
-      // Earth UN (Terran): North America, Western Europe, Korea, Japan
-      "wld_001": "earth_un", "wld_002": "earth_un", "wld_007": "earth_un", "wld_008": "earth_un", "wld_010": "earth_un",
-      "wld_011": "earth_un", "wld_037": "earth_un", "wld_076": "earth_un",
-      "wld_013": "earth_un", "wld_014": "earth_un", "wld_015": "earth_un", "wld_016": "earth_un", "wld_018": "earth_un",
-      "wld_023": "earth_un", "wld_027": "earth_un", "wld_028": "earth_un", "wld_029": "earth_un", "wld_031": "earth_un",
-      "wld_033": "earth_un", "wld_043": "earth_un", "wld_051": "earth_un", "wld_057": "earth_un",
-      "wld_060": "earth_un", "wld_063": "earth_un", "wld_049": "earth_un", "wld_070": "earth_un",
-      // Zerg Swarm: Russia, China, Southeast Asia, South America
-      "wld_004": "zerg_swarm", "wld_026": "zerg_swarm", "wld_030": "zerg_swarm", "wld_032": "zerg_swarm", "wld_054": "zerg_swarm",
-      "wld_084": "zerg_swarm", "wld_093": "zerg_swarm", "wld_095": "zerg_swarm", "wld_097": "zerg_swarm", "wld_098": "zerg_swarm",
-      "wld_109": "zerg_swarm", "wld_126": "zerg_swarm", "wld_128": "zerg_swarm", "wld_134": "zerg_swarm",
-      "wld_114": "zerg_swarm", "wld_115": "zerg_swarm", "wld_131": "zerg_swarm", "wld_139": "zerg_swarm",
-      "wld_147": "zerg_swarm", "wld_156": "zerg_swarm", "wld_157": "zerg_swarm",
-      // Protoss Expedition: India, Middle East, Africa, Australia
-      "wld_056": "protoss_exped", "wld_062": "protoss_exped", "wld_064": "protoss_exped", "wld_066": "protoss_exped",
-      "wld_069": "protoss_exped", "wld_072": "protoss_exped", "wld_077": "protoss_exped", "wld_099": "protoss_exped",
-      "wld_067": "protoss_exped", "wld_071": "protoss_exped", "wld_074": "protoss_exped", "wld_078": "protoss_exped",
-      "wld_086": "protoss_exped", "wld_088": "protoss_exped", "wld_091": "protoss_exped", "wld_092": "protoss_exped",
-      "wld_094": "protoss_exped", "wld_108": "protoss_exped", "wld_110": "protoss_exped", "wld_113": "protoss_exped",
-      "wld_117": "protoss_exped", "wld_130": "protoss_exped", "wld_132": "protoss_exped", "wld_141": "protoss_exped",
-      "wld_144": "protoss_exped", "wld_146": "protoss_exped", "wld_148": "protoss_exped", "wld_151": "protoss_exped",
-      "wld_152": "protoss_exped", "wld_153": "protoss_exped", "wld_154": "protoss_exped", "wld_158": "protoss_exped",
-      "wld_143": "protoss_exped", "wld_149": "protoss_exped", "wld_161": "protoss_exped"
-    },
-    heroes: [
-      { id: "cmd_earth", name: "연합 사령관", title: "지구 방위 사령부 (Terran)", race: "Terran", status: "Alive", level: 1, xp: 0, nextXp: 100, hp: 220, armor: 2, damage: 22, avatar: "E" },
-      { id: "karion", name: "정신체 카르온", title: "행성 포식 군체 (Zerg)", race: "Zerg", status: "Alive", level: 1, xp: 0, nextXp: 100, hp: 320, armor: 3, damage: 28, avatar: "K" },
-      { id: "arta", name: "집행관 아르타", title: "황금 집행 함대 (Protoss)", race: "Protoss", status: "Alive", level: 1, xp: 0, nextXp: 100, hp: 300, armor: 3, damage: 30, avatar: "A" }
-    ],
-    bonuses: [
-      "서울·도쿄 방어선 유지 시: 동아시아 보급선 확보",
-      "런던·뉴욕 연결 시: 대서양 함대 증원",
-      "카이로·뉴델리 돌파 시: 프로토스 관문 차단"
-    ],
-    routes: [
-      ["dc", "la"], ["dc", "london"], ["dc", "saopaulo"],
-      ["london", "moscow"], ["london", "cairo"],
-      ["moscow", "beijing"], ["cairo", "delhi"],
-      ["beijing", "seoul"], ["seoul", "tokyo"],
-      ["beijing", "delhi"], ["beijing", "singapore"], ["delhi", "singapore"],
-      ["singapore", "sydney"], ["la", "tokyo"]
-    ],
-    nodes: [
-      { id: "la", regionId: "wld_037", name: "로스앤젤레스", lon: 8.60, lat: 33.40, owner: "earth_un", tileset: "Badlands", mission: "태평양 사령부", strength: "높음", brief: "북미 서해안의 거대 항공우주 산업 단지와 태평양 해군 항만이 집결한 대도시입니다. 태평양 전역으로 향하는 보급선과 위성 통신망의 서쪽 관문입니다." },
-      { id: "dc", regionId: "wld_037", name: "워싱턴 D.C.", lon: 18.80, lat: 34.10, owner: "earth_un", tileset: "Space Platform", mission: "연합 수도", strength: "강함", brief: "북미 동부 해안의 행정·지휘 중추이자 대서양 방위망의 심장부입니다. 범지구 전략 통신망과 궤도 방어 포대 통제 시설이 밀집한 핵심 수도입니다." },
-      { id: "saopaulo", regionId: "wld_131", name: "상파울루", lon: 27.20, lat: 11.60, owner: "zerg_swarm", tileset: "Jungle", mission: "남미 군체 둥지", strength: "높음", brief: "남미 최대의 메갈로폴리스이자 풍부한 열대 생물 자원과 산업 인프라가 공존하는 고원 도시입니다. 남대서양과 남미 대륙 전체를 관할하는 핵심 거점입니다." },
-      { id: "london", regionId: "wld_023", name: "런던", lon: 42.34, lat: 38.80, owner: "earth_un", tileset: "Badlands", mission: "유럽 방어 거점", strength: "높음", brief: "대서양과 유럽 대륙을 잇는 해상·항공 물류의 중심지입니다. 촘촘한 방공망과 금융·산업 시설이 집약되어 서유럽 전역의 지휘 거점 가치를 지닙니다." },
-      { id: "moscow", regionId: "wld_004", name: "모스크바", lon: 54.40, lat: 40.30, owner: "zerg_swarm", tileset: "Ice", mission: "북방 저그 전선", strength: "매우 높음", brief: "광활한 유라시아 북방 평원의 철도·에너지 수송망이 모이는 대륙 중심 도시입니다. 혹독한 한랭 기후와 거대한 중공업 단지가 특징적인 전략 요충입니다." },
-      { id: "cairo", regionId: "wld_078", name: "카이로", lon: 51.94, lat: 30.60, owner: "protoss_exped", tileset: "Desert", mission: "프로토스 관문", strength: "높음", brief: "나일강 삼각주와 수에즈 운하를 끼고 유럽·아시아·아프리카 세 대륙을 연결하는 관문입니다. 전 세계 해상 보급로의 목줄을 쥔 지정학적 핵심지입니다." },
-      { id: "delhi", regionId: "wld_072", name: "뉴델리", lon: 66.80, lat: 29.40, owner: "protoss_exped", tileset: "Ashworld", mission: "남아시아 거점", strength: "높음", brief: "인도 아대륙 북부 평야의 행정·군사 중심지이자 방대한 인구와 공업 역량을 지닌 대도시입니다. 중동과 동아시아를 잇는 육상 대동맥의 요충입니다." },
-      { id: "beijing", regionId: "wld_030", name: "베이징", lon: 76.20, lat: 34.80, owner: "zerg_swarm", tileset: "Twilight", mission: "동아시아 주둥지", strength: "매우 높음", brief: "화북 평원 북단에 자리한 동아시아 최대 규모의 정치·교통·군수 허브입니다. 유라시아 동부와 한반도·태평양을 연결하는 대륙 전략의 중심축입니다." },
-      { id: "seoul", regionId: "wld_063", name: "서울", lon: 81.36, lat: 33.40, owner: "earth_un", flashpoint: true, tileset: "Badlands", mission: "1차 방어 결전지", strength: "최우선 사수", brief: "첨단 반도체·방산 산업과 험준한 산악 방어선이 어우러진 한반도의 핵심 메갈로폴리스입니다. 유라시아 대륙과 태평양 해역을 잇는 동아시아 최요충지입니다." },
-      { id: "tokyo", regionId: "wld_060", name: "도쿄", lon: 84.80, lat: 33.20, owner: "earth_un", tileset: "Space Platform", mission: "태평양 최전선", strength: "보통", brief: "서태평양 최대 규모의 첨단 조선·항공 인프라와 심해 항만을 갖춘 해양 대도시입니다. 북미와 동아시아를 잇는 태평양 보급선의 핵심 중계 거점입니다." },
-      { id: "singapore", regionId: "wld_126", name: "싱가포르", lon: 75.50, lat: 21.11, owner: "zerg_swarm", tileset: "Jungle", mission: "해상 통로", strength: "보통", brief: "말라카 해협 최남단에서 인도양과 남중국해를 가르는 세계 최대 해상 관문입니다. 전 지구적 해운 물류와 에너지 수송로가 집중되는 전략적 목줄입니다." },
-      { id: "sydney", regionId: "wld_149", name: "시드니", lon: 88.80, lat: 7.90, owner: "protoss_exped", tileset: "Desert", mission: "남반구 교두보", strength: "높음", brief: "천연 양항과 남반구 최대 우주 추적·통신 기지를 품은 오세아니아의 중심 도시입니다. 남태평양 전역의 궤도 감시와 후방 보급을 뒷받침하는 핵심 거점입니다." }
-    ],
-    mapBackdrop: {
-      type: "geojson",
-      geoKey: "world",
-      bounds: { minLon: 0, maxLon: 100, minLat: 0, maxLat: 48.3 }
     },
     history: []
   }

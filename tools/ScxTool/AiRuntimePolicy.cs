@@ -120,6 +120,8 @@ public static class AiRuntimePolicy
             cloned.AiApiKey = hdrKey;
             cloned.AiModel = string.IsNullOrWhiteSpace(hdrModel) ? AiMissionDirector.GetDefaultModel(hdrProvider) : hdrModel;
             cloned.AiBaseUrl = hdrBaseUrl;
+            // The player's own thinking level with their own key (T062); none sent = the default.
+            cloned.AiThinkingLevel = req.Headers["X-AI-Thinking"].ToString().Trim();
             if (!string.IsNullOrWhiteSpace(hdrVision))
                 cloned.AiSendMapImage = string.Equals(hdrVision, "true", StringComparison.OrdinalIgnoreCase);
 
@@ -197,6 +199,8 @@ public static class AiRuntimePolicy
         srvSettings.AiModel = string.IsNullOrWhiteSpace(srvModel) ? AiMissionDirector.GetDefaultModel(srvProvider) : srvModel;
         srvSettings.AiApiKey = (Environment.GetEnvironmentVariable("SERVER_AI_KEY") ?? "").Trim();
         srvSettings.AiBaseUrl = (Environment.GetEnvironmentVariable("SERVER_AI_BASE_URL") ?? "").Trim();
+        // The thinking level of the server's own AI (T062): SERVER_AI_THINKING, else the default (medium).
+        srvSettings.AiThinkingLevel = (Environment.GetEnvironmentVariable("SERVER_AI_THINKING") ?? "").Trim();
         return srvSettings;
     }
 
@@ -327,8 +331,6 @@ public static class AiRuntimePolicy
         return c;
     }
 
-    public static void ResetQuotaCountersForTest() => MemoryUsage.Clear();
-
     private static CampaignServer.ServerSettings CloneSettings(CampaignServer.ServerSettings s) => new()
     {
         InstallDir = s.InstallDir,
@@ -339,6 +341,7 @@ public static class AiRuntimePolicy
         AiModel = s.AiModel,
         AiApiKey = s.AiApiKey,
         AiBaseUrl = s.AiBaseUrl,
-        AiSendMapImage = s.AiSendMapImage
+        AiSendMapImage = s.AiSendMapImage,
+        AiThinkingLevel = s.AiThinkingLevel
     };
 }

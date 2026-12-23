@@ -11,12 +11,15 @@ AI 호출과 사용량 제한, `.scx` 맵 생성, 리플레이 분석, 실행 �
 
 | 영역 | 파일 |
 |---|---|
-| API와 정적 파일 서버 | `CampaignServer.cs` (요청 처리가 `HandleRequest` 하나에 모여 있음) |
+| API와 정적 파일 서버 | `CampaignServer.cs`(설정·라우팅, partial), `Server/Api/*Endpoints.cs`(경로 묶음별 처리기), `Server/`(맵 고르기·미션 파일·설정 저장·음성·옛 상태) |
 | 로그인, 게스트 분리 | `AuthSessionService.cs` |
 | 저장 | `CampaignStore.cs`(로컬 파일), `SupabaseCampaignStore.cs`, `CampaignStateModels.cs` |
 | AI 호출과 한도 | `AiRuntimePolicy.cs`, `AiMissionDirector.cs`, `TurnDirector.cs` |
-| 전쟁 지도 규칙 | `StrategicMapEngine.cs` |
-| 맵 생성 | `MissionSpecCompiler.cs`, `MissionSpecBuilder.cs`, `MpqArchive.cs`, `ChkDocument.cs`, `OriginalBaseMapGenerator.cs`, `MapTopologyAnalyzer.cs` |
+| 브리핑 화상 회의 | `ConferenceDirector.cs`(대본 지시문·검사), `BriefingDirector.cs`, `ScenarioLore.cs` |
+| 적 배치·난이도 | `DifficultyRules.cs`(규칙표 읽기), `EnemyForces.cs`, `PlacementGrid.cs`(지형 격자) |
+| 맵 풀 | `BaseMapCatalog.cs`, `OfficialMapImporter.cs`, `OnlineMapPool.cs`, `MissionCheck.cs`(미션·풀 점검) |
+| 전쟁 지도 규칙 | `StrategicMapEngine.cs`(partial) + `Campaign/`(초기화·그래프·시간·외교·승리 처리·연대기·시나리오 읽기) |
+| 맵 생성 | `MissionSpecCompiler.cs`, `MissionSpecBuilder.cs`(BuildFromSpec은 T057~T059 때 나눔), `Mission/`(스펙·기하·브리핑 소리), `HeroDefaults.cs`, `PositionText.cs`(위치 표현 하나로), `MpqArchive.cs`, `ChkDocument.cs`, `OriginalBaseMapGenerator.cs`, `MapTopologyAnalyzer.cs` |
 | 리플레이 분석 | `ReplayAnalyzer.cs`, `PkwareExplode.cs` |
 | 런처 | `tools/Launcher/Program.cs` → `StarCraftInfinity.exe` |
 

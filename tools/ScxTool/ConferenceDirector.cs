@@ -46,6 +46,9 @@ public static class ConferenceDirector
         public string SpeechStyle { get; init; } = "";
         public string Personality { get; init; } = "";
         public bool IsLeader { get; init; }
+        /// <summary>formal (존댓말) | informal (반말) | empty, kept to the last line (T063 data, T062).</summary>
+        public string SpeechRegister { get; init; } = "";
+        public string RegisterNote { get; init; } = "";
         /// <summary>The member's traits from scenarios/character_traits.json (T056), empty without them.</summary>
         public List<CharacterTraits.Trait> Traits { get; init; } = new();
     }
@@ -64,6 +67,10 @@ public static class ConferenceDirector
         public List<Member> Allies { get; init; } = new();
         public List<Member> Enemies1 { get; init; } = new();
         public List<Member> Enemies2 { get; init; } = new();
+        /// <summary>Who the player is (T063 data, T062): present, never speaking; null for an unnamed commander.</summary>
+        public PlayerCharacterDef? Player { get; init; }
+        /// <summary>The scenario's words of its world (T063 data, T062).</summary>
+        public VocabularyDef? Vocabulary { get; init; }
     }
 
     /// <summary>
@@ -158,12 +165,13 @@ public static class ConferenceDirector
             adj = stand == null ? new BriefingAdjutantDef
             {
                 Id = $"{pFac.Id}_aide", Name = $"{ShortName(pFac.Name)} 참모", Title = "참모", FactionId = pFac.Id, PortraitUnitId = adj.PortraitUnitId,
-                SpeechStyle = "간결하고 사무적인 존댓말", Personality = "차분하고 신중함", Relation = "subordinate",
+                SpeechStyle = "간결하고 사무적인 존댓말", Personality = "차분하고 신중함", Relation = "subordinate", SpeechRegister = "formal",
                 PlayerTitle = adj.PlayerTitle, PlayerAddress = adj.Relation == "superior" ? adj.PlayerTitle : adj.PlayerAddress, HqScene = adj.HqScene
             } : new BriefingAdjutantDef
             {
                 Id = stand.Id, Name = stand.Name, Title = stand.Title, FactionId = pFac.Id, PortraitUnitId = stand.PortraitUnitId,
                 SpeechStyle = stand.SpeechStyle, Personality = stand.Personality, Traits = stand.Traits, ActiveYears = stand.ActiveYears,
+                SpeechRegister = stand.SpeechRegister, RegisterNote = stand.RegisterNote,
                 Relation = stand.IsLeader ? "superior" : adj.Relation, PlayerTitle = adj.PlayerTitle,
                 PlayerAddress = stand.IsLeader ? adj.PlayerTitle : adj.PlayerAddress, HqScene = adj.HqScene
             };
@@ -206,6 +214,8 @@ public static class ConferenceDirector
             PlayerAddress = !string.IsNullOrWhiteSpace(adj?.PlayerAddress) ? adj!.PlayerAddress : defaultTitle + "님",
             HqScene = !string.IsNullOrWhiteSpace(adj?.HqScene) ? adj!.HqScene : $"{pFac.Name} 지휘소",
             Medium = MediumOf(sc),
+            Player = pFac.PlayerCharacter,
+            Vocabulary = sc.Vocabulary,
             Allies = Rotate(allies, missionNum),
             Enemies1 = e1,
             Enemies2 = e2
@@ -225,7 +235,11 @@ public static class ConferenceDirector
         SpeechStyle = m.SpeechStyle,
         Personality = m.Personality,
         IsLeader = m.IsLeader,
-        Traits = CharacterTraits.Resolve(m.Traits, traits)
+        Traits = CharacterTraits.Resolve(m.Traits, traits),
+        // The person's own register, else the first trait's that has one (T063).
+        SpeechRegister = !string.IsNullOrWhiteSpace(m.SpeechRegister) ? m.SpeechRegister.Trim().ToLowerInvariant()
+            : CharacterTraits.Resolve(m.Traits, traits).Select(t => t.SpeechRegister).FirstOrDefault(r => !string.IsNullOrWhiteSpace(r))?.Trim().ToLowerInvariant() ?? "",
+        RegisterNote = m.RegisterNote
     };
 
     /// <summary>Missions take turns through a side's members, so the same person is not always the one who calls.</summary>
@@ -380,11 +394,30 @@ public static class ConferenceDirector
             : $"The briefing is a VIDEO CONFERENCE held at {plan.Scene}.";
         sb.AppendLine(medium + " Write it as a script (fields \"scene\" and \"events\").");
         sb.AppendLine($"\"scene\" is ONE Korean sentence (max {MaxLineChars} chars) setting the mood at that place, from the war so far.");
-        sb.AppendLine($"The player is the silent participant, the {c.PlayerTitle} of {f.PlayerFaction}. The player never speaks; characters address the player as \"{c.PlayerAddress}\" when they do.");
+        if (c.Player != null && !string.IsNullOrWhiteSpace(c.Player.Name))
+        {
+            // T062: the player is a person of this world, always present and never speaking.
+            var forms = c.Player.AddressForms.Where(a => !string.IsNullOrWhiteSpace(a)).ToList();
+            sb.AppendLine($"THE PLAYER is {c.Player.Name}, {Or(c.Player.Title, c.PlayerTitle)} of {f.PlayerFaction}{(string.IsNullOrWhiteSpace(c.Player.Identity) ? "" : $": {c.Player.Identity}")}. {c.Player.Name} is present at the whole meeting and is spoken to, but NEVER speaks (no events for the player).");
+            sb.AppendLine($"Characters address the player as \"{c.PlayerAddress}\"{(forms.Count > 0 ? $" or by name and title ({string.Join(", ", forms.Select(a => $"\"{a}\""))})" : "")}; {Or(c.Player.AddressNote, "those who speak politely add 님")} The goal line names the player this way, like \"{(forms.Count > 0 ? forms[0] : c.PlayerAddress)}, …\".");
+        }
+        else
+            sb.AppendLine($"The player is the silent participant, the {c.PlayerTitle} of {f.PlayerFaction}. The player never speaks; characters address the player as \"{c.PlayerAddress}\" when they do.");
         sb.AppendLine("CHARACTERS (use exactly these ids in \"who\"):");
         sb.AppendLine($"  - {Describe(c.Adjutant, c)}");
         foreach (var g in plan.Guests) sb.AppendLine($"  - {Describe(g, c)}{(plan.Optional.Contains(g.Id) ? " May be left out." : "")}");
-        sb.AppendLine("Give every character a voice of their own from their personality, and let their roles meet: someone decides, someone objects, someone is wrong and is corrected, someone lightens the mood. Each line answers what was just said; nobody drops one line and vanishes.");
+        sb.AppendLine("Give every character a voice of their own from their personality, and let their roles meet: someone decides, someone objects, someone is wrong and is corrected, someone lightens the mood.");
+        // T062 (P015 second review): a conversation, feelings in the punctuation, a register kept, the world's own words.
+        sb.AppendLine("A REAL CONVERSATION: every line reacts to the line just before it — answers it, pushes back, mocks it, agrees and adds, or asks back. Nobody makes a speech past the others; nobody drops one line and vanishes. A question (?) is answered by someone else in the next line or two.");
+        sb.AppendLine("FEELINGS IN THE PUNCTUATION: anger, alarm, surprise, triumph end with \"!\"; questions, doubt, disbelief end with \"?\"; a calm report ends with \".\". Never a long run of lines that all end with a period; most scripts have several \"!\" and \"?\".");
+        sb.AppendLine("REGISTER: each character speaks 존댓말 (formal) or 반말 (informal) as listed above, from their first line to their last; a formal character never slips into \"…한다\", an informal one never into \"…합니다\" (unless their note says whom they speak politely to).");
+        if (c.Vocabulary != null && (c.Vocabulary.Use.Count > 0 || c.Vocabulary.Avoid.Count > 0))
+        {
+            if (c.Vocabulary.Use.Count > 0) sb.AppendLine($"WORDS OF THIS WORLD (use them where they fit): {string.Join(", ", c.Vocabulary.Use)}.");
+            if (c.Vocabulary.Avoid.Count > 0) sb.AppendLine($"WORDS THAT DO NOT BELONG HERE (never use them): {string.Join(", ", c.Vocabulary.Avoid)}.");
+        }
+        if (!plan.InPerson)
+            sb.AppendLine("This is a science-fiction war: units, bases, fleets, sensors, supply lines. No sword-age phrases (목을 베다, 군막, 장수, 성채, 봉화, 창칼, 진을 치다) and no fantasy words.");
         sb.AppendLine();
         sb.AppendLine($"PURPOSE OF THIS MEETING: {Purpose(plan, f)}");
         sb.AppendLine($"LENGTH: {Shape(plan)}");
@@ -434,6 +467,10 @@ public static class ConferenceDirector
             if (!string.IsNullOrWhiteSpace(m.Personality)) sb.Append($" Personality: {m.Personality}.");
             sb.Append($" Speech: {Or(m.SpeechStyle, m.Side == SideEnemy ? "hostile" : "military")}.");
         }
+        // T062: the register kept to the last line (T063 data).
+        if (m.SpeechRegister == "formal") sb.Append(" Register: 존댓말 (formal) throughout.");
+        else if (m.SpeechRegister == "informal") sb.Append(" Register: 반말 (informal) throughout.");
+        if (!string.IsNullOrWhiteSpace(m.RegisterNote)) sb.Append($" Register note: {m.RegisterNote}.");
         return sb.ToString();
     }
 
@@ -458,52 +495,55 @@ public static class ConferenceDirector
     // Checking a script
     // ------------------------------------------------------------------
 
-    // Any compass side ("북쪽 고원 끝", T035): a briefing never says where on the map anything is.
-    /// <summary>
-    /// Text for the AI prompt without compass sides ("동쪽 진입로" → "진입로"), T050: about 30 city descriptions have
-    /// them, and an AI that copied one into a line had its whole script replaced by the built-in one.
-    /// </summary>
-    public static string WithoutPositions(string? text, IEnumerable<string>? placeNames = null)
-    {
-        if (string.IsNullOrWhiteSpace(text)) return "";
-        // Place names stay as they are ("남서 군체 핵심부"); bare sides elsewhere go too (T056: "남서부 핵심 분지" →
-        // "핵심 분지"), as the checker refuses them in a line.
-        var keep = (placeNames ?? Enumerable.Empty<string>()).Where(n => n.Length >= 2).OrderByDescending(n => n.Length).ToList();
-        string v = text;
-        for (int i = 0; i < keep.Count; i++) v = v.Replace(keep[i], $"\uE000{i}\uE001");
-        v = Regex.Replace(v, @"(북서|북동|남서|남동|[동서남북]{1,2})\s*(쪽|방향)(의)?\s*|\d{1,2}\s*시\s*방향(의)?\s*", "");
-        v = BareCompass.Replace(v, "");
-        v = Regex.Replace(v, "\uE000(\\d+)\uE001", m => keep[int.Parse(m.Groups[1].Value)]);
-        return Regex.Replace(v, @"[ \t]{2,}", " ").Trim();
-    }
+    /// <summary>Text for the AI prompt without positions on the map (see <see cref="PositionText.Remove"/>).</summary>
+    public static string WithoutPositions(string? text, IEnumerable<string>? placeNames = null) => PositionText.Remove(text, placeNames);
 
-    private static readonly Regex PositionWords = new(@"\{P\d+_CLOCK\}|\d{1,2}\s*시\s*방향|\(\s*\d{1,2}\s*시\s*\)|(북서|북동|남서|남동)\s*(쪽|방향)|[동서남북]{1,2}\s*쪽|[동서남북]{1,2}\s*방향|o'?clock|\b(north|south|east|west)(ern)?\b", RegexOptions.IgnoreCase);
-    /// <summary>
-    /// A compass side without 쪽/방향 (T056): "북부", "남방", "동녘". Inside a place name the scenario gives
-    /// ("남부 정제소") it is that place's name, not a position on the battle map, and is allowed: the names are taken
-    /// out of the text before this is matched.
-    /// </summary>
-    // (not "남부끄럽다", "남부럽지"; no "편": "남편")
-    private static readonly Regex BareCompass = new(@"(북서|북동|남서|남동|[동서남북])(부|방|녘)(?!끄|럽)\s*");
+    /// <summary>The text says where something is on the map, place names given aside (see <see cref="PositionText.Has"/>).</summary>
+    public static bool HasPosition(string? text, IEnumerable<string>? placeNames = null) => PositionText.Has(text, placeNames);
 
-    /// <summary>The text says where something is on the map (compass words, clock directions), place names given aside.</summary>
-    public static bool HasPosition(string? text, IEnumerable<string>? placeNames = null)
-    {
-        if (string.IsNullOrWhiteSpace(text)) return false;
-        string v = text;
-        foreach (var n in (placeNames ?? Enumerable.Empty<string>()).OrderByDescending(n => n.Length))
-            if (n.Length >= 2) v = v.Replace(n, " ");
-        return PositionWords.IsMatch(v) || BareCompass.IsMatch(v);
-    }
-
-    /// <summary>Words of calls and devices, wrong in a meeting in person (T056).</summary>
     private static readonly Regex CallWords = new(@"통신|연결|채널|화상|교신|무전|송신|수신|신호|회선|접속|송출|홀로그램|스크린");
 
     public static bool HasCallWords(string? text) => !string.IsNullOrWhiteSpace(text) && CallWords.IsMatch(text);
 
     /// <summary>Survival, resource and rescue missions are not won by wiping the enemy out (T033).</summary>
     // Spaced forms too ("쓸어 버리", "전부 처치", T035).
-    private static readonly Regex AssaultWords = new(@"섬멸|쓸어\s*버|전멸\s*시|궤멸\s*시|박살|초토화|모조리|(전부|모두|싹\s*다|싹)\s*(처치|파괴|없애|죽이|쓸어)|wipe\s*out|annihilate", RegexOptions.IgnoreCase);
+    private static readonly Regex AssaultWords = new(@"섬멸|쓸어\s*버|전멸\s*시|궤멸\s*시|박살|초토화|(모조리|전부|모두|싹\s*다|싹)\s*(처치|파괴|없애|죽이|쓸어|부수|부숴|짓밟)|wipe\s*out|annihilate", RegexOptions.IgnoreCase);
+    // An order ends like one (T062): "…하십시오", "…하라", "…합시다", "…하세요". "모조리 짓밟아 주마!" is a feeling, not the goal.
+    private static readonly Regex OrderEnding = new(@"(십시오|시오|하라|해라|거라|어라|아라|세요|합시다|읍시다|하자|해야\s*합니다|해야\s*한다|입니다\s*목표|목표입니다)\s*[.!?…~]*$");
+
+    /// <summary>A wipe-out order (T062): an assault word in the goal line, or in a sentence that ends as an order.</summary>
+    public static bool IsAssaultOrder(string? text, bool objective)
+    {
+        if (string.IsNullOrWhiteSpace(text) || !AssaultWords.IsMatch(text)) return false;
+        if (objective) return true;
+        return Regex.Split(text, @"(?<=[.!?…])\s+").Any(s =>
+            AssaultWords.Matches(s).Any(m => !Negated(s, m.Index + m.Length))
+            && (OrderEnding.IsMatch(s.Trim()) || AssaultVerbEnds(s)));
+    }
+
+    // T070: the assault verb itself ends the sentence as a plain order or a resolve: "쓸어버려!", "섬멸해!", "전멸시켜!",
+    // "박살 내 버리자!", "섬멸한다.", "섬멸합니다.", "섬멸할 것입니다." (missed since T062). The tail after the assault
+    // word is short (one verb), so "박살 내기엔 시간이 부족해" is not one.
+    private static readonly Regex AssaultTail = new(
+        @"^\s?[가-힣]{0,3}(\s[가-힣]{1,4}){0,2}?\s?(버려|버리자|버린다|버립니다|버리겠다|버리겠습니다|해|해라|하자|한다|합니다|하겠다|하겠습니다|할\s*것이다|할\s*것입니다|할\s*거다|할\s*겁니다|켜|키자|킨다|킵니다|키겠다|키겠습니다|킬\s*것이다|킬\s*것입니다|내|내자|낸다|냅니다|내겠다|내겠습니다|낼\s*것이다|낼\s*것입니다)$");
+    // Not orders: a feeling ("짓밟아 주마", "…주겠습니다"), what someone means to do ("섬멸하려 한다"), the enemy's aim
+    // ("우리를 섬멸할 것이다"), a question.
+    private static readonly Regex NotAnOrder = new(@"주마|주겠|주지|줄\s*테|주리라|려\s*(고\s*)?(한다|합니다|해|든다)|우리를|우릴|아군을|우리\s*기지를|본진을");
+
+    private static bool AssaultVerbEnds(string sentence)
+    {
+        string t = sentence.Trim();
+        if (t.EndsWith('?') || NotAnOrder.IsMatch(t)) return false;
+        string body = t.TrimEnd('.', '!', '?', '…', '~', ' ');
+        var last = AssaultWords.Matches(body).LastOrDefault();
+        if (last == null || Negated(body, last.Index + last.Length)) return false;
+        string tail = body[(last.Index + last.Length)..];
+        return tail.Length <= 10 && AssaultTail.IsMatch(tail);
+    }
+
+    // "전멸시킬 필요는 없다", "섬멸하지 말고", "박살 내지 않아도": the assault word is denied, not ordered (T062 samples).
+    private static readonly Regex Denial = new(@"^[^,.!?]{0,8}?(필요\s*(는|가)?\s*없|지\s*(않|말|마)|말고|마라|없다)");
+    private static bool Negated(string s, int after) => Denial.IsMatch(s[after..]);
 
     /// <summary>
     /// Tidies a script (trims lines, drops a speaker name the line starts with, drops lines after the last goal line
@@ -513,6 +553,49 @@ public static class ConferenceDirector
     /// present and never from an enemy, the last line is a goal line, the mission type's victory (no wipe-out order for
     /// a survival), required guests speak, the briefing fits one trigger; in person, no words of calls.
     /// </summary>
+    // Sentence endings (T062): polite (…니다, …요, …십시오) and plain (…다, …냐, …라, …자, …군, …지, …나).
+    private static readonly Regex FormalEnding = new(@"(십시오|시오|요|죠)\s*[.!?…~]*$");
+    private static readonly Regex NidaEnding = new(@"([가-힣])니(다|까)\s*[.!?…~]*$");
+
+    /// <summary>Polite: …요, …죠, …십시오, or …ㅂ니다 / …ㅂ니까 (습니다, 합니까); "…테니까" is plain.</summary>
+    private static bool IsFormal(string sentence)
+    {
+        if (FormalEnding.IsMatch(sentence)) return true;
+        var m = NidaEnding.Match(sentence);
+        return m.Success && (m.Groups[1].Value[0] - 0xAC00) % 28 == 17;
+    }
+    private static readonly Regex PlainEnding = new(@"([^니]다|냐|느냐|라|자|군|구나|지|나|가|까|어|아|해|마)\s*[.!?…~]*$");
+
+    /// <summary>
+    /// What the script does with feelings and registers (T062), for the record only (never a reason to drop it):
+    /// how its lines end (. ! ?), and lines where a formal character speaks plainly or an informal one politely.
+    /// Characters whose register changes by whom they speak to (a register note) are not judged.
+    /// </summary>
+    public static List<string> StyleNotes(Script s, Plan plan)
+    {
+        var notes = new List<string>();
+        var lines = s.Events.Where(e => e.Type is "say" && !string.IsNullOrWhiteSpace(e.Ko)).ToList();
+        int dot = 0, bang = 0, ask = 0, other = 0;
+        foreach (var e in lines)
+        {
+            char last = e.Ko!.TrimEnd().LastOrDefault();
+            if (last == '!') bang++; else if (last == '?') ask++; else if (last == '.') dot++; else other++;
+        }
+        notes.Add($"줄 끝: 마침표 {dot} · 느낌표 {bang} · 물음표 {ask}{(other > 0 ? $" · 그 밖 {other}" : "")} (대사 {lines.Count}줄)");
+        foreach (var e in lines)
+        {
+            var who = plan.Find(e.Who);
+            if (who == null || string.IsNullOrWhiteSpace(who.SpeechRegister) || !string.IsNullOrWhiteSpace(who.RegisterNote)) continue;
+            foreach (var sentence in Regex.Split(e.Ko!.Trim(), @"(?<=[.!?…])\s+").Select(x => x.Trim()).Where(x => x.Length > 1))
+            {
+                bool formal = IsFormal(sentence), plain = !formal && PlainEnding.IsMatch(sentence);
+                if (who.SpeechRegister == "formal" && plain) notes.Add($"말투: 존댓말 인물 {who.Name}이(가) 반말 — \"{sentence}\"");
+                else if (who.SpeechRegister == "informal" && formal) notes.Add($"말투: 반말 인물 {who.Name}이(가) 존댓말 — \"{sentence}\"");
+            }
+        }
+        return notes;
+    }
+
     public static List<string> Check(Script s, Plan plan)
     {
         var problems = new List<string>();
@@ -573,7 +656,7 @@ public static class ConferenceDirector
                     // An intercepted enemy is only listened to (T056): the player's side does not answer while it is there.
                     if (plan.MeetingType == "intercepted" && who.Side != SideEnemy && present.Any(id => plan.Find(id)?.Side == SideEnemy))
                         problems.Add($"사건 {i + 1}: 감청 중에 {who.Name}이(가) 말함");
-                    if (who.Side != SideEnemy && plan.MissionType is "survival" or "resource_quota" or "ally_rescue_defense" && AssaultWords.IsMatch(e.Ko ?? ""))
+                    if (who.Side != SideEnemy && plan.MissionType is "survival" or "resource_quota" or "ally_rescue_defense" && IsAssaultOrder(e.Ko, e.Objective))
                         problems.Add($"사건 {i + 1}: {plan.MissionType} 미션에 섬멸 지시");
                     break;
                 default:
@@ -626,8 +709,16 @@ public static class ConferenceDirector
         void Leave(Member m) => ev.Add(new Event { Type = "leave", Who = m.Id });
         // An adjutant who is the player's superior speaks down to the player (T035), as the AI is told to.
         bool plainAdjutant = c.Relation == "superior";
+        // Each speaker keeps their register (T070): 존댓말 people say the plain template lines politely, 반말 people
+        // the polite ones plainly; without a register, a superior adjutant speaks plainly and the rest as written.
+        string InRegister(Member m, string ko) => m.SpeechRegister switch
+        {
+            "formal" => Polite(ko),
+            "informal" => Plain(ko),
+            _ => plainAdjutant && m == a ? Plain(ko) : ko
+        };
         void Say(Member m, string ko, string en, bool goal = false, string type = "say") =>
-            ev.Add(new Event { Type = type, Who = m.Id, Ko = plainAdjutant && m == a ? Plain(ko) : ko, En = en, Objective = goal });
+            ev.Add(new Event { Type = type, Who = m.Id, Ko = InRegister(m, ko), En = en, Objective = goal });
         string L(string role) => BriefingDirector.KoLine(plan.MissionType, role, f, plan);
         string E(string role) => BriefingDirector.EnLine(plan.MissionType, role, f, plan.EnemyRelation);
         string addr = c.PlayerAddress, title = c.PlayerTitle;
@@ -752,6 +843,53 @@ public static class ConferenceDirector
             return m.Value;
         });
         return v;
+    }
+
+    /// <summary>
+    /// A plain built-in line in polite speech, for a character who speaks 존댓말 (T070): "돌파한다" → "돌파합니다",
+    /// "남기지 않겠다" → "남기지 않겠습니다", "우리 것이다" → "우리 것입니다", "와 봐라" → "와 봐요", "내주지 마라" →
+    /// "내주지 마세요", "결판을 내자" → "결판을 내시죠", "몰아내 주마" → "몰아내 주겠습니다", "끝난 줄 아나?" →
+    /// "끝난 줄 압니까?", "무엇을 하겠다는 거냐" → "…겁니까", "어리석군" → "어리석군요", "노린다고?" → "노린다고요?".
+    /// Only sentence ends change; polite ends stay as they are.
+    /// </summary>
+    public static string Polite(string line)
+    {
+        static char WithJong(char syl, int jong) => (char)(syl - (syl - 0xAC00) % 28 + jong);
+        static int Jong(char syl) => syl >= 0xAC00 && syl <= 0xD7A3 ? (syl - 0xAC00) % 28 : -1;
+        return Regex.Replace(line, @"([가-힣])(다|라|자|마|나|냐|군|고|데)(?=\s*[.!?…,]*\s*$|\s*[.!?…]+\s)", m =>
+        {
+            char syl = m.Groups[1].Value[0];
+            string end = m.Groups[2].Value;
+            int jong = Jong(syl);
+            switch (end)
+            {
+                case "다":
+                    if (syl == '니') return m.Value;                                  // …니다 is polite already
+                    if (syl == '는') return "습니다";                                 // 않는다 → 않습니다
+                    if (jong == 4) return WithJong(syl, 17) + "니다";                 // 한다 → 합니다, 낸다 → 냅니다
+                    // No final consonant: a noun with 이다 dropped ("작은 부대다" → "부대입니다", "거기까지다"), except
+                    // 이다 itself and adjective stems ("크다" → "큽니다", "아니다" → "아닙니다").
+                    if (jong == 0) return syl == '이' || "크쁘프니".Contains(syl) ? WithJong(syl, 17) + "니다" : syl + "입니다";
+                    return syl + "습니다";                                            // 겠다 → 겠습니다, 었다 → 었습니다
+                case "라":
+                    if (jong != 0 || syl == '이') return m.Value;
+                    return syl == '마' ? "마세요" : syl + "요";                       // 봐라 → 봐요, 마라 → 마세요
+                case "자":
+                    return jong == 0 ? syl + "시죠" : syl + "으시죠";                // 내자 → 내시죠 ("냅시다" is not 존댓말)
+                case "마":
+                    return syl == '주' ? "주겠습니다" : m.Value;                      // 주마 → 주겠습니다
+                case "나":
+                case "냐":
+                    if (syl == '니') return m.Value;
+                    return jong == 0 ? WithJong(syl, 17) + "니까" : syl + "습니까";  // 아나 → 압니까, 같나 → 같습니까
+                case "군":
+                    return syl + "군요";
+                case "고":
+                    return syl == '다' ? "다고요" : m.Value;                          // 노린다고? → 노린다고요?
+                default: // 데
+                    return syl == '텐' ? "텐데요" : m.Value;                          // 바쁠 텐데 → 바쁠 텐데요
+            }
+        });
     }
 
     private static bool EndsInVowel(string word)
