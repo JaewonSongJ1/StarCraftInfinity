@@ -1,8 +1,9 @@
-// T039: mission briefings as a video conference (T033's types and patterns absorbed).
+// T039: mission briefings as a video conference (T033's types and patterns absorbed); T056: the order of the
+// conversation is the AI's, only the rules below hold, and a scenario may meet in person (no call words).
 //   - "ScxTool briefing-samples" gives, for every scenario, race, mission type and meeting type, the AI prompt part,
-//     the built-in script and the briefing steps: the adjutant enters first and calls the player, a notice comes before
-//     any guest, nobody speaks off screen, at most four on screen, enemies leave before the goal, the script ends with
-//     the goal and everyone leaves, lines fit the box, no base positions, survival/resource/rescue never order an assault
+//     the built-in script and the briefing steps: nobody speaks off screen, at most four on screen, enemies leave
+//     before the goal, the script ends with the goal and everyone leaves, lines fit the box, no base positions,
+//     survival/resource/rescue never order an assault
 //   - "ScxTool check-conference-script" catches scripts (as the AI sends them) that break those rules
 //   - missions the server builds use several meeting types over a campaign and pass check-mission (briefing checks)
 //   - check-mission reports a portrait that talks without being on screen, or one left on screen at the end
@@ -28,6 +29,9 @@ const POSITION = /\{P\d+_CLOCK\}|\d\s*시\s*방향|\(\s*\d{1,2}\s*시\s*\)|o'?cl
 const MEETINGS = ["superior_order", "ally_proposal", "enemy_taunt", "intercepted", "three_way"];
 const TYPES = ["annihilation", "survival", "resource_quota", "ally_rescue_defense", "timed_raid", "assassination", "three_way_choice", "commando"];
 const SCENARIOS = ["taros_iv", "valkarion_sector", "three_kingdoms", "earth_invasion"];
+// Words of calls and devices: never in a meeting in person (T056, the Three Kingdoms).
+const CALL_WORDS = /통신|연결|채널|화상|교신|무전|송신|수신|신호|회선/;
+const END_LINE = s => s.medium === "in_person" ? "회의를 마쳤습니다." : "화상 회의가 종료되었습니다.";
 
 function scxTool(...args) {
   const r = spawnSync("dotnet", [SCXTOOL, ...args], { encoding: "latin1", maxBuffer: 64 * 1024 * 1024 });
@@ -59,20 +63,15 @@ const sideOf = (s, who) => (s.cast.find(c => c.id === who) || {}).side;
 function scriptProblems(s, script) {
   const out = [];
   const ev = script.events;
-  const adj = s.cast.find(c => c.side === "adjutant").id;
-  const present = new Set(), entered = new Set();
-  let noticed = false, lastObjective = -1, speech = 0;
+  const present = new Set();
+  let lastObjective = -1, speech = 0;
   ev.forEach((e, i) => { if (e.objective) lastObjective = i; });
-  if (ev[0]?.type !== "enter" || ev[0].who !== adj) out.push("adjutant does not enter first");
-  const firstSay = ev.find(e => e.type === "say" || e.type === "notice");
-  if (!firstSay || firstSay.who !== adj || !firstSay.ko.startsWith(s.playerAddress)) out.push("the adjutant's first line does not call the player");
   ev.forEach((e, i) => {
     const side = sideOf(s, e.who);
     if (!side) out.push(`unknown ${e.who}`);
     if (e.type === "enter") {
-      if (e.who !== adj && !noticed) out.push(`${e.who} enters before the notice`);
-      if (entered.has(e.who)) out.push(`${e.who} enters twice`);
-      entered.add(e.who); present.add(e.who);
+      if (present.has(e.who)) out.push(`${e.who} enters twice`);
+      present.add(e.who);
       if (present.size > 4) out.push("more than four on screen");
     } else if (e.type === "leave") {
       if (!present.has(e.who)) out.push(`${e.who} leaves without being there`);
@@ -80,7 +79,7 @@ function scriptProblems(s, script) {
     } else {
       speech++;
       if (!present.has(e.who)) out.push(`${e.who} speaks off screen`);
-      if (e.type === "notice") { if (e.who !== adj) out.push("notice by a guest"); noticed = true; }
+      if (s.medium === "in_person" && CALL_WORDS.test(e.ko)) out.push(`call words in person: ${e.ko}`);
       if (!e.ko || e.ko.length > 95) out.push(`${e.ko?.length} chars`);
       if (POSITION.test(e.ko)) out.push(`position: ${e.ko}`);
       if (e.objective) {
@@ -93,9 +92,7 @@ function scriptProblems(s, script) {
   });
   if (lastObjective < 0) out.push("no goal");
   if (present.size) out.push(`still on screen: ${[...present]}`);
-  const leaves = ev.filter(e => e.type === "leave");
-  if (leaves[leaves.length - 1]?.who !== adj) out.push("the adjutant does not leave last");
-  if (speech > 12) out.push(`${speech} lines`);
+  if (speech > 30) out.push(`${speech} lines`);
   return out;
 }
 
@@ -151,7 +148,7 @@ test("briefing steps: portraits shown before they talk, one per slot, all hidden
     }
     // The adjutant sits in slot 0; the last step closes the conference.
     assert.equal(s.steps.find(x => x.action === "show").slot, 0);
-    assert.equal(plain(s.steps[s.steps.length - 1].subtitle), "화상 회의가 종료되었습니다.");
+    assert.equal(plain(s.steps[s.steps.length - 1].subtitle), END_LINE(s));
   }
 });
 
@@ -200,11 +197,10 @@ test("check-conference-script passes the built-in scripts and catches each broke
     "speaks after leaving": [taunt, s => { const i = s.events.findIndex(e => e.type === "leave" && e.who === enemy); s.events.splice(i + 1, 0, { type: "say", who: enemy, ko: "아직 안 끝났다.", en: "x" }); }, /들어오지 않은/],
     "goal with an enemy present": [taunt, s => { const i = s.events.findIndex(e => e.type === "leave" && e.who === enemy); const [l] = s.events.splice(i, 1); s.events.splice(s.events.length - 1, 0, l); }, /적이 있는데 목표/],
     "nobody leaves": [taunt, s => { s.events = s.events.filter(e => e.type !== "leave"); }, /끝까지 남은/],
-    // After the goal two leave: the adjutant goes first, the guest after (T039 review).
-    "the adjutant leaves first": [order, s => { const n = s.events.length; [s.events[n - 2], s.events[n - 1]] = [s.events[n - 1], s.events[n - 2]]; }, /부관이 다른 인물보다 먼저 나감/],
-    "no notice": [taunt, s => { s.events = s.events.filter(e => e.type !== "notice"); }, /알림 없이/],
     "clock position": [taunt, s => { goal(s).ko = "적 기지는 5시 방향에 있습니다. 20분 동안 버티십시오."; }, /위치 표현/],
     "compass side": [taunt, s => { goal(s).ko = "적은 북쪽 고원 끝에 있습니다. 20분 동안 버티십시오."; }, /위치 표현/],
+    // A compass side without 쪽/방향 (T056) outside a place name.
+    "bare compass side": [taunt, s => { goal(s).ko = "적은 북부 능선에 진을 쳤습니다. 20분 동안 버티십시오."; }, /위치 표현/],
     "compass side in the scene": [taunt, s => { s.scene = "남동쪽 능선 너머로 포성이 들립니다."; }, /장면 설명에 위치 표현/],
     "assault in survival": [taunt, s => { goal(s).ko = "적을 섬멸하십시오. 20분 동안 버티십시오."; }, /섬멸 지시/],
     "assault in survival, spaced": [taunt, s => { goal(s).ko = "적을 쓸어 버리십시오. 20분 동안 버티십시오."; }, /섬멸 지시/],
@@ -212,14 +208,13 @@ test("check-conference-script passes the built-in scripts and catches each broke
     "an enemy tells the goal": [taunt, s => { s.events.find(e => e.type === "say" && e.who === enemy).objective = true; }, /적이 목표를 말함/],
     "no goal": [taunt, s => { for (const e of s.events) e.objective = false; }, /목표 대사 없음/],
     "unknown speaker": [taunt, s => { s.events.find(e => e.type === "say" && e.who === enemy).who = "someone_else"; }, /모르는 인물/],
-    "adjutant not first": [taunt, s => { const [x] = s.events.splice(0, 1); s.events.splice(1, 0, x); }, /부관이 먼저 들어오지 않음/],
-    "first line without the address": [taunt, s => { s.events.find(e => e.type === "say").ko = "보고드립니다. 기지가 포위되었습니다."; }, /로 시작하지 않음/],
-    "too many lines": [taunt, s => { const i = s.events.findIndex(e => e.objective); for (let k = 0; k < 12; k++) s.events.splice(i, 0, { type: "say", who: adj, ko: "버텨야 합니다.", en: "Hold." }); }, /대사 \d+줄/],
+    "enters twice": [taunt, s => { const i = s.events.findIndex(e => e.type === "enter" && e.who === enemy); s.events.splice(i + 1, 0, { type: "enter", who: enemy }); }, /이미 들어와/],
+    "too many lines": [taunt, s => { const i = s.events.findIndex(e => e.objective); for (let k = 0; k < 30; k++) s.events.splice(i, 0, { type: "say", who: adj, ko: "버텨야 합니다.", en: "Hold." }); }, /대사 \d+줄/],
     "a guest says nothing": [taunt, s => { s.events = s.events.filter(e => !(e.type === "say" && e.who === enemy)); }, /말하지 않음/],
-    // Twelve lines that each take two briefing lines: more than one trigger's 64 actions (T039 review).
+    // Lines that each take two briefing lines: more than one trigger's 64 actions (T039 review; T056 one action a line).
     "more than 64 actions": [taunt, s => {
       const i = s.events.findIndex(e => e.objective);
-      for (let k = 0; k < 6; k++) s.events.splice(i, 0, { type: "say", who: adj, ko: long(k), en: "Hold." });
+      for (let k = 0; k < 24; k++) s.events.splice(i, 0, { type: "say", who: adj, ko: long(k), en: "Hold." });
       for (const e of s.events) if (e.ko && e.type === "say" && e.who === adj) e.ko = e.objective ? long("20분") : long("x");
     }, /64/],
   };
@@ -279,9 +274,15 @@ test("the AI prompt names the cast, the rules and the script format", () => {
   assert.doesNotMatch(all.systemPrompt, /briefingLinesKo/);
   for (const s of samples) {
     for (const c of s.cast) assert.ok(s.prompt.includes(`"${c.id}"`), `${id(s)}: ${c.id}`);
-    assert.ok(s.prompt.includes(`"${s.playerAddress},"`), id(s));
-    assert.match(s.prompt, /Enemies leave BEFORE any concrete plan or mission goal/);
-    assert.match(s.prompt, /Never say where any base is/);
+    assert.ok(s.prompt.includes(`"${s.playerAddress}"`), id(s));
+    assert.match(s.prompt, /While an enemy is present, never tell the mission goal or the plan/);
+    assert.match(s.prompt, /Never say where anything is on the map/);
+    assert.match(s.prompt, /STORY OF THIS MISSION[\s\S]*Why here: [\s\S]*If the player loses: /);
+    assert.match(s.prompt, /PURPOSE OF THIS MEETING: /);
+    assert.match(s.prompt, /These are only EXAMPLES/);
+    assert.match(s.prompt, /Write AT LEAST 20 and at most 28 say\/notice events/);
+    if (s.medium === "in_person") assert.match(s.prompt, /MEETING IN PERSON[\s\S]*never 통신, 연결, 채널, 화상/, id(s));
+    else assert.doesNotMatch(s.prompt, /MEETING IN PERSON/, id(s));
   }
 });
 
@@ -316,8 +317,14 @@ test("enemies talk in the enemy meetings, three factions in the three-way, allie
       assert.equal(factions.size, 2, `${id(s)}: enemy factions ${[...factions]}`);
       assert.match(s.prompt, s.relation === "allied" ? /are ALLIED this time: .*They never deny or question that they fight together/ : /are hostile to each other/);
     }
-    if (s.meeting === "intercepted") assert.match(s.script.events.find(e => e.type === "notice").ko, /가로챘/, id(s));
-    else assert.match(s.script.events.find(e => e.type === "notice").ko, /통신이 들어왔(습니)?다/, id(s));
+    const notice = s.script.events.find(e => e.type === "notice").ko;
+    if (s.medium === "in_person") {
+      // In person (T056): visitors come, a spy reports; no call at all.
+      if (s.meeting === "intercepted") assert.match(notice, /엿들은|밀서/, id(s));
+      else assert.match(notice, /찾아왔|와 있/, id(s));
+      for (const e of s.script.events.filter(e => e.ko)) assert.doesNotMatch(e.ko, CALL_WORDS, `${id(s)}: ${e.ko}`);
+    } else if (s.meeting === "intercepted") assert.match(notice, /가로챘/, id(s));
+    else assert.match(notice, /통신이 들어왔(습니)?다/, id(s));
   }
   const text = (relation) => samples.find(s => s.meeting === "three_way" && s.relation === relation).script.events.map(e => e.ko || "").join(" ");
   assert.notEqual(text("allied"), text("hostile"));
@@ -351,7 +358,7 @@ function briefingLines(scx) {
   const out = [];
   for (let i = 0; i < 64; i++) {
     const a = 320 + i * 32;
-    if (mbrf.readUInt8(a + 26) === 3) out.push(plain(str(mbrf.readUInt32LE(a + 4))));
+    if ([3, 8].includes(mbrf.readUInt8(a + 26))) out.push(plain(str(mbrf.readUInt32LE(a + 4))));
   }
   return out;
 }
@@ -409,7 +416,7 @@ test("a campaign's missions use several meeting types and pass check-mission", a
     const check = scxTool("check-mission", scx);
     assert.equal(check.status, 0, check.out);
     const lines = briefingLines(scx);
-    assert.ok(lines.length >= 5 && lines.length <= 28, lines.join(" | "));
+    assert.ok(lines.length >= 5 && lines.length <= 62, lines.join(" | "));
     assert.equal(lines[lines.length - 1], "화상 회의가 종료되었습니다.");
     const b = specBriefing("taros_iv", `EP02_M0${n}_Terran.json`);
     meetings.push(b.openingPattern);

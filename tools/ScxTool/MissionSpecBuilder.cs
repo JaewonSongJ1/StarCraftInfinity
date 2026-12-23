@@ -85,6 +85,41 @@ public static class MissionSpecBuilder
         public List<BriefingStep> Steps { get; set; } = new();
     }
 
+    /// <summary>The briefing's short silence for the second half of a split line (T056), embedded in the map.</summary>
+    public const string SilenceMpqPath = @"staredit\wav\sci_silence.wav";
+    public const uint SilenceMs = 100, BeepMs = 400;
+
+    /// <summary>100 ms of silence: 8-bit mono PCM at 11025 Hz.</summary>
+    public static byte[] SilenceWav()
+    {
+        const int rate = 11025, n = rate * (int)SilenceMs / 1000;
+        var ms = new MemoryStream();
+        var w = new BinaryWriter(ms);
+        w.Write("RIFF"u8.ToArray()); w.Write(36 + n); w.Write("WAVE"u8.ToArray());
+        w.Write("fmt "u8.ToArray()); w.Write(16); w.Write((short)1); w.Write((short)1); w.Write(rate); w.Write(rate); w.Write((short)1); w.Write((short)8);
+        w.Write("data"u8.ToArray()); w.Write(n);
+        for (int i = 0; i < n; i++) w.Write((byte)0x80);
+        w.Flush();
+        return ms.ToArray();
+    }
+
+    /// <summary>A PCM wav's length in ms from its header, or null when it cannot be read.</summary>
+    public static uint? WavMs(byte[] wav)
+    {
+        if (wav.Length < 44 || wav[0] != 'R' || wav[8] != 'W') return null;
+        int byteRate = 0;
+        for (int p = 12; p + 8 <= wav.Length;)
+        {
+            string id = System.Text.Encoding.ASCII.GetString(wav, p, 4);
+            int size = BitConverter.ToInt32(wav, p + 4);
+            if (size < 0) return null;
+            if (id == "fmt " && p + 20 <= wav.Length) byteRate = BitConverter.ToInt32(wav, p + 16);
+            else if (id == "data") return byteRate > 0 ? (uint)((long)Math.Min(size, wav.Length - p - 8) * 1000 / byteRate) : null;
+            p += 8 + size + (size & 1);
+        }
+        return null;
+    }
+
     public class BriefingStep
     {
         public string Action { get; set; } = "speak"; // show | hide | speak | wait | narrate
@@ -330,7 +365,7 @@ public static class MissionSpecBuilder
     public static (int HalfW, int HalfH, bool IsBuilding) Footprint(ushort uid) => uid switch
     {
         106 or 131 or 132 or 133 or 154 => (72, 56, true),            // CC / Hatchery / Lair / Hive / Nexus
-        111 or 113 or 114 or 160 or 167 or 166 => (60, 44, true),     // Barracks / Factory / Starport / Gateway / etc.
+        111 or 113 or 114 or 116 or 122 or 160 or 167 or 166 => (60, 44, true),   // Barracks / Factory / Starport / Science Facility / Engineering Bay / Gateway / etc. (4x3)
         109 or 125 or 135 or 138 or 140 or 142 or 146 or 156 or 162 or 164 => (48, 36, true), // Depot / Bunker / Pool / Pylon / Cannon / Core
         176 or 177 or 178 => (48, 32, true),                          // Mineral fields
         188 => (72, 48, true),                                        // Vespene geyser
@@ -1001,8 +1036,10 @@ public static class MissionSpecBuilder
             // main base
             if (dep.MainBase)
             {
-                BlockMineralLine(basePos);
                 bases.Add(Put(dep.Hq, owner, basePos.X, basePos.Y, basePos));
+                // the mineral line from where the HQ really stands (T056): blocked before it, the block covered the HQ's
+                // own spot and could push it off, and a moved HQ left its real mineral line open
+                BlockMineralLine(bases[^1]);
                 // the far radius from where the main HQ stands (it can stand off its start)
                 far = DifficultyRules.FarTilesFor(dep.FarRadiusTiles, dep.SafeRadiusTiles, shortSide, Dist(bases[0], humanPos) / 32.0) * 32;
             }
@@ -1016,9 +1053,9 @@ public static class MissionSpecBuilder
                 (int X, int Y) spot;
                 if (free.Count > 0) { spot = free[0]; free.RemoveAt(0); takenSpots.Add(spot); }
                 else spot = basePos;
-                BlockMineralLine(spot);
                 var hq = Put(op.Hq, owner, spot.X, spot.Y, spot);
                 bases.Add(hq);
+                BlockMineralLine(hq);
                 (int X, int Y)? opPylon = null;
                 for (int k = 0; k < op.Buildings.Count; k++)
                 {
@@ -1305,6 +1342,7 @@ public static class MissionSpecBuilder
             }
         }
 
+        int sWavSilence = 0;
         var briefing = new ChkTrigger();
         briefing.Conditions.Add(TriggerCondition.BriefingCondition());
         briefing.Players[0] = 1;
@@ -1330,32 +1368,35 @@ public static class MissionSpecBuilder
                     briefing.Actions.Add(TriggerAction.BriefingWait(step.DurationMs + 300));
                     break;
                 case "speak":
+                {
+                    // One transmission a line (T056): the voice when there is one, else the beep; the second half
+                    // of a split line plays a short silence so it does not beep again.
                     int sLine = strx.Add(step.Subtitle ?? "");
-                    if (step.Continued) { }
-                    else if (!string.IsNullOrEmpty(step.WavFile) && !string.IsNullOrEmpty(wavDir))
+                    int sWav = sWavBeep;
+                    uint wavMs = BeepMs;
+                    if (step.Continued)
                     {
-                        string diskWav = Path.Combine(wavDir, step.WavFile);
-                        if (File.Exists(diskWav))
+                        if (sWavSilence == 0)
                         {
-                            string mpqWav = $@"staredit\wav\{step.WavFile}";
-                            mpqFiles[mpqWav] = File.ReadAllBytes(diskWav);
-                            int sW = strx.Add(mpqWav);
-                            RegisterWav(sW);
-                            briefing.Actions.Add(TriggerAction.BriefingPlayWav((uint)sW, step.DurationMs));
+                            mpqFiles[SilenceMpqPath] = SilenceWav();
+                            sWavSilence = strx.Add(SilenceMpqPath);
+                            RegisterWav(sWavSilence);
                         }
-                        else
-                        {
-                            briefing.Actions.Add(TriggerAction.BriefingPlayWav((uint)sWavBeep));
-                        }
+                        sWav = sWavSilence;
+                        wavMs = SilenceMs;
                     }
-                    else
+                    else if (!string.IsNullOrEmpty(step.WavFile) && !string.IsNullOrEmpty(wavDir) && File.Exists(Path.Combine(wavDir, step.WavFile)))
                     {
-                        briefing.Actions.Add(TriggerAction.BriefingPlayWav((uint)sWavBeep));
+                        string mpqWav = $@"staredit\wav\{step.WavFile}";
+                        byte[] bytes = File.ReadAllBytes(Path.Combine(wavDir, step.WavFile));
+                        mpqFiles[mpqWav] = bytes;
+                        sWav = strx.Add(mpqWav);
+                        RegisterWav(sWav);
+                        wavMs = WavMs(bytes) ?? step.DurationMs;
                     }
-                    briefing.Actions.Add(TriggerAction.BriefingTalkingPortrait(step.Slot, step.DurationMs));
-                    briefing.Actions.Add(TriggerAction.BriefingTextMessage((uint)sLine, step.DurationMs + 300));
-                    briefing.Actions.Add(TriggerAction.BriefingWait(step.DurationMs + 500));
+                    briefing.Actions.Add(TriggerAction.BriefingTransmission((uint)sLine, step.Slot, (uint)sWav, wavMs, Math.Max(step.DurationMs + 300, wavMs + 300)));
                     break;
+                }
             }
         }
         doc.SetSectionData("WAV ", wavSec);

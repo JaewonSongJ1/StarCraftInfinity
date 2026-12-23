@@ -114,7 +114,7 @@ test("the pool check's missions carry a video-conference briefing", { skip: !ena
     for (let t = 0; t + 2400 <= s.MBRF.length; t += 2400)
       for (let i = 0; i < 64; i++) {
         const at = t + 320 + i * 32;
-        if (s.MBRF.readUInt8(at + 26) === 3) texts.push(strx[s.MBRF.readUInt32LE(at + 4)].replace(/[\x01-\x1f]/g, ""));
+        if ([3, 8].includes(s.MBRF.readUInt8(at + 26))) texts.push(strx[s.MBRF.readUInt32LE(at + 4)].replace(/[\x01-\x1f]/g, ""));
       }
     assert.ok(texts.length >= 5, `${m}: ${texts.join(" | ")}`);
     assert.equal(texts[texts.length - 1], "화상 회의가 종료되었습니다.", `${m}: ${texts.join(" | ")}`);
@@ -202,8 +202,11 @@ test("an observer start location without minerals takes no force", { skip: !enab
   for (const m of fs.readdirSync(keep).filter(f => f.endsWith(".scx"))) {
     const s = chkOf(path.join(keep, m));
     for (let o = 0; o + 36 <= s.UNIT.length; o += 36) {
-      const x = s.UNIT.readUInt16LE(o + 4), y = s.UNIT.readUInt16LE(o + 6), owner = s.UNIT[o + 16];
-      if (owner < 8) assert.ok(Math.hypot(x - spot.x, y - spot.y) > 8 * 32, `${m}: player ${owner + 1} placed on the empty observer spot`);
+      const x = s.UNIT.readUInt16LE(o + 4), y = s.UNIT.readUInt16LE(o + 6), owner = s.UNIT[o + 16], id = s.UNIT.readUInt16LE(o + 8);
+      // A force is a start or a base there (buildings); a field squad of another base may pass near (T056: the HQ now
+      // stands on its own start, which moves the squads, and one of them came within 8 tiles on this map).
+      const forceAt = id === 214 || (id >= 106 && id <= 201 && ![176, 177, 178, 188].includes(id));
+      if (owner < 8 && forceAt) assert.ok(Math.hypot(x - spot.x, y - spot.y) > 8 * 32, `${m}: player ${owner + 1} placed on the empty observer spot`);
     }
   }
 });

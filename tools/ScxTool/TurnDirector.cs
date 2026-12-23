@@ -259,12 +259,12 @@ public static class TurnDirector
         {
             sb.AppendLine($"- {fac.Id} ({fac.Name}, {fac.Race}): {fac.Doctrine} | FinalGoal: {fac.FinalGoal}");
         }
-        string mdPath = Path.Combine(workspaceRoot, "scenarios", StrategicMapEngine.SanitizeId(sc.Id), "SCENARIO.md");
-        if (File.Exists(mdPath))
+        // The scenario document by importance (factions, timeline, characters), never its author line (T056).
+        string md = ScenarioLore.Load(workspaceRoot, StrategicMapEngine.SanitizeId(sc.Id), 4000);
+        if (md.Length > 0)
         {
-            string md = File.ReadAllText(mdPath, Encoding.UTF8);
             sb.AppendLine("Scenario Lore Reference:");
-            sb.AppendLine(md.Length > 2000 ? md[..2000] : md);
+            sb.AppendLine(md);
         }
         sb.AppendLine();
 

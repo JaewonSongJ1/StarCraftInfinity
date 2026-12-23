@@ -45,8 +45,10 @@ public static class BriefingDirector
     /// "allied" when the two enemies fight together this mission or are friendly; "hostile" otherwise. A faction that
     /// never negotiates (NoDiplomacy) is always hostile to the others.
     /// </summary>
-    public static string EnemyRelation(CampaignWorldState world, ScenarioFactionDef e1, ScenarioFactionDef e2, bool coalition)
+    public static string EnemyRelation(CampaignWorldState world, ScenarioFactionDef e1, ScenarioFactionDef e2, bool coalition, EnemyAlliancesDef? allowed = null)
     {
+        // A pair the scenario never lets ally stays hostile whatever the diplomacy table says (T056).
+        if (allowed != null && !allowed.Allows(e1.Id, e2.Id)) return "hostile";
         if (coalition) return "allied";
         if (e1.NoDiplomacy || e2.NoDiplomacy) return "hostile";
         var (a, b) = StrategicMapEngine.NormalizePair(e1.Id, e2.Id);

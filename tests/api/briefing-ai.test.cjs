@@ -3,7 +3,8 @@
 // so no AI credits are spent and no key is needed. The fake answers the conference prompt with a script built
 // from the participants the prompt names; each case breaks it a different way:
 //   - a good script is used (source "ai")
-//   - a script that breaks a conference rule is replaced by the built-in one (source "builtin")
+//   - a script that breaks a conference rule (T056: a guest speaks without having joined) is replaced by the
+//     built-in one (source "builtin")
 //   - "adjutant" for the adjutant's id (the real AI did this, T039) is read as the adjutant
 //   - unquoted JSON keys (the real AI did this too) are read leniently
 //   - an answer that cannot be read is asked for once more; two such answers fall back to the built-in script
@@ -67,7 +68,7 @@ function answer(prompt) {
   const json = () => JSON.stringify({ title: s.title, scene: s.scene, events: s.events });
   switch (mode) {
     case "good": return json();
-    case "broken": s.events = s.events.filter(e => e.type !== "notice"); return json();   // guests join unannounced
+    case "broken": s.events = s.events.filter(e => !(e.type === "enter" && e.who !== s.adj)); return json();   // guests speak without joining
     case "alias": for (const e of s.events) if (e.who === s.adj) e.who = "adjutant"; return json();
     case "bare-keys": return json().replace(/"(title|scene|events|type|who|ko|en|objective)":/g, "$1:");
     case "garbage-then-good": return conferenceCalls % 2 === 1 ? "작전 브리핑을 준비 중입니다" : json();
@@ -174,6 +175,15 @@ for (const [m, source, calls] of cases) {
     if (source === "ai") {
       assert.ok(b.script.events.every(e => e.who !== "adjutant"), JSON.stringify(b.script.events));
       assert.equal(b.script.scene, "작전실에 낮은 경보음이 울립니다.");
+    }
+    if (m === "good") {
+      // T056: the story the compiler builds reaches the AI: the place, the stakes, the battle's own facts.
+      assert.match(lastPrompt, /  - Why here: \S/);
+      assert.match(lastPrompt, /  - Why now: Last battle: /);
+      assert.match(lastPrompt, /  - If the player wins: .* takes .*regions held/);
+      assert.match(lastPrompt, /  - If the player loses: .* keeps /);
+      assert.match(lastPrompt, /  - Battle facts the characters know: .*the enemy commander .* leads them in person/);   // an assassination
+      assert.doesNotMatch(lastPrompt, /저작자/);
     }
     if (m === "copy-lore") {
       const lore = (lastPrompt.match(/^Region Fixed Lore[^:]*: (.*)$/m) || [])[1] || "";

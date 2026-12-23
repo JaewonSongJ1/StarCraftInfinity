@@ -65,6 +65,8 @@ public static class AiMissionDirector
         public string DifficultyLabel { get; set; } = "입문 (손풀기)";
         public int DifficultyTier { get; set; } = 1;
         public string PreviousBattleSummary { get; set; } = "";
+        /// <summary>Place and faction names kept whole when compass sides are taken out of the lore (T056).</summary>
+        public List<string> PlaceNames { get; set; } = new();
         /// <summary>Mission type instructions and the conference: cast, meeting flow and rules (T039).</summary>
         public string BriefingSection { get; set; } = "";
     }
@@ -261,7 +263,7 @@ public static class AiMissionDirector
             AiMissionCreative? parsed = null;
             for (int attempt = 1; attempt <= 2 && parsed == null; attempt++)
             {
-                string rawText = CallProviderAsync(provider, model, settings.AiApiKey, settings.AiBaseUrl, systemPrompt, userPrompt)
+                string rawText = CallProviderAsync(provider, model, settings.AiApiKey, settings.AiBaseUrl, systemPrompt, userPrompt, BriefingMaxOutputTokens)
                     .GetAwaiter().GetResult();
                 parsed = TryParseCreative(rawText, out string? why);
                 if (parsed == null) Console.WriteLine($"[AI 경고] 미션 브리핑 응답 {attempt}번째를 읽지 못함({why})" + (attempt == 1 ? " → 한 번 더 요청" : ""));
@@ -596,26 +598,19 @@ public static class AiMissionDirector
         return list;
     }
 
+    /// <summary>How much of SCENARIO.md the mission prompt carries (T056: was the first 3,200 characters).</summary>
+    public const int LoreBudget = 9000;
+
     private static string LoadScenarioLore(string workspaceRoot, string scenarioId)
     {
-        try
-        {
-            string safeId = new string((scenarioId ?? "taros_iv").Where(c => char.IsLetterOrDigit(c) || c == '_' || c == '-').ToArray());
-            string mdPath = Path.Combine(workspaceRoot, "scenarios", safeId, "SCENARIO.md");
-            if (File.Exists(mdPath))
-            {
-                string content = File.ReadAllText(mdPath, Encoding.UTF8);
-                return content.Length > 3200 ? content[..3200] + "\n...(truncated)" : content;
-            }
-        }
-        catch { }
-        return "";
+        // The story, factions, timeline and characters by importance, never the author line (T056).
+        return ScenarioLore.Load(workspaceRoot, scenarioId ?? "taros_iv", LoreBudget);
     }
 
     internal static string BuildSystemPrompt() =>
         """
         You are the Campaign Narrative Director for StarCraft Infinity, a dynamic single-player StarCraft: Brood War campaign engine.
-        Generate immersive, concise mission metadata and the in-game briefing as a video-conference script, strictly matching the given scenario's tone, faction names, characters and battle history.
+        Generate immersive, concise mission metadata and the in-game briefing as a conference script (a video conference, or a meeting in person when the user prompt says so), strictly matching the given scenario's tone, faction names, characters and battle history.
 
         HARD RULES:
         1. NEVER use official canon StarCraft characters (Raynor, Kerrigan, Zeratul, Fenix, Tassadar, Aldaris, Mengsk, Artanis, DuGalle, Stukov, Duke, etc.).
@@ -626,9 +621,10 @@ public static class AiMissionDirector
         6. In 'description', strictly use polite formal Korean endings ('~합니다.', '~입니다.', '~하십시오.') consistently across all sentences — NEVER mix '~한다.' / '~이다.' plain endings.
         7. ONLY when a 'Historical Event Match' field is explicitly provided in the user prompt, weave that exact event name and year into the mission title and briefing. If no 'Historical Event Match' field is provided, NEVER invent or mention unrelated historical events.
         8. NEVER say where any force's base or start location is on the battle map — not in the title, description or briefing lines: no clock directions ('7시', '11시 방향', "7 o'clock"), no compass directions for bases ('북서쪽 적 기지', 'northwest base'), no coordinates. The player finds the enemy by scouting.
-        9. The user prompt gives the mission type, the conference participants (with the ids to use), the meeting type and the conference rules. Follow every rule; the game adds the speakers' names, never write them inside a line. Every line must fit the mission type's victory condition — a survival, resource or rescue briefing never orders the player to annihilate the enemy.
-        10. Enemies speak in their own voice (warnings, mockery, sarcasm, threats) and always leave before the plan and the mission goal are told. Keep every line in character.
-        11. JSON schema:
+        9. The user prompt gives the mission type, the story of the mission, the conference participants (with the ids and personalities to use), the purpose of the meeting and the rules that hold. Follow every rule; how the conversation goes is yours to write. The game adds the speakers' names, never write them inside a line. Every line must fit the mission type's victory condition — a survival, resource or rescue briefing never orders the player to annihilate the enemy.
+        10. Write a real conversation, not a list of announcements: the characters answer each other in their own voices, and the story (why here, why now, what is at stake) comes out in what they say. Enemies speak in their own voice (warnings, mockery, sarcasm, threats) and always leave before the plan and the mission goal are told.
+        11. The briefing is a long conversation, not a few lines: 20 to 28 spoken lines (say and notice events together).
+        12. JSON schema:
         {
           "title": "Mission title in Korean (max 34 chars)",
           "description": "2-line Korean tactical overview (max 140 chars)",
@@ -636,7 +632,7 @@ public static class AiMissionDirector
           "events": [
             {"type": "enter", "who": "<id>"},
             {"type": "say", "who": "<id>", "ko": "Korean line", "en": "English voice line"},
-            {"type": "notice", "who": "<adjutant id>", "ko": "…로부터 화상 통신이 들어왔습니다. 연결하겠습니다.", "en": "Incoming transmission."},
+            {"type": "notice", "who": "<id>", "ko": "an announcement (someone arrives, a call comes in)", "en": "..."},
             {"type": "say", "who": "<id>", "ko": "the mission goal", "en": "...", "objective": true},
             {"type": "leave", "who": "<id>"}
           ]
@@ -654,9 +650,9 @@ public static class AiMissionDirector
             sb.AppendLine($"Selected Mission Archetype: {ctx.MissionArchetypeLabel} ({ctx.MissionArchetype})");
         // Compass sides are taken out: a line that names one breaks the conference rules (T050).
         if (!string.IsNullOrWhiteSpace(ctx.RegionLore))
-            sb.AppendLine($"Region Fixed Lore (never write compass directions or clock positions from it): {ConferenceDirector.WithoutPositions(ctx.RegionLore)}");
+            sb.AppendLine($"Region Fixed Lore (never write compass directions or clock positions from it): {ConferenceDirector.WithoutPositions(ctx.RegionLore, ctx.PlaceNames)}");
         if (!string.IsNullOrWhiteSpace(ctx.MissionOverview))
-            sb.AppendLine($"Player-Selected Tactical Mission Overview (MUST expand this situation into the title, description, and briefing dialogue): {ConferenceDirector.WithoutPositions(ctx.MissionOverview)}");
+            sb.AppendLine($"Player-Selected Tactical Mission Overview (MUST expand this situation into the title, description, and briefing dialogue): {ConferenceDirector.WithoutPositions(ctx.MissionOverview, ctx.PlaceNames)}");
         if (ctx.HistoricalYear.HasValue)
             sb.AppendLine($"Campaign Year: 서기 {ctx.HistoricalYear.Value}년");
         if (!string.IsNullOrWhiteSpace(ctx.HistoricalEventTitle))
@@ -749,10 +745,14 @@ public static class AiMissionDirector
         string apiKey,
         string? baseUrl,
         string systemPrompt,
-        string userPrompt)
+        string userPrompt,
+        int maxOutputTokens = 1200)
     {
-        return await CallProviderRawAsync(provider, model, apiKey, baseUrl, systemPrompt, userPrompt, null, 1200);
+        return await CallProviderRawAsync(provider, model, apiKey, baseUrl, systemPrompt, userPrompt, null, maxOutputTokens);
     }
+
+    /// <summary>Room for the briefing answer (T056): 20 to 30 lines in two languages do not fit the old 1,200 tokens.</summary>
+    public const int BriefingMaxOutputTokens = 8192;
 
     private static async Task<string> CallGeminiAsync(
         string model,

@@ -138,6 +138,11 @@ public static class MissionSpecCompiler
         var e1Fac = StrategicMapEngine.GetFactionForRace(sc, e1Race);
         var e2Fac = StrategicMapEngine.GetFactionForRace(sc, e2Race);
         var allyFac = hasAlliedPartner ? StrategicMapEngine.GetFactionForRace(sc, alliedRace) : null;
+        // Enemies fight as one side only when the scenario lets those two ally (T056: in the Three Kingdoms only the
+        // pairs history knows); a pair not listed meets as enemies of each other as well.
+        bool enemyCoalition = offer.EnemyAlliedCoalition && (sc.EnemyAlliances == null || sc.EnemyAlliances.Allows(e1Fac.Id, e2Fac.Id));
+        if (offer.EnemyAlliedCoalition && !enemyCoalition)
+            Console.WriteLine($"[동맹] {e1Fac.Name}·{e2Fac.Name}은(는) 이 시나리오에서 동맹이 될 수 없어 서로 적으로 둡니다.");
         string allyDisplayName = !string.IsNullOrWhiteSpace(offer.AlliedPartnerName) ? offer.AlliedPartnerName : (allyFac?.Name ?? "동맹군");
 
         bool isThreeWay = mType == "three_way_choice";
@@ -252,7 +257,7 @@ public static class MissionSpecCompiler
                 Type = "Computer",
                 Race = e2Race,
                 Color = 7,
-                Force = offer.EnemyAlliedCoalition ? 1 : 2,
+                Force = enemyCoalition ? 1 : 2,
                 Corner = "Random",
                 AiScript = GetAiScript(e2Race),
                 StartOre = diff.AiStartOre,
@@ -339,17 +344,28 @@ public static class MissionSpecCompiler
         objectives.Add($"- {scaledHeroName} 생존");
         string optionalSummary = $"{scaledHeroName} 생존";
 
+        // The enemy forces' rule plan is resolved once here for the briefing and again in ApplyToSpec with the same
+        // seed, so the waves the characters talk about are the waves of the battle (T056).
+        int forcesSeed = Random.Shared.Next();
+        var forcesRules = DifficultyRules.Load(workspaceRoot);
+        var forcesPlan = DifficultyRules.Resolve(forcesRules, diff.Tier, offer.MissionRole, mType, mapTiles > 0 ? mapTiles : 16384, new Random(forcesSeed));
+        var defNode = sc.Nodes.FirstOrDefault(n => n.Id.Equals(offer.NodeId, StringComparison.OrdinalIgnoreCase));
+        var briefingStory = BuildStory(sc, world, offer, defNode, pRace, pFac, e1Fac, useTwoEnemies && !e2Fac.Id.Equals(e1Fac.Id, StringComparison.OrdinalIgnoreCase) ? e2Fac : null,
+            e1Race, mType, previousBattleSummary, forcesPlan, timerSec, supportSquad, hasAlliedPartner ? allyDisplayName : null,
+            mType == "assassination" ? targetBossName : null, mType == "resource_quota" ? ((int)targetOre, (int)targetGas) : (0, 0));
+
         // Briefing (T039): a video conference. The server picks the meeting type and who takes part, the AI writes the
         // script, and a script that breaks the conference rules gives way to the built-in one.
         bool twoEnemySides = useTwoEnemies && !e2Fac.Id.Equals(e1Fac.Id, StringComparison.OrdinalIgnoreCase);
         var conferenceCast = ConferenceDirector.BuildCast(sc, pRace, pFac, e1Fac, twoEnemySides ? e2Fac : null, missionNum,
             new ConferenceDirector.Defaults(cmdrLabel, cmdrPortrait, scaledHeroName, heroPortrait),
-            mType == "assassination" ? targetBossName : null, e1Race, twoEnemySides ? e2Race : null);
+            mType == "assassination" ? targetBossName : null, e1Race, twoEnemySides ? e2Race : null, CharacterTraits.Load(workspaceRoot),
+            offer.HistoricalYear ?? StrategicMapEngine.GetCampaignYear(sc, world));
         string meetingType = ConferenceDirector.PickType(sc.Id, pRace, missionNum, mType, conferenceCast);
         if (ConferenceDirector.UsableTypes(conferenceCast).Contains(offer.DebugBriefingPattern)) meetingType = offer.DebugBriefingPattern;
         var briefingPlan = ConferenceDirector.MakePlan(meetingType, mType, conferenceCast,
-            twoEnemySides ? BriefingDirector.EnemyRelation(world, e1Fac, e2Fac, offer.EnemyAlliedCoalition) : "hostile",
-            pFac.NoDiplomacy);
+            twoEnemySides ? BriefingDirector.EnemyRelation(world, e1Fac, e2Fac, enemyCoalition, sc.EnemyAlliances) : "hostile",
+            pFac.NoDiplomacy, briefingStory, PlaceNames(sc));
         var (warSummary, setback) = BriefingDirector.WarSituation(world);
         var briefingFacts = new BriefingDirector.Facts
         {
@@ -366,7 +382,6 @@ public static class MissionSpecCompiler
         };
 
         // Generate in-game briefing dialogue (reuses AiMissionDirector with TurnOffer's narrative!)
-        var defNode = sc.Nodes.FirstOrDefault(n => n.Id.Equals(offer.NodeId, StringComparison.OrdinalIgnoreCase));
         var aiResult = AiMissionDirector.TryGenerateCreative(workspaceRoot, settings, new AiMissionDirector.MissionPromptContext
         {
             ScenarioId = sc.Id,
@@ -399,6 +414,7 @@ public static class MissionSpecCompiler
             DifficultyLabel = diff.Label,
             DifficultyTier = diff.Tier,
             PreviousBattleSummary = previousBattleSummary,
+            PlaceNames = briefingPlan.PlaceNames,
             BriefingSection = ConferenceDirector.PromptSection(briefingPlan, briefingFacts, ConferenceDirector.Chronicle(world))
         });
         var ai = aiResult.Creative;
@@ -413,6 +429,12 @@ public static class MissionSpecCompiler
             briefingScript = ConferenceDirector.Builtin(briefingPlan, briefingFacts);
         }
 
+        // A title that says where on the map something is gives way to the offer's title (T056), as a line would.
+        if (ai != null && ConferenceDirector.HasPosition(ai.Title, briefingPlan.PlaceNames))
+        {
+            Console.WriteLine($"[브리핑] AI 제목에 위치 표현이 있어 제안 제목을 씁니다: {ai.Title}");
+            ai.Title = null;
+        }
         string missionTitle = !string.IsNullOrWhiteSpace(ai?.Title)
             ? ai.Title!
             : (!string.IsNullOrWhiteSpace(offer.Title) ? offer.Title : $"{sc.Name} {missionId}: {offer.NodeName} ({offer.MissionTypeLabel})");
@@ -436,8 +458,8 @@ public static class MissionSpecCompiler
             Forces = new List<MissionSpecBuilder.ForceSpec>
             {
                 new() { Name = hasAlliedPartner ? $"{pFac.Name} · {allyDisplayName}" : pFac.Name, Allied = true },
-                new() { Name = offer.EnemyAlliedCoalition ? $"{e1Fac.Name} · {e2Fac.Name}" : e1Fac.Name, Allied = offer.EnemyAlliedCoalition },
-                new() { Name = (useTwoEnemies && !offer.EnemyAlliedCoalition) ? e2Fac.Name : "Force 3", Allied = false },
+                new() { Name = enemyCoalition ? $"{e1Fac.Name} · {e2Fac.Name}" : e1Fac.Name, Allied = enemyCoalition },
+                new() { Name = (useTwoEnemies && !enemyCoalition) ? e2Fac.Name : "Force 3", Allied = false },
                 new() { Name = "Force 4", Allied = false }
             },
             Players = players,
@@ -467,9 +489,75 @@ public static class MissionSpecCompiler
         };
 
         // Enemy forces, waves and the player's start by the rule table (T052); without the table, the fixed bases above.
-        EnemyForces.ApplyToSpec(spec, DifficultyRules.Load(workspaceRoot), diff.Tier, offer.MissionRole, mapTiles > 0 ? mapTiles : 16384, heroUid, Random.Shared);
+        EnemyForces.ApplyToSpec(spec, forcesRules, diff.Tier, offer.MissionRole, mapTiles > 0 ? mapTiles : 16384, heroUid, new Random(forcesSeed));
 
         return new CompiledMissionResult(spec, slotFactionIds, aiResult, primarySummary, optionalSummary, diff.Tier, diff.Label);
+    }
+
+    /// <summary>Names a briefing line may say as they are (T056): the scenario's places, regions and factions.</summary>
+    public static IEnumerable<string> PlaceNames(ScenarioDefinition sc) =>
+        sc.Nodes.Select(n => n.Name).Concat(sc.Factions.Select(f => f.Name)).Where(n => !string.IsNullOrWhiteSpace(n));
+
+    /// <summary>
+    /// The story material of a mission for the briefing (T056): why this place (its description and value), why now
+    /// (the last battle, the race's storyline, the historical event), what each side wants, what winning or losing
+    /// changes on the strategic map, and the battle's own facts (waves, timer, reinforcements, target).
+    /// </summary>
+    public static ConferenceDirector.Story BuildStory(ScenarioDefinition sc, CampaignWorldState world, MissionOffer offer, ScenarioNodeDef? node,
+        string pRace, ScenarioFactionDef pFac, ScenarioFactionDef e1Fac, ScenarioFactionDef? e2Fac, string e1Race, string mType,
+        string previousBattle, DifficultyRules.Plan? forces, uint timerSec, bool supportSquad, string? ally, string? target, (int Ore, int Gas) quota)
+    {
+        static string Join(params string?[] parts) => string.Join(" ", parts.Where(p => !string.IsNullOrWhiteSpace(p)).Select(p => p!.Trim().TrimEnd('.') + "."));
+        string tags = node?.StrategicTags.Count > 0 ? $"Strategic value: {string.Join(", ", node.StrategicTags)}" : "";
+        string whyHere = Join(node?.Brief, tags, string.IsNullOrWhiteSpace(offer.Overview) ? null : $"Operation: {offer.Overview}");
+
+        sc.RaceStorylines.TryGetValue(pRace, out var rs);
+        string vs = rs == null ? "" : e1Race switch { "Terran" => rs.VsTerranDirective, "Zerg" => rs.VsZergDirective, _ => "" };
+        string history = string.IsNullOrWhiteSpace(offer.HistoricalEventTitle) ? "" : $"{offer.HistoricalEventTitle}: {offer.HistoricalEventSummary}";
+        string whyNow = Join(string.IsNullOrWhiteSpace(previousBattle) ? "This is the first battle of the war" : $"Last battle: {previousBattle}",
+            rs?.MissionDirective, history);
+
+        string playerAim = Join(rs?.GoalShort, pFac.FinalGoal, vs);
+        string enemyAim = Join(string.IsNullOrWhiteSpace(e1Fac.FinalGoal) && string.IsNullOrWhiteSpace(e1Fac.Doctrine) ? "" : $"{e1Fac.Name}: {Join(e1Fac.FinalGoal, e1Fac.Doctrine)}",
+            e2Fac == null || (string.IsNullOrWhiteSpace(e2Fac.FinalGoal) && string.IsNullOrWhiteSpace(e2Fac.Doctrine)) ? "" : $"{e2Fac.Name}: {Join(e2Fac.FinalGoal, e2Fac.Doctrine)}");
+
+        // What the place opens up or exposes: its neighbours on the strategic map by who holds them.
+        string Owner(string id) => world.Nodes.FirstOrDefault(n => n.Id.Equals(id, StringComparison.OrdinalIgnoreCase))?.Owner ?? "";
+        string NameOf(string id) => sc.Nodes.FirstOrDefault(n => n.Id.Equals(id, StringComparison.OrdinalIgnoreCase))?.Name ?? id;
+        var neighbours = sc.Routes.Where(r => r.Count == 2 && r.Any(id => id.Equals(offer.NodeId, StringComparison.OrdinalIgnoreCase)))
+            .Select(r => r.First(id => !id.Equals(offer.NodeId, StringComparison.OrdinalIgnoreCase))).Distinct().ToList();
+        var ours = neighbours.Where(id => Owner(id).Equals(world.PlayerFactionId, StringComparison.OrdinalIgnoreCase)).Select(NameOf).Take(3).ToList();
+        var theirs = neighbours.Where(id => !Owner(id).Equals(world.PlayerFactionId, StringComparison.OrdinalIgnoreCase)).Select(NameOf).Take(3).ToList();
+        int held = world.Nodes.Count(n => n.Owner.Equals(world.PlayerFactionId, StringComparison.OrdinalIgnoreCase));
+        string ifWin = Join($"{pFac.Name} takes {offer.NodeName} ({held + 1} of {world.Nodes.Count} regions held)",
+            theirs.Count > 0 ? $"the way opens to {string.Join(", ", theirs)}" : "", rs?.GoalShort is { Length: > 0 } g ? $"a step toward: {g}" : "");
+        string ifLose = Join($"{e1Fac.Name} keeps {offer.NodeName}",
+            ours.Count > 0 ? $"{string.Join(", ", ours)} of {pFac.Name} lie open to the enemy" : "",
+            mType is "survival" or "ally_rescue_defense" ? "the defenders are lost" : "");
+
+        var facts = new List<string>();
+        if (forces?.Waves is { Enabled: true } w)
+        {
+            string aim = w.Target switch { "ally" => "the allied base", "objective" => "the objective", _ => "the player's base" };
+            facts.Add($"Enemy attack waves come about {Math.Max(1, w.FirstAtSec / 60)} min after the start and every {Math.Max(1, w.IntervalSec / 60)} min after, from {w.Directions} direction(s), aimed at {aim}");
+            if (w.FinalSurge > 1.0) facts.Add("the last wave is the heaviest");
+        }
+        if (timerSec > 0) facts.Add(mType == "timed_raid" ? $"only {timerSec / 60} minutes to finish" : $"hold for {timerSec / 60} minutes");
+        if (supportSquad) facts.Add("a small allied support squad arrives during the battle");
+        if (!string.IsNullOrWhiteSpace(ally)) facts.Add($"{ally} fights on the player's side");
+        if (!string.IsNullOrWhiteSpace(target)) facts.Add($"the enemy commander {target} leads them in person");
+        if (quota.Ore > 0) facts.Add(quota.Gas > 0 ? $"gather {quota.Ore} minerals and {quota.Gas} gas" : $"gather {quota.Ore} minerals");
+
+        return new ConferenceDirector.Story
+        {
+            WhyHere = whyHere,
+            WhyNow = whyNow,
+            PlayerAim = playerAim,
+            EnemyAim = enemyAim,
+            IfWin = ifWin,
+            IfLose = ifLose,
+            BattleFacts = Join(facts.ToArray())
+        };
     }
 
     /// <summary>
