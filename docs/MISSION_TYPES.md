@@ -92,6 +92,8 @@
 
 ## 4. 캠페인 난이도 & 영토 확장 일반 규칙 (그래프 기반)
 
+> 난이도 단계와 미션 종류마다 적을 얼마나, 어디에 놓을지는 [OFFICIAL_CAMPAIGN_LESSONS.md](OFFICIAL_CAMPAIGN_LESSONS.md)와 규칙표 데이터 `scenarios/mission_difficulty_profiles.json`을 따른다(T051, 공식 캠페인 분석).
+
 특별한 지시가 없는 한 모든 시나리오는 **`client/territory-engine.js`의 그래프 엔진**과 연동하여 **마지막 이전 미션($M_{L-1}$)까지 최고 난이도**를 유지하고, **최종 미션($M_L$) 1판**과 **특정 세력 최후 1도시 제거전**만 `보통 (잔당 소탕)`으로 배치합니다.
 
 | 구간 | 조건 | 난이도 | 적 세력 / 기지 | 영토 확장 방식 |

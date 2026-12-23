@@ -1,0 +1,248 @@
+{
+  "schema": "mission-difficulty-profiles/1",
+  "doc": "docs/OFFICIAL_CAMPAIGN_LESSONS.md",
+  "summary": "공식 캠페인 56개 미션의 초기 배치 수치를 우리 말로 정리해 만든 적 시작 규모·배치·플레이어 시작 조건 규칙표. 공식 맵·대사·좌표는 담지 않는다. 값은 공식 중앙값의 약 절반에서 시작하는 제안값이며 플레이 시험 후 조정한다.",
+  "howToRead": {
+    "range": "[최소, 최대] 두 수는 미션마다 그 사이에서 고른다(양 끝 포함).",
+    "enemyTotals": "enemy의 수치는 미션 전체 적 컴퓨터 합계다. 적 세력이 둘이면 factionSplit 비율로 나눈다. 본진(bases)은 세력마다 최소 1개.",
+    "zergNote": "저그 방어 건물은 본부·다른 저그 건물의 점막 범위 안에 둔다(전진 기지 포함).",
+    "mapScale": "건물·방어·병력 수는 128x128 맵 기준이다. 맵 면적/16384 을 min~max 로 자른 배수를 곱한다.",
+    "order": "값 계산 순서: tiers[tier] → roles[missionRole] 덮어쓰기 → missionTypes[type] 배수·덮어쓰기 → mapScale 배수 → 반올림.",
+    "multipliers": "missionTypes 의 *Scale 은 tiers 값에 곱하는 배수, *Delta 는 더하는 값, 나머지 같은 이름 필드는 덮어쓴다."
+  },
+  "mapScale": {
+    "referenceTiles": 16384,
+    "min": 0.75,
+    "max": 1.5,
+    "appliesTo": ["enemy.buildings", "enemy.defense", "enemy.army", "enemy.squads"]
+  },
+  "placement": {
+    "safeRadiusTiles": 24,
+    "safeRadiusNote": "플레이어 시작점에서 이 반경(타일) 안에는 적 건물·유닛을 두지 않는다. 맵 짧은 변의 20%가 더 작으면 그 값(최소 16)을 쓴다.",
+    "farRadiusTiles": 48,
+    "farShareMin": 0.8,
+    "farShareNote": "적 배치의 80% 이상은 플레이어 시작점에서 48타일 밖에 둔다.",
+    "pressureDirections": [2, 4],
+    "pressureDirectionsNote": "플레이어 시작점 기준 8방위 중 적 배치가 몰린 방향 수. 생존전만 missionTypes 에서 넓힌다.",
+    "squadSize": [3, 6],
+    "squadLargestMax": 14,
+    "squadLinkTiles": 6,
+    "defenseClusterSize": [2, 4],
+    "defenseSites": ["main_entrance", "choke", "mineral_line", "outpost", "target"],
+    "defenseSitesNote": "방어 건물은 본진 한가운데가 아니라 본진 입구, 길목, 자원 줄, 전진 기지, 목표 건물 주변에 2~4개씩 묶어 둔다.",
+    "guardedSquadRadiusTiles": 8,
+    "guardedNote": "guardedShare 는 방어 건물 묶음에서 8타일 안에 세우는 병력군의 비율. 나머지는 길목·자원 근처에 따로 대기한다.",
+    "outpostNote": "전진 기지(outpost)는 본진이 아닌 확장 자원 위치에 본부 1 + 생산 0~1 + 방어 묶음 1 + 병력군 1~2 로 둔다.",
+    "factionSplit": [0.6, 0.4],
+    "factionSplitNote": "적 세력이 둘일 때 큰 세력과 작은 세력의 몫. 두 세력을 같은 크기로 만들지 않는다."
+  },
+  "tiers": {
+    "1": {
+      "label": "입문",
+      "officialStage": "초반(오리지널 첫 미션들)",
+      "enemy": {
+        "bases": [1, 1],
+        "outposts": [0, 0],
+        "buildings": [8, 12],
+        "defense": [2, 3],
+        "defenseClusters": [1, 1],
+        "army": [10, 16],
+        "squads": [3, 4],
+        "guardedShare": 0.3,
+        "workersPerBase": [4, 5],
+        "techMix": { "t1": 1.0, "t2": 0.0, "t3": 0.0 },
+        "upgradeLevel": 0
+      },
+      "player": { "start": "base", "workers": [6, 6], "army": [4, 6], "defense": [0, 0] },
+      "waves": { "enabled": false, "firstAtSec": 0, "intervalSec": [0, 0], "size": [0, 0], "directions": [0, 0] },
+      "targetRatio": 2
+    },
+    "2": {
+      "label": "보통",
+      "officialStage": "초반",
+      "enemy": {
+        "bases": [1, 1],
+        "outposts": [0, 1],
+        "buildings": [16, 24],
+        "defense": [6, 10],
+        "defenseClusters": [2, 3],
+        "army": [28, 40],
+        "squads": [6, 9],
+        "guardedShare": 0.45,
+        "workersPerBase": [5, 6],
+        "techMix": { "t1": 0.85, "t2": 0.15, "t3": 0.0 },
+        "upgradeLevel": 0
+      },
+      "player": { "start": "base", "workers": [6, 8], "army": [5, 8], "defense": [0, 1] },
+      "waves": { "enabled": true, "firstAtSec": 480, "intervalSec": [210, 270], "size": [4, 6], "directions": [1, 1] },
+      "targetRatio": 3
+    },
+    "3": {
+      "label": "어려움",
+      "officialStage": "중반",
+      "enemy": {
+        "bases": [1, 2],
+        "outposts": [1, 2],
+        "buildings": [30, 42],
+        "defense": [14, 20],
+        "defenseClusters": [3, 5],
+        "army": [45, 65],
+        "squads": [9, 12],
+        "guardedShare": 0.6,
+        "workersPerBase": [6, 8],
+        "techMix": { "t1": 0.7, "t2": 0.27, "t3": 0.03 },
+        "upgradeLevel": 0
+      },
+      "player": { "start": "base", "workers": [8, 8], "army": [6, 10], "defense": [1, 2] },
+      "waves": { "enabled": true, "firstAtSec": 360, "intervalSec": [170, 210], "size": [6, 10], "directions": [1, 2] },
+      "targetRatio": 4.5
+    },
+    "4": {
+      "label": "극한",
+      "officialStage": "후반",
+      "enemy": {
+        "bases": [2, 3],
+        "outposts": [1, 3],
+        "buildings": [45, 60],
+        "defense": [20, 30],
+        "defenseClusters": [4, 7],
+        "army": [60, 85],
+        "squads": [11, 15],
+        "guardedShare": 0.8,
+        "workersPerBase": [6, 8],
+        "techMix": { "t1": 0.6, "t2": 0.32, "t3": 0.08 },
+        "upgradeLevel": 1
+      },
+      "player": { "start": "base", "workers": [8, 10], "army": [8, 12], "defense": [1, 2] },
+      "waves": { "enabled": true, "firstAtSec": 300, "intervalSec": [140, 180], "size": [8, 14], "directions": [2, 2] },
+      "targetRatio": 6
+    }
+  },
+  "roles": {
+    "climax": { "note": "M_L-1 결전. Tier 4 값에 배수를 곱한다.", "enemyScale": 1.1 },
+    "faction_elimination": { "note": "한 세력의 마지막 도시. Tier 2 값에서 전진 기지를 빼고 잔당 규모로.", "tier": 2, "enemyScale": 0.7, "outposts": [0, 0], "enemyFactions": 1 },
+    "final_cleanup": { "note": "마지막 미션 1판. faction_elimination 과 같다.", "tier": 2, "enemyScale": 0.7, "outposts": [0, 0], "enemyFactions": 1 }
+  },
+  "missionTypes": {
+    "annihilation": {
+      "layout": "spread_bases",
+      "layoutNote": "본진 + 확장 자원 위치의 전진 기지. 방어 묶음은 본진 입구·길목·자원 줄. 병력군은 방어 근처와 길목에 나눠 둔다.",
+      "officialSample": 14,
+      "confidence": "high",
+      "buildingsScale": 1.0,
+      "defenseScale": 1.0,
+      "armyScale": 1.0,
+      "waves": { "enabled": "tier>=3", "sizeScale": 0.5, "note": "AI가 스스로 공격하므로 대본 웨이브는 Tier 3부터 절반 규모로만." }
+    },
+    "survival": {
+      "layout": "siege_ring",
+      "layoutNote": "적 본진은 멀리 작게 두고, 여러 방향의 출발점에서 웨이브가 온다. 플레이어 주변 안전 반경을 지키고 방어 건물을 미리 준다.",
+      "officialSample": 5,
+      "confidence": "medium",
+      "buildingsScale": 0.5,
+      "defenseScale": 0.4,
+      "armyScale": 1.2,
+      "outposts": [0, 1],
+      "guardedShare": 0.25,
+      "pressureDirections": [2, 4],
+      "pressureDirectionsByTier": { "1": 2, "2": 2, "3": 3, "4": 4 },
+      "waves": { "enabled": true, "sizeScale": 1.5, "intervalScale": 0.75, "firstAtSecMax": 240, "finalMinutesSurge": 1.5 },
+      "player": { "armyScale": 1.5, "defenseDelta": [2, 4] }
+    },
+    "timed_raid": {
+      "layout": "fortress_target",
+      "layoutNote": "목표 기지 하나에 방어를 몰아 2겹(외곽 입구, 목표 건물 주변)으로 두고 전진 기지는 줄인다. 시간이 짧은 만큼 플레이어 시작 병력을 크게.",
+      "officialSample": 11,
+      "officialSampleNote": "시한 기습 1개 + 목표 시설 파괴 10개",
+      "confidence": "medium",
+      "buildingsScale": 0.9,
+      "defenseScale": 1.3,
+      "armyScale": 0.8,
+      "outposts": [0, 1],
+      "defenseRings": 2,
+      "guardedShare": 0.75,
+      "waves": { "enabled": true, "sizeScale": 0.7, "intervalScale": 1.3, "note": "역습 위주. 플레이어 본진을 향한다." },
+      "player": { "armyScale": 1.8, "workersDelta": [2, 2], "defense": [0, 1] }
+    },
+    "commando": {
+      "layout": "route_gauntlet",
+      "layoutNote": "적 기지 없이 경로를 따라 소규모 병력군을 놓고 목표에 가까울수록 진하게. 방어 건물은 목표 주변에만. 체크포인트에서 아군 합류.",
+      "officialSample": 4,
+      "confidence": "medium",
+      "bases": [0, 0],
+      "outposts": [0, 0],
+      "buildings": [0, 2],
+      "buildingsNote": "목표 건물(있으면)만",
+      "defense": [0, 2],
+      "armyScale": 1.2,
+      "squadsScale": 1.2,
+      "guardedShare": 0.0,
+      "densityTowardTarget": [1.0, 2.0],
+      "techMixDelta": { "t1": 0.15, "t2": -0.1, "t3": -0.05 },
+      "waves": { "enabled": false },
+      "player": { "start": "squad", "checkpointReinforcements": [2, 3], "reinforcementSize": [4, 8] }
+    },
+    "ally_rescue_defense": {
+      "layout": "ally_under_siege",
+      "layoutNote": "적 웨이브는 동맹 기지를 노린다. 동맹 기지에 방어 묶음을 주고 첫 웨이브를 일찍.",
+      "officialSample": 3,
+      "confidence": "low",
+      "buildingsScale": 0.8,
+      "defenseScale": 0.8,
+      "armyScale": 0.9,
+      "guardedShare": 0.8,
+      "waves": { "enabled": true, "target": "ally", "firstAtSecMax": 180, "intervalScale": 0.8 },
+      "ally": { "defense": [3, 6], "army": [6, 10] }
+    },
+    "resource_quota": {
+      "layout": "held_expansions",
+      "layoutNote": "적이 확장 자원 2~4곳을 이미 쥐고 있다. 자원 곳마다 방어 묶음 1 + 병력군 1. 목표량 절반에서 역습(지금 트리거 유지).",
+      "officialSample": 1,
+      "confidence": "low",
+      "buildingsScale": 1.2,
+      "defenseScale": 1.3,
+      "armyScale": 1.0,
+      "outpostsDelta": [1, 2],
+      "outpostsMax": 4,
+      "waves": { "enabled": true, "sizeScale": 1.0 }
+    },
+    "assassination": {
+      "layout": "deep_core_target",
+      "layoutNote": "표적은 플레이어에게서 가장 먼 기지 안쪽. 그 기지 방어를 두껍게, 표적 곁에 호위 병력군 1개.",
+      "officialSample": 6,
+      "confidence": "medium",
+      "buildingsScale": 1.0,
+      "defenseScale": 1.2,
+      "armyScale": 1.0,
+      "guardedShare": 0.95,
+      "escortSquad": [6, 10],
+      "escortTechShift": 1,
+      "techMixDelta": { "t1": -0.05, "t2": 0.0, "t3": 0.05 },
+      "waves": { "enabled": "tier>=3", "sizeScale": 0.5 }
+    },
+    "three_way_choice": {
+      "layout": "two_unequal_powers",
+      "layoutNote": "두 적 세력이 서로 다른 방향에 크기가 다른 기지를 둔다. 플레이어는 어느 쪽부터 칠지 고른다.",
+      "officialSample": 2,
+      "confidence": "low",
+      "buildingsScale": 1.2,
+      "defenseScale": 1.3,
+      "armyScale": 1.2,
+      "enemyFactions": 2,
+      "factionSplit": [0.55, 0.45],
+      "pressureDirections": [3, 5],
+      "waves": { "enabled": "tier>=3", "sizeScale": 0.5 }
+    }
+  },
+  "techTiers": {
+    "note": "techMix 의 병력 등급. 일꾼·수송·감지 유닛과 영웅은 세지 않는다.",
+    "Terran": { "t1": [0, 32, 34], "t2": [1, 2, 3, 5, 8], "t3": [9, 12, 58] },
+    "Zerg": { "t1": [37, 38], "t2": [43, 47, 103], "t3": [39, 44, 46, 62] },
+    "Protoss": { "t1": [65, 66], "t2": [61, 67, 70, 83], "t3": [68, 71, 72] }
+  },
+  "defenseUnits": {
+    "Terran": [124, 125],
+    "Zerg": [146, 144],
+    "Protoss": [162]
+  }
+}
