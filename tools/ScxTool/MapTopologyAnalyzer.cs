@@ -50,12 +50,11 @@ public static class MapTopologyAnalyzer
             var owned = facGroups.GetValueOrDefault(fac.Id) ?? new List<NodeRuntimeState>();
             if (fac.Minor && owned.Count == 0) continue;
 
-            // Don't mark pre-arrival Protoss as "eliminated" in Earth Invasion
-            bool notArrivedYet = sc.Id.Equals("earth_invasion", StringComparison.OrdinalIgnoreCase)
-                && fac.Id.Equals("protoss_exped", StringComparison.OrdinalIgnoreCase)
-                && owned.Count == 0
-                && !world.TriggeredEvents.Contains("earth_protoss_arrival")
-                && !world.PlayerFactionId.Equals("protoss_exped", StringComparison.OrdinalIgnoreCase);
+            // A faction that arrives through a historical event that has not happened yet is not "eliminated".
+            bool notArrivedYet = owned.Count == 0
+                && !world.PlayerFactionId.Equals(fac.Id, StringComparison.OrdinalIgnoreCase)
+                && sc.HistoricalEvents.Any(ev => !world.TriggeredEvents.Contains(ev.Id)
+                    && ev.Arrivals.Any(a => a.FactionId.Equals(fac.Id, StringComparison.OrdinalIgnoreCase)));
             if (notArrivedYet) continue;
 
             double share = Math.Round((owned.Count * 100.0) / totalNodes, 1);

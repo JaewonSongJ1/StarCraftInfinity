@@ -547,6 +547,19 @@ public static partial class MissionSpecBuilder
             int r = layers.RegionAt(start.X, start.Y);
             return r != 0 && (r == humanRegion || (humanEarly != null && owner == humanEarly.Slot)) ? r : 0;
         }
+        // T091: the ground way from the player's start to every other start on its ground stays open, at least the
+        // way itself and a tile each side of it (no building there: a building, enemy or not, closed the way to a base
+        // in 1.5% of the missions); a base's own spot (BaseWaySkipTiles round its start) is left to it.
+        if (layers != null && humanEarly != null && humanRegion != 0 && Environment.GetEnvironmentVariable("SCI_T91") != "0")
+        {
+            var hc = corners.GetValueOrDefault(assignedCorners.GetValueOrDefault(humanEarly.Slot, "SW"), corners["SW"]);
+            foreach (var p in spec.Players.Where(p => p.Slot != humanEarly.Slot))
+            {
+                var pc = corners.GetValueOrDefault(assignedCorners.GetValueOrDefault(p.Slot, "SW"), corners["SW"]);
+                if (pc == hc || layers.RegionAt(pc.X, pc.Y) != humanRegion) continue;
+                foreach (var (tx, ty) in layers.WayTiles(hc.X, hc.Y, pc.X, pc.Y, 1, BaseWaySkipTiles)) layers.Reserve(tx, ty, 1, 1);
+            }
+        }
         foreach (var p in spec.Players)
         {
             string actualCorner = assignedCorners.GetValueOrDefault(p.Slot, "SW");
@@ -579,6 +592,24 @@ public static partial class MissionSpecBuilder
                     int uy = by + dy + (i / perRow) * ug.SpacingY;
                     AddUnit(ug.UnitId, (byte)p.Slot, ux, uy, (bx, by), checkOverlap: true);
                 }
+            }
+        }
+        // T091: no building of what comes next next to a hero (a tile round it) or in the support squad's spot (the
+        // player brings units there to join it; the same box as its location below)
+        if (layers != null && Environment.GetEnvironmentVariable("SCI_T91") != "0")
+        {
+            var heroIds = spec.Heroes.Select(h => h.UnitId).ToHashSet();
+            foreach (var u in units.Where(u => u.Owner < 8 && heroIds.Contains(u.UnitId)))
+            {
+                var (hw, hh, _) = GetFootprint(u.UnitId);
+                int tx = (u.X - hw) / 32 - 1, ty = (u.Y - hh) / 32 - 1;
+                layers.Reserve(tx, ty, (u.X + hw - 1) / 32 + 2 - tx, (u.Y + hh - 1) / 32 + 2 - ty);
+            }
+            if (spec.TypeConfig.RescuePlayerSlot >= 0 && units.Where(u => u.Owner == spec.TypeConfig.RescuePlayerSlot && u.UnitId != UNIT_START_LOCATION).ToList() is { Count: > 0 } sq)
+            {
+                int l = Math.Max(0, sq.Min(u => u.X) - SupportSquadPad) / 32, t = Math.Max(0, sq.Min(u => u.Y) - SupportSquadPad) / 32;
+                int r = (sq.Max(u => u.X) + SupportSquadPad) / 32, b = (sq.Max(u => u.Y) + SupportSquadPad) / 32;
+                layers.Reserve(l, t, r - l + 1, b - t + 1);
             }
         }
 
@@ -1107,6 +1138,30 @@ public static partial class MissionSpecBuilder
                 if (layers != null && layers.RegionAt(humanPos.X, humanPos.Y) is int hr && hr != 0 && layers.RegionAt(g.X, g.Y) != hr
                     && layers.NearestIn(hr, g.X, g.Y, Math.Max(mapPxW, mapPxH) / 32, (x, y) => Dist((x, y), humanPos) >= waveMin && x >= 160 && y >= 160 && x <= mapPxW - 160 && y <= mapPxH - 160) is { } onGround)
                     g = onGround;
+                // clear of buildings (T091): a wave starting point inside a base had its units appear among the
+                // buildings; the nearest spot on the same ground with none in its location, else where it was
+                bool NoBuilding(int x, int y) => !units.Any(u => u.Owner < 8 && u.UnitId != UNIT_START_LOCATION && GetFootprint(u.UnitId) is var f && f.IsBuilding
+                    && u.X - f.HalfW < x + 96 && u.X + f.HalfW > x - 96 && u.Y - f.HalfH < y + 96 && u.Y + f.HalfH > y - 96);
+                // (without layers: the nearest walkable spot a tile at a time, within WaveClearTiles)
+                bool WaveSpot(int x, int y) => NoBuilding(x, y) && Dist((x, y), humanPos) >= waveMin
+                    && x >= 160 && y >= 160 && x <= mapPxW - 160 && y <= mapPxH - 160;
+                if (Environment.GetEnvironmentVariable("SCI_T91") != "0" && !NoBuilding(g.X, g.Y))
+                {
+                    if (layers != null && layers.RegionAt(g.X, g.Y) is int gr && gr != 0 && layers.NearestIn(gr, g.X, g.Y, 32, WaveSpot) is { } clear) g = clear;
+                    else
+                    {
+                        // (with layers too when the same ground has no room: an island built over, its waves come by air)
+                        var g0 = g;
+                        for (int r = 1; r <= WaveClearTiles && g == g0; r++)
+                            for (int dy = -r; dy <= r && g == g0; dy++)
+                                for (int dx = -r; dx <= r && g == g0; dx++)
+                                {
+                                    if (Math.Max(Math.Abs(dx), Math.Abs(dy)) != r) continue;
+                                    int x = g0.X + dx * 32, y = g0.Y + dy * 32;
+                                    if (WaveSpot(x, y) && (layers != null ? layers.UnitStands(x, y, 16, 16) : placement == null || TerrainAllows(placement, x, y, 16, 16, false))) g = (x, y);
+                                }
+                    }
+                }
                 uint loc = WaveFirstLoc + (uint)j;
                 SetLoc((int)loc, (uint)Math.Clamp(g.X - 96, 0, mapPxW), (uint)Math.Clamp(g.Y - 96, 0, mapPxH),
                     (uint)Math.Clamp(g.X + 96, 0, mapPxW), (uint)Math.Clamp(g.Y + 96, 0, mapPxH), $"Wave_{j + 1}");

@@ -87,7 +87,8 @@ public static class BaseMapCatalog
         public int Plateaus { get; set; }
         /// <summary>
         /// T059: start locations, and the most of them in one ground region (fewer than StartCount: some start
-        /// cannot reach another on the ground). Null in summaries from before T059.
+        /// cannot reach another on the ground; a mineral wall between them does not count since T091: it is mined out).
+        /// Null in summaries from before T059.
         /// </summary>
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public int? StartCount { get; set; }
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public int? JoinedStarts { get; set; }
