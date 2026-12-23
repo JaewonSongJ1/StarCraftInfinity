@@ -46,7 +46,7 @@ scenarios/<scenario_id>/
 
 **`status` (T064)**
 - `in_development`이면 선택 화면에 "(개발중)"이 붙고 새로 시작할 수 없습니다. 저장된 진행이 있으면 이어 하기는 됩니다.
-- 이 값은 **`scenario.json`과 `client/data/scenarios.js` 두 곳에 같이** 적습니다. 막는 처리는 화면(`client/app.js`의 `isScenarioInDevelopment`)이 `scenarios.js` 값으로 합니다. 지금은 서버가 이 값을 보지 않습니다.
+- 이 값은 **`scenario.json`과 `client/data/scenarios.js` 두 곳에 같이** 적습니다. 막는 처리는 화면(`client/js/scenario-select.js`의 `isScenarioInDevelopment`)이 `scenarios.js` 값으로 하고, 서버도 저장이 없는 새 캠페인·종족 바꾸기를 409로 거절합니다(T064·T070).
 - 현재 값: 타로스·발카리온 `active`, 지구 침공 `draft`, 삼국지 `in_development`.
 
 ### ② 세력 (`factions`, `playerFactionId`)

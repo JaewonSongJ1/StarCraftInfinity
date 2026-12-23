@@ -22,7 +22,7 @@
 |---|---|---|
 | 총괄 | [lead.md](lead.md) | `README.md`, `PatchNote.md`, `client/version.js`, `.gitignore`, `agents/**`, `handoff/**`, `inbox.md`, `TODO_Private.md`, `docs/ONLINE_ARCHITECTURE_PLAN.md`, `docs/GENERATIVE_MAP_MODEL_IDEA.md` |
 | 서버 | [server.md](server.md) | `tools/ScxTool/**`, `tools/Launcher/**`, `StarCraftInfinity.exe`, `tools/voice/**`, `base_maps/**`, `Dockerfile`, `.dockerignore`, `scripts/build-release.ps1`, `docs/DEPLOY_GUIDE.md`, `docs/supabase_schema.sql`, `tests/api/**` |
-| 클라이언트 | [client.md](client.md) | `client/index.html`, `client/styles.css`, `client/app.js`, `client/territory-engine.js`, `client/auth-client.js`, `client/folder-bridge.js`, `tests/unit/**` |
+| 클라이언트 | [client.md](client.md) | `client/index.html`, `client/styles.css`, `client/js/**`, `client/territory-engine.js`, `client/auth-client.js`, `client/folder-bridge.js`, `tests/unit/**` |
 | 콘텐츠 | [content.md](content.md) | `scenarios/**`, `client/data/**`, `docs/GLOBAL_CAMPAIGN_RULES.md`, `docs/BRIEFING_GUIDE.md`, `docs/MISSION_TYPES.md`, `docs/SCENARIO_GUIDE.md`, `scripts/vectorize-maps.ps1`, `tools/map_vectorizer/**` |
 | 디자인 | [design.md](design.md) | `client/assets/**`, `docs/DESIGN_GUIDE.md` |
 | 검수 | [reviewer.md](reviewer.md) | `tests/run.cjs`, `tests/helpers/**` (제품 코드는 읽기만 함) |

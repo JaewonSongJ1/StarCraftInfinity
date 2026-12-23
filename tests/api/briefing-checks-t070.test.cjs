@@ -1,6 +1,8 @@
 // T070: the briefing checker and the built-in lines after the T062 review.
 //   - a wipe-out order in a mission that is not one is caught also as a plain order or a resolve ("쓸어버려!",
 //     "섬멸한다."), while feelings, denials, the enemy's aim and questions still pass (the case table below)
+//   - T073: bare orders without a modifier ("쓸어버려라!", "전멸시켜라!", "박살 내라!") are caught; a statement whose
+//     subject is someone else ("칼락스 군체가 마을을 섬멸한다.") is not; Polite() leaves nouns and non-questions alone
 //   - built-in lines keep each speaker's register: 존댓말 people say the plain template lines politely
 "use strict";
 
@@ -36,6 +38,17 @@ const CASES = [
   [1, "섬멸하십시오."],          // caught since T062
   [1, "섬멸하라!"],
   [1, "섬멸해야 합니다."],
+  [1, "쓸어버려!"],               // T073: bare, no "모조리"
+  [1, "쓸어버려라!"],
+  [1, "쓸어버린다!"],
+  [1, "전멸시켜라!"],
+  [1, "박살 내라!"],
+  [1, "섬멸해 버려라!"],
+  [1, "우리 함대가 적을 섬멸한다."],   // our side as the subject: still a resolve
+  [1, "남김없이 섬멸한다."],
+  [0, "칼락스 군체가 마을을 섬멸한다."],   // T073: someone else's doing, told
+  [0, "놈들이 기지를 박살 낸다."],
+  [0, "저글링 떼가 전초기지를 쓸어버렸다."],
   [0, "모조리 짓밟아 주겠습니다!"],   // a feeling
   [0, "모조리 짓밟아 주마!"],
   [0, "전멸시킬 필요는 없다, 버티기만 해라!"],   // denied
@@ -63,6 +76,9 @@ test("plain built-in lines in 존댓말 and back", { skip: !enabled }, () => {
   const polite = ["돌파합니다!", "하나도 남기지 않겠습니다.", "우리 것입니다.", "작은 부대입니다.", "큰소리는 거기까지입니다.", "와 봐요.", "한 발짝도 내주지 마세요.",
     "결판을 내시죠.", "몰아내 주겠습니다.", "끝난 줄 압니까?", "무엇을 하겠다는 겁니까.", "어리석군요.", "들어오겠다고요?", "바쁠 텐데요.", "이미 끝났습니다."];
   assert.deepEqual(scxTool("register-lines", "formal", plain.join("|")).split("|"), polite);
+  // T073: …하다/…르다/…리다 stems, nouns ending in 하/리/군, and "…나." that is no question.
+  assert.deepEqual(scxTool("register-lines", "formal", "필요하다.|위험하다.|느리다.|다르다.|둘 중 하나.|아군.|그는 내 부하다.|그게 네 자리다.|전선이 밀린다.|적군이다.|대단하군.").split("|"),
+    ["필요합니다.", "위험합니다.", "느립니다.", "다릅니다.", "둘 중 하나.", "아군.", "그는 내 부하입니다.", "그게 네 자리입니다.", "전선이 밀립니다.", "적군입니다.", "대단하군요."]);
   // Polite lines stay as they are; plain speech turns them back (T035).
   assert.deepEqual(scxTool("register-lines", "formal", "합니다.|하십시오.|있습니까?").split("|"), ["합니다.", "하십시오.", "있습니까?"]);
   assert.deepEqual(scxTool("register-lines", "informal", "증원이 곧 도착합니다.|막아 내십시오.").split("|"), ["증원이 곧 도착한다.", "막아 내라."]);
