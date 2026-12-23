@@ -259,7 +259,7 @@ public static class ConferenceDirector
         sb.AppendLine($"Meeting type: {flow}");
         if (plan.MeetingType == "three_way")
             sb.AppendLine(plan.EnemyRelation == "allied"
-                ? $"{plan.Guests[0].FactionName} and {plan.Guests[1].FactionName} are allied this time: partners with distrust, both against {f.PlayerFaction}."
+                ? $"{plan.Guests[0].FactionName} and {plan.Guests[1].FactionName} are ALLIED this time: partners with distrust, both against {f.PlayerFaction}. They never deny or question that they fight together."
                 : $"{plan.Guests[0].FactionName} and {plan.Guests[1].FactionName} are hostile to each other, and both threaten {f.PlayerFaction}.");
         if (plan.PlayerNoDiplomacy)
             sb.AppendLine($"{f.PlayerFaction} never negotiates: no offers of truce, deals or alliances.");
@@ -273,7 +273,8 @@ public static class ConferenceDirector
         sb.AppendLine($"  7. After the last objective line: only \"leave\" events, the adjutant last. Everyone who entered leaves.");
         sb.AppendLine($"  8. At most {MaxSpeechEvents} say/notice events. Each Korean line max {MaxLineChars} chars, 1-2 sentences, natural spoken Korean; never write the speaker's name at the start of a line.");
         sb.AppendLine("  9. Each line has \"ko\" (Korean subtitle) and \"en\" (short English voice line, max 130 chars).");
-        sb.AppendLine("  10. Never say where any base is (no clock or compass directions, no coordinates).");
+        sb.AppendLine("  10. Never say where any base is: no clock directions, no compass words at all (북쪽, 동쪽, 남서쪽 ...), no coordinates.");
+        sb.AppendLine("  11. Write correct standard Korean; no made-up or misspelled words. Every \"who\" is one of the ids above, never a role name such as \"adjutant\".");
         return sb.ToString();
     }
 
@@ -298,9 +299,11 @@ public static class ConferenceDirector
     // Checking a script
     // ------------------------------------------------------------------
 
-    private static readonly Regex PositionWords = new(@"\{P\d+_CLOCK\}|\d{1,2}\s*시\s*방향|\(\s*\d{1,2}\s*시\s*\)|(북서|북동|남서|남동)\s*(쪽|방향)|[동서남북]{1,2}쪽\s*(적\s*)?(기지|본진)|o'?clock", RegexOptions.IgnoreCase);
+    // Any compass side ("북쪽 고원 끝", T035): a briefing never says where on the map anything is.
+    private static readonly Regex PositionWords = new(@"\{P\d+_CLOCK\}|\d{1,2}\s*시\s*방향|\(\s*\d{1,2}\s*시\s*\)|(북서|북동|남서|남동)\s*(쪽|방향)|[동서남북]{1,2}\s*쪽|[동서남북]{1,2}\s*방향|o'?clock|\b(north|south|east|west)(ern)?\b", RegexOptions.IgnoreCase);
     /// <summary>Survival, resource and rescue missions are not won by wiping the enemy out (T033).</summary>
-    private static readonly Regex AssaultWords = new(@"섬멸|쓸어버|전멸시|궤멸시|박살|모조리 파괴|wipe out|annihilate", RegexOptions.IgnoreCase);
+    // Spaced forms too ("쓸어 버리", "전부 처치", T035).
+    private static readonly Regex AssaultWords = new(@"섬멸|쓸어\s*버|전멸\s*시|궤멸\s*시|박살|초토화|모조리|(전부|모두|싹\s*다|싹)\s*(처치|파괴|없애|죽이|쓸어)|wipe\s*out|annihilate", RegexOptions.IgnoreCase);
 
     /// <summary>
     /// Tidies a script (trims lines, drops a speaker name the line starts with, drops lines after the last goal line
@@ -313,6 +316,8 @@ public static class ConferenceDirector
         {
             e.Type = (e.Type ?? "").Trim().ToLowerInvariant();
             e.Who = (e.Who ?? "").Trim();
+            // The AI sometimes writes the role for the adjutant's id (T035).
+            if (plan.Find(e.Who) == null && e.Who.ToLowerInvariant() is "adjutant" or "부관" or "hq") e.Who = plan.Cast.Adjutant.Id;
             if (e.Ko != null) e.Ko = TidyLine(e.Ko, plan.Find(e.Who)?.Name);
             if (e.En != null) e.En = AiMissionDirector.CleanSingleLine(e.En, 160)?.Trim('"');
         }
@@ -322,6 +327,7 @@ public static class ConferenceDirector
             s.Events = s.Events.Where((e, i) => i <= lastGoal || e.Type == "leave").ToList();
 
         if (string.IsNullOrWhiteSpace(s.Scene)) problems.Add("장면 설명 없음");
+        if (PositionWords.IsMatch(s.Scene)) problems.Add("장면 설명에 위치 표현");
         if (s.Scene.Length > 2 * MaxLineChars) problems.Add($"장면 설명이 {s.Scene.Length}자 (최대 {2 * MaxLineChars}자)");
         if (s.Events.Count == 0) { problems.Add("사건 없음"); return problems; }
         var adj = plan.Cast.Adjutant;
@@ -393,13 +399,19 @@ public static class ConferenceDirector
 
     private static bool Same(string? a, string? b) => string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
 
+    /// <summary>
+    /// A line as the briefing box shows it: one line, no colour or control codes the AI may have written (T035),
+    /// no speaker name in front ("이름: …", "이름 : …"; the game adds the name), no quotes around it.
+    /// </summary>
     private static string TidyLine(string line, string? speakerName)
     {
-        string v = (line ?? "").Replace("\r", " ").Replace("\n", " ").Trim();
+        string v = new string((line ?? "").Replace("\r", " ").Replace("\n", " ").Select(ch => ch < ' ' ? ' ' : ch).ToArray());
+        v = Regex.Replace(v, @"<\s*\d{1,2}\s*>", "");   // colour codes typed out as <7>
+        v = Regex.Replace(v, @"\s{2,}", " ").Trim();
         if (speakerName != null)
         {
-            foreach (string sep in new[] { ":", "：" })
-                if (v.StartsWith(speakerName + sep, StringComparison.Ordinal)) v = v[(speakerName.Length + sep.Length)..].Trim();
+            var m = Regex.Match(v, "^" + Regex.Escape(speakerName) + @"\s*[:：]\s*");
+            if (m.Success) v = v[m.Length..].Trim();
         }
         return v.Trim('"', '“', '”').Trim();
     }
@@ -416,8 +428,10 @@ public static class ConferenceDirector
         var ev = new List<Event>();
         void Enter(Member m) => ev.Add(new Event { Type = "enter", Who = m.Id });
         void Leave(Member m) => ev.Add(new Event { Type = "leave", Who = m.Id });
+        // An adjutant who is the player's superior speaks down to the player (T035), as the AI is told to.
+        bool plainAdjutant = c.Relation == "superior";
         void Say(Member m, string ko, string en, bool goal = false, string type = "say") =>
-            ev.Add(new Event { Type = type, Who = m.Id, Ko = ko, En = en, Objective = goal });
+            ev.Add(new Event { Type = type, Who = m.Id, Ko = plainAdjutant && m == a ? Plain(ko) : ko, En = en, Objective = goal });
         string L(string role) => BriefingDirector.KoLine(plan.MissionType, role, f, plan);
         string E(string role) => BriefingDirector.EnLine(plan.MissionType, role, f, plan.EnemyRelation);
         string addr = c.PlayerAddress, title = c.PlayerTitle;
@@ -499,6 +513,45 @@ public static class ConferenceDirector
         }
         Leave(a);
         return new Script { MeetingType = plan.MeetingType, Scene = BuiltinScene(plan, f), Events = ev, Source = "builtin" };
+    }
+
+    // Adjectives among the built-in lines: "부족합니다" is "부족하다", not "부족한다".
+    private static readonly string[] Adjectives = { "부족", "필요", "중요", "위험", "충분", "시급", "가능", "불가능", "급", "확실", "분명" };
+
+    /// <summary>
+    /// A polite built-in line in plain speech, for an adjutant who outranks the player (T035): "습니다" → "다",
+    /// "합니다" → "한다" (adjectives "하다"), "입니다" → "이다", "하십시오" → "하라", "들으셨습니까" → "들었나".
+    /// Only sentence ends change; names and the rest of the line stay.
+    /// </summary>
+    public static string Plain(string line)
+    {
+        string v = line.Replace("들으셨습니까", "들었나");
+        v = Regex.Replace(v, @"(\S*?)([가-힣])(습니다|ㅂ니다|니다|십시오|시오)(?=[.!?,]|\s|$)", m =>
+        {
+            string head = m.Groups[1].Value, syl = m.Groups[2].Value, end = m.Groups[3].Value;
+            char ch = syl[0];
+            int code = ch - 0xAC00, jong = code % 28, baseSyl = ch - jong;
+            if (end == "습니다") return head + syl + "다";                       // 있습니다 → 있다, 되었습니다 → 되었다
+            if (end == "십시오") return head + syl + "라";                       // 제거하십시오 → 제거하라, 모으십시오 → 모으라
+            if (end == "니다" && jong == 17)                                       // ㅂ니다
+            {
+                char stem = (char)baseSyl;                                        // 합 → 하, 됩 → 되, 입 → 이
+                string word = head + stem;
+                if (stem == '이') return head.Length > 0 && EndsInVowel(head) ? head + "다" : head + "이다";   // 기회입니다 → 기회다
+                if (Adjectives.Any(adj => word.EndsWith(adj + "하") || word == adj + "하")) return word + "다";
+                if (stem == '하' && head.EndsWith("못")) return head + "한다";
+                return head + (char)(baseSyl + 4) + "다";                         // 합 → 한다, 노립 → 노린다
+            }
+            return m.Value;
+        });
+        return v;
+    }
+
+    private static bool EndsInVowel(string word)
+    {
+        char last = word.TrimEnd()[^1];
+        if (last >= 0xAC00 && last <= 0xD7A3) return (last - 0xAC00) % 28 == 0;
+        return !char.IsDigit(last) || "2459".Contains(last);   // 둘/넷/다섯/아홉 … are read with a vowel end
     }
 
     private static string BuiltinScene(Plan plan, BriefingDirector.Facts f) => f.RecentSetback

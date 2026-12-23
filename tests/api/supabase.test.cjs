@@ -327,3 +327,12 @@ test("the per-minute preview limit does not start over at a minute boundary", { 
   // Seven within a second across the boundary are seven in the last minute; a minute later the oldest drop out.
   assert.equal(r.stdout.trim().split(/\r?\n/).pop(), "1,2,3,4,5,6,7,6,3,1");
 });
+
+// T035 review: the clean-up of quiet callers (over 10,000 of them) may take out a caller's window just as a new
+// request of that caller found it; that request then counts into a new window instead of being lost.
+test("a preview counted while the clean-up takes out the caller's window is not lost (T035)", () => {
+  const { spawnSync } = require("node:child_process");
+  const r = spawnSync("dotnet", [SCXTOOL, "preview-window-pruned", "x"], { encoding: "utf8" });
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.equal(r.stdout.trim().split(/\r?\n/).pop(), "1,1,2");
+});

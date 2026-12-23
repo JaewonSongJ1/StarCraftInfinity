@@ -222,6 +222,19 @@ test("reset keeps a file another scenario also recorded under the same name", { 
   assert.equal(fs.existsSync(file), false, "the last scenario that recorded the file did not delete it");
 });
 
+// T035 review: the record is written to a temporary file and moved over the old one, so a PC that turned off
+// mid-write leaves the record whole; a cut temporary file left by such a crash changes nothing.
+test("the deploy record is replaced whole, and a cut temporary file left by a crash is ignored (T035)", { skip: !enabled }, async () => {
+  const logPath = path.join(WS, "campaign", "deployed_missions.json");
+  fs.writeFileSync(logPath + ".tmp", '[{"FileName": "EP01_cut');   // as a crash mid-write would leave it
+  const r = await start("taros_iv", "Terran");
+  const log = JSON.parse(fs.readFileSync(logPath, "utf8").replace(/^\uFEFF/, ""));
+  assert.ok(log.some(e => e.FileName === r.fileName && e.ScenarioId === "taros_iv"), JSON.stringify(log));
+  assert.equal(fs.existsSync(logPath + ".tmp"), false, "the temporary file was left next to the record");
+  await call(B, "POST", "/api/reset-campaign", { headers: DEV, body: { scenarioId: "taros_iv" } });
+  assert.equal(fs.existsSync(path.join(deployDir, r.fileName)), false, "reset did not delete the mission");
+});
+
 // The race change and the next mission name their files the same way as the start, in the same folder:
 // a race change keeps the number (no victory yet), the next mission is EP02 (T030).
 test("race change and next mission files are numbered on in the scenario's folder", { skip: !enabled }, async () => {

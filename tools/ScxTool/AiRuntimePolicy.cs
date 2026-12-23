@@ -207,24 +207,52 @@ public static class AiRuntimePolicy
     /// calendar-minute count before it let a caller make twice the limit across a minute boundary (and failed the
     /// limit test now and then when its requests crossed one).
     /// </summary>
-    private static readonly ConcurrentDictionary<string, Queue<long>> PreviewMinute = new(StringComparer.OrdinalIgnoreCase);
+    private static readonly ConcurrentDictionary<string, PreviewWindow> PreviewMinute = new(StringComparer.OrdinalIgnoreCase);
 
-    /// <summary>Counts this request and says how many the caller made in the last 60 seconds, this one included.</summary>
-    internal static int CountPreviewInLastMinute(string who, long nowTicks)
+    /// <summary>
+    /// One caller's times. Retired is set, under its lock, when the clean-up takes it out of PreviewMinute: a request
+    /// that picked it up just before then must not count into it, or that request would be lost (T035 review).
+    /// </summary>
+    private sealed class PreviewWindow
     {
-        var times = PreviewMinute.GetOrAdd(who, _ => new Queue<long>());
+        public readonly Queue<long> Times = new();
+        public bool Retired;
+    }
+
+    /// <summary>
+    /// Counts this request and says how many the caller made in the last 60 seconds, this one included.
+    /// beforeLock is for the tests only: it runs between finding the caller's window and locking it.
+    /// </summary>
+    internal static int CountPreviewInLastMinute(string who, long nowTicks, Action? beforeLock = null)
+    {
         int count;
-        lock (times)
+        while (true)
         {
-            while (times.Count > 0 && nowTicks - times.Peek() >= TimeSpan.TicksPerMinute) times.Dequeue();
-            times.Enqueue(nowTicks);
-            count = times.Count;
+            var window = PreviewMinute.GetOrAdd(who, _ => new PreviewWindow());
+            beforeLock?.Invoke();
+            beforeLock = null;
+            lock (window)
+            {
+                if (window.Retired) continue; // the clean-up took it out meanwhile: count into the caller's new one
+                var times = window.Times;
+                while (times.Count > 0 && nowTicks - times.Peek() >= TimeSpan.TicksPerMinute) times.Dequeue();
+                times.Enqueue(nowTicks);
+                count = times.Count;
+                break;
+            }
         }
-        if (PreviewMinute.Count > 10000) // drop callers quiet for a minute now and then
-            foreach (var kv in PreviewMinute)
-                lock (kv.Value)
-                    if (kv.Value.Count == 0 || nowTicks - kv.Value.Last() >= TimeSpan.TicksPerMinute) PreviewMinute.TryRemove(kv.Key, out _);
+        if (PreviewMinute.Count > 10000) PrunePreviewWindows(nowTicks); // drop callers quiet for a minute now and then
         return count;
+    }
+
+    /// <summary>Takes out the callers with no preview in the minute before nowTicks.</summary>
+    internal static void PrunePreviewWindows(long nowTicks)
+    {
+        foreach (var kv in PreviewMinute)
+            lock (kv.Value)
+                if (!kv.Value.Retired && (kv.Value.Times.Count == 0 || nowTicks - kv.Value.Times.Last() >= TimeSpan.TicksPerMinute)
+                    && PreviewMinute.TryRemove(kv))
+                    kv.Value.Retired = true;
     }
 
     /// <summary>

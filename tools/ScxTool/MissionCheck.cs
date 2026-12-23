@@ -393,6 +393,20 @@ public static class MissionCheck
         return spec;
     }
 
+    /// <summary>The built-in three-way conference for a scenario without a briefing cast, as briefing steps.</summary>
+    public static List<MissionSpecBuilder.BriefingStep> SampleConferenceSteps()
+    {
+        var p = new ScenarioFactionDef { Id = "check_player", Name = "점검 연합군", Race = "Terran" };
+        var e1 = new ScenarioFactionDef { Id = "check_swarm", Name = "점검 군체", Race = "Zerg", Leader = "여왕 점검" };
+        var e2 = new ScenarioFactionDef { Id = "check_fleet", Name = "점검 함대", Race = "Protoss", Leader = "집행관 점검" };
+        var sc = new ScenarioDefinition { Id = "check", Name = "점검", Factions = { p, e1, e2 } };
+        var cast = ConferenceDirector.BuildCast(sc, "Terran", p, e1, e2, 1,
+            new ConferenceDirector.Defaults("사령부", 106, "점검 영웅 Lv.3", 0), null, "Zerg", "Protoss");
+        var plan = ConferenceDirector.MakePlan("three_way", "three_way_choice", cast, "hostile", false);
+        var facts = new BriefingDirector.Facts { Node = "점검 고원", PlayerFaction = p.Name, Enemy1 = e1.Name, Enemy2 = e2.Name, Ally = p.Name, Minutes = 11 };
+        return ConferenceDirector.ToSteps(ConferenceDirector.Builtin(plan, facts), plan);
+    }
+
     private static MissionSpecBuilder.MissionSpec BaseSampleSpec(string baseMap, string missionType, string outputFile) => new()
     {
         MissionId = "CHECK",
@@ -403,15 +417,8 @@ public static class MissionCheck
         BaseMap = baseMap,
         StripResources = false,   // the real path keeps the map's resources, which also take room (T029)
         Objectives = { "적 기지를 모두 파괴하십시오." },
-        Briefing =
-        {
-            Steps =
-            {
-                new() { Action = "show", Slot = 0, UnitId = 0 },
-                new() { Action = "speak", Slot = 0, Subtitle = "작전을 시작합니다.", DurationMs = 2000 },
-                new() { Action = "hide", Slot = 0 }
-            }
-        },
+        // The biggest conference there is (three factions, four portraits; T035), as the compiler makes it.
+        Briefing = { Steps = SampleConferenceSteps() },
         Forces = { new() { Name = "아군", Allied = true }, new() { Name = "적" }, new() { Name = "구조 대상" } },
         Players =
         {

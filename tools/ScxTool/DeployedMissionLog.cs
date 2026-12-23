@@ -51,8 +51,12 @@ public static class DeployedMissionLog
 
     private static void Save(string path, List<Entry> entries)
     {
+        // Written to a temporary file and then moved over the record: a PC that turns off while writing keeps the
+        // old record whole, not a cut one that reset could never read again (T035 review).
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-        File.WriteAllText(path, JsonSerializer.Serialize(entries, Json), new UTF8Encoding(false));
+        string temp = path + ".tmp";
+        File.WriteAllText(temp, JsonSerializer.Serialize(entries, Json), new UTF8Encoding(false));
+        File.Move(temp, path, overwrite: true);
     }
 
     private static bool Same(string a, string b) => string.Equals(a, b, StringComparison.OrdinalIgnoreCase);

@@ -104,6 +104,23 @@ test("check-mission with the base map reports the map's strings at other numbers
   assert.match(Buffer.from(other.out, "latin1").toString("utf8"), /원본 맵 문자열 \d+개의 번호가 바뀜/);
 });
 
+// T035: the pool check builds its missions with the video-conference briefing the server makes (T039), so the
+// conference's actions are checked on every pool map too, not an older briefing form.
+test("the pool check's missions carry a video-conference briefing", { skip: !enabled }, () => {
+  const keep = path.join(DIR, "legacy-missions");
+  for (const m of fs.readdirSync(keep).filter(f => f.endsWith(".scx"))) {
+    const s = chkOf(path.join(keep, m));
+    const strx = strxStrings(s.STRx), texts = [];
+    for (let t = 0; t + 2400 <= s.MBRF.length; t += 2400)
+      for (let i = 0; i < 64; i++) {
+        const at = t + 320 + i * 32;
+        if (s.MBRF.readUInt8(at + 26) === 3) texts.push(strx[s.MBRF.readUInt32LE(at + 4)].replace(/[\x01-\x1f]/g, ""));
+      }
+    assert.ok(texts.length >= 5, `${m}: ${texts.join(" | ")}`);
+    assert.equal(texts[texts.length - 1], "화상 회의가 종료되었습니다.", `${m}: ${texts.join(" | ")}`);
+  }
+});
+
 // T035 (T032 follow-up): the builder once wrote wrong action numbers (Set Score for the countdown, Unmute for the
 // minimap ping, Set Next Scenario for the alliance). The numbers are pinned here, and a rescue mission really pings
 // the ally's base, not the player's own.

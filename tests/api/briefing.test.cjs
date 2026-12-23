@@ -186,45 +186,91 @@ test("a line longer than the box is split in two briefing lines; one longer than
   assert.ok(checkScript(s, script).problems.some(p => /190/.test(p)));
 });
 
-test("check-conference-script passes the built-in scripts and catches each broken rule", () => {
+test("check-conference-script passes the built-in scripts and catches each broken rule, each by its own message", () => {
   const taunt = find("taros_iv", "Terran", "survival", "enemy_taunt");
   const order = find("earth_invasion", "Zerg", "annihilation", "superior_order");
   for (const s of [taunt, order]) assert.deepEqual(checkScript(s, s.script).problems, [], id(s));
   const enemy = taunt.cast.find(c => c.side === "enemy").id;
   const adj = taunt.cast.find(c => c.side === "adjutant").id;
+  const goal = s => s.events.find(e => e.objective);
+  const long = k => `${taunt.playerAddress}, ${"버텨야 합니다 ".repeat(9).trim()}. ${"원군이 옵니다 ".repeat(9).trim()} ${k}.`;
+  // [sample, mutation, the message Check must give for it]
   const cases = {
-    "speaks before entering": s => { const i = s.events.findIndex(e => e.type === "enter" && e.who === enemy); s.events.splice(i, 0, { type: "say", who: enemy, ko: "미리 말한다.", en: "x" }); },
-    "speaks after leaving": s => { const i = s.events.findIndex(e => e.type === "leave" && e.who === enemy); s.events.splice(i + 1, 0, { type: "say", who: enemy, ko: "아직 안 끝났다.", en: "x" }); },
-    "goal with an enemy present": s => { const i = s.events.findIndex(e => e.type === "leave" && e.who === enemy); const [l] = s.events.splice(i, 1); s.events.splice(s.events.length - 1, 0, l); },
-    "nobody leaves": s => { s.events = s.events.filter(e => e.type !== "leave"); },
-    "the adjutant leaves first": s => { const i = s.events.findIndex(e => e.type === "leave" && e.who === adj); const [l] = s.events.splice(i, 1); s.events.splice(s.events.findIndex(e => e.type === "leave"), 0, l); },
-    "no notice": s => { s.events = s.events.filter(e => e.type !== "notice"); },
-    "position": s => { s.events.find(e => e.objective).ko = "적 기지는 5시 방향에 있습니다. 20분 동안 버티십시오."; },
-    "assault in survival": s => { s.events.find(e => e.objective).ko = "적을 섬멸하십시오. 20분 동안 버티십시오."; },
-    "an enemy tells the goal": s => { s.events.find(e => e.type === "say" && e.who === enemy).objective = true; },
-    "no goal": s => { for (const e of s.events) e.objective = false; },
-    "unknown speaker": s => { s.events.find(e => e.type === "say" && e.who === enemy).who = "someone_else"; },
-    "adjutant not first": s => { const [a] = s.events.splice(0, 1); s.events.splice(1, 0, a); },
-    "first line without the address": s => { s.events.find(e => e.type === "say").ko = "보고드립니다. 기지가 포위되었습니다."; },
-    "too many lines": s => { const i = s.events.findIndex(e => e.objective); for (let k = 0; k < 12; k++) s.events.splice(i, 0, { type: "say", who: adj, ko: "버텨야 합니다.", en: "Hold." }); },
-    "a guest says nothing": s => { s.events = s.events.filter(e => !(e.type === "say" && e.who === enemy)); },
+    "speaks before entering": [taunt, s => { const i = s.events.findIndex(e => e.type === "enter" && e.who === enemy); s.events.splice(i, 0, { type: "say", who: enemy, ko: "미리 말한다.", en: "x" }); }, /들어오지 않은/],
+    "speaks after leaving": [taunt, s => { const i = s.events.findIndex(e => e.type === "leave" && e.who === enemy); s.events.splice(i + 1, 0, { type: "say", who: enemy, ko: "아직 안 끝났다.", en: "x" }); }, /들어오지 않은/],
+    "goal with an enemy present": [taunt, s => { const i = s.events.findIndex(e => e.type === "leave" && e.who === enemy); const [l] = s.events.splice(i, 1); s.events.splice(s.events.length - 1, 0, l); }, /적이 있는데 목표/],
+    "nobody leaves": [taunt, s => { s.events = s.events.filter(e => e.type !== "leave"); }, /끝까지 남은/],
+    // After the goal two leave: the adjutant goes first, the guest after (T039 review).
+    "the adjutant leaves first": [order, s => { const n = s.events.length; [s.events[n - 2], s.events[n - 1]] = [s.events[n - 1], s.events[n - 2]]; }, /부관이 다른 인물보다 먼저 나감/],
+    "no notice": [taunt, s => { s.events = s.events.filter(e => e.type !== "notice"); }, /알림 없이/],
+    "clock position": [taunt, s => { goal(s).ko = "적 기지는 5시 방향에 있습니다. 20분 동안 버티십시오."; }, /위치 표현/],
+    "compass side": [taunt, s => { goal(s).ko = "적은 북쪽 고원 끝에 있습니다. 20분 동안 버티십시오."; }, /위치 표현/],
+    "compass side in the scene": [taunt, s => { s.scene = "남동쪽 능선 너머로 포성이 들립니다."; }, /장면 설명에 위치 표현/],
+    "assault in survival": [taunt, s => { goal(s).ko = "적을 섬멸하십시오. 20분 동안 버티십시오."; }, /섬멸 지시/],
+    "assault in survival, spaced": [taunt, s => { goal(s).ko = "적을 쓸어 버리십시오. 20분 동안 버티십시오."; }, /섬멸 지시/],
+    "assault in survival, all of them": [taunt, s => { goal(s).ko = "적을 전부 처치하십시오. 20분 동안 버티십시오."; }, /섬멸 지시/],
+    "an enemy tells the goal": [taunt, s => { s.events.find(e => e.type === "say" && e.who === enemy).objective = true; }, /적이 목표를 말함/],
+    "no goal": [taunt, s => { for (const e of s.events) e.objective = false; }, /목표 대사 없음/],
+    "unknown speaker": [taunt, s => { s.events.find(e => e.type === "say" && e.who === enemy).who = "someone_else"; }, /모르는 인물/],
+    "adjutant not first": [taunt, s => { const [x] = s.events.splice(0, 1); s.events.splice(1, 0, x); }, /부관이 먼저 들어오지 않음/],
+    "first line without the address": [taunt, s => { s.events.find(e => e.type === "say").ko = "보고드립니다. 기지가 포위되었습니다."; }, /로 시작하지 않음/],
+    "too many lines": [taunt, s => { const i = s.events.findIndex(e => e.objective); for (let k = 0; k < 12; k++) s.events.splice(i, 0, { type: "say", who: adj, ko: "버텨야 합니다.", en: "Hold." }); }, /대사 \d+줄/],
+    "a guest says nothing": [taunt, s => { s.events = s.events.filter(e => !(e.type === "say" && e.who === enemy)); }, /말하지 않음/],
+    // Twelve lines that each take two briefing lines: more than one trigger's 64 actions (T039 review).
+    "more than 64 actions": [taunt, s => {
+      const i = s.events.findIndex(e => e.objective);
+      for (let k = 0; k < 6; k++) s.events.splice(i, 0, { type: "say", who: adj, ko: long(k), en: "Hold." });
+      for (const e of s.events) if (e.ko && e.type === "say" && e.who === adj) e.ko = e.objective ? long("20분") : long("x");
+    }, /64/],
   };
-  for (const [name, mutate] of Object.entries(cases)) {
-    const script = copy(taunt);
+  for (const [name, [sample, mutate, want]] of Object.entries(cases)) {
+    const script = copy(sample);
     mutate(script);
-    assert.notDeepEqual(checkScript(taunt, script).problems, [], name);
+    const problems = checkScript(sample, script).problems;
+    assert.ok(problems.some(p => want.test(p)), `${name}: ${JSON.stringify(problems)}`);
   }
-  // Lines after the last goal are dropped (only leaves stay), and a speaker's name at the start of a line is dropped.
+});
+
+test("check-conference-script tidies what the AI writes: names in front, colour codes, the adjutant's role for its id", () => {
+  const order = find("earth_invasion", "Zerg", "annihilation", "superior_order");
+  const adj = order.cast.find(c => c.side === "adjutant").id;
   const named = copy(order);
-  const say = named.events.find(e => e.type === "say" && e.who !== order.cast[0].id);
+  const say = named.events.find(e => e.type === "say" && e.who !== adj);
   const name = order.cast.find(c => c.id === say.who).name;
   const original = say.ko;
-  say.ko = `${name}: ${original}`;
-  named.events.splice(named.events.findLastIndex(e => e.objective) + 1, 0, { type: "say", who: order.cast[0].id, ko: "덧붙이자면...", en: "x" });
+  say.ko = `${name} : ${original}`;                       // "이름 : 대사", spaced
+  const goalLine = named.events.find(e => e.objective);
+  const goalText = goalLine.ko;
+  goalLine.ko = `\u0007${goalText.slice(0, 5)}<4>${goalText.slice(5)}`;   // a colour code inside the line
+  for (const e of named.events) if (e.who === adj) e.who = "adjutant";   // the role for the id (real AI, T039)
+  // Lines after the last goal are dropped (only leaves stay).
+  named.events.splice(named.events.findLastIndex(e => e.objective) + 1, 0, { type: "say", who: adj, ko: "덧붙이자면...", en: "x" });
   const tidy = checkScript(order, named);
   assert.deepEqual(tidy.problems, []);
   assert.ok(tidy.script.events.some(e => e.ko === original), JSON.stringify(tidy.script.events));
+  assert.ok(tidy.script.events.some(e => e.ko === goalText), JSON.stringify(tidy.script.events));
+  assert.ok(tidy.script.events.every(e => e.who !== "adjutant"));
   assert.ok(!tidy.script.events.some(e => e.ko === "덧붙이자면..."));
+});
+
+test("an assassination target speaks for its side in the enemy meetings", () => {
+  const ass = samples.filter(s => s.type === "assassination" && ["enemy_taunt", "intercepted"].includes(s.meeting));
+  assert.ok(ass.length > 0);
+  for (const s of ass) {
+    assert.ok(s.cast.some(c => c.id === "target" && c.side === "enemy"), id(s));
+    assert.ok(s.script.events.some(e => e.type === "say" && e.who === "target"), `${id(s)}: the target says nothing`);
+  }
+});
+
+test("an adjutant who outranks the player speaks down to the player in the built-in script", () => {
+  const polite = /습니다|십시오|습니까/;
+  // taros_iv Terran: the adjutant is the player's superior; Zerg: a subordinate.
+  for (const s of samples.filter(s => s.scenario === "taros_iv")) {
+    const adj = s.cast.find(c => c.side === "adjutant").id;
+    const lines = s.script.events.filter(e => e.ko && e.who === adj).map(e => e.ko);
+    if (s.race === "Terran") for (const l of lines) assert.doesNotMatch(l, polite, `${id(s)}: ${l}`);
+    if (s.race === "Zerg") assert.ok(lines.some(l => polite.test(l)), `${id(s)}: ${lines}`);
+  }
 });
 
 test("the AI prompt names the cast, the rules and the script format", () => {
@@ -268,10 +314,10 @@ test("enemies talk in the enemy meetings, three factions in the three-way, allie
     if (s.meeting === "three_way") {
       const factions = new Set(s.script.events.filter(e => e.type === "say" && sideOf(s, e.who) === "enemy").map(e => s.cast.find(c => c.id === e.who).factionId));
       assert.equal(factions.size, 2, `${id(s)}: enemy factions ${[...factions]}`);
-      assert.match(s.prompt, s.relation === "allied" ? /are allied this time/ : /are hostile to each other/);
+      assert.match(s.prompt, s.relation === "allied" ? /are ALLIED this time: .*They never deny or question that they fight together/ : /are hostile to each other/);
     }
     if (s.meeting === "intercepted") assert.match(s.script.events.find(e => e.type === "notice").ko, /가로챘/, id(s));
-    else assert.match(s.script.events.find(e => e.type === "notice").ko, /통신이 들어왔습니다/, id(s));
+    else assert.match(s.script.events.find(e => e.type === "notice").ko, /통신이 들어왔(습니)?다/, id(s));
   }
   const text = (relation) => samples.find(s => s.meeting === "three_way" && s.relation === relation).script.events.map(e => e.ko || "").join(" ");
   assert.notEqual(text("allied"), text("hostile"));
