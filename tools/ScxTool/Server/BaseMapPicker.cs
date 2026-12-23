@@ -110,7 +110,7 @@ public static partial class CampaignServer
     /// </summary>
     private static (string File, string Reason) PickBaseMap(
         string? baseMapsDir, List<string> allBaseMaps, List<string>? usedMaps,
-        ScenarioNodeDef? node, string? missionType, int seed, int missionNumber = 0, int? missionLimit = null)
+        ScenarioNodeDef? node, string? missionType, int seed, int missionNumber = 0, int? missionLimit = null, string missionRole = "normal")
     {
         // A map that failed to open in this process is not offered again until the server restarts (T026).
         if (!UnreadableMaps.IsEmpty)
@@ -131,7 +131,8 @@ public static partial class CampaignServer
                 MinPlayers = 3,
                 Seed = seed,
                 MissionNumber = missionNumber,
-                MissionLimit = missionLimit
+                MissionLimit = missionLimit,
+                MissionRole = missionRole
             });
             if (picked != null)
             {

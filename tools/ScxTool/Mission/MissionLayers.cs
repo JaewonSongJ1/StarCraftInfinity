@@ -31,6 +31,10 @@ public sealed class MissionLayers
     private readonly Dictionary<(int Kind, byte Owner), byte[]> _fields = new();
     // summed-area tables of the tiles a building may never take: 0 any building, 1 a town hall
     private readonly int[][] _badSum = new int[2][];
+    // T059: chokes and plateaus of the map, and the plateau of each tile
+    private readonly List<TerrainLayers.Choke> _chokes = new();
+    private readonly List<TerrainLayers.Plateau> _plateaus = new();
+    private readonly ushort[]? _plateauTiles;
 
     public const int FieldPower = 0, FieldCreep = 1;
 
@@ -49,6 +53,9 @@ public sealed class MissionLayers
         for (int k = 0; t.UShorts($"startDist.{k}") is { } d; k++) _startDist.Add(d);
         foreach (var s in t.Summary?.Starts ?? new()) _starts.Add((s.XPx, s.YPx));
         _region = Regions(_ground, MiniWidth, MiniHeight);
+        _chokes = t.Chokes;
+        _plateaus = t.Plateaus;
+        _plateauTiles = t.UShorts("plateau");
         for (int hq = 0; hq < 2; hq++)
         {
             var sum = new int[(Width + 1) * (Height + 1)];
@@ -228,6 +235,138 @@ public sealed class MissionLayers
         return null;
     }
 
+    // ------------------------------------------------------------------ chokes and plateaus (T059)
+
+    public IReadOnlyList<TerrainLayers.Choke> Chokes => _chokes;
+    public IReadOnlyList<TerrainLayers.Plateau> Plateaus => _plateaus;
+
+    /// <summary>The plateau under a spot (0 none).</summary>
+    public int PlateauAt(int px, int py)
+    {
+        if (_plateauTiles == null) return 0;
+        int tx = px >> 5, ty = py >> 5;
+        return tx < 0 || ty < 0 || tx >= Width || ty >= Height ? 0 : _plateauTiles[ty * Width + tx];
+    }
+
+    public TerrainLayers.Plateau? Plateau(int id) => id >= 1 && id <= _plateaus.Count ? _plateaus[id - 1] : null;
+
+    /// <summary>
+    /// Ground path lengths (pixels) from a spot to every tile: 8 directions over the ground mini-tiles, a diagonal step
+    /// only past two open sides, 8 straight and 11 diagonal, as the startDist layers; a tile keeps its nearest mini-tile.
+    /// int.MaxValue where the ground does not lead.
+    /// </summary>
+    public int[] DistanceFrom(int px, int py)
+    {
+        int mw = MiniWidth, mh = MiniHeight;
+        var d = new int[mw * mh];
+        Array.Fill(d, int.MaxValue);
+        // the nearest ground mini-tile to the spot
+        int start = -1;
+        for (int r = 0; r <= 16 && start < 0; r++)
+            for (int dy = -r; dy <= r && start < 0; dy++)
+                for (int dx = -r; dx <= r && start < 0; dx++)
+                {
+                    int x = (px >> 3) + dx, y = (py >> 3) + dy;
+                    if (InMini(x, y) && _ground[y * mw + x] != 0) start = y * mw + x;
+                }
+        var tiles = new int[Width * Height];
+        Array.Fill(tiles, int.MaxValue);
+        if (start < 0) return tiles;
+        // Dial's buckets: costs 8 and 11 fit in 12 buckets round
+        var buckets = new List<int>[12];
+        for (int i = 0; i < 12; i++) buckets[i] = new List<int>();
+        d[start] = 0;
+        buckets[0].Add(start);
+        int pending = 1;
+        for (int cost = 0; pending > 0; cost++)
+        {
+            var list = buckets[cost % 12];
+            for (int k = 0; k < list.Count; k++)
+            {
+                int i = list[k];
+                if (d[i] != cost) { pending--; continue; }
+                pending--;
+                int x = i % mw, y = i / mw;
+                for (int dy = -1; dy <= 1; dy++)
+                    for (int dx = -1; dx <= 1; dx++)
+                    {
+                        if (dx == 0 && dy == 0) continue;
+                        int nx = x + dx, ny = y + dy;
+                        if (!InMini(nx, ny) || _ground[ny * mw + nx] == 0) continue;
+                        if (dx != 0 && dy != 0 && (_ground[y * mw + nx] == 0 || _ground[ny * mw + x] == 0)) continue;
+                        int nc = cost + (dx != 0 && dy != 0 ? 11 : 8), ni = ny * mw + nx;
+                        if (nc >= d[ni]) continue;
+                        d[ni] = nc;
+                        buckets[nc % 12].Add(ni);
+                        pending++;
+                    }
+            }
+            list.Clear();
+        }
+        for (int i = 0; i < d.Length; i++)
+        {
+            if (d[i] == int.MaxValue) continue;
+            int t = (i / mw >> 2) * Width + (i % mw >> 2);
+            if (d[i] < tiles[t]) tiles[t] = d[i];
+        }
+        return tiles;
+    }
+
+    /// <summary>A distance table's value at a spot (pixels; int.MaxValue unreachable).</summary>
+    public int At(int[] dist, int px, int py) => dist[Math.Clamp(py >> 5, 0, Height - 1) * Width + Math.Clamp(px >> 5, 0, Width - 1)];
+
+    /// <summary>
+    /// A distance table's value at a spot or, when its tile is unreachable (a choke's middle on a cliff edge or a
+    /// doodad), the least within r tiles of it plus the straight way there (pixels; int.MaxValue unreachable).
+    /// </summary>
+    public int AtNear(int[] dist, int px, int py, int r = 2)
+    {
+        int tx = Math.Clamp(px >> 5, 0, Width - 1), ty = Math.Clamp(py >> 5, 0, Height - 1), best = dist[ty * Width + tx];
+        if (best != int.MaxValue) return best;
+        for (int y = Math.Max(0, ty - r); y <= Math.Min(Height - 1, ty + r); y++)
+            for (int x = Math.Max(0, tx - r); x <= Math.Min(Width - 1, tx + r); x++)
+            {
+                int d = dist[y * Width + x];
+                if (d == int.MaxValue) continue;
+                int dx = x - tx, dy = y - ty;
+                best = Math.Min(best, d + (int)Math.Round(Math.Sqrt(dx * dx + dy * dy) * 32));
+            }
+        return best;
+    }
+
+    /// <summary>
+    /// The chokes on the ground way from a to b (T059): those whose way round them is at most a tenth (and 8 tiles)
+    /// longer than the shortest way, with their distances from a and from b (pixels), nearest to b first.
+    /// </summary>
+    public List<(TerrainLayers.Choke Choke, int FromA, int FromB)> ChokesOnWay(int[] fromA, int[] fromB, int bx, int by)
+    {
+        var list = new List<(TerrainLayers.Choke, int, int)>();
+        int whole = AtNear(fromA, bx, by);
+        if (whole == int.MaxValue) return list;
+        foreach (var c in _chokes)
+        {
+            int a = AtNear(fromA, c.XPx, c.YPx), b = AtNear(fromB, c.XPx, c.YPx);
+            if (a == int.MaxValue || b == int.MaxValue) continue;
+            if ((long)a + b <= whole + Math.Max(whole / 10, 8 * 32)) list.Add((c, a, b));
+        }
+        return list.OrderBy(t => t.Item3).ToList();
+    }
+
+    /// <summary>
+    /// A spot by a choke on its high side (T059): toward the centre of the highest plateau beside it (of two as high,
+    /// the one nearer b on the ground), tiles tiles from the choke; the choke itself when it has no plateau beside it.
+    /// </summary>
+    public (int X, int Y) HighSide(TerrainLayers.Choke c, int[] fromB, int tiles)
+    {
+        var side = c.Plateaus.Select(Plateau).Where(p => p != null).Cast<TerrainLayers.Plateau>()
+            .OrderByDescending(p => p.Height).ThenBy(p => (long)At(fromB, p.CenterXPx, p.CenterYPx)).FirstOrDefault();
+        if (side == null) return (c.XPx, c.YPx);
+        double dx = side.CenterXPx - c.XPx, dy = side.CenterYPx - c.YPx, len = Math.Sqrt(dx * dx + dy * dy);
+        if (len < 1) return (c.XPx, c.YPx);
+        double step = Math.Min(len, tiles * 32);
+        return ((int)(c.XPx + dx / len * step), (int)(c.YPx + dy / len * step));
+    }
+
     // ------------------------------------------------------------------ the mission layers
 
     private void Rect(int l, int t, int r, int b, Action<int> each)
@@ -316,8 +455,8 @@ public sealed class MissionLayers
 
     /// <summary>
     /// The placement check on the layers (T058): every unit of players 1-8 we placed against the terrain, the others
-    /// and the rules: overlaps (two footprints on one mini-tile, against the map's resources and neutral buildings
-    /// too), unbuildable or unwalkable spots, a building on a mining path or a town hall within 3 tiles of a resource,
+    /// and the rules: overlaps (two footprints on one mini-tile, against the map's resources, neutral buildings
+    /// and critters too), unbuildable or unwalkable spots, a building on a mining path or a town hall within 3 tiles of a resource,
     /// protoss buildings out of power, zerg colonies off creep, ground units and buildings on ground their owner's
     /// start cannot reach, and wave starting points with no ground path to the player's start.
     /// </summary>
@@ -335,7 +474,9 @@ public sealed class MissionLayers
         {
             var u = units[k];
             var (hw, hh, isB) = MissionSpecBuilder.Footprint(u.UnitId);
-            if (!Placed(u) && !Resource(u) && !(u.Owner >= 8 && isB && u.UnitId != MissionSpecBuilder.UNIT_START_LOCATION)) continue;
+            // (the map's neutral units: resources, buildings and critters, not start locations or map revealers)
+            if (!Placed(u) && !Resource(u) && !(u.Owner >= 8 && u.UnitId != MissionSpecBuilder.UNIT_START_LOCATION
+                && u.UnitId != MissionSpecBuilder.UNIT_MAP_REVEALER)) continue;
             int me = k + 1;
             Rect(u.X - hw, u.Y - hh, u.X + hw, u.Y + hh, i =>
             {
@@ -433,6 +574,7 @@ public sealed class MissionLayers
         Width = t.Width; Height = t.Height;
         _ground = t._ground; _clear = t._clear; _build = t._build; _terrainReserve = t._terrainReserve; _region = t._region;
         _startDist = t._startDist; _starts = t._starts; _badSum = t._badSum;
+        _chokes = t._chokes; _plateaus = t._plateaus; _plateauTiles = t._plateauTiles;
         _occupied = new ushort[MiniWidth * MiniHeight];
         _reserved = new byte[Width * Height];
         if (copyFields) foreach (var kv in t._fields) _fields[kv.Key] = (byte[])kv.Value.Clone();

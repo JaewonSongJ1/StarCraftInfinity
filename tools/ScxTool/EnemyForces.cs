@@ -81,6 +81,13 @@ public static class EnemyForces
         public bool TargetPylon { get; set; }
         /// <summary>Pylons the builder put down for buildings that had no powered spot (each takes a main building's place).</summary>
         public int ExtraPylons { get; set; }
+        /// <summary>T059, with terrain layers: defense clusters placed, those whose middle stands within 8 tiles of a choke on the way from the player to the main base, and field squads put by such a choke.</summary>
+        public int Clusters { get; set; }
+        public int ChokeClusters { get; set; }
+        public int AmbushAtChoke { get; set; }
+        /// <summary>T059: clusters meant for an entrance or a choke, and those given a choke on the way.</summary>
+        public int ChokeWanted { get; set; }
+        public int ChokeSites { get; set; }
 
         public int BuildingCount => (MainBase ? 1 : 0) + MainBuildings.Count + Outposts.Sum(o => 1 + o.Buildings.Count)
                                     + DefenseClusters.Count(c => c.Seed != 0) + TargetBuildings + (TargetPylon ? 1 : 0);

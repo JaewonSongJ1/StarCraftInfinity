@@ -327,6 +327,8 @@ public static partial class MissionSpecBuilder
         ushort placingUid = 0;   // what is being placed while IsAreaClear runs (a town hall, an add-on's spot, an air unit)
         int regionNeed = 0;      // the ground piece a ground unit or building has to stand on, while set
         int humanStartK = -1;    // the player's start among the layers' start distances (ground path lengths)
+        // T059: chokes, high ground and plateaus for the enemy's defense, ambushes and outposts (SCI_T59=0: not, for comparisons)
+        bool terrainPlan = layers != null && Environment.GetEnvironmentVariable("SCI_T59") != "0";
         var GetFootprint = Footprint;
         // T052: while an enemy deployment is placed, nothing of it within the safe radius of the player's start,
         // and no building between a base and its minerals.
@@ -407,8 +409,9 @@ public static partial class MissionSpecBuilder
             if (existing.UnitId == UNIT_START_LOCATION) continue;
             var (hw, hh, isB) = GetFootprint(existing.UnitId);
             occupiedRects.Add((existing.X - hw, existing.Y - hh, existing.X + hw, existing.Y + hh));
-            // the layers: resources and neutral buildings stand in the way, critters and the like do not
-            if (isB) layers?.Occupy(existing.X - hw, existing.Y - hh, existing.X + hw, existing.Y + hh);
+            // the layers: every unit of the map stands in the way, critters too (a building over a critter hides it),
+            // as the rects without layers do; map revealers do not
+            if (existing.UnitId != UNIT_MAP_REVEALER) layers?.Occupy(existing.X - hw, existing.Y - hh, existing.X + hw, existing.Y + hh);
         }
 
         uint nextSerial = (units.Count > 0 ? units.Max(u => u.Serial) : 1000u) + 1u;
@@ -784,8 +787,14 @@ public static partial class MissionSpecBuilder
             // outposts at free expansions: away from every start, outside the safe radius, far from the player first
             // (8 tiles beyond the far radius, so its defense and squads are too: with none free there, the outpost
             // stands by the main base)
+            // T059: expansions on a plateau with room for the outpost's buildings first (twice their tiles, for the gaps),
+            // when they lie 14 tiles beyond the far radius (nearer, the outpost's defense and squads crowd the far share)
+            int outpostNeed = dep.Outposts.Count == 0 ? 0
+                : 2 * dep.Outposts.Max(o => 12 + o.Buildings.Sum(b => BuildingTiles(b) is { } t ? t.W * t.H : 0));
+            bool OutpostFits((int X, int Y) s) => terrainPlan && Dist(s, humanPos) >= far + 14 * 32
+                && layers!.Plateau(layers.PlateauAt(s.X, s.Y)) is { } pl && pl.BuildableTiles >= outpostNeed;
             var free = expansionSpots.Where(s => !takenSpots.Contains(s) && cornerPositions.All(c => Dist(c, s) > 12 * 32) && Dist(s, humanPos) >= far + 8 * 32)
-                .OrderBy(s => Dist(s, basePos)).ToList();
+                .OrderBy(s => OutpostFits(s) ? 0 : 1).ThenBy(s => Dist(s, basePos)).ToList();
             foreach (var op in dep.Outposts)
             {
                 (int X, int Y) spot;
@@ -825,10 +834,53 @@ public static partial class MissionSpecBuilder
             // defense clusters
             var clusterAt = new List<(int X, int Y)>();
             var mainHq = bases.Count > 0 ? bases[0] : basePos;
+            // T059: the chokes on the ground way from the player to this main base, nearest to the base first
+            int[]? fromHuman = null, fromMain = null;
+            var wayChokes = new List<(TerrainLayers.Choke Choke, int FromA, int FromB)>();
+            var usedChokes = new HashSet<int>();
+            var chokeUses = new Dictionary<int, int>();
+            if (layers != null && humanP != null)
+            {
+                fromHuman = layers.DistanceFrom(humanPos.X, humanPos.Y);
+                fromMain = layers.DistanceFrom(mainHq.X, mainHq.Y);
+                wayChokes = layers.ChokesOnWay(fromHuman, fromMain, mainHq.X, mainHq.Y);
+            }
+            // a defense cluster's spot at a choke on the way, on its high side: the main base's entrance (within 30
+            // tiles of it on the ground; for zerg only on its creep) or a choke further out (beyond the far radius
+            // first); never within the safe radius and the defense's extra tiles; each choke once
+            (int X, int Y)? ChokeSite(string site, bool zerg)
+            {
+                if (!terrainPlan || fromMain == null) return null;
+                int minFromPlayer = (safeTiles + DefenseExtraSafeTiles + 3) * 32;
+                // a choke takes two clusters at most, the second further back on its high side
+                var cands = wayChokes.Where(w => !usedChokes.Contains(w.Choke.Id) && w.FromA >= minFromPlayer).ToList();
+                // a choke further out keeps its guards beyond the far radius (straight, as the far share is counted), as
+                // the spot without layers did, when the main base is far enough for that
+                int farFloorPx = Math.Max(far + 160, safeTiles * 32 + 256);
+                bool keepFar = Dist(mainHq, humanPos) > farFloorPx + 14 * 32;
+                var pick = site == "main_entrance"
+                    ? cands.Where(w => w.FromB <= 36 * 32).OrderBy(w => w.FromB)
+                    : zerg ? Enumerable.Empty<(TerrainLayers.Choke Choke, int FromA, int FromB)>()
+                    : cands.Where(w => w.FromB > 10 * 32 && w.FromB <= 60 * 32).OrderBy(w => w.FromB);
+                foreach (var w in pick)
+                {
+                    int uses = chokeUses.GetValueOrDefault(w.Choke.Id);
+                    var s = layers!.HighSide(w.Choke, fromMain, uses == 0 ? 3 : 7);
+                    if (zerg && !layers.InField(MissionLayers.FieldCreep, owner, s.X, s.Y)) continue;
+                    if (site == "choke" && keepFar && Dist(s, humanPos) < farFloorPx) continue;
+                    if (Dist(s, humanPos) < minFromPlayer) continue;
+                    chokeUses[w.Choke.Id] = uses + 1;
+                    if (uses + 1 >= 2) usedChokes.Add(w.Choke.Id);
+                    return s;
+                }
+                return null;
+            }
             foreach (var cl in dep.DefenseClusters)
             {
                 bool zerg = p.Race == "Zerg";
-                (int X, int Y) site = cl.Site switch
+                var atChoke = cl.Site is "main_entrance" or "choke" ? ChokeSite(cl.Site, zerg) : null;
+                if (layers != null && cl.Site is "main_entrance" or "choke") { dep.ChokeWanted++; if (atChoke != null) dep.ChokeSites++; }
+                (int X, int Y) site = atChoke ?? cl.Site switch
                 {
                     "mineral_line" when MineralCentre(mainHq) is { } mc => Toward(mc, mainHq, -2 * 32),
                     "choke" when !zerg && Dist(mainHq, humanPos) > Math.Max(far + 160, safeTiles * 32 + 256) + 14 * 32
@@ -844,10 +896,21 @@ public static partial class MissionSpecBuilder
                 else if (cl.Seed != 0) site = Put(cl.Seed, owner, site.X, site.Y, site);
                 clusterAt.Add(site);
                 int n = 0;
+                var placedDefense = new List<(int X, int Y)>();
                 foreach (var g in cl.Units)
                     for (int i = 0; i < g.Count; i++, n++)
-                        Put(g.UnitId, owner, site.X + ((n % 2) * 2 - 1) * 64, site.Y + (n / 2 - 1) * 64, site);
+                        placedDefense.Add(Put(g.UnitId, owner, site.X + ((n % 2) * 2 - 1) * 64, site.Y + (n / 2 - 1) * 64, site));
                 safeExtra = 0;
+                // (for the comparison: a cluster whose middle stands within 8 tiles of a choke on the way, however it got there)
+                if (wayChokes.Count > 0 || layers != null)
+                {
+                    dep.Clusters++;
+                    if (placedDefense.Count > 0)
+                    {
+                        var mid = ((int)placedDefense.Average(q => q.X), (int)placedDefense.Average(q => q.Y));
+                        if (wayChokes.Any(w => Dist(mid, (w.Choke.XPx, w.Choke.YPx)) <= 8 * 32)) dep.ChokeClusters++;
+                    }
+                }
             }
             // main base buildings in a fan toward the map centre, after the defense so it has its spots on a cramped map (protoss buildings beside the last pylon)
             if (dep.MainBase)
@@ -944,7 +1007,7 @@ public static partial class MissionSpecBuilder
                     "outpost" when sq.Index >= 0 && sq.Index + (dep.MainBase ? 1 : 0) < bases.Count => Round(bases[sq.Index + (dep.MainBase ? 1 : 0)], 5),
                     "escort" => Toward(targetPos, humanPos, 2 * 32),
                     "route" => Toward(humanPos, targetPos, Math.Max(safeTiles * 32 + 64, Dist(humanPos, targetPos) * sq.RouteAt)),
-                    _ => fieldN < fieldSpots.Count && fieldN % 2 == 0 ? fieldSpots[fieldN] : Fan(fieldN)
+                    _ => Ambush() ?? (fieldN < fieldSpots.Count && fieldN % 2 == 0 ? fieldSpots[fieldN] : Fan(fieldN))
                 };
                 if (sq.Site == "field") fieldN++;
                 var home = sq.Site switch
@@ -959,6 +1022,22 @@ public static partial class MissionSpecBuilder
                 at = Apart(at, home, sq.Site is "guard" or "outpost" ? dep.GuardRadiusTiles * 32 : sq.Site == "escort" ? 4 * 32 : 0,
                     sq.Units.SelectMany(g => Enumerable.Repeat(g.UnitId, g.Count)).ToList(), sp);
                 squadAnchors.Add(at);
+                // T059: a squad in the field waits by a choke on the way no cluster holds, on its high side, beyond the
+                // far radius and out of the main base (12 tiles)
+                (int X, int Y)? Ambush()
+                {
+                    if (!terrainPlan || fromMain == null) return null;
+                    // (beyond the far radius straight, as the far share is counted, with the squad's own rows)
+                    foreach (var w in wayChokes.Where(w => !usedChokes.Contains(w.Choke.Id) && !chokeUses.ContainsKey(w.Choke.Id) && w.FromB >= 12 * 32).OrderBy(w => w.FromB))
+                    {
+                        var s = layers!.HighSide(w.Choke, fromMain, 5);
+                        if (Dist(s, humanPos) < far + 6 * 32) continue;
+                        usedChokes.Add(w.Choke.Id);
+                        dep.AmbushAtChoke++;
+                        return s;
+                    }
+                    return null;
+                }
                 (int X, int Y) Fan(int n)
                 {
                     // on the way from the player to the main base, each at its own distance and angle
