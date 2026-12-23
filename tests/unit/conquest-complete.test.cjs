@@ -117,6 +117,10 @@ test("after the server reports the ending, the panel shows the conquest result, 
   assert.match(html, /conquestCompletePanel/);
   assert.ok(html.includes(headline), `headline ${headline}`);
   assert.ok(html.includes("6개 (승리 5회)"), "missions fought and won");
+  // The banner under the map counts wins in the same words as the panel (T042).
+  const banner = app.run(`getScenarioEndingInfo(getScenario()).fullBanner`);
+  assert.ok(banner.includes("(승리 5회)"), banner); // the same 5 wins as the panel, not the 10-mission goal
+  assert.doesNotMatch(banner, /미션 달성/);
   assert.ok(html.includes("승리 세력"));
   assert.ok(html.includes("시나리오 선택으로"));
   assert.doesNotMatch(html, /insp-lore|insp-mission-preview|미션 개요|지역 정보/);
@@ -177,8 +181,9 @@ test("the conquest panel is in English too", () => {
   const html = app.el("mapInspector").innerHTML;
   assert.ok(html.includes("Campaign Complete"));
   assert.ok(html.includes("Earth Conquered!"));
-  assert.ok(html.includes("6 (5 won)"));
+  assert.ok(html.includes("6 (5 wins)"));
   assert.ok(html.includes("To Scenario Select"));
+  assert.ok(app.run(`getScenarioEndingInfo(getScenario()).fullBanner`).includes("(5 wins)"));
   // Faction names come from the scenario data (one language only); everything else is English.
   const victorName = app.run(`getFaction(getScenario(), getPlayerFactionId(getScenario())).name`);
   assert.doesNotMatch(html.split(victorName).join(""), /[가-힣]/, "no Korean left in the English panel");

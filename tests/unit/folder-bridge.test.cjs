@@ -32,7 +32,13 @@ class FakeFile {
 
 class FakeDir {
   constructor(name) { this.kind = "directory"; this.name = name; this.children = new Map(); this.perm = "granted"; }
-  async *values() { yield* [...this.children.values()]; }
+  async *values() {
+    yield* [...this.children.values()];
+    // Test hook: something lands in the folder right after it was looked at (the player, or a server).
+    const after = this.afterList;
+    this.afterList = null;
+    if (after) after(this);
+  }
   async getDirectoryHandle(name, { create = false } = {}) {
     checkName(name);
     let c = this.children.get(name);
@@ -95,22 +101,56 @@ class FakeDir {
   }
 }
 
-// A fresh bridge connected to a fresh in-memory "Maps" folder.
-async function connectedBridge() {
+// Just enough IndexedDB for the bridge: one store, values kept as they are (handles included),
+// every request answered on a later tick like the real one.
+function fakeIndexedDB() {
+  const data = new Map();
+  const later = fn => setTimeout(fn, 0);
+  return {
+    open() {
+      const req = {};
+      const db = {
+        objectStoreNames: { contains: () => true },
+        createObjectStore() {},
+        transaction() {
+          const tx = {};
+          let pending = 0;
+          const settle = () => later(() => { if (pending === 0 && tx.oncomplete) tx.oncomplete(); });
+          const run = fn => { pending++; later(() => { fn(); pending--; settle(); }); };
+          tx.objectStore = () => ({
+            get(k) { const r = {}; run(() => { r.result = data.get(k); if (r.onsuccess) r.onsuccess(); }); return r; },
+            put(v, k) { run(() => data.set(k, v)); return {}; },
+            delete(k) { run(() => data.delete(k)); return {}; }
+          });
+          return tx;
+        }
+      };
+      later(() => { req.result = db; if (req.onsuccess) req.onsuccess(); });
+      return req;
+    }
+  };
+}
+
+// A fresh bridge connected to a fresh in-memory "Maps" folder. `idb` gives it an IndexedDB, so it can
+// keep folder handles; `pick(folder)` sets what the next connect() picks.
+async function connectedBridge({ idb = false } = {}) {
   const maps = new FakeDir("Maps");
+  let next = maps;
   const sandbox = {
     console,
+    setTimeout,
     location: { protocol: "http:" },
-    showDirectoryPicker: async () => maps,
+    showDirectoryPicker: async () => next,
     fetch: async () => ({ ok: true, arrayBuffer: async () => new ArrayBuffer(8) })
   };
+  if (idb) sandbox.indexedDB = fakeIndexedDB();
   sandbox.window = sandbox;
   vm.createContext(sandbox);
   vm.runInContext(fs.readFileSync(BRIDGE_JS, "utf8"), sandbox, { filename: BRIDGE_JS });
   const bridge = sandbox.LocalFolderBridge;
   const res = await bridge.connect();
   assert.equal(res.ok, true);
-  return { bridge, maps };
+  return { bridge, maps, pick: folder => { next = folder; } };
 }
 
 test("scenario folder names follow the server rule (T030)", async () => {
@@ -292,6 +332,62 @@ test("without permission, a missing folder, or a file in use: quiet, and only ou
   }
 });
 
+test("folder keys follow the folder itself, not its name (T019)", async () => {
+  const { bridge, maps, pick } = await connectedBridge({ idb: true });
+  const a = await bridge.writeMissionScx("/dl/a", "SCInfinity_TarosIV", "EP01_Zerg_Assassination.scx");
+  assert.ok(a.rootKey, "a key for the connected folder");
+  const a2 = await bridge.writeMissionScx("/dl/a", "SCInfinity_TarosIV", "EP02_Zerg_Defense.scx");
+  assert.equal(a2.rootKey, a.rootKey, "same folder, same key");
+  assert.equal((await bridge.matchRootKeys([a.rootKey]))[a.rootKey], true);
+
+  // Another folder with the same name "Maps".
+  const other = new FakeDir("Maps");
+  pick(other);
+  assert.equal((await bridge.connect()).ok, true);
+  assert.equal((await bridge.matchRootKeys([a.rootKey]))[a.rootKey], false, "same name is not the same folder");
+  const b = await bridge.writeMissionScx("/dl/b", "SCInfinity_TarosIV", "EP01_Zerg_Assassination.scx");
+  assert.ok(b.rootKey && b.rootKey !== a.rootKey, "a new key for the other folder");
+
+  // The first folder again.
+  pick(maps);
+  assert.equal((await bridge.connect()).ok, true);
+  const m = await bridge.matchRootKeys([a.rootKey, b.rootKey, "", "unknown"]);
+  assert.deepEqual([m[a.rootKey], m[b.rootKey], m[""], m.unknown], [true, false, false, false]);
+});
+
+test("folder removal is never recursive: a file that lands after the check keeps the folder", async () => {
+  {
+    const { bridge, maps } = await connectedBridge();
+    maps.put("SCInfinity_TarosIV/EP01_Zerg_Assassination.scx");
+    const sub = await maps.getDirectoryHandle("SCInfinity_TarosIV");
+    sub.afterList = d => d.children.set("my_notes.txt", new FakeFile("my_notes.txt"));
+    const res = await bridge.removeScenarioFolder("SCInfinity_TarosIV");
+    assert.equal(res.removed, false);
+    assert.deepEqual(maps.dirs(), ["SCInfinity_TarosIV"]);
+    assert.deepEqual(maps.list(), ["SCInfinity_TarosIV/my_notes.txt"]);
+  }
+  {
+    const { bridge, maps } = await connectedBridge();
+    const sub = await maps.getDirectoryHandle("SCInfinity_TarosIV", { create: true });
+    sub.afterList = d => d.children.set("EP09_Terran_Siege.scx", new FakeFile("EP09_Terran_Siege.scx"));
+    const res = await bridge.removeScenarioFolder("SCInfinity_TarosIV", { emptyOnly: true });
+    assert.equal(res.removed, false);
+    assert.deepEqual(maps.list(), ["SCInfinity_TarosIV/EP09_Terran_Siege.scx"]);
+  }
+});
+
+test("emptyOnly: a folder with any mission file left stays untouched; an empty one goes", async () => {
+  const { bridge, maps } = await connectedBridge();
+  maps.put("SCInfinity_TarosIV/EP01_Zerg_Assassination.scx");
+  await maps.getDirectoryHandle("SCInfinity_EarthInvasion", { create: true });
+  const kept = await bridge.removeScenarioFolder("SCInfinity_TarosIV", { emptyOnly: true });
+  assert.deepEqual([kept.removed, kept.files, kept.reason], [false, 0, "mission_files_left"]);
+  const gone = await bridge.removeScenarioFolder("SCInfinity_EarthInvasion", { emptyOnly: true });
+  assert.equal(gone.removed, true);
+  assert.deepEqual(maps.dirs(), ["SCInfinity_TarosIV"]);
+  assert.deepEqual(maps.list(), ["SCInfinity_TarosIV/EP01_Zerg_Assassination.scx"]);
+});
+
 // ---- The reset in app.js (deleteScenarioBridgeFiles) with the folder step ----
 
 const CLIENT = path.join(ROOT, "client");
@@ -373,11 +469,10 @@ test("reset: recorded files, then the scenario folder; the other scenario's fold
   } });
   app.maps.put("SCInfinity_TarosIV/EP01_Zerg_Assassination.scx");
   app.maps.put("SCInfinity_TarosIV/EP02_Zerg_Defense.scx");
-  app.maps.put("SCInfinity_TarosIV/EP05_Zerg_Escort.scx"); // left by an older build, not recorded
   app.maps.put("SCInfinity_EarthInvasion/EP01_Terran_Annihilation.scx");
   const res = await app.run(`deleteScenarioBridgeFiles("taros_iv")`);
   assert.equal(res.status, "done");
-  assert.equal(res.removed, 3);
+  assert.equal(res.removed, 2);
   assert.equal(res.folderRemoved, "SCInfinity_TarosIV");
   assert.deepEqual(app.maps.dirs(), ["SCInfinity_EarthInvasion"]);
   assert.deepEqual(app.maps.list(), ["SCInfinity_EarthInvasion/EP01_Terran_Annihilation.scx"]);
@@ -430,13 +525,49 @@ test("reset: a folder name another scenario also uses is kept", async () => {
   assert.deepEqual(app.maps.list(), ["SCInfinity_TarosIV/EP02_Terran_Defense.scx"]);
 });
 
-test("reset: nothing recorded still clears a folder of only mission files (as the server does)", async () => {
-  const app = await appWithBridge();
+test("reset: mission files this browser did not record stay, and so does their folder (T042)", async () => {
+  // A local server using the same Maps folder may have copied another account's missions there.
+  const app = await appWithBridge({ written: { taros_iv: [rec("SCInfinity_TarosIV", "EP01_Zerg_Assassination.scx")] } });
   app.maps.put("SCInfinity_TarosIV/EP01_Zerg_Assassination.scx");
+  app.maps.put("SCInfinity_TarosIV/EP05_Terran_Escort.scx");
+  const res = await app.run(`deleteScenarioBridgeFiles("taros_iv")`);
+  assert.deepEqual([res.status, res.removed, res.folderRemoved], ["done", 1, ""]);
+  assert.deepEqual(app.maps.list(), ["SCInfinity_TarosIV/EP05_Terran_Escort.scx"]);
+  // Nothing recorded at all: the same.
+  const app2 = await appWithBridge();
+  app2.maps.put("SCInfinity_TarosIV/EP01_Zerg_Assassination.scx");
+  const res2 = await app2.run(`deleteScenarioBridgeFiles("taros_iv")`);
+  assert.deepEqual([res2.status, res2.removed, res2.folderRemoved], ["none", 0, ""]);
+  assert.deepEqual(app2.maps.list(), ["SCInfinity_TarosIV/EP01_Zerg_Assassination.scx"]);
+});
+
+test("reset: an empty scenario folder goes quietly", async () => {
+  const app = await appWithBridge();
+  await app.maps.getDirectoryHandle("SCInfinity_TarosIV", { create: true });
   app.maps.put("SCInfinity_EarthInvasion/EP01_Terran_Annihilation.scx");
   const res = await app.run(`deleteScenarioBridgeFiles("taros_iv")`);
-  assert.deepEqual([res.status, res.removed, res.folderRemoved], ["done", 1, "SCInfinity_TarosIV"]);
+  assert.deepEqual([res.status, res.removed, res.folderRemoved], ["none", 0, "SCInfinity_TarosIV"]);
   assert.deepEqual(app.maps.dirs(), ["SCInfinity_EarthInvasion"]);
+});
+
+test("reset: only records confirmed to be in the connected folder are deleted (T019 handle check)", async () => {
+  const app = await appWithBridge({ written: { taros_iv: [
+    rec("SCInfinity_TarosIV", "EP01_Zerg_Assassination.scx"),       // this folder
+    rec("SCInfinity_TarosIV", "EP02_Zerg_Defense.scx", "rk2"),      // another folder also called Maps
+    rec("SCInfinity_TarosIV", "EP03_Zerg_Escort.scx", "")           // folder unknown
+  ] } });
+  for (const f of ["EP01_Zerg_Assassination.scx", "EP02_Zerg_Defense.scx", "EP03_Zerg_Escort.scx"]) app.maps.put("SCInfinity_TarosIV/" + f);
+  const res = await app.run(`deleteScenarioBridgeFiles("taros_iv")`);
+  assert.deepEqual([res.status, res.removed, res.left, res.folderRemoved], ["other_folder", 1, 2, ""]);
+  assert.deepEqual(app.maps.list(), ["SCInfinity_TarosIV/EP02_Zerg_Defense.scx", "SCInfinity_TarosIV/EP03_Zerg_Escort.scx"]);
+  assert.deepEqual(app.written().taros_iv.map(e => e.file), ["EP02_Zerg_Defense.scx", "EP03_Zerg_Escort.scx"]);
+  // None of them here: nothing is deleted and every record stays.
+  const app2 = await appWithBridge({ sameKeys: [], written: { taros_iv: [rec("SCInfinity_TarosIV", "EP01_Zerg_Assassination.scx")] } });
+  app2.maps.put("SCInfinity_TarosIV/EP01_Zerg_Assassination.scx");
+  const res2 = await app2.run(`deleteScenarioBridgeFiles("taros_iv")`);
+  assert.deepEqual([res2.status, res2.removed, res2.left], ["other_folder", 0, 1]);
+  assert.deepEqual(app2.maps.list(), ["SCInfinity_TarosIV/EP01_Zerg_Assassination.scx"]);
+  assert.equal(app2.written().taros_iv.length, 1);
 });
 
 test("reset: without permission or a connected folder nothing is touched and nothing throws", async () => {
