@@ -195,7 +195,8 @@ public static class TurnDirector
         7. NEVER mention unrelated historical events from other scenarios. Only mention a Historical Event if explicitly provided in the candidate metadata.
         8. NO NUMERIC OR MECHANICAL SPOILERS IN OVERVIEW: NEVER write numeric diplomacy deltas ('신뢰도 -6', '신뢰도 +30'), stat spoilers ('미네랄 +250'), or mechanical status blurbs ('적 방어선 붕괴 및 사기 저하') in 'overview', 'diplomacyPreview', or 'effectPreview'. Always set 'diplomacyPreview' and 'effectPreview' to empty string "". Focus 'overview' purely on immersive narrative & tactical mission goals.
         9. NO-DIPLOMACY PREDATOR FACTIONS: If the prompt states the player faction has NoDiplomacy=true (e.g. Earth Invasion Zerg), NEVER mention reputation, trust, alliances, or rescuing other factions — frame everything purely as ruthless independent extermination.
-        10. JSON Schema:
+        10. NO MAP DIRECTIONS: never write compass directions or sides ('북부', '남쪽', '동서 방면', '정북 방향', 'northern') in 'worldSituationSummary', 'title' or 'overview'. A place name that has one in it is written as it is ('북부 여명 평원').
+        11. JSON Schema:
         {
           "worldSituationTitle": "Short dramatic Korean headline (max 28 chars)",
           "worldSituationSummary": "2-3 crisp sentences in polite formal Korean explaining what the factions are doing this turn (110-220 chars)",
@@ -378,6 +379,9 @@ public static class TurnDirector
         string model,
         bool usedVision)
     {
+        // The AI's turn texts without map directions ("북부", "동서 방면"); a place name keeps its own ("북부 여명 평원", T090).
+        var placeNames = MissionSpecCompiler.PlaceNames(sc).ToList();
+        string NoPositions(string text) => PositionText.Remove(text, placeNames);
         var plan = new TurnPlan
         {
             TurnNumber = world.TurnNumber,
@@ -387,7 +391,7 @@ public static class TurnDirector
             Model = model,
             UsedVision = usedVision,
             WorldSituationTitle = SanitizeKoreanText(AiMissionDirector.CleanSingleLine(llm.WorldSituationTitle, 400) is { } aiTitle ? ClipTitle(aiTitle, 38) : fallback.WorldSituationTitle),
-            WorldSituationSummary = SanitizeKoreanText(AiMissionDirector.CleanSingleLine(llm.WorldSituationSummary, 280) ?? fallback.WorldSituationSummary),
+            WorldSituationSummary = NoPositions(SanitizeKoreanText(AiMissionDirector.CleanSingleLine(llm.WorldSituationSummary, 280) ?? fallback.WorldSituationSummary)),
             WorldSituationTheme = NormalizeTheme(llm.WorldSituationTheme, fallback.WorldSituationTheme),
             IsMajorEvent = llm.IsMajorEvent || fallback.IsMajorEvent,
             DetectedPatterns = report.Patterns.Select(p => p.Code).Distinct().ToList(),
@@ -458,13 +462,13 @@ public static class TurnDirector
             {
                 NodeId = cand.NodeId,
                 NodeName = cand.Name,
-                Title = SanitizeKoreanText(AiMissionDirector.CleanSingleLine(lo.Title, 38) ?? fbOffer.Title),
+                Title = NoPositions(SanitizeKoreanText(AiMissionDirector.CleanSingleLine(lo.Title, 38) ?? fbOffer.Title)),
                 MissionType = mType,
                 MissionTypeLabel = StrategicMapEngine.GetMissionTypeLabelKo(mType),
                 ArchetypeId = fbOffer.ArchetypeId,
                 ArchetypeLabel = SanitizeKoreanText(AiMissionDirector.CleanSingleLine(lo.ArchetypeLabel, 22) ?? fbOffer.ArchetypeLabel),
                 Tone = tone,
-                Overview = SanitizeKoreanText(AiMissionDirector.CleanSingleLine(lo.Overview, 310) ?? fbOffer.Overview),
+                Overview = NoPositions(SanitizeKoreanText(AiMissionDirector.CleanSingleLine(lo.Overview, 310) ?? fbOffer.Overview)),
                 ChoiceTag = string.IsNullOrWhiteSpace(lo.ChoiceTag) ? fbOffer.ChoiceTag : lo.ChoiceTag.Trim().ToUpperInvariant(),
                 DiplomacyTargetFactionId = StrategicMapEngine.IsNoDiplomacyFaction(sc, world.PlayerFactionId) ? null : dipTarget,
                 DiplomacyDelta = StrategicMapEngine.IsNoDiplomacyFaction(sc, world.PlayerFactionId) ? 0 : dipDelta,

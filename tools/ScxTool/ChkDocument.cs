@@ -466,15 +466,13 @@ public struct TriggerAction
         => new() { FirstGroup = slot0Based, ActionType = 6 };
     /// <summary>
     /// A whole briefing line in one action (T056), as the official campaign briefings write theirs: the portrait in
-    /// the slot talks, the text shows and the sound plays, and the briefing goes on when the line is done. Time is
-    /// the sound's length; the line lasts <paramref name="durationMs"/> (modifier 7 = set to, in SecondGroup).
-    /// One action a line instead of four lets about 30 lines fit in the briefing's one trigger of 64 actions.
-    /// </summary>
-    /// <summary>
-    /// A briefing line spoken by a portrait (T056). The briefing waits for the Time field, so it holds the whole line:
-    /// the voice and the time to read the text (T083: it held only the beep, 400 ms, and the lines flashed by; the
-    /// "set duration" modifier is not used in briefings). As in Blizzard's campaign briefings, the modifier is left at
-    /// subtract 0 (modifier 9, number 0).
+    /// the slot talks, the text shows and the sound plays. One action a line lets the lines fit in the briefing's one
+    /// trigger of 64 actions. The briefing waits for the Time field, so it holds the whole line: the voice and the
+    /// time to read the text (T083: it held only the beep, 400 ms, and the lines flashed by; the "set duration"
+    /// modifier is not used in briefings). As in Blizzard's campaign briefings, the modifier is left at subtract 0
+    /// (modifier 9, number 0).
+    /// Flags stay 4, "always display", where Blizzard's have 0 (T090): with 0 the text shows only when the player has
+    /// subtitles on, which a fully voiced campaign can afford. Our lines are the text: most have no voice (a beep).
     /// </summary>
     public static TriggerAction BriefingTransmission(uint textStrId, uint slot0Based, uint wavStrId, uint lineMs)
         => new() { TextString = textStrId, WavString = wavStrId, Time = lineMs, FirstGroup = slot0Based, SecondGroup = 0, Number = 9, ActionType = 8, Flags = 0x04 };
