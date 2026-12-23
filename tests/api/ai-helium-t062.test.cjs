@@ -186,7 +186,7 @@ test("the prompt names the player, the world's words, registers, reacting lines 
   const samples = JSON.parse(r.out).samples;
   const taros = JSON.parse(fs.readFileSync(path.join(LOCAL_WS, "scenarios", "taros_iv", "scenario.json"), "utf8").replace(/^\uFEFF/, ""));
   for (const s of samples.filter(x => x.scenario !== "three_kingdoms")) {
-    assert.match(s.prompt, /THE PLAYER is \S.* NEVER speaks/, s.scenario);
+    assert.match(s.prompt, /THE PLAYER is the \S.* NEVER speaks/, s.scenario);
     assert.match(s.prompt, /A REAL CONVERSATION: every line reacts to the line just before it/);
     assert.match(s.prompt, /FEELINGS IN THE PUNCTUATION/);
     assert.match(s.prompt, /Register: (존댓말|반말)/);
@@ -195,8 +195,10 @@ test("the prompt names the player, the world's words, registers, reacting lines 
   }
   const helion = samples.find(s => s.scenario === "taros_iv" && s.faction === "helion_syndicate");
   const pc = taros.factions.find(f => f.id === "helion_syndicate").playerCharacter;
-  assert.ok(helion.prompt.includes(`THE PLAYER is ${pc.name}`));
-  assert.ok(helion.prompt.includes(`"${pc.addressForms[0]}"`));
+  // T093: the player is called only by the title; the name is not in the prompt
+  assert.ok(helion.prompt.includes(`THE PLAYER is the ${pc.title}`));
+  assert.match(helion.prompt, new RegExp(`ONLY by the title "${pc.title}(님)?"`));
+  assert.ok(!helion.prompt.includes(pc.name.split(" ").pop()));
   assert.ok(helion.prompt.includes(taros.vocabulary.use[0]));
   for (const s of samples.filter(x => x.scenario === "three_kingdoms")) assert.doesNotMatch(s.prompt, /No sword-age phrases/);
 

@@ -1,6 +1,5 @@
 // T092: briefings in plainer, politer words (user, T086 samples).
-//   - the player is called by the short polite form, family name and title ("서 사령관님"), where the scenario has
-//     one; a cerebrate without a family name keeps its form
+//   - (the short polite form "서 사령관님" was taken back in T093: the player is called only by the title)
 //   - the first white line is only who and where ("발카리온 성간 함대, 기함 함교"), written by the server whatever
 //     the AI sends; the built-in scripts have it too
 //   - the prompt asks for plain words: few place names, other sides by race; the style notes count the scenario's names
@@ -30,24 +29,6 @@ test.before(() => {
   fs.rmSync(DIR, { recursive: true, force: true });
   fs.mkdirSync(DIR, { recursive: true });
   samples = JSON.parse(scxTool("briefing-samples", LOCAL_WS)).samples;
-});
-
-test("the goal line calls the player by family name and title where the scenario has that form", { skip: !enabled }, () => {
-  const earth = samples.filter(s => s.scenario === "earth_invasion" && s.race === "Terran");
-  for (const s of earth) {
-    const goal = s.script.events.find(e => e.objective);
-    if (goal.who === s.cast.find(c => c.side === "adjutant").id) assert.match(goal.ko, /^서 사령관님, /, `${s.type}/${s.meeting}: ${goal.ko}`);
-    assert.doesNotMatch(s.script.events.map(e => e.ko || "").join(" "), /서진혁 사령관/, `${s.type}/${s.meeting}`);
-    assert.match(s.prompt, /"서 사령관(님)?"/);
-    assert.doesNotMatch(s.prompt, /like "서진혁 사령관/);
-  }
-  // 엘런 바스크: "바스크 사령관" is already family name and title
-  const valk = samples.find(s => s.scenario === "valkarion_sector" && s.race === "Terran");
-  assert.match(valk.prompt, /short polite form "바스크 사령관"/);
-  // a cerebrate has no family name: nothing short, the T062 forms stay
-  const zerg = samples.find(s => s.scenario === "taros_iv" && s.race === "Zerg");
-  assert.doesNotMatch(zerg.prompt, /short polite form/);
-  assert.match(zerg.prompt, /"정신체 모르딕스"/);
 });
 
 test("the first white line is only who and where, whatever the AI writes there", { skip: !enabled }, () => {

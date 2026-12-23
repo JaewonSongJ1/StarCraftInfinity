@@ -1,6 +1,5 @@
 // T090: small briefing leftovers.
-//   - someone in the meeting with the player's title ("정신체 오르쿠스" with the player cerebrate 넥사르): the prompt
-//     and the built-in script call the player by name, never by the bare title
+//   - (someone in the meeting with the player's title: since T093 the player keeps the title, the other is called by name)
 //   - position words: "정북 방향", "기지북쪽", "동서 방면" are positions; "(동쪽) 진입로" leaves no empty brackets
 //   - the turn plan's texts from the AI lose their map directions, place names keep theirs ("북부 여명 평원")
 // A fake Gemini (SCI_GEMINI_BASE_URL, an operator-only variable) answers instead of Google: no key, no credits.
@@ -28,29 +27,7 @@ function scxTool(...args) {
 }
 const position = (...a) => JSON.parse(scxTool("position-text", ...a));
 
-test("someone with the player's title in the meeting: the player is called by name", { skip: !enabled }, () => {
-  const samples = JSON.parse(scxTool("briefing-samples", LOCAL_WS)).samples;
-  const twins = samples.filter(s => s.scenario === "valkarion_sector" && s.race === "Zerg" && s.cast.some(c => c.name.includes("오르쿠스")));
-  assert.ok(twins.length > 0, "no meeting of 넥사르 with 오르쿠스");
-  for (const s of twins) {
-    assert.match(s.prompt, /holds the player's title "정신체" too, so NEVER call the player by the bare title/, `${s.type}/${s.meeting}`);
-    for (const e of s.script.events.filter(e => e.ko)) {
-      // every 정신체님 is 정신체 넥사르님
-      assert.doesNotMatch(e.ko.replaceAll("정신체 넥사르", ""), /정신체님/, `${s.type}/${s.meeting}: ${e.ko}`);
-    }
-  }
-  // a commander with a 사령관 in the meeting: every 사령관님 is 서 사령관님, the short form (T092; a two-word name finds its form, "하딘 사령관")
-  const earth = samples.filter(s => s.scenario === "earth_invasion" && s.race === "Terran" && /holds the player's title "사령관"/.test(s.prompt));
-  assert.ok(earth.length > 0);
-  for (const s of earth) for (const e of s.script.events.filter(e => e.ko))
-    assert.doesNotMatch(e.ko.replaceAll("서 사령관님", ""), /사령관님/, e.ko);
-  const taros = samples.find(s => s.scenario === "taros_iv" && s.race === "Terran" && /holds the player's title/.test(s.prompt));
-  assert.match(taros.prompt, /like "하딘 사령관/);
-  assert.doesNotMatch(taros.prompt, /bare title \("사령관", "사령관"\)/);
-  // without a twin nothing changes
-  const plain = samples.filter(s => s.scenario === "taros_iv" && s.race === "Zerg");
-  assert.ok(plain.length > 0 && plain.every(s => !/holds the player's title/.test(s.prompt)));
-});
+// (the T090 test of a title twin, the player called by name, is replaced in briefing-title-t093.test.cjs)
 
 test("position words: 정북 방향, 기지북쪽, 동서 방면, and no brackets left empty", { skip: !enabled }, () => {
   for (const [text, removed] of [
