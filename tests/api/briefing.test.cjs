@@ -453,6 +453,26 @@ test("a survival mission's conference holds out instead of attacking, with an en
   assert.equal(specBriefing("earth_invasion", "EP02_M02_Terran.json").openingPattern, "enemy_taunt");
 });
 
+// T090: the third samples' tool picked the enemy by size, so its overview and story named another enemy. The real
+// mission path names one enemy everywhere: the enemy who taunts is of the faction the objectives tell to destroy.
+test("the enemy in the conference is the enemy of the mission's objectives", async () => {
+  const scenario = JSON.parse(fs.readFileSync(path.join(LOCAL_WS, "scenarios", "taros_iv", "scenario.json"), "utf8"));
+  const factionOf = id => scenario.factions.find(f => (scenario.briefingCast.factionMembers[f.id] || []).some(m => m.id === id));
+  await start("taros_iv", "Terran");
+  for (let n = 2; n <= 3; n++) {
+    const built = await winAndNext("taros_iv", { debugMissionType: "annihilation", debugBriefingPattern: "enemy_taunt" });
+    if (!built) break;
+    const spec = JSON.parse(fs.readFileSync(path.join(LOCAL_WS, "campaign", "users", USER_ID, "scenarios", "taros_iv", "generated_specs", `EP02_M0${n}_Terran.json`), "utf8"));
+    assert.equal(spec.briefing.openingPattern, "enemy_taunt");
+    const enemyIds = new Set(spec.briefing.script.events.filter(e => e.type === "say").map(e => e.who).filter(id => factionOf(id) && factionOf(id).race !== "Terran"));
+    assert.ok(enemyIds.size > 0, JSON.stringify(spec.briefing.script.events));
+    for (const id of enemyIds) {
+      const fac = factionOf(id);
+      assert.ok(spec.objectives.some(o => o.includes(fac.name)), `${id} of ${fac.name}, objectives: ${spec.objectives.join(" / ")}`);
+    }
+  }
+});
+
 test("a three-way mission's conference has both enemy factions talking", async () => {
   await start("taros_iv", "Protoss");
   const built = await winAndNext("taros_iv", { debugMissionType: "three_way_choice", debugBriefingPattern: "three_way" });
@@ -476,6 +496,31 @@ function mutateMbrf(good, bad, from, to) {
   fs.writeFileSync(bad, buf);
   return scxTool("check-mission", bad);
 }
+
+// T090: a line held shorter than its reading time is caught (a checker with the T083 rule turned off passes it),
+// and every transmission keeps flags 4, "always display" (see ChkDocument.BriefingTransmission).
+test("check-mission reports a line held shorter than its reading time; transmissions always display their text", () => {
+  const good = path.join(DIR, "survival.scx");
+  const buf = fs.readFileSync(good);
+  const mbrf = sections(chkOf(good))["MBRF"].data;
+  const at = buf.indexOf(mbrf);
+  assert.ok(at > 0, "MBRF not stored as is");
+  let n = 0;
+  for (let i = 0; i < 64; i++) {
+    const a = at + 320 + i * 32;
+    if (buf.readUInt8(a + 26) !== 8) continue;
+    assert.equal(buf.readUInt8(a + 28), 4, "transmission flags");
+    buf.writeUInt32LE(500, a + 12);   // half a second: shorter than any line's reading time (3 s at least)
+    n++;
+  }
+  assert.ok(n > 0, "no transmission");
+  const bad = path.join(DIR, "short-lines.scx");
+  fs.writeFileSync(bad, buf);
+  const r = scxTool("check-mission", bad);
+  assert.notEqual(r.status, 0, r.out);
+  assert.match(r.out, /읽을 시간이 모자란 대사 500ms/);
+  assert.equal(scxTool("check-mission", good).status, 0);
+});
 
 test("check-mission reports a portrait that talks off screen, or stays on screen at the end", () => {
   const good = path.join(DIR, "survival.scx");
