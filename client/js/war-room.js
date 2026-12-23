@@ -56,25 +56,24 @@ function renderTurnSituationBanner(sc) {
   }
 }
 
+// The chronicle's date when the server sends none: the scenario's chronicleCalendar (T080). A dated
+// calendar (startDate, stepDays) moves stepDays per turn; a yearly one (startYear, yearStep) moves
+// yearStep years per turn, or takes the turn's historical year, with a month and day spread by turn.
+const DEFAULT_CHRONICLE_CALENDAR = { era: "성력", startDate: "2514-04-08", stepDays: 14 };
+
 function formatFallbackChronicleDate(sc, turn) {
   if (turn && turn.inGameDate) return turn.inGameDate;
   const tNum = Number(turn?.turn || 0);
-  if (sc.id === "three_kingdoms") {
-    const yr = turn?.historicalYear || (184 + tNum * 2);
+  const cal = (sc && sc.chronicleCalendar) || DEFAULT_CHRONICLE_CALENDAR;
+  if (cal.startYear) {
+    const yr = turn?.historicalYear || (cal.startYear + tNum * (cal.yearStep || 1));
     const m = 1 + ((tNum * 5 + 2) % 12);
     const d = 1 + ((tNum * 9 + 11) % 28);
-    return `서기 ${yr}년 ${m}월 ${d}일`;
+    return `${cal.era} ${yr}년 ${m}월 ${d}일`;
   }
-  if (sc.id === "earth_invasion") {
-    const dt = new Date(Date.UTC(2050, 2, 14 + tNum * 17));
-    return `서기 ${dt.getUTCFullYear()}년 ${dt.getUTCMonth() + 1}월 ${dt.getUTCDate()}일`;
-  }
-  if (sc.id === "valkarion_sector") {
-    const dt = new Date(Date.UTC(2542, 6, 19 + tNum * 21));
-    return `성력 ${dt.getUTCFullYear()}년 ${dt.getUTCMonth() + 1}월 ${dt.getUTCDate()}일`;
-  }
-  const dt = new Date(Date.UTC(2514, 3, 8 + tNum * 14));
-  return `성력 ${dt.getUTCFullYear()}년 ${dt.getUTCMonth() + 1}월 ${dt.getUTCDate()}일`;
+  const [y, mo, day] = String(cal.startDate || DEFAULT_CHRONICLE_CALENDAR.startDate).split("-").map(Number);
+  const dt = new Date(Date.UTC(y, mo - 1, day + tNum * (cal.stepDays || 0)));
+  return `${cal.era} ${dt.getUTCFullYear()}년 ${dt.getUTCMonth() + 1}월 ${dt.getUTCDate()}일`;
 }
 
 function renderChronicleAndDiplomacy(sc) {

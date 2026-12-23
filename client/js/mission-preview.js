@@ -38,26 +38,20 @@ function pickBySeed(seed, list) {
   return list[seed % list.length];
 }
 
+// The historical year of the next mission, for a scenario that keeps one (campaignYears, T080): the year
+// runs through anchors [progress, year] over the campaign; an endless campaign steps infiniteStep years
+// per win and starts over every infiniteCycle wins. Other scenarios have no year (null).
 function getScenarioCampaignYear(sc) {
-  if (!sc || sc.id !== "three_kingdoms") return null;
+  const cy = sc && sc.campaignYears;
+  const anchors = cy && Array.isArray(cy.anchors) ? cy.anchors : [];
+  if (!anchors.length) return null;
   const cfg = getScenarioCfg(sc);
   const done = cfg.completed || 0;
   if (cfg.limit === "infinite") {
-    return 184 + (done % 18) * 3;
+    return anchors[0][1] + (done % (cy.infiniteCycle || 1)) * (cy.infiniteStep || 0);
   }
   const limit = Math.max(1, Number(cfg.limit) || 10);
   const p = Math.min(1, done / limit);
-  // Non-linear Three Kingdoms timeline (184 -> 194 -> 204 -> 208 -> 219 -> 230 -> 234)
-  const anchors = [
-    [0.00, 184],
-    [0.18, 194],
-    [0.36, 200],
-    [0.52, 208],
-    [0.68, 215],
-    [0.80, 222],
-    [0.92, 228],
-    [1.00, 234]
-  ];
   for (let i = 0; i < anchors.length - 1; i++) {
     const [p0, y0] = anchors[i];
     const [p1, y1] = anchors[i + 1];
@@ -66,7 +60,29 @@ function getScenarioCampaignYear(sc) {
       return Math.round(y0 + (y1 - y0) * ratio);
     }
   }
-  return 234;
+  return anchors[anchors.length - 1][1];
+}
+
+// Fills a preview text from the scenario data (T080): {name} is the value, {name:을/를} the value with
+// the Korean particle that fits it.
+function fillPreviewText(text, vars) {
+  return String(text || "").replace(/\{(\w+)(?::([^}]+))?\}/g, (m, k, pair) => {
+    const v = vars[k] == null ? "" : String(vars[k]);
+    return pair ? koJosa(v, pair) : v;
+  });
+}
+
+// The first rule in a storyline list whose conditions hold (T080): ownerRace, factionAlive (holds a
+// node), progress [from, to), linkedOrEvenSeed (the node has a route, or the seed is even).
+function pickStorylineRule(rules, ctx) {
+  return (Array.isArray(rules) ? rules : []).find(r => {
+    if (!r) return false;
+    if (r.ownerRace && r.ownerRace !== ctx.ownerRace) return false;
+    if (r.factionAlive && !ctx.allNodes.some(n => n.owner === r.factionAlive)) return false;
+    if (Array.isArray(r.progress) && !(ctx.progress >= r.progress[0] && ctx.progress < r.progress[1])) return false;
+    if (r.linkedOrEvenSeed && !(ctx.seed % 2 === 0 || ctx.linked)) return false;
+    return true;
+  }) || null;
 }
 
 function getTerrainTacticalFlavor(node) {
@@ -241,85 +257,35 @@ function buildNodeMissionPreview(sc, node) {
   const e2Fac = bCtx.enemyRace2 ? getScenarioFactionForRace(sc, bCtx.enemyRace2) : null;
   const seed = hashSeed(`${sc.id}|${node.id}|${node.owner}|${playerFacId}|${cfg.completed || 0}`);
 
-  // Earth Invasion race-specific narrative context & dynamic Terran-Protoss alliance/conflict phases
   const pRace = getScenarioRace(sc);
   const completedCnt = cfg.completed || 0;
   const campProg = cfg.limit === "infinite"
     ? ((completedCnt % INFINITE_SECTOR_SIZE) / INFINITE_SECTOR_SIZE)
     : (completedCnt / Math.max(1, Number(cfg.limit || 10)));
-  const isEarthEarlyFoothold = sc.id === "earth_invasion"
-    && (pRace === "Zerg" || pRace === "Protoss")
-    && completedCnt < 3
-    && playerCount <= 3;
+  // The player's storyline can add rules for this scenario (T080, raceStorylines[race]): an early-foothold
+  // mission, a motive line or alliance by the city owner's race, a casus belli to pick from.
+  const sl = (sc.raceStorylines && sc.raceStorylines[pRace]) || null;
+  const foothold = sl && sl.earlyFoothold;
+  const isEarlyFoothold = !!foothold
+    && completedCnt < Number(foothold.beforeWins || 0)
+    && playerCount <= Number(foothold.maxNodes || 0);
+  const storyVars = {};
+  for (const [k, v] of Object.entries(sl || {})) if (typeof v === "string") storyVars[k] = v;
+  Object.assign(storyVars, { node: node.name, owner: ownerFac?.name, player: playerFac?.name, feature: terrain.feature });
 
-  let earthAllianceInfo = null;
-  let earthMotiveSuffix = "";
-  let earthProtossTerranCasus = null;
-  if (sc.id === "earth_invasion" && !isOwnedByPlayer && sc.raceStorylines) {
-    const ownerRace = String(ownerFac?.race || "");
-    const sl = sc.raceStorylines[pRace];
-    const protossAlive = allNodes.some(n => n.owner === "protoss_exped");
-    const terranAlive = allNodes.some(n => n.owner === "earth_un");
-
-    if (pRace === "Terran") {
-      if (ownerRace === "Zerg" && protossAlive && campProg >= 0.30 && campProg < 0.62) {
-        earthAllianceInfo = {
-          label: "테란·프로토스 임시 연합 vs 저그",
-          enemyAlliedCoalition: false,
-          alliedCpuRace: "Protoss",
-          alliedPartnerName: "황금 집행 함대",
-          enemyRace1: "Zerg",
-          enemyRace2: ""
-        };
-        earthMotiveSuffix = " 최근 궤도에서 강림한 황금 집행 함대와 임시 연합을 맺고 저그 주력을 합동 타격합니다.";
-      } else if (ownerRace === "Protoss") {
-        earthMotiveSuffix = " 행성 정화를 내세우며 지구 통제를 시도하는 프로토스 함대와의 갈등이 폭발했습니다. 외계 세력을 모두 몰아내 인류의 주권을 지켜내야 합니다.";
-      } else {
-        earthMotiveSuffix = ` 외계 세력 ${koJosa(ownerFac.name, "을/를")} 지구에서 완전히 몰아내 인류의 주권을 되찾아야 합니다.`;
-      }
-    } else if (pRace === "Protoss") {
-      if (ownerRace === "Zerg" && terranAlive && campProg >= 0.20 && campProg < 0.65 && (seed % 2 === 0 || adjIds.size > 0)) {
-        earthAllianceInfo = {
-          label: "프로토스·테란 합동 정화 vs 저그",
-          enemyAlliedCoalition: false,
-          alliedCpuRace: "Terran",
-          alliedPartnerName: "지구 방위 연합",
-          enemyRace1: "Zerg",
-          enemyRace2: ""
-        };
-        earthMotiveSuffix = " 인류 저항군과 임시 협공을 펼쳐 저그의 오염을 정화하고, 사명 완수 후 지구를 인류에게 돌려줄 토대를 마련합니다.";
-      } else if (ownerRace === "Terran") {
-        // Protoss attacking a Terran city MUST have a compelling, specific tactical justification!
-        earthProtossTerranCasus = pickBySeed(seed, [
-          {
-            id: "anti_protoss_zealots",
-            label: "반프로토스 강경파 제압",
-            overview: `${koJosa(node.name, "을/를")} 장악한 극단적 반(反)프로토스 테란 강경파가 저그 정화 함대의 보급선과 상륙정을 무차별 포격하며 저그 박멸 작전을 정면으로 방해하고 있습니다. 저그 소탕을 완수하기 위해 부득이하게 강경파 지휘부를 무력화하고 임시 보호령으로 병합해야 합니다.`
-          },
-          {
-            id: "rogue_terran_rebels",
-            label: "테란 반란 군벌 토벌",
-            overview: `저그 침공의 혼란을 틈타 지구 방위 연합에 반기를 든 무장 반란 테란 세력이 ${koJosa(node.name, "을/를")} 점거하고 인근 인류 방어선을 습격하며 군수 물자를 약탈하고 있습니다. 인류 생존자들을 보호하고 전선 질서를 회복하기 위해 반란 군벌을 제압해야 합니다.`
-          },
-          {
-            id: "quarantine_breach",
-            label: "감염 은폐 구역 강제 정화",
-            overview: `${node.name} 주둔 테란 지휘부가 도시 외곽의 저그 포자 감염 확산을 은폐한 채 프로토스의 방역·정화 협력을 무력으로 거부하고 있습니다. 대륙 전역으로 감염이 번지는 재앙을 막기 위해 강제 진입해 지휘권을 접수한 뒤 정화해야 합니다.`
-          },
-          {
-            id: "orbital_jamming",
-            label: "궤도 교란 포대 무력화",
-            overview: `${node.name}에 배치된 테란 강경파의 대공·통신 교란 포대가 프로토스 정화 함대의 궤도 지원과 저그 하이브 타격을 가로막고 있습니다. 저그 박멸 사명을 완수하고 훗날 온전한 지구를 인류에게 돌려주기 위해 해당 방공 거점을 제압해야 합니다.`
-          }
-        ]);
-      } else {
-        earthMotiveSuffix = ` ${sl?.vsZergDirective || ""}`;
-      }
-    } else if (pRace === "Zerg") {
-      if (ownerRace === "Protoss") {
-        earthMotiveSuffix = " 행성 정화를 표방하며 갑자기 끼어든 프로토스 원정 함대를 짓밟고 지구 정복의 방해물을 제거해야 합니다.";
-      } else {
-        earthMotiveSuffix = ` ${ownerFac.name}의 방어선을 뚫고 지구를 서서히 군체의 점막으로 잠식해 들어가는 확장 공세입니다.`;
+  let storyAllianceInfo = null;
+  let storyMotiveSuffix = "";
+  let storyCasus = null;
+  if (!isOwnedByPlayer && sl) {
+    const rule = pickStorylineRule(sl.previewMotives, {
+      ownerRace: String(ownerFac?.race || ""), allNodes, progress: campProg, seed, linked: adjIds.size > 0
+    });
+    if (rule) {
+      if (rule.alliance) storyAllianceInfo = { ...rule.alliance };
+      if (rule.motive) storyMotiveSuffix = ` ${fillPreviewText(rule.motive, storyVars)}`;
+      if (Array.isArray(rule.casus) && rule.casus.length) {
+        const c = pickBySeed(seed, rule.casus);
+        storyCasus = { id: c.id, label: c.label, overview: fillPreviewText(c.overview, storyVars) };
       }
     }
   }
@@ -386,28 +352,19 @@ function buildNodeMissionPreview(sc, node) {
       `${yearTag}최근 교전으로 상실한 요충지입니다(${node.lossReason}). ${koJosa(ownerFac.name, "이/가")} ${terrain.feature}에 방어망을 굳히기 전, 신속한 역습으로 ${koJosa(node.name, "을/를")} 되찾아야 합니다.`,
       `${yearTag}방금 전 적에게 내어준 ${node.name} 탈환 작전입니다(${node.lossReason}). 적의 점령군이 전열을 정비하기 전에 기습 돌파해 빼앗긴 거점을 수복하십시오.`
     ]);
-  } else if (earthProtossTerranCasus) {
-    archetypeId = earthProtossTerranCasus.id;
-    archetypeLabel = earthProtossTerranCasus.label;
+  } else if (storyCasus) {
+    archetypeId = storyCasus.id;
+    archetypeLabel = storyCasus.label;
     tone = "warn";
-    missionOverview = earthProtossTerranCasus.overview;
-  } else if (isEarthEarlyFoothold) {
-    if (pRace === "Zerg") {
-      archetypeId = "invasion_expansion";
-      archetypeLabel = "지구 침식 확장전";
-      tone = "emerald";
-      missionOverview = pickBySeed(seed, [
-        `싱가포르 일대에 첫 포자 교두보를 뿌리내린 ${koJosa(playerFac.name, "이/가")} 본격적으로 인류 문명권으로 세력을 넓히기 시작합니다. ${koJosa(ownerFac.name, "이/가")} 대륙 방어망을 완성하기 전에 ${koJosa(node.name, "을/를")} 급습해 점막을 확장하십시오.`,
-        `지구 침공의 서막이 올랐습니다. 싱가포르 거점에서 증식한 무리를 이끌고 ${node.name}의 ${koJosa(terrain.feature, "을/를")} 돌파해 아시아·태평양 침식의 발판을 구축하는 공세입니다.`
-      ]);
-    } else {
-      archetypeId = "purification_expansion";
-      archetypeLabel = "정화 교두보 확장전";
-      tone = "info";
-      missionOverview = ownerFac.race === "Terran"
-        ? `카이로 강하 교두보에서 세력을 전개하던 ${koJosa(playerFac.name, "이/가")} 적대적인 테란 방어선(${node.name})과 맞닥뜨렸습니다. 저항을 제압해 임시 보호령으로 병합하고 저그 박멸 작전의 안정적 기반을 확보해야 합니다.`
-        : `소규모 선봉 교두보에서 출발한 ${koJosa(playerFac.name, "이/가")} 본격적인 지구 정화 작전을 개시합니다. ${koJosa(node.name, "을/를")} 장악한 저그 군체를 신속히 소탕해 내륙 진출 거점을 확보하십시오.`;
-    }
+    missionOverview = storyCasus.overview;
+  } else if (isEarlyFoothold) {
+    archetypeId = foothold.archetypeId;
+    archetypeLabel = foothold.archetypeLabel;
+    tone = foothold.tone;
+    const ownerRaceNow = String(ownerFac?.race || "");
+    const pick = (foothold.overviews || []).find(o => o && (!o.ownerRace || o.ownerRace === ownerRaceNow));
+    const texts = (pick && Array.isArray(pick.texts)) ? pick.texts : [];
+    if (texts.length) missionOverview = fillPreviewText(pickBySeed(seed, texts), storyVars);
   } else if (playerShare <= 0.25 || playerCount <= 3) {
     archetypeId = "desperate_counter";
     archetypeLabel = "배수진 반격전";
@@ -476,18 +433,16 @@ function buildNodeMissionPreview(sc, node) {
       eliminatedFactionsSummary = eliminatedFacs.map(f => f.name).join("·");
       remainingEnemiesSummary = aliveFacs.map(f => f.name).join("·");
       const lastTargetName = remainingEnemiesSummary;
-      if (sc.id === "earth_invasion" && pRace === "Protoss" && eliminatedFacs.some(f => f.id === "earth_un")) {
-        eliminatedLeadSentence = `적대·반란 테란 세력은 모두 정리·병합되었고, 이제 지구를 오염시키는 ${lastTargetName}만 남았습니다. `;
-      } else if (sc.id === "earth_invasion" && pRace === "Terran" && eliminatedFacs.some(f => f.id === "protoss_exped")) {
-        eliminatedLeadSentence = `${koJosa(eliminatedFactionsSummary, "은/는")} 지구에서 완전히 축출되었고, 이제 ${lastTargetName}만 남았습니다. `;
-      } else {
-        eliminatedLeadSentence = `${koJosa(eliminatedFactionsSummary, "은/는")} 전장에서 완전히 정리되었고, 이제 ${lastTargetName}만 남았습니다. `;
-      }
+      // The player's storyline may word it for a particular faction gone (eliminationLines, T080).
+      const line = ((sl && sl.eliminationLines) || []).find(l => l && eliminatedFacs.some(f => f.id === l.factionId));
+      eliminatedLeadSentence = line
+        ? `${fillPreviewText(line.text, { ...storyVars, gone: eliminatedFactionsSummary, left: lastTargetName })} `
+        : `${koJosa(eliminatedFactionsSummary, "은/는")} 전장에서 완전히 정리되었고, 이제 ${lastTargetName}만 남았습니다. `;
     }
   }
 
-  if (earthMotiveSuffix && !isOwnedByPlayer && !histMatch) {
-    missionOverview = `${missionOverview}${earthMotiveSuffix}`;
+  if (storyMotiveSuffix && !isOwnedByPlayer && !histMatch) {
+    missionOverview = `${missionOverview}${storyMotiveSuffix}`;
   }
   if (eliminatedLeadSentence && !isOwnedByPlayer) {
     missionOverview = `${eliminatedLeadSentence}${missionOverview}`;
@@ -501,7 +456,7 @@ function buildNodeMissionPreview(sc, node) {
     missionOverview,
     historicalYear,
     historicalEvent: histMatch ? histMatch.event : null,
-    allianceInfo: (histMatch && histMatch.allianceInfo) || earthAllianceInfo || null,
+    allianceInfo: (histMatch && histMatch.allianceInfo) || storyAllianceInfo || null,
     eliminatedFactionsSummary,
     remainingEnemiesSummary,
     enemy1Name: e1Fac ? e1Fac.name : ownerFac.name,

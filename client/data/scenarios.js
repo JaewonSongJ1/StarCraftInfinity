@@ -10,6 +10,11 @@ window.SCENARIOS = [
   {
     id: "taros_iv",
     kind: "generative",
+    chronicleCalendar: {
+      era: "성력",
+      startDate: "2514-04-08",
+      stepDays: 14
+    },
     author: "Jaewon Song · Co-developed with Gemini",
     name: "타로스-IV 대륙 전선",
     subtitle: "",
@@ -157,6 +162,11 @@ window.SCENARIOS = [
   {
     "id": "valkarion_sector",
     "kind": "generative",
+    "chronicleCalendar": {
+      "era": "성력",
+      "startDate": "2542-07-19",
+      "stepDays": 21
+    },
     "author": "Jaewon Song · Co-developed with Gemini",
     "name": "발카리온 섹터 정복전",
     "subtitle": "",
@@ -1392,6 +1402,11 @@ window.SCENARIOS = [
   {
     id: "earth_invasion",
     kind: "generative",
+    chronicleCalendar: {
+      era: "서기",
+      startDate: "2050-03-14",
+      stepDays: 17
+    },
     author: "Jaewon Song · Co-developed with Gemini",
     name: "지구 침공 전선",
     subtitle: "",
@@ -1408,7 +1423,31 @@ window.SCENARIOS = [
         endingTitle: "지구 정복 완료",
         endingDesc: "인류 방위 연합과 프로토스 원정 함대를 모두 궤멸시켰습니다. 푸른 행성 지구는 이제 완전히 행성 포식 군체의 영토가 되었습니다.",
         endingTitleEn: "Earth Conquered!",
-        endingDescEn: "The human defense coalition and the Protoss expedition fleet are wiped out, and Earth is fully conquered."
+        endingDescEn: "The human defense coalition and the Protoss expedition fleet are wiped out, and Earth is fully conquered.",
+        previewMotives: [
+          {
+            ownerRace: "Protoss",
+            motive: "행성 정화를 표방하며 갑자기 끼어든 프로토스 원정 함대를 짓밟고 지구 정복의 방해물을 제거해야 합니다."
+          },
+          {
+            motive: "{owner}의 방어선을 뚫고 지구를 서서히 군체의 점막으로 잠식해 들어가는 확장 공세입니다."
+          }
+        ],
+        earlyFoothold: {
+          beforeWins: 3,
+          maxNodes: 3,
+          archetypeId: "invasion_expansion",
+          archetypeLabel: "지구 침식 확장전",
+          tone: "emerald",
+          overviews: [
+            {
+              texts: [
+                "싱가포르 일대에 첫 포자 교두보를 뿌리내린 {player:이/가} 본격적으로 인류 문명권으로 세력을 넓히기 시작합니다. {owner:이/가} 대륙 방어망을 완성하기 전에 {node:을/를} 급습해 점막을 확장하십시오.",
+                "지구 침공의 서막이 올랐습니다. 싱가포르 거점에서 증식한 무리를 이끌고 {node}의 {feature:을/를} 돌파해 아시아·태평양 침식의 발판을 구축하는 공세입니다."
+              ]
+            }
+          ]
+        }
       },
       Terran: {
         goalShort: "외계 종족 축출 및 지구 해방",
@@ -1416,7 +1455,39 @@ window.SCENARIOS = [
         endingTitle: "지구 해방 완료",
         endingDesc: "저그 군체와 프로토스 외계 함대를 모두 지구에서 몰아냈습니다. 인류는 스스로의 힘으로 고향 지구의 주권과 자유를 되찾았습니다.",
         endingTitleEn: "Earth Liberated!",
-        endingDescEn: "The Zerg and Protoss invaders are driven off Earth, and humanity's homeworld is free again."
+        endingDescEn: "The Zerg and Protoss invaders are driven off Earth, and humanity's homeworld is free again.",
+        previewMotives: [
+          {
+            ownerRace: "Zerg",
+            factionAlive: "protoss_exped",
+            progress: [
+              0.3,
+              0.62
+            ],
+            alliance: {
+              label: "테란·프로토스 임시 연합 vs 저그",
+              enemyAlliedCoalition: false,
+              alliedCpuRace: "Protoss",
+              alliedPartnerName: "황금 집행 함대",
+              enemyRace1: "Zerg",
+              enemyRace2: ""
+            },
+            motive: "최근 궤도에서 강림한 황금 집행 함대와 임시 연합을 맺고 저그 주력을 합동 타격합니다."
+          },
+          {
+            ownerRace: "Protoss",
+            motive: "행성 정화를 내세우며 지구 통제를 시도하는 프로토스 함대와의 갈등이 폭발했습니다. 외계 세력을 모두 몰아내 인류의 주권을 지켜내야 합니다."
+          },
+          {
+            motive: "외계 세력 {owner:을/를} 지구에서 완전히 몰아내 인류의 주권을 되찾아야 합니다."
+          }
+        ],
+        eliminationLines: [
+          {
+            factionId: "protoss_exped",
+            text: "{gone:은/는} 지구에서 완전히 축출되었고, 이제 {left}만 남았습니다."
+          }
+        ]
       },
       Protoss: {
         goalShort: "저그 박멸 · 적대 테란 병합 후 지구 반환",
@@ -1426,7 +1497,81 @@ window.SCENARIOS = [
         endingTitle: "저그 박멸 완료",
         endingDesc: "지구 전역의 저그 군체를 남김없이 박멸하고 적대하던 테란 세력까지 모두 제압·병합하여 평화를 되찾았습니다. 사명을 완수한 황금 집행 함대는 정화된 지구를 인류에게 돌려주고 성간 너머로 귀환합니다.",
         endingTitleEn: "Zerg Eradicated!",
-        endingDescEn: "The Zerg are purged from Earth and the hostile Terrans brought to order; Earth is handed back to humanity."
+        endingDescEn: "The Zerg are purged from Earth and the hostile Terrans brought to order; Earth is handed back to humanity.",
+        previewMotives: [
+          {
+            ownerRace: "Zerg",
+            factionAlive: "earth_un",
+            progress: [
+              0.2,
+              0.65
+            ],
+            linkedOrEvenSeed: true,
+            alliance: {
+              label: "프로토스·테란 합동 정화 vs 저그",
+              enemyAlliedCoalition: false,
+              alliedCpuRace: "Terran",
+              alliedPartnerName: "지구 방위 연합",
+              enemyRace1: "Zerg",
+              enemyRace2: ""
+            },
+            motive: "인류 저항군과 임시 협공을 펼쳐 저그의 오염을 정화하고, 사명 완수 후 지구를 인류에게 돌려줄 토대를 마련합니다."
+          },
+          {
+            ownerRace: "Terran",
+            casus: [
+              {
+                id: "anti_protoss_zealots",
+                label: "반프로토스 강경파 제압",
+                overview: "{node:을/를} 장악한 극단적 반(反)프로토스 테란 강경파가 저그 정화 함대의 보급선과 상륙정을 무차별 포격하며 저그 박멸 작전을 정면으로 방해하고 있습니다. 저그 소탕을 완수하기 위해 부득이하게 강경파 지휘부를 무력화하고 임시 보호령으로 병합해야 합니다."
+              },
+              {
+                id: "rogue_terran_rebels",
+                label: "테란 반란 군벌 토벌",
+                overview: "저그 침공의 혼란을 틈타 지구 방위 연합에 반기를 든 무장 반란 테란 세력이 {node:을/를} 점거하고 인근 인류 방어선을 습격하며 군수 물자를 약탈하고 있습니다. 인류 생존자들을 보호하고 전선 질서를 회복하기 위해 반란 군벌을 제압해야 합니다."
+              },
+              {
+                id: "quarantine_breach",
+                label: "감염 은폐 구역 강제 정화",
+                overview: "{node} 주둔 테란 지휘부가 도시 외곽의 저그 포자 감염 확산을 은폐한 채 프로토스의 방역·정화 협력을 무력으로 거부하고 있습니다. 대륙 전역으로 감염이 번지는 재앙을 막기 위해 강제 진입해 지휘권을 접수한 뒤 정화해야 합니다."
+              },
+              {
+                id: "orbital_jamming",
+                label: "궤도 교란 포대 무력화",
+                overview: "{node}에 배치된 테란 강경파의 대공·통신 교란 포대가 프로토스 정화 함대의 궤도 지원과 저그 하이브 타격을 가로막고 있습니다. 저그 박멸 사명을 완수하고 훗날 온전한 지구를 인류에게 돌려주기 위해 해당 방공 거점을 제압해야 합니다."
+              }
+            ]
+          },
+          {
+            motive: "{vsZergDirective}"
+          }
+        ],
+        earlyFoothold: {
+          beforeWins: 3,
+          maxNodes: 3,
+          archetypeId: "purification_expansion",
+          archetypeLabel: "정화 교두보 확장전",
+          tone: "info",
+          overviews: [
+            {
+              ownerRace: "Terran",
+              texts: [
+                "카이로 강하 교두보에서 세력을 전개하던 {player:이/가} 적대적인 테란 방어선({node})과 맞닥뜨렸습니다. 저항을 제압해 임시 보호령으로 병합하고 저그 박멸 작전의 안정적 기반을 확보해야 합니다."
+              ]
+            },
+            {
+              texts: [
+                "소규모 선봉 교두보에서 출발한 {player:이/가} 본격적인 지구 정화 작전을 개시합니다. {node:을/를} 장악한 저그 군체를 신속히 소탕해 내륙 진출 거점을 확보하십시오."
+              ]
+            }
+          ]
+        },
+        eliminationLines: [
+          {
+            factionId: "earth_un",
+            text: "적대·반란 테란 세력은 모두 정리·병합되었고, 이제 지구를 오염시키는 {left}만 남았습니다."
+          }
+        ]
       }
     },
     // Keep small foothold factions (1-2 cities) compact on the world map so Zerg/Protoss start as authentic beachheads
@@ -1553,6 +1698,49 @@ window.SCENARIOS = [
   {
     id: "three_kingdoms",
     kind: "generative",
+    chronicleCalendar: {
+      era: "서기",
+      startYear: 184,
+      yearStep: 2
+    },
+    campaignYears: {
+      anchors: [
+        [
+          0,
+          184
+        ],
+        [
+          0.18,
+          194
+        ],
+        [
+          0.36,
+          200
+        ],
+        [
+          0.52,
+          208
+        ],
+        [
+          0.68,
+          215
+        ],
+        [
+          0.8,
+          222
+        ],
+        [
+          0.92,
+          228
+        ],
+        [
+          1,
+          234
+        ]
+      ],
+      infiniteStep: 3,
+      infiniteCycle: 18
+    },
     // No "X is gone, only Y is left" line in the mission preview (T079): warlords rise and fall by era here.
     eliminationSummary: false,
     author: "Jaewon Song · Co-developed with Gemini",

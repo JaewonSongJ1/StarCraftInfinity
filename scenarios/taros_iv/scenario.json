@@ -1,6 +1,11 @@
 {
   "id": "taros_iv",
   "kind": "generative",
+  "chronicleCalendar": {
+    "era": "성력",
+    "startDate": "2514-04-08",
+    "stepDays": 14
+  },
   "author": "Jaewon Song · Co-developed with Gemini",
   "name": "타로스-IV 대륙 전선",
   "subtitle": "",
