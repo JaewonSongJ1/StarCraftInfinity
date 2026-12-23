@@ -1,6 +1,6 @@
 // One map per continent (P013/T049): a scenario with several continents draws the continent the
 // campaign is on, fetched from GET /api/scenarios/{id}/continents/{index}; on any failure it draws its
-// own map as before. Loads the real client scripts (app.js included) with a catch-all fake DOM and a
+// own map as before. Loads the real client scripts (app code included) with a catch-all fake DOM and a
 // fake fetch, so no server is needed.
 "use strict";
 
@@ -11,8 +11,8 @@ const path = require("node:path");
 const vm = require("node:vm");
 
 const CLIENT = path.resolve(__dirname, "..", "..", "client");
-const SCRIPTS = ["data/maps.js", "data/han_china_map.js", "data/scenarios.js", "territory-engine.js",
-  "folder-bridge.js", "auth-client.js", "version.js", "app.js"];
+// The page scripts in index.html order (app code included), so a split of the app code needs no edit here.
+const SCRIPTS = require("./client-scripts.cjs").clientScripts();
 const VALK = "valkarion_sector";
 
 function stub() {

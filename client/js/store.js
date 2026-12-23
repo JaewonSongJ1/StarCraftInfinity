@@ -1,0 +1,461 @@
+// Shared state kept in this browser: the open screen and scenario, campaign settings, progress,
+// races, saved map states, scenario deploy folders; getScenario / getFaction.
+// Part of the client split from app.js (T066); all page scripts share one global scope.
+
+let activeScreen = "splash";
+let activeScenarioId = window.SCENARIOS[0].id;
+let activeWrTab = "map";
+let selectedNodeId = null;
+
+// --- SCENARIO MAPS SUB-FOLDER (T031) ---
+// Each scenario has its own Maps sub-folder (SCInfinity_TarosIV …, T030). The server's value wins;
+// before it has answered, the same rule is worked out here (LocalFolderBridge.scenarioDeployFolder).
+const serverDeployFolders = {};
+
+function rememberDeployFolder(scenarioId, folder) {
+  const clean = window.LocalFolderBridge ? window.LocalFolderBridge.safeFolderName(folder) : String(folder || "");
+  if (scenarioId && clean) serverDeployFolders[scenarioId] = clean;
+}
+
+function getScenarioDeployFolder(scOrId) {
+  const id = typeof scOrId === "string" ? scOrId : (scOrId && scOrId.id) || "";
+  if (serverDeployFolders[id]) return serverDeployFolders[id];
+  const sc = typeof scOrId === "object" && scOrId ? scOrId : (window.SCENARIOS || []).find(s => s.id === id);
+  if (window.LocalFolderBridge) return window.LocalFolderBridge.scenarioDeployFolder(id, sc && sc.deployFolder);
+  return (sc && sc.deployFolder) || id;
+}
+
+function updateHowToPlayTooltip(folder, file) {
+  const el = document.getElementById("howToPlayTooltip");
+  if (!el) return;
+  el.textContent = t("how_to_play_tip", {
+    folder: folder || getScenarioDeployFolder(activeScenarioId),
+    file: file || "EP01_Terran_Annihilation.scx"
+  });
+}
+
+// Tracks campaign mission target & completed count per scenario
+const CAMPAIGN_CFG_KEY = "sc_infinity_campaign_cfg_v1";
+
+function loadCampaignCfgMap() {
+  try {
+    const raw = localStorage.getItem(CAMPAIGN_CFG_KEY);
+    if (raw) return JSON.parse(raw);
+  } catch {}
+  return {};
+}
+
+function saveCampaignCfgMap(map) {
+  try {
+    localStorage.setItem(CAMPAIGN_CFG_KEY, JSON.stringify(map));
+  } catch {}
+}
+
+let campaignCfgMap = loadCampaignCfgMap();
+
+function getScenarioCfg(sc) {
+  const opts = sc.missionCountOptions || [10, 20, "infinite"];
+  const cur = campaignCfgMap[sc.id];
+  if (cur) {
+    let limit = String(cur.limit || opts[0]);
+    // A scenario that lists its own choices (e.g. Valkarion: only "infinite") ignores an old saved
+    // value that is no longer one of them. Fixed scenarios store their mission total, so skip them.
+    if (sc.kind !== "fixed" && Array.isArray(sc.missionCountOptions) && !sc.missionCountOptions.some(o => String(o) === limit)) {
+      limit = String(opts[0]);
+    }
+    return { limit, completed: cur.completed || 0, enableVoice: !!cur.enableVoice };
+  }
+  return { limit: String(opts[0]), completed: 0, enableVoice: false };
+}
+
+// True when the scenario offers exactly one mission-count choice, so there is nothing to pick.
+function isMissionCountLocked(sc) {
+  return Array.isArray(sc.missionCountOptions) && sc.missionCountOptions.length === 1;
+}
+
+function formatMissionOption(val) {
+  return val === "infinite" ? t("mc_option_inf") : t("mc_option_n", { n: val });
+}
+
+function updateMissionCountHint(val) {
+  const el = document.getElementById("missionCountHint");
+  if (!el) return;
+  if (val === "infinite") {
+    el.textContent = t("mc_hint_inf");
+    el.style.display = "";
+  } else {
+    el.textContent = "";
+    el.style.display = "none";
+  }
+}
+
+function renderMissionCountSelect(sc) {
+  const sel = document.getElementById("missionCountSelect");
+  if (!sel) return;
+  const opts = sc.missionCountOptions || [10, 20, "infinite"];
+  const cur = getScenarioCfg(sc).limit;
+  sel.innerHTML = opts.map(v => {
+    const sv = String(v);
+    return `<option value="${sv}" ${sv === String(cur) ? "selected" : ""}>${formatMissionOption(v)}</option>`;
+  }).join("");
+  const locked = isMissionCountLocked(sc);
+  sel.disabled = locked;
+  sel.classList.toggle("is-locked", locked);
+  const label = document.querySelector('label[for="missionCountSelect"]');
+  if (label) {
+    // Swap the i18n key too, so a later language switch keeps the right sentence.
+    label.dataset.i18n = locked ? "mission_count_locked_label" : "mission_count_label";
+    label.textContent = t(label.dataset.i18n);
+  }
+  updateMissionCountHint(sel.value);
+}
+
+const INFINITE_SECTOR_SIZE = 20;
+
+function isScenarioCompleted(sc) {
+  if (!sc) return false;
+  if (progressMap[sc.id] === "completed") return true;
+  if (!progressMap[sc.id]) return false;
+  const cfg = getScenarioCfg(sc);
+  return cfg.limit !== "infinite" && (cfg.completed || 0) >= Number(cfg.limit || 10);
+}
+
+// The campaign is won for good (T034): the server says the ending was reached, or the scenario is
+// marked completed here (all missions of a limited campaign won). No city is left to pick then.
+function isConquestComplete(sc) {
+  if (!sc) return false;
+  if (getServerScenarioBundle(sc.id)?.worldState?.endingReached) return true;
+  return isScenarioCompleted(sc);
+}
+
+// Victories so far: the server's count when it has one, else this browser's.
+function getScenarioWinCount(sc) {
+  const ws = getServerScenarioBundle(sc.id)?.worldState;
+  return Number(ws?.completedMissions ?? getScenarioCfg(sc).completed ?? 0) || 0;
+}
+
+function getScenarioEndingInfo(sc) {
+  const race = getScenarioRace(sc);
+  const fac = getScenarioFactionForRace(sc, race);
+  const cfg = getScenarioCfg(sc);
+  // The banner counts the same victories as the conquest panel (T042); the goal only when none are known.
+  const target = getScenarioWinCount(sc) || (cfg.limit === "infinite" ? (cfg.completed || 0) : Number(cfg.limit || 10));
+
+  if (sc.id === "three_kingdoms") {
+    const headline = currentLang === "en" ? "China Unified!" : "천하 통일 완료";
+    const desc = currentLang === "en"
+      ? `Under ${fac.name}, the chaos ends and China is united.`
+      : `${fac.name}의 기치 아래 난세가 종식되고 천하가 하나로 통일되었습니다.`;
+    return { headline, desc, fullBanner: `${headline} (${t("ending_missions_won", { n: target })})\n${desc}` };
+  }
+  if (sc.id === "taros_iv" || sc.id === "valkarion_sector") {
+    const bundle = getServerScenarioBundle(sc.id);
+    const planetName = bundle?.worldState?.currentPlanetName || sc.planetName || (sc.id === "taros_iv" ? "타로스-IV" : "오리온-IX");
+    const contName = bundle?.worldState?.currentContinentName || (sc.continents && sc.continents[0]) || (sc.id === "taros_iv" ? "황혼 균열 대륙" : "여명 협곡 대륙");
+    const headline = currentLang === "en" ? `${planetName} (${contName}) Conquered!` : `${planetName} ${contName} 정복 완료`;
+    const desc = currentLang === "en"
+      ? `${fac.name} has secured total dominance over ${contName} on ${planetName}.`
+      : `${koJosa(fac.name, "이/가")} ${planetName}의 ${koJosa(contName, "을/를")} 완전히 장악하며 대륙 전쟁을 종결지었습니다.`;
+    return { headline, desc, fullBanner: `${headline} (${t("ending_missions_won", { n: target })})\n${desc}` };
+  }
+  if (sc.id === "earth_invasion") {
+    const sl = sc.raceStorylines && sc.raceStorylines[race];
+    const en = currentLang === "en";
+    if (race === "Zerg") {
+      const headline = en ? "Earth Conquered!" : (sl?.endingTitle || "지구 정복 완료");
+      const desc = en
+        ? "The human defense coalition and the Protoss expedition fleet are wiped out, and Earth is fully conquered."
+        : (sl?.endingDesc || "인류 방위 연합과 프로토스 원정 함대를 모두 전멸시키고 지구를 완전히 정복했습니다.");
+      return { headline, desc, fullBanner: `${headline} (${t("ending_missions_won", { n: target })})\n${desc}` };
+    }
+    if (race === "Terran") {
+      const headline = en ? "Earth Liberated!" : (sl?.endingTitle || "지구 해방 완료");
+      const desc = en
+        ? "The Zerg and Protoss invaders are driven off Earth, and humanity's homeworld is free again."
+        : (sl?.endingDesc || "저그와 프로토스 외계 세력을 모두 지구에서 몰아내고 인류의 고향을 해방했습니다.");
+      return { headline, desc, fullBanner: `${headline} (${t("ending_missions_won", { n: target })})\n${desc}` };
+    }
+    const headline = en ? "Zerg Eradicated!" : (sl?.endingTitle || "저그 박멸 완료");
+    const desc = en
+      ? "The Zerg are purged from Earth and the hostile Terrans brought to order; Earth is handed back to humanity."
+      : (sl?.endingDesc || "지구 전역의 저그를 박멸하고 적대 테란 세력을 병합해 질서를 회복한 뒤, 인류에게 지구를 돌려주고 귀환합니다.");
+    return { headline, desc, fullBanner: `${headline} (${t("ending_missions_won", { n: target })})\n${desc}` };
+  }
+
+  const headline = currentLang === "en" ? `${sc.name} Conquered!` : `${sc.name} 정복 완료`;
+  return { headline, desc: "", fullBanner: `${headline} (${t("ending_missions_won", { n: target })})` };
+}
+
+function renderMissionProgress(sc) {
+  const el = document.getElementById("wrMissionProgress");
+  if (!el) return;
+  const cfg = getScenarioCfg(sc);
+  const done = cfg.completed || 0;
+  const year = getScenarioCampaignYear(sc);
+  const yearPrefix = year ? `서기 ${year}년 · ` : "";
+  const bundle = getServerScenarioBundle(sc.id);
+  const planetName = bundle?.worldState?.currentPlanetName || sc.planetName || "";
+  const contName = bundle?.worldState?.currentContinentName || (Array.isArray(sc.continents) && sc.continents[0]) || "";
+  const contPrefix = contName ? `${planetName ? `${planetName} · ` : ""}${contName} · ` : "";
+  if (cfg.limit === "infinite") {
+    const sector = Math.floor(done / INFINITE_SECTOR_SIZE) + 1;
+    const inSector = done % INFINITE_SECTOR_SIZE;
+    el.textContent = contName
+      ? `${planetName} · ${contName} (${inSector}/${INFINITE_SECTOR_SIZE} · 누적 ${done}승)`
+      : `${yearPrefix}전장 #${sector} · ${inSector} / ${INFINITE_SECTOR_SIZE} (누적 ${done}승)`;
+  } else {
+    const target = Number(cfg.limit) || 10;
+    const baseText = done >= target
+      ? `${getScenarioEndingInfo(sc).headline} (${done} / ${target})`
+      : t("progress_n", { done, target });
+    el.textContent = `${yearPrefix}${contPrefix}${baseText}`;
+  }
+}
+
+const MAP_STATE_KEY = "sc_infinity_map_state_v1";
+
+function saveScenarioMapState(sc) {
+  if (!sc) return;
+  try {
+    const raw = localStorage.getItem(MAP_STATE_KEY);
+    const all = raw ? JSON.parse(raw) : {};
+    all[sc.id] = {
+      territoryMap: sc.territoryMap ? { ...sc.territoryMap } : null,
+      nodes: (sc.nodes || []).map(n => ({ id: n.id, owner: n.owner, flashpoint: !!n.flashpoint, lossReason: n.lossReason || null }))
+    };
+    localStorage.setItem(MAP_STATE_KEY, JSON.stringify(all));
+  } catch {}
+}
+
+function clearSavedScenarioMapState(scId) {
+  try {
+    const raw = localStorage.getItem(MAP_STATE_KEY);
+    if (!raw) return;
+    const all = JSON.parse(raw);
+    delete all[scId];
+    localStorage.setItem(MAP_STATE_KEY, JSON.stringify(all));
+  } catch {}
+}
+
+function restoreSavedScenarioMapStates() {
+  try {
+    const raw = localStorage.getItem(MAP_STATE_KEY);
+    if (!raw) return;
+    const all = JSON.parse(raw);
+    (window.SCENARIOS || []).forEach(sc => {
+      const saved = all[sc.id];
+      if (!saved) return;
+      if (saved.territoryMap) sc.territoryMap = { ...saved.territoryMap };
+      if (Array.isArray(saved.nodes)) {
+        const byId = new Map(saved.nodes.map(n => [n.id, n]));
+        (sc.nodes || []).forEach(n => {
+          const s = byId.get(n.id);
+          if (s) {
+            n.owner = s.owner;
+            n.flashpoint = !!s.flashpoint;
+            if (s.lossReason) n.lossReason = s.lossReason;
+            else delete n.lossReason;
+          }
+        });
+      }
+    });
+  } catch {}
+}
+
+// Snapshot initial scenario maps so "처음부터" resets territory & nodes completely
+const INITIAL_SCENARIO_SNAPSHOTS = {};
+(window.SCENARIOS || []).forEach(sc => {
+  INITIAL_SCENARIO_SNAPSHOTS[sc.id] = {
+    territoryMap: sc.territoryMap ? JSON.parse(JSON.stringify(sc.territoryMap)) : null,
+    nodes: (sc.nodes || []).map(n => ({ id: n.id, owner: n.owner, flashpoint: !!n.flashpoint }))
+  };
+});
+
+function resetScenarioMapData(sc, raceOverride) {
+  useBaseScenarioMap(sc); // back to the scenario's own map if a continent map was drawn (T049)
+  const snap = INITIAL_SCENARIO_SNAPSHOTS[sc.id];
+  if (!snap) return;
+  if (snap.territoryMap) sc.territoryMap = JSON.parse(JSON.stringify(snap.territoryMap));
+  (sc.nodes || []).forEach(n => {
+    const sn = snap.nodes.find(x => x.id === n.id);
+    if (sn) {
+      n.owner = sn.owner;
+      n.flashpoint = sn.flashpoint;
+      delete n.lossReason;
+    }
+  });
+
+  // Apply race-specific initial layout when configured (e.g., Earth Invasion: Zerg tiny foothold vs Terran/Protoss counterattack)
+  const targetRace = raceOverride || getScenarioRace(sc);
+  const raceLayout = sc.initialLayoutsByRace && sc.initialLayoutsByRace[targetRace];
+  if (raceLayout && raceLayout.nodeOwners) {
+    (sc.nodes || []).forEach(n => {
+      if (raceLayout.nodeOwners[n.id]) {
+        n.owner = raceLayout.nodeOwners[n.id];
+      }
+      n.flashpoint = raceLayout.flashpointId ? (n.id === raceLayout.flashpointId) : false;
+      delete n.lossReason;
+    });
+    const playerFac = getScenarioFactionForRace(sc, targetRace);
+    if (window.TerritoryEngine?.StrategicGraph && playerFac) {
+      new window.TerritoryEngine.StrategicGraph(sc).rebuildPolygons(playerFac.id);
+    }
+  }
+
+  liveActiveHero = null;
+  liveFallenHeroes = [];
+  liveCampaignPhase = "ready_to_play";
+  selectedNodeId = null;
+  delete sc._triggeredEvents;
+  delete sc._arrivalGrace;
+}
+
+function getPlayerFactionId(sc) {
+  const race = getScenarioRace(sc);
+  const matched = (sc.factions || []).find(f => String(f.race).toLowerCase() === String(race).toLowerCase());
+  return matched ? matched.id : sc.playerFactionId;
+}
+
+function getGraph(sc) {
+  return new window.TerritoryEngine.StrategicGraph(sc);
+}
+
+function getBorderCityPool(sc, factionId) {
+  return getGraph(sc).getBorderEnemies(factionId);
+}
+
+function pickRandomBorderCity(sc) {
+  const playerFaction = getPlayerFactionId(sc);
+  const pool = getBorderCityPool(sc, playerFaction);
+  sc.nodes.forEach(n => { n.flashpoint = false; });
+  if (pool.length === 0) return null;
+  const chosen = pool[Math.floor(Math.random() * pool.length)];
+  chosen.flashpoint = true;
+  selectedNodeId = chosen.id;
+  return chosen;
+}
+
+function getSelectableNodeIds(sc) {
+  const playerFaction = getPlayerFactionId(sc);
+  const cfg = getScenarioCfg(sc);
+  const completed = cfg.completed || 0;
+  const pool = getBorderCityPool(sc, playerFaction);
+
+  // During gameplay ("ready_to_play"), lock selection to the single active mission city!
+  if (!(liveCampaignPhase === "needs_next_mission" && completed >= 1)) {
+    const active = (sc.nodes || []).find(n => (n.id === selectedNodeId || n.flashpoint) && n.owner !== playerFaction) || pool[0];
+    return active ? new Set([active.id]) : new Set();
+  }
+
+  // If the Server Turn Director generated MissionOffers for this turn, expose those exact candidate cities!
+  const bundle = getServerScenarioBundle(sc.id);
+  const offers = bundle?.turnPlan?.missionOffers;
+  if (Array.isArray(offers) && offers.length > 0) {
+    const validIds = offers
+      .map(o => o.nodeId)
+      .filter(id => (sc.nodes || []).some(n => n.id === id && n.owner !== playerFaction));
+    if (validIds.length > 0) return new Set(validIds);
+  }
+
+  // Right after "전장 상황 업데이트" (offline fallback): up to 4 selectable frontier cities
+  const deep = (sc.nodes || []).find(n => n.isDeepStrike && n.owner !== playerFaction);
+  const preferred = pool.filter(n => n.id === selectedNodeId || n.flashpoint);
+  const others = pool.filter(n => n.id !== selectedNodeId && !n.flashpoint);
+  const ordered = [...preferred, ...others];
+
+  const maxNormal = deep ? 3 : 4;
+  const chosen = ordered.slice(0, maxNormal).map(n => n.id);
+  if (deep && !chosen.includes(deep.id)) chosen.push(deep.id);
+  return new Set(chosen);
+}
+
+function applyTerritoryShift(sc, serverEvent, isEnding = false, completedCount = null, targetLimit = null) {
+  const playerFaction = getPlayerFactionId(sc);
+  const playerFactionObj = getFaction(sc, playerFaction);
+  const g = getGraph(sc);
+  const result = g.resolveVictory({
+    playerFactionId: playerFaction,
+    playerRace: playerFactionObj?.race || "",
+    selectedNodeId,
+    serverEvent,
+    isEnding,
+    completedCount,
+    targetLimit,
+    getFaction
+  });
+  if (result.nextSelectedId) {
+    selectedNodeId = result.nextSelectedId;
+  }
+  return result.message;
+}
+
+// Tracks chosen player race per scenario
+const RACE_KEY = "sc_infinity_race_v1";
+
+function loadRaceMap() {
+  try {
+    const raw = localStorage.getItem(RACE_KEY);
+    if (raw) return JSON.parse(raw);
+  } catch {}
+  return {};
+}
+
+function saveRaceMap(map) {
+  try {
+    localStorage.setItem(RACE_KEY, JSON.stringify(map));
+  } catch {}
+}
+
+let raceMap = loadRaceMap();
+
+function getRaceIcon(race) {
+  const r = String(race || "").toLowerCase();
+  if (r.includes("terran")) return "assets/races/terran.png";
+  if (r.includes("protoss")) return "assets/races/protoss.png";
+  return "assets/races/zerg.png";
+}
+
+// Race mark only for a real race; null for neutral / unknown owners (getRaceIcon would fall back to Zerg).
+function getKnownRaceIcon(race) {
+  const r = String(race || "").toLowerCase();
+  if (r.includes("terran") || r.includes("protoss") || r.includes("zerg")) return getRaceIcon(r);
+  return null;
+}
+
+function getRaceLabel(race) {
+  const r = String(race || "").toLowerCase();
+  if (r.includes("terran")) return t("race_terran");
+  if (r.includes("protoss")) return t("race_protoss");
+  return t("race_zerg");
+}
+
+function getScenarioRace(sc) {
+  if (raceMap[sc.id]) return raceMap[sc.id];
+  const pf = sc.factions.find(f => f.id === sc.playerFactionId) || sc.factions[0];
+  return pf ? pf.race : "Zerg";
+}
+
+let selectedIntroRace = "Zerg";
+
+// Tracks scenarios with existing replay/progress folder (simulated locally via localStorage when offline, synced with /api/state when online)
+const PROGRESS_KEY = "sc_infinity_progress_v1";
+
+function loadProgressMap() {
+  try {
+    const raw = localStorage.getItem(PROGRESS_KEY);
+    if (raw) return JSON.parse(raw);
+  } catch {}
+  // Default: Taros-IV already has a replay folder/progress to showcase the Continue dialog!
+  return { taros_iv: true };
+}
+
+function saveProgressMap(map) {
+  try {
+    localStorage.setItem(PROGRESS_KEY, JSON.stringify(map));
+  } catch {}
+}
+
+let progressMap = loadProgressMap();
+
+const getScenario = () => window.SCENARIOS.find(s => s.id === activeScenarioId) || window.SCENARIOS[0];
+const getFaction = (sc, id) => sc.factions.find(f => f.id === id) || { name: id, color: "#a49894", race: "-" };

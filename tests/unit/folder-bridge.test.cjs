@@ -240,7 +240,7 @@ test("delete removes only the listed files, in new and old folders", async () =>
 
 test("without a saved folder handle a written file has no folder key (so it is never deleted)", async () => {
   // No IndexedDB in this sandbox: the bridge cannot keep the folder handle, so rootKey is empty and
-  // app.js leaves such records alone (T019 safety).
+  // The app code leaves such records alone (T019 safety).
   const { bridge } = await connectedBridge();
   const res = await bridge.writeMissionScx("/dl/a", "SCInfinity_TarosIV", "EP01_Zerg_Assassination.scx");
   assert.equal(res.rootKey, "");
@@ -388,11 +388,11 @@ test("emptyOnly: a folder with any mission file left stays untouched; an empty o
   assert.deepEqual(maps.list(), ["SCInfinity_TarosIV/EP01_Zerg_Assassination.scx"]);
 });
 
-// ---- The reset in app.js (deleteScenarioBridgeFiles) with the folder step ----
+// ---- The reset in the app code (js/maps-folder.js, deleteScenarioBridgeFiles) with the folder step ----
 
 const CLIENT = path.join(ROOT, "client");
-const APP_SCRIPTS = ["data/maps.js", "data/han_china_map.js", "data/scenarios.js", "territory-engine.js",
-  "folder-bridge.js", "auth-client.js", "version.js", "app.js"];
+// The page scripts in index.html order (app code included), so a split of the app code needs no edit here.
+const APP_SCRIPTS = require("./client-scripts.cjs").clientScripts();
 
 // Catch-all fake DOM node: reads give stubs, calls return stubs, sets are kept.
 function stub() {
@@ -411,7 +411,7 @@ function stub() {
   });
 }
 
-// app.js in a sandbox, using a real bridge (from connectedBridge) on an in-memory Maps folder.
+// The app code in a sandbox, using a real bridge (from connectedBridge) on an in-memory Maps folder.
 // This sandbox has no IndexedDB, so folder keys are given by `sameKeys`: a record's key counts as
 // the connected folder only if it is listed there.
 async function appWithBridge({ sameKeys = ["rk1"], written = {} } = {}) {

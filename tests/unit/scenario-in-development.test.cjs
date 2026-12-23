@@ -1,6 +1,6 @@
 // A scenario marked `status: "in_development"` in its data (T064) is listed as "(개발중)", dimmed,
 // and cannot be started; a save that already exists for it can still be continued.
-// Loads the real client scripts (app.js included) into a sandbox with a catch-all fake DOM.
+// Loads the real client scripts (app code included) into a sandbox with a catch-all fake DOM.
 "use strict";
 
 const test = require("node:test");
@@ -10,8 +10,8 @@ const path = require("node:path");
 const vm = require("node:vm");
 
 const CLIENT = path.resolve(__dirname, "..", "..", "client");
-const SCRIPTS = ["data/maps.js", "data/han_china_map.js", "data/scenarios.js", "territory-engine.js",
-  "folder-bridge.js", "auth-client.js", "version.js", "app.js"];
+// The page scripts in index.html order (app code included), so a split of the app code needs no edit here.
+const SCRIPTS = require("./client-scripts.cjs").clientScripts();
 const DEV_ID = "three_kingdoms";
 
 function stub() {
