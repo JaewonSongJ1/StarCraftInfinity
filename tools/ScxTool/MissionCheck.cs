@@ -81,6 +81,7 @@ public static class MissionCheck
         problems.AddRange(StartProblems(doc));
         problems.AddRange(RaidProblems(doc));
         problems.AddRange(GridProblems(doc));
+        problems.AddRange(SpotProblems(doc, strings));
 
         byte[]? sprp = doc.GetSectionData("SPRP");
         if (sprp == null || sprp.Length < 2) problems.Add("맵 이름(SPRP) 없음");
@@ -141,6 +142,37 @@ public static class MissionCheck
     }
 
     /// <summary>
+    /// The spots the triggers use stay clear of enemy buildings (T091): a wave starting point (Wave_n, its units
+    /// appear there) and the support squad's spot (Support_Squad, the player brings units there to join it).
+    /// Enemy: a computer not on the human's force.
+    /// </summary>
+    public static List<string> SpotProblems(ChkDocument doc, StrxTable strings)
+    {
+        var problems = new List<string>();
+        var units = ChkUnit.ParseAll(doc.GetSectionData("UNIT") ?? Array.Empty<byte>());
+        byte[] ownr = doc.GetSectionData("OWNR") ?? new byte[12];
+        byte[] forc = doc.GetSectionData("FORC") ?? new byte[20];
+        int human = Array.IndexOf(ownr, (byte)6);
+        if (human < 0) return problems;
+        byte[] m = doc.GetSectionData("MRGN") ?? Array.Empty<byte>();
+        for (int i = 0; i + 20 <= m.Length; i += 20)
+        {
+            string name = strings.Get(BitConverter.ToUInt16(m, i + 16));
+            if (!name.StartsWith("Wave_") && name != "Support_Squad") continue;
+            int l = (int)BitConverter.ToUInt32(m, i), t = (int)BitConverter.ToUInt32(m, i + 4), r = (int)BitConverter.ToUInt32(m, i + 8), b = (int)BitConverter.ToUInt32(m, i + 12);
+            if (r <= l || b <= t) continue;
+            foreach (var u in units)
+            {
+                if (u.Owner >= 8 || ownr[u.Owner] != 5 || forc[u.Owner] == forc[human]) continue;
+                var (hw, hh, isB) = MissionSpecBuilder.Footprint(u.UnitId);
+                if (isB && u.X - hw < r && u.X + hw > l && u.Y - hh < b && u.Y + hh > t)
+                    problems.Add($"{name} 자리에 P{u.Owner + 1} 건물 {u.UnitId}({u.X},{u.Y})");
+            }
+        }
+        return problems;
+    }
+
+    /// <summary>
     /// The map's own strings keep their numbers in the mission (T026, checked over the pool since T035): unit,
     /// location and force names point at them by number, so a shifted string would show the wrong name.
     /// The builder only adds strings after them.
@@ -162,7 +194,10 @@ public static class MissionCheck
     /// the closing line; T039), and the most characters of one (speaker name included, T033).
     /// </summary>
     // T056: a line is one transmission, so up to about 60 fit in the briefing trigger.
-    public const int MaxBriefingLines = 62, MaxBriefingLineChars = 130;
+    // T086: one speaker's turn is one line of up to ConferenceDirector.MaxLineChars, after "name: " (at most
+    // BriefingSpeakerChars with the colon and space).
+    public const int BriefingSpeakerChars = 32;
+    public const int MaxBriefingLines = 62, MaxBriefingLineChars = ConferenceDirector.MaxLineChars + BriefingSpeakerChars;
 
     /// <summary>
     /// The briefing as StarCraft plays it (T033, T039): a talking portrait must be on screen (shown and not hidden since),

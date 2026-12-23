@@ -43,6 +43,10 @@ public static partial class MissionSpecBuilder
     /// <summary>The location around the rescuable support squad (after the raid targets 6 and 7), T050.</summary>
     public const uint SupportSquadLoc = 8;
     private const int SupportSquadPad = 128;
+    /// <summary>The ground way between two starts is kept open (T091) past this many tiles from each start (its base's own spot).</summary>
+    private const int BaseWaySkipTiles = 4;
+    /// <summary>Without terrain layers a wave starting point among buildings moves at most this many tiles to a clear spot (T091).</summary>
+    private const int WaveClearTiles = 32;
     /// <summary>Seconds the timed raid keeps the enemy base in sight before the revealers go.</summary>
     public const uint RaidRevealSeconds = 20;
     /// <summary>Timed raid time limit (T036): never under 15 minutes.</summary>

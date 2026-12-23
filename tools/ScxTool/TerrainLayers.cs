@@ -183,6 +183,12 @@ public sealed class TerrainLayers
         /// <summary>Region (tile layer "region") the start stands in; 0 when it stands on no ground.</summary>
         public int Region { get; set; }
         public int Plateau { get; set; }
+        /// <summary>
+        /// T091: the piece of walkable ground the start stands on once the mineral fields are mined out (geysers stay):
+        /// starts with the same value are joined on the ground, a mineral wall between them or not. 0 none; missing in
+        /// layers made before (read as Region).
+        /// </summary>
+        public int MinedRegion { get; set; }
     }
 
     public sealed class Choke
@@ -586,6 +592,7 @@ public sealed class TerrainLayers
             Clearance = TerrainLayers.ClearanceOf(_ground, _g.MW, _g.MH);
             ComputeRegions();
             ComputeStartDist();
+            ComputeMinedRegions();
             ComputeChokes();
             ComputePlateaus();
             LinkChokesAndPlateaus();
@@ -699,6 +706,51 @@ public sealed class TerrainLayers
                         if (_ground[y * _g.MW + x] != 0) return y * _g.MW + x;
                     }
             return -1;
+        }
+
+        /// <summary>
+        /// Each start's piece of walk8 with the geysers taken out but not the mineral fields (T091): a mineral wall
+        /// keeps a start apart in the regions, but workers mine it out, so the starts are still joined.
+        /// </summary>
+        private void ComputeMinedRegions()
+        {
+            int mw = _g.MW, mh = _g.MH;
+            var walk = (byte[])_g.Walk.Clone();
+            foreach (var u in _units.Where(u => u.UnitId == UnitGeyser))
+            {
+                var (x0, y0, x1, y1) = Footprint(u);
+                for (int y = Math.Max(0, y0 >> 3); y < Math.Min(mh, (y1 + 7) >> 3); y++)
+                    for (int x = Math.Max(0, x0 >> 3); x < Math.Min(mw, (x1 + 7) >> 3); x++) walk[y * mw + x] = 0;
+            }
+            var label = new int[mw * mh];
+            var stack = new Stack<int>();
+            int id = 0;
+            foreach (var info in StartInfos)
+            {
+                int src = -1;
+                for (int r = 0; r <= 16 && src < 0; r++)
+                    for (int dy = -r; dy <= r && src < 0; dy++)
+                        for (int dx = -r; dx <= r && src < 0; dx++)
+                        {
+                            int x = (info.XPx >> 3) + dx, y = (info.YPx >> 3) + dy;
+                            if (x >= 0 && y >= 0 && x < mw && y < mh && walk[y * mw + x] != 0) src = y * mw + x;
+                        }
+                if (src < 0) continue;
+                if (label[src] == 0)
+                {
+                    label[src] = ++id;
+                    stack.Push(src);
+                    while (stack.Count > 0)
+                    {
+                        int i = stack.Pop(), x = i % mw, y = i / mw;
+                        if (x > 0 && walk[i - 1] != 0 && label[i - 1] == 0) { label[i - 1] = id; stack.Push(i - 1); }
+                        if (x < mw - 1 && walk[i + 1] != 0 && label[i + 1] == 0) { label[i + 1] = id; stack.Push(i + 1); }
+                        if (y > 0 && walk[i - mw] != 0 && label[i - mw] == 0) { label[i - mw] = id; stack.Push(i - mw); }
+                        if (y < mh - 1 && walk[i + mw] != 0 && label[i + mw] == 0) { label[i + mw] = id; stack.Push(i + mw); }
+                    }
+                }
+                info.MinedRegion = label[src];
+            }
         }
 
         private void ComputeStartDist()

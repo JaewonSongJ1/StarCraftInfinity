@@ -40,6 +40,8 @@ public sealed class MissionLayers
 
     /// <summary>Building to building gap (pixels) the placer keeps, so units can walk out between them.</summary>
     public const int BuildingGapPx = 16;
+    /// <summary>A base is reached on the ground when a unit gets this near its start (T091; 10 tiles, as the T059 review measured).</summary>
+    public const int BasePathNearPx = 320;
 
     private MissionLayers(TerrainLayers t)
     {
@@ -302,6 +304,103 @@ public sealed class MissionLayers
         return tiles;
     }
 
+    /// <summary>A 16px unit (2x2 mini-tiles from top-left i) stands on ground there and nothing in blocked covers it.</summary>
+    private bool Fits2(int i, bool[]? blocked)
+    {
+        int mw = MiniWidth, x = i % mw;
+        if (x >= mw - 1 || i + mw + 1 >= _ground.Length) return false;
+        if (_ground[i] == 0 || _ground[i + 1] == 0 || _ground[i + mw] == 0 || _ground[i + mw + 1] == 0) return false;
+        return blocked == null || !(blocked[i] || blocked[i + 1] || blocked[i + mw] || blocked[i + mw + 1]);
+    }
+
+    /// <summary>The nearest mini-tile to a spot where a 16px unit fits, within r mini-tiles; -1 none.</summary>
+    private int NearestFit(int px, int py, bool[]? blocked, int r = 24)
+    {
+        for (int d = 0; d <= r; d++)
+            for (int dy = -d; dy <= d; dy++)
+                for (int dx = -d; dx <= d; dx++)
+                {
+                    if (Math.Max(Math.Abs(dx), Math.Abs(dy)) != d) continue;
+                    int x = (px >> 3) + dx, y = (py >> 3) + dy;
+                    if (InMini(x, y) && Fits2(y * MiniWidth + x, blocked)) return y * MiniWidth + x;
+                }
+        return -1;
+    }
+
+    /// <summary>
+    /// Mini-tiles a 16px unit reaches from a spot (4 directions over 2x2 blocks of ground mini-tiles none of which is
+    /// in blocked), T091: the base path check. Null when no such block is near the spot.
+    /// </summary>
+    public bool[]? Reach(int px, int py, bool[]? blocked)
+    {
+        int s = NearestFit(px, py, blocked);
+        if (s < 0) return null;
+        int mw = MiniWidth;
+        var seen = new bool[_ground.Length];
+        var q = new Queue<int>();
+        seen[s] = true; q.Enqueue(s);
+        while (q.Count > 0)
+        {
+            int i = q.Dequeue(), x = i % mw;
+            for (int n = 0; n < 4; n++)
+            {
+                int j = n switch { 0 => x > 0 ? i - 1 : -1, 1 => i + 1, 2 => i - mw, _ => i + mw };
+                if (j >= 0 && j < seen.Length && !seen[j] && Fits2(j, blocked)) { seen[j] = true; q.Enqueue(j); }
+            }
+        }
+        return seen;
+    }
+
+    /// <summary>Whether reach holds a mini-tile within r pixels (on each axis) of a spot.</summary>
+    public bool ReachesNear(bool[] reach, int px, int py, int r)
+    {
+        int mw = MiniWidth;
+        for (int y = Math.Max(0, (py - r) >> 3); y <= Math.Min(MiniHeight - 1, (py + r) >> 3); y++)
+            for (int x = Math.Max(0, (px - r) >> 3); x <= Math.Min(mw - 1, (px + r) >> 3); x++)
+                if (reach[y * mw + x]) return true;
+        return false;
+    }
+
+    /// <summary>
+    /// The tiles on the shortest ground way a 16px unit takes from a to b (T091), each with its ring of r tiles,
+    /// leaving out those within skip tiles of a or b (a base's own spot); empty when there is no such way.
+    /// </summary>
+    public HashSet<(int Tx, int Ty)> WayTiles(int ax, int ay, int bx, int by, int r, int skip)
+    {
+        var tiles = new HashSet<(int, int)>();
+        int s = NearestFit(ax, ay, null), g = NearestFit(bx, by, null);
+        if (s < 0 || g < 0) return tiles;
+        int mw = MiniWidth;
+        var from = new int[_ground.Length];
+        Array.Fill(from, -2);
+        var q = new Queue<int>();
+        from[s] = -1; q.Enqueue(s);
+        while (q.Count > 0 && from[g] == -2)
+        {
+            int i = q.Dequeue(), x = i % mw;
+            for (int n = 0; n < 4; n++)
+            {
+                int j = n switch { 0 => x > 0 ? i - 1 : -1, 1 => i + 1, 2 => i - mw, _ => i + mw };
+                if (j >= 0 && j < from.Length && from[j] == -2 && Fits2(j, null)) { from[j] = i; q.Enqueue(j); }
+            }
+        }
+        if (from[g] == -2) return tiles;
+        int atx = ax >> 5, aty = ay >> 5, btx = bx >> 5, bty = by >> 5;
+        for (int i = g; i >= 0; i = from[i])
+        {
+            int tx = (i % mw) >> 2, ty = (i / mw) >> 2;
+            for (int dy = -r; dy <= r; dy++)
+                for (int dx = -r; dx <= r; dx++)
+                {
+                    int x = tx + dx, y = ty + dy;
+                    if (x < 0 || y < 0 || x >= Width || y >= Height) continue;
+                    if (Math.Max(Math.Abs(x - atx), Math.Abs(y - aty)) <= skip || Math.Max(Math.Abs(x - btx), Math.Abs(y - bty)) <= skip) continue;
+                    tiles.Add((x, y));
+                }
+        }
+        return tiles;
+    }
+
     /// <summary>A distance table's value at a spot (pixels; int.MaxValue unreachable).</summary>
     public int At(int[] dist, int px, int py) => dist[Math.Clamp(py >> 5, 0, Height - 1) * Width + Math.Clamp(px >> 5, 0, Width - 1)];
 
@@ -546,6 +645,28 @@ public sealed class MissionLayers
                 int cy = (int)((BitConverter.ToUInt32(mrgn, o + 4) + BitConverter.ToUInt32(mrgn, o + 12)) / 2);
                 if (hr != 0 && RegionAt(cx, cy) != hr)
                     problems.Add($"웨이브 출발점(로케이션 {loc}, {cx},{cy})에서 플레이어 시작점으로 가는 지상 길 없음");
+            }
+
+            // the way to every other start on the player's ground (T091): a 16px unit still walks from the player's
+            // start to within BasePathNearPx of it past the buildings of players 1-8 (their whole tiles), when it
+            // does past the map's own neutral buildings alone
+            var neutral = new bool[MiniWidth * MiniHeight];
+            var all = new bool[MiniWidth * MiniHeight];
+            foreach (var u in units)
+            {
+                if (u.UnitId == MissionSpecBuilder.UNIT_START_LOCATION || u.UnitId == MissionSpecBuilder.UNIT_MAP_REVEALER) continue;
+                var (hw, hh, isB) = MissionSpecBuilder.Footprint(u.UnitId);
+                if (!isB) continue;
+                bool ours = u.Owner < 8;
+                Rect(u.X - hw, u.Y - hh, u.X + hw, u.Y + hh, i => { all[i] = true; if (!ours) neutral[i] = true; });
+            }
+            var open = Reach(hs.X, hs.Y, neutral);
+            var now = Reach(hs.X, hs.Y, all);
+            foreach (var (owner, st) in startOf)
+            {
+                if (owner == human || RegionAt(st.X, st.Y) != hr || open == null || !ReachesNear(open, st.X, st.Y, BasePathNearPx)) continue;
+                if (now == null || !ReachesNear(now, st.X, st.Y, BasePathNearPx))
+                    problems.Add($"P{owner + 1} 본진({st.X},{st.Y})으로 가는 지상 길이 건물로 막힘");
             }
         }
         return problems;

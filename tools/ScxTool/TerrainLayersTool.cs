@@ -104,7 +104,9 @@ public static class TerrainLayersTool
             Plateaus = l.Plateaus.Count,
             RampChokes = l.Chokes.Count(c => c.Ramp),
             StartCount = info.Starts.Count,
-            JoinedStarts = info.Starts.Where(s => s.Region != 0).GroupBy(s => s.Region).Select(g => g.Count()).DefaultIfEmpty(0).Max()
+            // T091: joined once the mineral walls are mined out (layers made before T091: by region)
+            JoinedStarts = info.Starts.Select(s => s.MinedRegion != 0 ? s.MinedRegion : s.Region).Where(r => r != 0)
+                .GroupBy(r => r).Select(g => g.Count()).DefaultIfEmpty(0).Max()
         };
     }
 
