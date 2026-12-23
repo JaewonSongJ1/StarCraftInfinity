@@ -1,6 +1,6 @@
 // One map per continent (P013/T049): a scenario with several continents draws the continent the
 // campaign is on, fetched from GET /api/scenarios/{id}/continents/{index}; on any failure it draws its
-// own map as before. Loads the real client scripts (app.js included) with a catch-all fake DOM and a
+// own map as before. Loads the real client scripts (app code included) with a catch-all fake DOM and a
 // fake fetch, so no server is needed.
 "use strict";
 

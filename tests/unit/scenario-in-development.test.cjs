@@ -1,6 +1,6 @@
 // A scenario marked `status: "in_development"` in its data (T064) is listed as "(개발중)", dimmed,
 // and cannot be started; a save that already exists for it can still be continued.
-// Loads the real client scripts (app.js included) into a sandbox with a catch-all fake DOM.
+// Loads the real client scripts (app code included) into a sandbox with a catch-all fake DOM.
 "use strict";
 
 const test = require("node:test");

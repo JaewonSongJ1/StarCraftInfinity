@@ -1,6 +1,6 @@
 // Right panel after the campaign is won (T034): the city and mission preview give way to a
 // "conquest complete" summary, and the next-mission button is hidden and refuses to run.
-// Loads the real client scripts (app.js included) into a sandbox with a catch-all fake DOM.
+// Loads the real client scripts (app code included) into a sandbox with a catch-all fake DOM.
 "use strict";
 
 const test = require("node:test");
@@ -14,7 +14,7 @@ const CLIENT = path.resolve(__dirname, "..", "..", "client");
 const SCRIPTS = require("./client-scripts.cjs").clientScripts();
 
 // Any property read gives another stub, any call returns a stub, and values that are set are kept,
-// so app.js can wire its buttons and render without a browser; the test reads back what was set.
+// so the app code can wire its buttons and render without a browser; the test reads back what was set.
 function stub() {
   const kept = {};
   return new Proxy(function () {}, {
