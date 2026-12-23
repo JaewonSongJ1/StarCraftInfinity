@@ -381,6 +381,8 @@ public struct TriggerCondition
         => new() { Group = playerOrGroup, Amount = count, UnitType = unitType, Comparison = 1, ConditionType = 2 };
     public static TriggerCondition BringAtLeast(uint playerOrGroup, ushort unitType, uint location1Based, uint count)
         => new() { Location = location1Based, Group = playerOrGroup, Amount = count, UnitType = unitType, Comparison = 0, ConditionType = 3 };
+    public static TriggerCondition BringAtMost(uint playerOrGroup, ushort unitType, uint location1Based, uint count)
+        => new() { Location = location1Based, Group = playerOrGroup, Amount = count, UnitType = unitType, Comparison = 1, ConditionType = 3 };
     public static TriggerCondition KillsAtLeast(uint playerOrGroup, ushort unitType, uint count)
         => new() { Group = playerOrGroup, Amount = count, UnitType = unitType, Comparison = 0, ConditionType = 5 };
     public static TriggerCondition AccumulateAtLeast(uint player, byte resourceType /* 0=Ore,1=Gas,2=Both */, uint amount)
@@ -445,6 +447,9 @@ public struct TriggerAction
         => new() { SourceLocation = loc1Based, ActionType = 28 };
     public static TriggerAction SetCountdownTimer(uint seconds, byte modifier = 7 /* SetTo */)
         => new() { Time = seconds, ActionType = 14, Number = modifier };
+    /// <summary>Remove Unit: every unit of the type the player owns, without a death (T036: map revealers).</summary>
+    public static TriggerAction RemoveUnit(uint player, ushort unitType)
+        => new() { FirstGroup = player, UnitType = unitType, ActionType = 24 };
     public static TriggerAction PreserveTrigger()
         => new() { ActionType = 3 };
 

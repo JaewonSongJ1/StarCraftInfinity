@@ -78,6 +78,7 @@ public static class MissionCheck
 
         problems.AddRange(BriefingProblems(doc, strings));
         problems.AddRange(StartProblems(doc));
+        problems.AddRange(RaidProblems(doc));
 
         byte[]? sprp = doc.GetSectionData("SPRP");
         if (sprp == null || sprp.Length < 2) problems.Add("맵 이름(SPRP) 없음");
@@ -162,7 +163,7 @@ public static class MissionCheck
     /// <summary>Seconds into the game the start check looks at.</summary>
     public const uint StartCheckSeconds = 10;
 
-    private sealed record Cond(byte Type, byte Comparison, uint Group, uint Amount, ushort Unit, byte Resource);
+    private sealed record Cond(byte Type, byte Comparison, uint Group, uint Amount, ushort Unit, byte Resource, uint Location);
     private sealed record Act(byte Type, uint Time, uint First, uint Second, ushort Unit, byte Number);
     private sealed record Trig(List<Cond> Conds, List<Act> Acts, bool[] Players);
 
@@ -179,7 +180,7 @@ public static class MissionCheck
                 byte type = data[o + 15];
                 if (type == 0) continue;
                 conds.Add(new Cond(type, data[o + 14], BitConverter.ToUInt32(data, o + 4), BitConverter.ToUInt32(data, o + 8),
-                    BitConverter.ToUInt16(data, o + 12), data[o + 16]));
+                    BitConverter.ToUInt16(data, o + 12), data[o + 16], BitConverter.ToUInt32(data, o)));
             }
             var acts = new List<Act>();
             for (int i = 0; i < 64; i++)
@@ -231,14 +232,9 @@ public static class MissionCheck
             10 => value == amount,
             _ => false
         };
-        static bool IsBuilding(ushort id) => id is >= 106 and <= 201 and not (176 or 177 or 178 or 188);
-        long Count(uint player, ushort unit) => units.Count(u => u.Owner == player && unit switch
-        {
-            229 => true,                     // any unit
-            230 => !IsBuilding(u.UnitId),    // men
-            231 => IsBuilding(u.UnitId),     // buildings
-            _ => u.UnitId == unit
-        });
+        var locations = Locations(doc);
+        long Count(uint player, ushort unit, uint location = 0) => units.Count(u => u.Owner == player && IsOfType(u.UnitId, unit)
+            && (location == 0 || (locations.TryGetValue(location, out var r) && r.Contains(u.X, u.Y))));
 
         for (int i = 0; i < trigs.Count; i++)
         {
@@ -255,6 +251,7 @@ public static class MissionCheck
                     12 => Compare(StartCheckSeconds, c.Comparison, c.Amount),      // elapsed time
                     1 => Compare(timerNow, c.Comparison, c.Amount),               // countdown timer
                     2 => player < 8 && Compare(Count(player, c.Unit), c.Comparison, c.Amount), // command
+                    3 => player < 8 && Compare(Count(player, c.Unit, c.Location), c.Comparison, c.Amount), // bring
                     4 => player < 8 && Compare(c.Resource switch                   // accumulate
                     {
                         0 => ore[player],
@@ -269,6 +266,79 @@ public static class MissionCheck
                              + (countdown.HasValue ? "" : " (카운트다운 설정 없음)"));
         }
         return problems;
+    }
+
+    private static bool IsBuilding(ushort id) => id is >= 106 and <= 201 and not (176 or 177 or 178 or 188);
+    private static bool IsOfType(ushort id, ushort group) => group switch
+    {
+        229 => true,                 // any unit
+        230 => !IsBuilding(id),      // men
+        231 => IsBuilding(id),       // buildings
+        _ => id == group
+    };
+
+    private readonly record struct Rect(uint Left, uint Top, uint Right, uint Bottom)
+    {
+        public bool Contains(int x, int y) => x >= Left && x <= Right && y >= Top && y <= Bottom;
+    }
+
+    /// <summary>MRGN locations by 1-based number; empty ones left out.</summary>
+    private static Dictionary<uint, Rect> Locations(ChkDocument doc)
+    {
+        var all = new Dictionary<uint, Rect>();
+        byte[]? m = doc.GetSectionData("MRGN");
+        if (m == null) return all;
+        for (int i = 0; i + 20 <= m.Length; i += 20)
+        {
+            var r = new Rect(BitConverter.ToUInt32(m, i), BitConverter.ToUInt32(m, i + 4), BitConverter.ToUInt32(m, i + 8), BitConverter.ToUInt32(m, i + 12));
+            if (r.Right > r.Left && r.Bottom > r.Top) all[(uint)(i / 20 + 1)] = r;
+        }
+        return all;
+    }
+
+    /// <summary>
+    /// A timed raid (T036): its victory is "no buildings left in the enemy base" (bring at most 0 at a location).
+    /// Every building that player starts with must be in that location (else it is not the base the objectives
+    /// name), the player must start with the base in sight (a map revealer of theirs there), and when time
+    /// running out loses, the limit is at least 15 minutes.
+    /// </summary>
+    public static List<string> RaidProblems(ChkDocument doc)
+    {
+        var problems = new List<string>();
+        var trigs = ReadFullTriggers(doc.GetSectionData("TRIG"));
+        var units = ChkUnit.ParseAll(doc.GetSectionData("UNIT") ?? Array.Empty<byte>());
+        var locations = Locations(doc);
+        int human = -1;
+        foreach (var t in trigs.Where(t => t.Acts.Any(a => a.Type == 1)))
+        {
+            foreach (var c in t.Conds.Where(c => c.Type == 3 && c.Comparison == 1 && c.Amount == 0 && c.Unit == 231))
+            {
+                human = Array.FindIndex(t.Players, p => p);
+                if (!locations.TryGetValue(c.Location, out var zone)) { problems.Add($"기습 목표 로케이션 {c.Location}이 비어 있음"); continue; }
+                var mine = units.Where(u => u.Owner == c.Group && IsBuilding(u.UnitId)).ToList();
+                if (mine.Count == 0) problems.Add($"기습 목표 P{c.Group + 1}의 건물이 없음 (시작하자마자 승리)");
+                int outside = mine.Count(u => !zone.Contains(u.X, u.Y));
+                if (outside > 0) problems.Add($"기습 목표 P{c.Group + 1}의 건물 {outside}개가 본진 로케이션 밖에 있음");
+                if (!units.Any(u => u.Owner == human && u.UnitId == MissionSpecBuilder.UNIT_MAP_REVEALER && zone.Contains(u.X, u.Y)))
+                    problems.Add($"기습 목표 P{c.Group + 1}의 본진을 비추는 맵 리빌러가 없음");
+            }
+        }
+        if (human < 0) return problems;
+        uint? countdown = trigs.Where(t => t.Conds.All(c => c.Type == 22)).SelectMany(t => t.Acts)
+            .Where(a => a.Type == 14 && a.Number == 7).Select(a => (uint?)a.Time).FirstOrDefault();
+        bool timeLoses = trigs.Any(t => t.Acts.Any(a => a.Type == 2) && t.Conds.Any(c => c.Type == 1));
+        if (!timeLoses) problems.Add("기습: 시간이 다 되면 지는 트리거 없음");
+        else if (countdown is null or < MissionSpecBuilder.MinRaidSeconds)
+            problems.Add($"기습: 제한 시간 {countdown ?? 0}초 (최소 {MissionSpecBuilder.MinRaidSeconds}초)");
+        return problems;
+    }
+
+    /// <summary>Whether the mission is won by clearing the buildings of a location (a timed raid, T036).</summary>
+    public static bool HasRaidVictory(string scxPath)
+    {
+        var doc = ChkDocument.Parse(MpqArchive.Open(scxPath).ReadFile(@"staredit\scenario.chk"));
+        return ReadFullTriggers(doc.GetSectionData("TRIG")).Any(t => t.Acts.Any(a => a.Type == 1)
+            && t.Conds.Any(c => c.Type == 3 && c.Comparison == 1 && c.Amount == 0 && c.Unit == 231));
     }
 
     /// <summary>The mission types the pool check builds on every map.</summary>
@@ -346,6 +416,7 @@ public static class MissionCheck
                         var (path, _) = MissionSpecBuilder.BuildFromSpec(SampleSpec(map, type, outName), poolDir, outDir, randomizeCorners: true);
                         Console.SetOut(savedOut);
                         problems = Problems(path, Path.Combine(poolDir, map));
+                        if (type == "timed_raid" && !HasRaidVictory(path)) problems.Add("기습: 본진 건물 승리 조건(로케이션) 없음");
                         if (keepDir == null) File.Delete(path);
                     }
                     catch (Exception ex)

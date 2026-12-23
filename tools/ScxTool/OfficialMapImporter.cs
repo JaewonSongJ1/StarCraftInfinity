@@ -282,7 +282,13 @@ public static class OfficialMapImporter
             double avg = gas.Average(g => (double)g.ResourceAmount);
             if (avg > MaxAverageStartGas) return $"무한·고자원 맵 (시작 위치 가스 평균 {MaxAverageStartGas:N0} 초과)";
         }
-        return null;
+        // Normal fields, but far too many of them (T037).
+        byte[]? dim = doc.GetSectionData("DIM ");
+        int w = dim != null && dim.Length >= 4 ? BitConverter.ToUInt16(dim, 0) : 0, h = dim != null && dim.Length >= 4 ? BitConverter.ToUInt16(dim, 2) : 0;
+        double startFields = starts.Count > 0
+            ? starts.Average(st => minerals.Count(m => Math.Sqrt(Math.Pow(m.X - st.X, 2) + Math.Pow(m.Y - st.Y, 2)) <= 12 * 32))
+            : 0;
+        return BaseMapCatalog.DenseResources(startFields, minerals.Count, w, h);
     }
 
     private static void TryDelete(string path)

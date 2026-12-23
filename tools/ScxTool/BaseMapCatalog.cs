@@ -99,7 +99,59 @@ public static class BaseMapCatalog
         public int Seed { get; set; }
         /// <summary>Random source for the official and community pool; Random.Shared when null (tests pass a seeded one).</summary>
         public Random? Random { get; set; }
+        /// <summary>The mission's place in the campaign (1 = first) and the campaign's length (T037: early missions on small maps). 0 = no size rule.</summary>
+        public int MissionNumber { get; set; }
+        public int? MissionLimit { get; set; }
     }
+
+    // ---- maps packed with minerals (T037) ----
+
+    /// <summary>A start with more mineral fields than this within one base's reach (12 tiles) is packed: a normal base has 8-10, with a near natural about 16-20.</summary>
+    public const double MaxStartMineralFields = 24;
+    /// <summary>More mineral fields than this per 1,000 tiles is a map packed with minerals everywhere (most maps 6, nine in ten under 8).</summary>
+    public const double MaxMineralFieldsPerKiloTile = 20;
+
+    /// <summary>
+    /// Why a map has far too many minerals for a mission where every mineral counts (T037), or null. The fields of
+    /// each field stay normal, so the endless-resource rule of T030 does not catch it: shared my version(sweet)
+    /// has 70 fields around each start and 46 per 1,000 tiles.
+    /// </summary>
+    public static string? DenseResources(double averageStartFields, int mineralFields, int width, int height)
+    {
+        if (averageStartFields > MaxStartMineralFields)
+            return $"자원 과밀 맵 (시작 위치 근처 미네랄 덩이 평균 {averageStartFields:0.#}개, 기준 {MaxStartMineralFields:0}개)";
+        double perK = width > 0 && height > 0 ? mineralFields * 1000.0 / (width * height) : 0;
+        if (perK > MaxMineralFieldsPerKiloTile)
+            return $"자원 과밀 맵 (1,000타일당 미네랄 덩이 {perK:0.#}개, 기준 {MaxMineralFieldsPerKiloTile:0}개)";
+        return null;
+    }
+
+    /// <summary>The catalog entry's verdict; maps catalogued without their starts are judged on the whole map only.</summary>
+    public static string? DenseResources(Entry m) => DenseResources(
+        m.Starts is { Count: > 0 } st ? st.Average(s => (double)s.Minerals) : 0, m.MineralFields, m.Width, m.Height);
+
+    // ---- map size by the mission's place in the campaign (T037) ----
+
+    /// <summary>Map size classes by the longer side, in tiles: small (up to 128), medium (up to 192), any.</summary>
+    public static readonly int[] SizeSteps = { 128, 192, int.MaxValue };
+    /// <summary>Fewer candidates than this at a size step and the next bigger step is allowed too.</summary>
+    public const int MinSizeCandidates = 10;
+
+    /// <summary>
+    /// The size step of a mission: the first three tenths of the campaign small maps, the next three tenths up to
+    /// medium, the rest any size. In a 10-mission campaign: missions 1-3 up to 128, 4-6 up to 192, 7 on any.
+    /// An endless campaign counts in rounds of <see cref="StrategicMapEngine.InfiniteSectorSize"/>.
+    /// </summary>
+    public static int SizeStep(int missionNumber, int? missionLimit)
+    {
+        if (missionNumber <= 0) return SizeSteps.Length - 1;
+        int limit = missionLimit is > 0 ? missionLimit.Value : StrategicMapEngine.InfiniteSectorSize;
+        int num = missionLimit is > 0 ? missionNumber : (missionNumber - 1) % limit + 1;
+        double progress = (num - 1) / (double)limit;
+        return progress < 0.3 ? 0 : progress < 0.6 ? 1 : 2;
+    }
+
+    public static int MapSize(Entry m) => Math.Max(m.Width, m.Height);
 
     public sealed record PickResult(string File, string Reason);
 
@@ -334,12 +386,34 @@ public static class BaseMapCatalog
         bool playerFilter = candidates.Any(m => m.StartLocations >= req.MinPlayers);
         if (playerFilter) candidates = candidates.Where(m => m.StartLocations >= req.MinPlayers).ToList();
 
+        // Maps packed with minerals are left out (T037), unless nothing else is left.
+        var notDense = candidates.Where(m => DenseResources(m) == null).ToList();
+        if (notDense.Count > 0) candidates = notDense;
+
+        // Early missions on small maps, big maps later (T037). Too few at the mission's step: one step bigger too.
+        string? sizeNote = null;
+        if (req.MissionNumber > 0)
+        {
+            int step = SizeStep(req.MissionNumber, req.MissionLimit);
+            var fit = candidates.Where(m => MapSize(m) <= SizeSteps[step]).ToList();
+            if (fit.Count < MinSizeCandidates && step + 1 < SizeSteps.Length)
+            {
+                var wider = candidates.Where(m => MapSize(m) <= SizeSteps[step + 1]).ToList();
+                if (wider.Count > fit.Count) { fit = wider; step++; }
+            }
+            if (fit.Count > 0 && fit.Count < candidates.Count)
+            {
+                candidates = fit;
+                sizeNote = $"맵 크기 {SizeSteps[step]} 이하";
+            }
+        }
+
         // Official and community pool (maps with a tier, T021/T028): variety first, as the player asked. Every
         // map that fits the player count and was not used in the last three missions has a chance; a map
         // suggested for the mission type or of the city's tileset is twice as likely each. Tiers no longer
         // rank maps. Our original maps (no tier) keep the scoring below.
         if (candidates.Any(m => m.Tier != null))
-            return PickForVariety(candidates, req, playerFilter);
+            return WithNote(PickForVariety(candidates, req, playerFilter), sizeNote);
 
         var nodeTags = new HashSet<string>(req.NodeTags.Select(t => t.Trim().ToLowerInvariant()));
         if (req.NodeIsIsland) nodeTags.Add("island");
@@ -410,8 +484,10 @@ public static class BaseMapCatalog
         var best = candidates.Select(Score).OrderByDescending(x => x.Score).First();
         string reason = best.Why.Count > 0 ? string.Join(", ", best.Why) : "조건이 같은 맵 중 순환 선택";
         if (!playerFilter) reason += $" (시작 위치 {req.MinPlayers}개 이상인 맵이 없어 인원수 조건 무시)";
-        return new PickResult(best.Map.File, reason);
+        return WithNote(new PickResult(best.Map.File, reason), sizeNote);
     }
+
+    private static PickResult WithNote(PickResult r, string? note) => note == null ? r : r with { Reason = r.Reason + ", " + note };
 
     private static PickResult PickForVariety(List<Entry> candidates, PickRequest req, bool playerFilter)
     {

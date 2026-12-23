@@ -126,6 +126,19 @@ public static class MissionSpecBuilder
     private const ushort UNIT_MINERAL_3 = 178;
     private const ushort UNIT_GEYSER = 188;
     private const ushort UNIT_START_LOCATION = 214;
+    public const ushort UNIT_MAP_REVEALER = 101;
+    /// <summary>Timed raid (T036): locations 6-7 hold the enemy bases to destroy; padding around their buildings.</summary>
+    public const uint RaidZoneFirstLoc = 6;
+    private const int RaidZoneMaxCount = 2, RaidZonePad = 192, RaidRevealerMax = 16;
+    /// <summary>Seconds the timed raid keeps the enemy base in sight before the revealers go.</summary>
+    public const uint RaidRevealSeconds = 20;
+    /// <summary>Timed raid time limit (T036): never under 15 minutes.</summary>
+    public const uint MinRaidSeconds = 900, MaxRaidSeconds = 1800;
+
+    /// <summary>The countdown a mission sets: a timed raid between 15 and 30 minutes (T036), others as the spec says.</summary>
+    public static uint TimerSeconds(MissionSpec spec) => spec.MissionType == "timed_raid"
+        ? Math.Clamp(spec.TypeConfig.SurvivalSeconds, MinRaidSeconds, MaxRaidSeconds)
+        : spec.TypeConfig.SurvivalSeconds;
     private const ushort COND_ANY_UNIT = 229;
     private const ushort COND_BUILDINGS = 231;
 
@@ -702,6 +715,34 @@ public static class MissionSpecBuilder
                 }
             }
         }
+
+        // Timed raid (T036): the target is the enemy's main base, a location around the buildings placed for it,
+        // and the player starts with that base in sight (map revealers of the player's own, removed after a while:
+        // the explored base stays on the map). Buildings the AI puts up elsewhere later do not hold the victory back.
+        var raidZones = new List<(int Owner, uint Loc)>();
+        var raidHuman = spec.Players.FirstOrDefault(p => p.Type == "Human") ?? spec.Players.First();
+        if (spec.MissionType == "timed_raid")
+        {
+            var raidOwners = spec.TypeConfig.VictoryDestroyOwners.Count > 0
+                ? spec.TypeConfig.VictoryDestroyOwners
+                : spec.Players.Where(p => p.Type == "Computer" && p.Force != raidHuman.Force).Select(p => p.Slot).ToList();
+            uint loc = RaidZoneFirstLoc;
+            foreach (int owner in raidOwners.Distinct().Take(RaidZoneMaxCount))
+            {
+                var bases = units.Where(u => u.Owner == owner && Footprint(u.UnitId).IsBuilding && u.UnitId is not (UNIT_MINERAL_1 or UNIT_MINERAL_2 or UNIT_MINERAL_3 or UNIT_GEYSER)).ToList();
+                if (bases.Count == 0) continue;
+                int l = bases.Min(u => u.X - Footprint(u.UnitId).HalfW) - RaidZonePad;
+                int t = bases.Min(u => u.Y - Footprint(u.UnitId).HalfH) - RaidZonePad;
+                int r = bases.Max(u => u.X + Footprint(u.UnitId).HalfW) + RaidZonePad;
+                int b = bases.Max(u => u.Y + Footprint(u.UnitId).HalfH) + RaidZonePad;
+                SetLoc((int)loc, (uint)Math.Max(0, l), (uint)Math.Max(0, t), (uint)Math.Min(mapPxW, r), (uint)Math.Min(mapPxH, b), $"Raid_Target_P{owner + 1}");
+                raidZones.Add((owner, loc));
+                loc++;
+                foreach (var bld in bases.Take(RaidRevealerMax))
+                    AddUnit(UNIT_MAP_REVEALER, (byte)raidHuman.Slot, bld.X, bld.Y, (bld.X, bld.Y), checkOverlap: false);
+            }
+            doc.SetSectionData("MRGN", mrgn);
+        }
         doc.SetSectionData("UNIT", ChkUnit.SerializeAll(units));
 
         // Optional embedded WAVs + Briefing (MBRF)
@@ -794,7 +835,7 @@ public static class MissionSpecBuilder
                 if (spec.MissionType is "survival" or "timed_raid" or "ally_rescue_defense")
                 {
                     if (spec.TypeConfig.SurvivalSeconds > 0)
-                        t.Actions.Add(TriggerAction.SetCountdownTimer(spec.TypeConfig.SurvivalSeconds));
+                        t.Actions.Add(TriggerAction.SetCountdownTimer(TimerSeconds(spec)));
                 }
                 if (spec.MissionType == "ally_rescue_defense" && spec.TypeConfig.AllyProtectSlot >= 0)
                 {
@@ -807,10 +848,20 @@ public static class MissionSpecBuilder
                 // never shown before T032 (wrong action number), so this keeps what players saw.
                 if (spec.MissionType == "timed_raid")
                 {
-                    t.Actions.Add(TriggerAction.DisplayText((uint)strx.Add("\x07신속 기습: \x04적 증원군이 복귀하기 전에 제한 시간 내 적 핵심 기지를 파괴하십시오!")));
+                    t.Actions.Add(TriggerAction.DisplayText((uint)strx.Add("\x07신속 기습: \x04적 증원군이 복귀하기 전에 제한 시간 안에 적 본진의 건물을 모두 파괴하십시오!")));
                 }
             }
             if (t.Actions.Count > 0) triggers.Add(t);
+        }
+
+        // Timed raid (T036): the enemy base was in sight at the start; the revealers go after a while.
+        if (raidZones.Count > 0)
+        {
+            var tv = new ChkTrigger();
+            tv.Conditions.Add(TriggerCondition.ElapsedTimeAtLeast(RaidRevealSeconds));
+            tv.Players[humanSlot] = 1;
+            tv.Actions.Add(TriggerAction.RemoveUnit(humanSlot, UNIT_MAP_REVEALER));
+            triggers.Add(tv);
         }
 
         // Kill milestones
@@ -960,8 +1011,14 @@ public static class MissionSpecBuilder
                 var raidTargets = spec.TypeConfig.VictoryDestroyOwners.Count > 0
                     ? spec.TypeConfig.VictoryDestroyOwners
                     : spec.Players.Where(p => p.Type == "Computer" && p.Force != human.Force).Select(p => p.Slot).ToList();
+                // Every building in the enemy base (T036); without a base location, every building it has.
                 foreach (var owner in raidTargets)
-                    twRaid.Conditions.Add(TriggerCondition.CommandAtMost((uint)owner, COND_BUILDINGS, 0));
+                {
+                    var zone = raidZones.FirstOrDefault(z => z.Owner == owner);
+                    twRaid.Conditions.Add(zone.Loc > 0
+                        ? TriggerCondition.BringAtMost((uint)owner, COND_BUILDINGS, zone.Loc, 0)
+                        : TriggerCondition.CommandAtMost((uint)owner, COND_BUILDINGS, 0));
+                }
                 twRaid.Players[humanSlot] = 1;
                 twRaid.Actions.Add(TriggerAction.PlayWav((uint)sWavAlert));
                 twRaid.Actions.Add(TriggerAction.DisplayText((uint)sWinMsg));

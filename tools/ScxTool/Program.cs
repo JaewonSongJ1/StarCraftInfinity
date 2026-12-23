@@ -107,7 +107,7 @@ class Program
             }
             case "pick-base-maps":
             {
-                // ScxTool pick-base-maps <mapsDir> <times> [missionType] [usedMap,usedMap,...] [tileset]
+                // ScxTool pick-base-maps <mapsDir> <times> [missionType] [usedMap,usedMap,...] [tileset] [missionNumber] [missionLimit]
                 // Picks a map that many times (fresh random each time) and prints JSON counts per map, for tests.
                 var cat = BaseMapCatalog.Load(args[1]) ?? throw new InvalidOperationException("no catalog.json in " + args[1]);
                 var files = Directory.GetFiles(args[1], "*.scx").Select(Path.GetFileName).Cast<string>().ToList();
@@ -118,7 +118,9 @@ class Program
                 {
                     var picked = BaseMapCatalog.Pick(cat, files, new BaseMapCatalog.PickRequest
                     {
-                        MissionType = args.Length >= 4 ? args[3] : null, UsedMaps = used, Tileset = args.Length >= 6 ? args[5] : null, MinPlayers = 3, Seed = i
+                        MissionType = args.Length >= 4 ? args[3] : null, UsedMaps = used, Tileset = args.Length >= 6 ? args[5] : null, MinPlayers = 3, Seed = i,
+                        MissionNumber = args.Length >= 7 ? int.Parse(args[6]) : 0,
+                        MissionLimit = args.Length >= 8 && int.TryParse(args[7], out int lim) ? lim : null
                     });
                     if (picked != null) counts[picked.File] = counts.GetValueOrDefault(picked.File) + 1;
                 }
@@ -177,6 +179,7 @@ class Program
                 // | doodad:<xPx>:<yPx> (DD2)
                 // | minerals:<amount> / gas:<amount> (every mineral field above 64 / every geyser, T030)
                 // | unit:<id>:<owner>:<xPx>:<yPx> (a unit the map maker placed, T030)
+                // | dense:<count> (that many more 1,500 mineral fields around every start, T037)
                 var chk = ChkDocument.Parse(MpqArchive.Open(args[1]).ReadFile(@"staredit\scenario.chk"));
                 byte[] dimRaw = chk.GetSectionData("DIM ")!;
                 int w = BitConverter.ToUInt16(dimRaw, 0), h = BitConverter.ToUInt16(dimRaw, 2);
@@ -223,6 +226,21 @@ class Program
                             break;
                         case "gas":
                             foreach (var u in mapUnits.Where(u => u.UnitId == 188)) u.ResourceAmount = (uint)n[0];
+                            break;
+                        case "dense":
+                            foreach (var st in MissionSpecBuilder.PlayableStarts(mapUnits).ToList())
+                            {
+                                int added = 0;
+                                for (int dy = -8; dy <= 8 && added < n[0]; dy++)
+                                    for (int dx = -4; dx <= 4 && added < n[0]; dx++)
+                                    {
+                                        if (Math.Abs(dx) <= 1 && Math.Abs(dy) <= 2) continue;   // the start itself
+                                        mapUnits.Add(new ChkUnit { Serial = (uint)(90000 + mapUnits.Count), UnitId = 176, Owner = 11,
+                                            X = (ushort)Math.Clamp(st.X + dx * 64, 32, w * 32 - 32), Y = (ushort)Math.Clamp(st.Y + dy * 32, 32, h * 32 - 32),
+                                            ResourceAmount = 1500, ValidProps = 0x0003 });
+                                        added++;
+                                    }
+                            }
                             break;
                         case "unit":
                             mapUnits.Add(new ChkUnit { Serial = (uint)(90000 + mapUnits.Count), UnitId = (ushort)n[0], Owner = (byte)n[1], X = (ushort)n[2], Y = (ushort)n[3], ValidProps = 0x0003 });

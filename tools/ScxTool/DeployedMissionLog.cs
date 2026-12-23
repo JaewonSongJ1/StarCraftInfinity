@@ -52,6 +52,29 @@ public static class DeployedMissionLog
 
     private static bool Same(string a, string b) => string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
 
+    /// <summary>
+    /// Copies a built mission into the scenario's Maps folder (made again if a reset removed it) and records
+    /// it, both under the record's lock: a reset removing the folder (T036) waits until the file is recorded.
+    /// </summary>
+    public static void Deploy(string workspaceRoot, string userId, string scenarioId, string deployDir, string builtPath)
+    {
+        lock (Gate)
+        {
+            string fileName = Path.GetFileName(builtPath);
+            try
+            {
+                Directory.CreateDirectory(deployDir);
+                File.Copy(builtPath, Path.Combine(deployDir, fileName), overwrite: true);
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"[WARN] 미션을 Maps 폴더({deployDir})에 복사하지 못했습니다: {ex.Message}");
+                return;
+            }
+            Record(workspaceRoot, userId, scenarioId, deployDir, fileName);
+        }
+    }
+
     public static void Record(string workspaceRoot, string userId, string scenarioId, string deployDir, string fileName)
     {
         lock (Gate)
@@ -63,6 +86,41 @@ public static class DeployedMissionLog
                 return;
             entries.Add(new Entry { UserId = userId, ScenarioId = scenarioId, DeployDir = deployDir, FileName = fileName });
             Save(path, entries);
+        }
+    }
+
+    private static readonly System.Text.RegularExpressions.Regex MissionFileName =
+        new(@"^EP\d{2,}_[^\\/]*\.scx$", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+
+    /// <summary>
+    /// After a reset (T036): removes the scenario's own Maps folder when nothing but our mission files
+    /// (EP##_*.scx) is left in it and no other account's record points into it. A folder with any other
+    /// file or a sub-folder is kept, and so is the folder every scenario shared before T030.
+    /// Returns the mission files deleted with it.
+    /// </summary>
+    public static int RemoveScenarioFolder(string workspaceRoot, string deployDir)
+    {
+        lock (Gate)
+        {
+            try
+            {
+                if (!Directory.Exists(deployDir)) return 0;
+                string name = Path.GetFileName(Path.TrimEndingDirectorySeparator(deployDir));
+                if (name.Length == 0 || Same(name, CampaignServer.LegacyDeployFolder)) return 0;
+                if (Directory.EnumerateDirectories(deployDir).Any()) return 0;
+                var files = Directory.GetFiles(deployDir);
+                if (files.Any(f => !MissionFileName.IsMatch(Path.GetFileName(f)))) return 0;
+                var full = Path.GetFullPath(deployDir);
+                if (Load(LogPath(workspaceRoot)).Any(e => Same(Path.GetFullPath(e.DeployDir).TrimEnd('\\', '/'), full.TrimEnd('\\', '/')))) return 0;
+                foreach (var f in files) File.Delete(f);
+                Directory.Delete(deployDir);
+                return files.Length;
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"[WARN] 시나리오 폴더({deployDir})를 지우지 못했습니다: {ex.Message}");
+                return 0;
+            }
         }
     }
 

@@ -314,8 +314,8 @@ function varietyPool(name, tiers, extra = () => ({})) {
   fs.writeFileSync(path.join(dir, "catalog.json"), JSON.stringify({ ...repoCatalog, maps }, null, 2));
   return dir;
 }
-function pickCounts(dir, times, missionType = "", used = [], tileset = "") {
-  const out = execFileSync("dotnet", [SCXTOOL, "pick-base-maps", dir, String(times), missionType, used.join(","), tileset], { encoding: "utf8" });
+function pickCounts(dir, times, missionType = "", used = [], tileset = "", missionNumber = 0, missionLimit = 10) {
+  const out = execFileSync("dotnet", [SCXTOOL, "pick-base-maps", dir, String(times), missionType, used.join(","), tileset, String(missionNumber), String(missionLimit)], { encoding: "utf8" });
   return JSON.parse(out.trim().split(/\r?\n/).pop());
 }
 
@@ -345,6 +345,86 @@ test("a map suggested for the mission type or of the city's tileset is picked ab
   const byTileset = pickCounts(ts, 1200, "", [], "Desert");
   const [x, d, y] = ["(4)Variety_0_community.scx", "(4)Variety_1_community.scx", "(4)Variety_2_community.scx"].map(f => byTileset[f] || 0);
   assert.ok(d > 1.5 * x && d > 1.5 * y && x > 0 && y > 0, JSON.stringify(byTileset));
+});
+
+// T037: early missions on small maps, big maps later. In a 10-mission campaign missions 1-3 take maps up to 128
+// tiles, 4-6 up to 192, 7 on any; with fewer than 10 maps at a step, the next bigger step is allowed too.
+const sized = (sizes) => i => ({ width: sizes[i], height: sizes[i] });
+const sizeOf = f => Number(/_s(\d+)\.scx$/.exec(f)[1]);
+function sizedPool(name, sizes) {
+  const dir = varietyPool(name, sizes.map(() => "community"), sized(sizes));
+  // Name each file by its size, for the counts below.
+  const catalog = JSON.parse(fs.readFileSync(path.join(dir, "catalog.json"), "utf8"));
+  catalog.maps = catalog.maps.map((m, i) => {
+    const file = m.file.replace(".scx", `_s${sizes[i]}.scx`);
+    fs.renameSync(path.join(dir, m.file), path.join(dir, file));
+    return { ...m, file };
+  });
+  fs.writeFileSync(path.join(dir, "catalog.json"), JSON.stringify(catalog, null, 2));
+  return dir;
+}
+const bySize = counts => Object.entries(counts).reduce((a, [f, n]) => ({ ...a, [sizeOf(f)]: (a[sizeOf(f)] || 0) + n }), {});
+
+test("early missions are played on small maps, big maps come later (T037)", { skip: !enabled }, () => {
+  const dir = sizedPool("sized-pool", [...Array(12).fill(96), ...Array(12).fill(128), ...Array(12).fill(192), ...Array(12).fill(256)]);
+  for (const m of [1, 2, 3]) {
+    const s = bySize(pickCounts(dir, 400, "annihilation", [], "", m, 10));
+    assert.deepEqual(Object.keys(s).map(Number).sort((a, b) => a - b), [96, 128], `mission ${m}: ${JSON.stringify(s)}`);
+  }
+  for (const m of [4, 6]) {
+    const s = bySize(pickCounts(dir, 400, "annihilation", [], "", m, 10));
+    assert.ok(!s[256] && s[192] > 0 && s[128] > 0, `mission ${m}: ${JSON.stringify(s)}`);
+  }
+  const late = bySize(pickCounts(dir, 400, "annihilation", [], "", 8, 10));
+  assert.ok(late[256] > 0 && late[192] > 0 && late[128] > 0, JSON.stringify(late));
+  // A 20-mission campaign: mission 6 is still early.
+  assert.ok(!bySize(pickCounts(dir, 300, "", [], "", 6, 20))[192]);
+  // Without a mission number (old callers) every size stays.
+  assert.ok(bySize(pickCounts(dir, 400))[256] > 0);
+
+  // Too few small maps (3): the first mission may take medium maps too, never the biggest.
+  const few = sizedPool("sized-few", [...Array(3).fill(128), ...Array(12).fill(192), ...Array(12).fill(256)]);
+  const first = bySize(pickCounts(few, 600, "", [], "", 1, 10));
+  assert.ok(first[128] > 0 && first[192] > 0 && !first[256], JSON.stringify(first));
+});
+
+// T037: a map packed with minerals (normal fields, far too many of them) is left out of missions and imports.
+test("a map packed with minerals is never picked (T037)", { skip: !enabled }, () => {
+  const dir = varietyPool("dense-pick", Array(6).fill("community"), i => ({
+    starts: [0, 1, 2, 3].map(slot => ({ slot, xPx: 100 + slot, yPx: 100, quadrant: "NW", minerals: i === 0 ? 70 : i === 1 ? 9 : 9, gas: 1 })),
+    mineralFields: i === 1 ? 800 : 76
+  }));
+  const counts = pickCounts(dir, 600);
+  assert.equal(counts["(4)Variety_0_community.scx"] || 0, 0, `70 fields around each start: ${JSON.stringify(counts)}`);
+  assert.equal(counts["(4)Variety_1_community.scx"] || 0, 0, `800 fields on a 128 map: ${JSON.stringify(counts)}`);
+  for (const i of [2, 3, 4, 5]) assert.ok((counts[`(4)Variety_${i}_community.scx`] || 0) > 0, JSON.stringify(counts));
+});
+
+test("import leaves out maps packed with minerals (T037)", { skip: !enabled }, () => {
+  const dir = path.join(LOCAL_WS, "..", "dense-import");
+  fs.rmSync(dir, { recursive: true, force: true });
+  for (const d of ["resources", "data", "maps"]) fs.mkdirSync(path.join(dir, d), { recursive: true });
+  const paint = (base, name, ...steps) => {
+    const out = path.join(dir, "maps", name);
+    execFileSync("dotnet", [SCXTOOL, "paint-terrain", path.join(REPO_MAPS, base), out, ...steps], { stdio: "pipe" });
+    return fs.readFileSync(out);
+  };
+  const maps = [
+    ["(4)Packed.scx", paint("(4)Original_Jungle.scx", "d.scx", "dense:40")],
+    ["(4)Plain.scx", paint("(4)Original_Twilight.scx", "p.scx")]
+  ];
+  writeZip(path.join(dir, "resources", "maps.zip"), maps);
+  const list = { version: 1, archiveRoot: "..", entryIndexBase: 0, zipLegacyEncoding: null, maps: maps.map(([name, data], i) => ({
+    title: name, format: "scx", status: "ok", sha256: sha256(data), tier: "community", file: name.replace(".scx", `_${String(i).repeat(10)}.scx`),
+    suggestedMissions: [], source: { archive: "resources/maps.zip", entryIndex: i, entryName: name, origin: "test", originPath: name }
+  })) };
+  const listPath = path.join(dir, "data", "community_maps_distinct.json");
+  fs.writeFileSync(listPath, JSON.stringify(list));
+  const out = path.join(dir, "official");
+  execFileSync("dotnet", [SCXTOOL, "import-official-maps", out, listPath], { stdio: "pipe" });
+  assert.deepEqual(fs.readdirSync(out).filter(f => f.endsWith(".scx")), ["(4)Plain_1111111111.scx"]);
+  const report = JSON.parse(fs.readFileSync(path.join(out, "import_report.json"), "utf8"));
+  assert.match(report.Rejected.find(r => r.includes("Packed")) || "", /자원 과밀 맵 \(시작 위치 근처 미네랄 덩이 평균/);
 });
 
 // Only on a machine that has imported the real pool (never on CI): every catalogued map is there, is the
@@ -405,4 +485,18 @@ test("an unreadable pool map gives way to an original map instead of a 500, and 
     assert.equal(again.json.baseMap, good.file, again.json.baseMapReason);
   }
   await call(B, "POST", "/api/reset-campaign", { headers: USER, body: { scenarioId: "taros_iv" } });
+});
+
+// T037 on the real pool: the user's example map is never picked, big maps still are, and the first
+// mission of a 10-mission campaign never gets a map bigger than 128.
+test("on the real pool, maps packed with minerals are left out and the first missions get small maps", { skip: !hasRealPool && "no imported official pool on this machine" }, () => {
+  const catalog = JSON.parse(fs.readFileSync(path.join(REAL_POOL, "catalog.json"), "utf8"));
+  const size = Object.fromEntries(catalog.maps.map(m => [m.file, Math.max(m.width, m.height)]));
+  const sweet = catalog.maps.find(m => m.file.startsWith("shared my version(sweet)"));
+  assert.ok(sweet, "the example map is not in the pool");
+  const first = pickCounts(REAL_POOL, 1500, "annihilation", [], "", 1, 10);
+  for (const [f, n] of Object.entries(first)) assert.ok(size[f] <= 128, `${f} (${size[f]}) picked ${n} times for mission 1`);
+  const any = pickCounts(REAL_POOL, 3000, "resource_quota");
+  assert.equal(any[sweet.file] || 0, 0, "the example map packed with minerals was picked");
+  assert.ok(Object.keys(any).some(f => size[f] > 192), "big maps are never picked at all");
 });

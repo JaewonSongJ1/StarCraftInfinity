@@ -37,6 +37,8 @@ public static class MissionSpecCompiler
 
     /// <summary>Survival holds 20 minutes by default (T032).</summary>
     public const uint DefaultSurvivalSeconds = 1200;
+    /// <summary>Timed raid time limit when the offer has none (T036: 18 minutes; never under 15).</summary>
+    public const uint DefaultRaidSeconds = 1080;
     public const uint ResourceQuotaMinerals = 10000;
     public const uint ResourceQuotaGas = 5000;
     public static readonly string[] ResourceFocuses = { "minerals", "gas", "both" };
@@ -274,9 +276,11 @@ public static class MissionSpecCompiler
         });
 
         // Build Crisp Objectives (<= 6 lines per GLOBAL_CAMPAIGN_RULES!)
-        uint timerSec = offer.SurvivalSeconds > 0 ? offer.SurvivalSeconds : (mType == "survival" ? DefaultSurvivalSeconds : mType == "timed_raid" ? 720u : mType == "ally_rescue_defense" ? 660u : 0u);
+        uint timerSec = offer.SurvivalSeconds > 0 ? offer.SurvivalSeconds : (mType == "survival" ? DefaultSurvivalSeconds : mType == "timed_raid" ? DefaultRaidSeconds : mType == "ally_rescue_defense" ? 660u : 0u);
         // Survival holds 15-30 minutes (T032); offers saved before with 8-10 minutes get the default.
         if (mType == "survival" && (timerSec < 900u || timerSec > 1800u)) timerSec = DefaultSurvivalSeconds;
+        // Timed raid gives at least 15 minutes (T036), whatever the difficulty or an offer saved before says.
+        if (mType == "timed_raid") timerSec = Math.Clamp(timerSec, MissionSpecBuilder.MinRaidSeconds, MissionSpecBuilder.MaxRaidSeconds);
         // Resource quota (T032): 10,000 minerals, 5,000 gas, or both. Offers saved before (3,500/1,500) count as both.
         string resourceFocus = NormalizeResourceFocus(offer.ResourceFocus)
             ?? (offer.TargetOre > 0 && offer.TargetGas > 0 ? "both" : offer.TargetGas > 0 ? "gas" : "minerals");
@@ -292,7 +296,7 @@ public static class MissionSpecCompiler
                 primarySummary = $"{allyDisplayName} 방어 또는 {e1Fac.Name} 격파";
                 break;
             case "timed_raid":
-                objectives.Add($"- {timerSec / 60}분 이내 {e1Fac.Name} 기지 파괴");
+                objectives.Add($"- {timerSec / 60}분 안에 {e1Fac.Name} 본진 건물 모두 파괴");
                 primarySummary = $"{timerSec / 60}분 내 {e1Fac.Name} 기습 파괴";
                 break;
             case "survival":
