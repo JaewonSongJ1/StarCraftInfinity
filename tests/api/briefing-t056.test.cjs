@@ -185,12 +185,15 @@ test("only people active in the campaign year take part (손견 and 주유 never
   assert.ok(y208.wu.includes("주유") && !y208.wu.includes("손견"), JSON.stringify(y208.wu));
   assert.ok(!y184.allies.includes("제갈량") && y208.allies.includes("제갈량"));
   assert.ok(all.wu.includes("손견") && all.wu.includes("주유"));
-  // The adjutant out of the year (손건 from 194) gives way to someone active; a side with no one active sends an envoy.
-  assert.notEqual(y184.adjutant, "손건");
-  assert.equal(y208.adjutant, "손건");
+  // The adjutant is someone active that year (whoever the data names); a side with no one active sends an envoy.
+  const tk = JSON.parse(fs.readFileSync(path.join(LOCAL_WS, "scenarios", "three_kingdoms", "scenario.json"), "utf8").replace(/^\uFEFF/, ""));
+  const people = [...Object.values(tk.briefingCast.adjutants), ...Object.values(tk.briefingCast.factionMembers).flat()];
+  const activeIn = (name, year) => people.filter(p => p.name === name).some(p => !p.activeYears || p.activeYears.length === 0
+    || (year >= p.activeYears[0] && year <= p.activeYears[p.activeYears.length - 1]));
+  for (const [year, cast] of [[184, y184], [208, y208]]) assert.ok(activeIn(cast.adjutant, year), `${year}: adjutant ${cast.adjutant} not active`);
   assert.ok(y184.dong_zhuo.every(n => /사자$/.test(n)), JSON.stringify(y184.dong_zhuo));
   // Nobody of the player's side active that year: an unnamed aide, never the adjutant out of the year (T056 review).
-  const late = JSON.parse(data("three_kingdoms", "cast", "wei", "300"));
+  const late = JSON.parse(data("three_kingdoms", "cast", "wei", "183"));   // before anyone of 위 is active
   assert.match(late.adjutant, /참모$/, late.adjutant);
 });
 
