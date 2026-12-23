@@ -319,6 +319,55 @@
     return { ok: failed.length === 0, removed, failed };
   }
 
+  // The rule the local server uses on reset (T036): a scenario's folder goes only when nothing but our
+  // mission files is in it. The folder every scenario shared before T030 is never removed.
+  const LEGACY_DEPLOY_FOLDER = "TarosIV_Campaign";
+  const MISSION_FILE_NAME = /^EP\d{2,}_[^\\/]*\.scx$/i;
+
+  // After a reset (T041): removes the folder <connected>/<folder> when it holds only EP##_*.scx files
+  // and no sub-folder: those files first, then the empty folder. A folder with any other file is left
+  // exactly as it is. Never asks for permission and never throws; returns
+  // { removed: true|false, files: n deleted, reason } so the caller can stay quiet when it cannot.
+  async function removeScenarioFolder(folder) {
+    const name = safeFolderName(folder);
+    if (!dirHandle || !name || name !== folder) return { removed: false, files: 0, reason: "invalid" };
+    if (name.toLowerCase() === LEGACY_DEPLOY_FOLDER.toLowerCase()) return { removed: false, files: 0, reason: "legacy" };
+    await refreshPermission();
+    if (permissionState !== "granted") return { removed: false, files: 0, reason: "no_permission" };
+    let sub;
+    try {
+      sub = await dirHandle.getDirectoryHandle(name, { create: false });
+    } catch {
+      return { removed: false, files: 0, reason: "missing" };
+    }
+    const files = [];
+    try {
+      if (typeof sub.values !== "function") return { removed: false, files: 0, reason: "unsupported" };
+      for await (const h of sub.values()) {
+        if (h.kind !== "file" || !MISSION_FILE_NAME.test(h.name)) return { removed: false, files: 0, reason: "other_files" };
+        files.push(h.name);
+      }
+    } catch {
+      return { removed: false, files: 0, reason: "unreadable" };
+    }
+    let deleted = 0;
+    try {
+      for (const f of files) {
+        try {
+          await sub.removeEntry(f);
+          deleted++;
+        } catch (err) {
+          if (!(err && err.name === "NotFoundError")) throw err;
+        }
+      }
+      // Not recursive: if anything appeared in the folder meanwhile, this fails and the folder stays.
+      await dirHandle.removeEntry(name);
+      return { removed: true, files: deleted, reason: "" };
+    } catch {
+      return { removed: false, files: deleted, reason: "failed" };
+    }
+  }
+
   function bytesToBase64(bytes) {
     let binary = "";
     const chunk = 0x8000;
@@ -386,6 +435,7 @@
     getStatus,
     writeMissionScx,
     deleteMissionFiles,
+    removeScenarioFolder,
     matchRootKeys,
     scenarioDeployFolder,
     safeFolderName,

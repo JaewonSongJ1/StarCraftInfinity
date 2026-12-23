@@ -171,6 +171,7 @@ const I18N = {
     maps_local_missing: "✕ 이 경로에 Maps 폴더가 없습니다. 폴더를 맞게 지정해야 미션을 만들 수 있습니다.",
     maps_local_missing_bridge: "ⓘ 미션은 브라우저로 연결한 [{name}] 폴더에 저장됩니다. (위 경로는 서버가 이 PC에서 찾지 못했지만, 연결한 폴더를 쓰므로 미션을 만들 수 있습니다.)",
     toast_reset_bridge_removed: "시나리오를 초기화하고, 연결한 Maps 폴더에서 이 시나리오의 미션 파일 {n}개를 지웠습니다.",
+    toast_reset_bridge_removed_folder: "시나리오를 초기화하고, 연결한 Maps 폴더에서 이 시나리오의 미션 파일 {n}개와 {folder} 폴더를 지웠습니다.",
     reset_bridge_title: "Maps 폴더의 미션 파일",
     reset_bridge_needs_reauth: "시나리오는 초기화했지만, 연결한 Maps 폴더의 사용 권한이 만료되어 이 시나리오의 미션 파일 {n}개를 지우지 못했습니다. 환경 설정에서 [권한 재승인]을 누른 뒤 직접 지우거나, 다음 초기화 때 다시 지웁니다.",
     reset_bridge_partial: "시나리오는 초기화했지만, 이 시나리오의 미션 파일 {n}개는 지우지 못했습니다 (다른 폴더에 저장됐거나 파일을 사용 중). 다음 초기화 때 다시 시도합니다.",
@@ -408,6 +409,7 @@ const I18N = {
     maps_local_missing: "✕ No Maps folder at this path. Set the correct folder to create missions.",
     maps_local_missing_bridge: "ⓘ Missions are saved to the folder you connected in the browser [{name}]. (The server could not find the path above on this PC, but missions can still be created because the connected folder is used.)",
     toast_reset_bridge_removed: "Scenario reset. Deleted {n} mission file(s) of this scenario from the connected Maps folder.",
+    toast_reset_bridge_removed_folder: "Scenario reset. Deleted {n} mission file(s) of this scenario and the {folder} folder from the connected Maps folder.",
     reset_bridge_title: "Mission Files in the Maps Folder",
     reset_bridge_needs_reauth: "The scenario was reset, but access to the connected Maps folder has expired, so {n} mission file(s) of this scenario were not deleted. Click [Re-authorize] in Settings and delete them yourself, or they will be deleted at the next reset.",
     reset_bridge_partial: "The scenario was reset, but {n} mission file(s) of this scenario could not be deleted (saved in another folder, or in use). They will be tried again at the next reset.",
@@ -4627,6 +4629,47 @@ function recordBridgeWrittenFile(scenarioId, entry) {
 // "other_folder", "needs_reauth" or "not_connected". Entries not deleted stay recorded, so a later
 // reset can retry.
 async function deleteScenarioBridgeFiles(scenarioId) {
+  const res = await deleteScenarioBridgeRecordedFiles(scenarioId);
+  // Then the scenario's own folder in the connected folder, by the server's rule (T036/T041).
+  // Quiet when it cannot: the files above are what the player is told about.
+  let folder = { removed: false, files: 0 };
+  try { folder = await removeScenarioBridgeFolder(scenarioId); } catch {}
+  const removed = res.removed + (folder.files || 0);
+  const status = res.status === "none" && folder.removed ? "done" : res.status;
+  return { status, removed, left: res.left, folderRemoved: folder.removed ? folder.name : "" };
+}
+
+// Removes <connected>/<scenario folder> when only EP##_*.scx files are in it (the bridge checks that),
+// unless another scenario uses a folder of that name or this browser still has another scenario's
+// files recorded there. Returns { removed, files, name }.
+async function removeScenarioBridgeFolder(scenarioId) {
+  const none = { removed: false, files: 0, name: "" };
+  const bridge = window.LocalFolderBridge;
+  if (!scenarioId || !bridge || !bridge.removeScenarioFolder || !bridge.matchRootKeys || !bridge.getStatus().connected) return none;
+  const name = getScenarioDeployFolder(scenarioId);
+  if (!name) return none;
+  const lower = name.toLowerCase();
+  const others = (window.SCENARIOS || []).filter(s => s && s.id && s.id !== scenarioId);
+  if (others.some(s => String(getScenarioDeployFolder(s) || "").toLowerCase() === lower)) return none;
+  const map = loadBridgeWrittenMap();
+  const keys = new Set();
+  for (const id of Object.keys(map)) {
+    if (id === scenarioId) continue;
+    for (const e of map[id] || []) {
+      if (e && String(e.folder || "").toLowerCase() === lower) keys.add(e.rootKey || "");
+    }
+  }
+  if (keys.size) {
+    // A record with no key could be in this folder; one whose key is this folder certainly is.
+    if (keys.has("")) return none;
+    const match = await bridge.matchRootKeys([...keys]);
+    if ([...keys].some(k => match[k] !== false)) return none;
+  }
+  const res = await bridge.removeScenarioFolder(name);
+  return { removed: !!(res && res.removed), files: (res && res.files) || 0, name };
+}
+
+async function deleteScenarioBridgeRecordedFiles(scenarioId) {
   const entries = loadBridgeWrittenMap()[scenarioId] || [];
   if (!entries.length) return { status: "none", removed: 0, left: 0 };
   const bridge = window.LocalFolderBridge;
@@ -5289,7 +5332,9 @@ async function resetScenarioCompletely(sc, openIntroAfter = false) {
     toast(t("toast_scenario_reset", { name: sc.name }));
   }
   if (bridgeCleanup.status === "done") {
-    toast(t("toast_reset_bridge_removed", { n: bridgeCleanup.removed }));
+    toast(bridgeCleanup.folderRemoved
+      ? t("toast_reset_bridge_removed_folder", { n: bridgeCleanup.removed, folder: bridgeCleanup.folderRemoved })
+      : t("toast_reset_bridge_removed", { n: bridgeCleanup.removed }));
   } else if (bridgeCleanup.status !== "none") {
     // A lasting message (not a toast) so the player knows files may be left in the Maps folder.
     const key = {
