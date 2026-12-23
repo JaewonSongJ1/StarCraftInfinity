@@ -215,7 +215,7 @@ class Program
                 // T056 tests: ScxTool briefing-data <workspaceRoot> <scenarioId> lore <budget>
                 //   | relation <factionA> <factionB> <coalition true|false>   (with an empty diplomacy table)
                 //   | cast <playerFactionId> <year|->                          (who may take part that year)
-                //   | composition <world.json> <turns> [nodeId composition]   (T121: who each offer fights, turn by turn)
+                //   | composition <world.json> <turns> [nodeId composition] [kin]   (T121: who each offer fights, turn by turn)
                 if (args.Length < 4) return 1;
                 Console.OutputEncoding = new UTF8Encoding(false);
                 var sc = StrategicMapEngine.LoadScenario(args[1], args[2], bypassCache: true) ?? throw new ArgumentException("scenario " + args[2]);
@@ -249,6 +249,8 @@ class Program
                     {
                         // The world's offers given a composition for <turns> turn numbers in a row (each its own seed),
                         // or with nodeId and composition the one offer forced (the debug server's debugComposition).
+                        // "kin" last: as after T122 (turncoat sides on the map, MissionComposition.KinScxReady).
+                        if (args[^1] == "kin") { MissionComposition.KinScxReady = true; args = args[..^1]; }
                         var readOpts = new System.Text.Json.JsonSerializerOptions { PropertyNameCaseInsensitive = true };
                         var world = System.Text.Json.JsonSerializer.Deserialize<CampaignWorldState>(File.ReadAllText(args[4], Encoding.UTF8), readOpts)
                             ?? throw new ArgumentException("world " + args[4]);

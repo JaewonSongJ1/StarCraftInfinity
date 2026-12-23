@@ -36,6 +36,14 @@ public static class MissionComposition
 
     public enum Phase { Early, Middle, Late }
 
+    /// <summary>
+    /// Whether the .scx builds turncoat sides (T122). Until then a briefing that names turncoats would not match the
+    /// map, so with false: no mirror or coalition, no turncoat in an ffa, no splinter when one race is left, no
+    /// rebellion by turncoats, and late missions keep the old rules. Server-map sets it to true with T122. Only the
+    /// test tool changes it at run time; the debug server's debugComposition shows turncoats either way.
+    /// </summary>
+    public static bool KinScxReady { get; set; } = false;
+
     /// <summary>The rule table's opponentMix, with the T120 values as defaults.</summary>
     public sealed class Mix
     {
@@ -109,6 +117,7 @@ public static class MissionComposition
     /// <summary>A turncoat of the player's race for a rebellion (any phase), or null when the scenario has none.</summary>
     public static TraitorFactionDef? RebelOf(ScenarioDefinition sc, CampaignWorldState world, Random rng)
     {
+        if (!KinScxReady) return null;
         var list = TraitorsOf(sc, world, world.PlayerRace, Phase.Late);
         return list.Count == 0 ? null : list[rng.Next(list.Count)];
     }
@@ -211,17 +220,20 @@ public static class MissionComposition
         var second = others.FirstOrDefault(f => !f.Race.Equals(owner.Race, StringComparison.OrdinalIgnoreCase) && !f.Race.Equals(pRace, StringComparison.OrdinalIgnoreCase))
             ?? others.FirstOrDefault();
         // A debug force shows the composition whatever the phase (earliestPhase aside).
-        var kin = TraitorsOf(sc, world, pRace, forced != null ? Phase.Late : phase);
-        var rebel = TraitorById(sc, node.RebelTraitorId);
+        bool kinOk = KinScxReady || forced != null;
+        var kin = kinOk ? TraitorsOf(sc, world, pRace, forced != null ? Phase.Late : phase) : new List<TraitorFactionDef>();
+        var rebel = kinOk ? TraitorById(sc, node.RebelTraitorId) : null;
 
         // A late mission needs two camps: a type that cannot have them becomes an annihilation.
-        if (forced == null && !keepType && rebel == null && phase == Phase.Late && !mix.Allowed(offer.MissionType).Any(c => c is Ffa or Coalition))
+        if (KinScxReady && forced == null && !keepType && rebel == null && phase == Phase.Late && !mix.Allowed(offer.MissionType).Any(c => c is Ffa or Coalition))
         {
             offer.MissionType = "annihilation";
             offer.MissionTypeLabel = StrategicMapEngine.GetMissionTypeLabelKo(offer.MissionType);
             offer.SurvivalSeconds = TurnDirector.GetDefaultTimerSeconds(offer.MissionType, offer.MissionRole);
         }
         var allowed = mix.Allowed(offer.MissionType);
+        // Before T122 only map factions: vs_other and an ffa of two map factions.
+        if (!kinOk) allowed = allowed.Where(c => c is VsOther or Ffa).ToHashSet();
 
         string comp;
         if (forced != null) comp = All.Contains(forced) ? forced : VsOther;
@@ -234,7 +246,7 @@ public static class MissionComposition
             var last = world.LastMissionComposition;
             comp = Pick(mix.Middle, allowed.Where(c => c == VsOther || c != last), rng);
         }
-        if (forced == null && !allowed.Contains(comp)) comp = allowed.Contains(VsOther) ? VsOther : allowed.First();
+        if (forced == null && !allowed.Contains(comp)) comp = allowed.Contains(VsOther) || allowed.Count == 0 ? VsOther : allowed.First();
         double kinShare = phase == Phase.Late ? mix.LateKinShare : mix.MiddleKinShare;
 
         EnemySlotDef? a = null, b = null;
@@ -270,7 +282,7 @@ public static class MissionComposition
         if (comp == Ffa)
         {
             a = MapSlot(owner, 1);
-            var ownerSplinters = TraitorsOf(sc, world, owner.Race, Phase.Late).Where(t => !t.Race.Equals(pRace, StringComparison.OrdinalIgnoreCase)).ToList();
+            var ownerSplinters = (kinOk ? TraitorsOf(sc, world, owner.Race, Phase.Late) : new List<TraitorFactionDef>()).Where(t => !t.Race.Equals(pRace, StringComparison.OrdinalIgnoreCase)).ToList();
             if (rebel != null) b = TraitorSlot(rebel, 2);
             else if (phase == Phase.Late && second == null && ownerSplinters.Count > 0)
                 b = TraitorSlot(ownerSplinters[rng.Next(ownerSplinters.Count)], 2);   // one race left: its main force and a splinter

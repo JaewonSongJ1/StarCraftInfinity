@@ -8,6 +8,7 @@
 //     that turncoat
 //   - debugComposition builds a mirror / coalition mission whose built-in briefing names the turncoats and says
 //     how the sides stand
+//   - until T122 (KinScxReady false, as the server runs now) no turncoat side and no rebellion side is picked
 // The offers come from the shared local server's real campaign; the composition is applied by
 // "ScxTool briefing-data <ws> <scenario> composition <world.json> <turns> [nodeId composition]".
 "use strict";
@@ -31,10 +32,11 @@ const scenario = JSON.parse(fs.readFileSync(path.join(LOCAL_WS, "scenarios", SC,
 const traitor = id => scenario.traitorFactions.find(t => t.id === id);
 const factionRace = id => (scenario.factions.find(f => f.id === id) || {}).race;
 
-function compose(world, turns, force) {
+// kin: as after T122, when the .scx builds turncoat sides (MissionComposition.KinScxReady); the server runs without it.
+function compose(world, turns, force, kin = true) {
   const f = path.join(DIR, `world-${process.hrtime.bigint()}.json`);
   fs.writeFileSync(f, JSON.stringify(world));
-  const r = spawnSync("dotnet", [SCXTOOL, "briefing-data", LOCAL_WS, SC, "composition", f, String(turns), ...(force || [])], { encoding: "utf8" });
+  const r = spawnSync("dotnet", [SCXTOOL, "briefing-data", LOCAL_WS, SC, "composition", f, String(turns), ...(force || []), ...(kin ? ["kin"] : [])], { encoding: "utf8" });
   assert.equal(r.status, 0, r.stdout + r.stderr);
   return JSON.parse(r.stdout);
 }
@@ -231,4 +233,18 @@ test("the conference check wants the turncoats named and the relation kept", () 
   assert.match(check("ffa", "", "칼락스 군체|개문 교단", "칼락스 군체와 개문 교단이 동맹을 맺었다."), /동맹이라고/);
   // the player's own allies may be called allies in a three-sided mission
   assert.equal(check("ffa", "", "칼락스 군체|개문 교단", "우리 동맹군이 온다. 칼락스 군체를 쳐라."), "");
+});
+
+test("until the map builds turncoat sides no turncoat is picked, and a rebel city is fought against its owner", async () => {
+  const world = await startWorld("Terran");
+  for (const [completed, opts] of [[4, {}], [5, {}], [8, {}], [8, { eliminate: ["kalax_brood"] }]]) {
+    const w = at(world, completed, opts);
+    w.nodes.find(n => n.id === w.currentTurnPlan.missionOffers[0].nodeId).rebelTraitorId = scenario.traitorFactions.find(t => t.race === "Terran").id;
+    for (const o of flat(compose(w, 60, null, false))) {
+      assert.ok(["vs_other", "ffa"].includes(o.composition), JSON.stringify(o));
+      for (const s of o.slots) assert.equal(s.isTraitor, false, JSON.stringify(o));
+      const owner = w.nodes.find(n => n.id === o.nodeId).owner;
+      if (o.slots.length) assert.equal(o.slots[0].factionId, owner, JSON.stringify(o));
+    }
+  }
 });
