@@ -16,6 +16,10 @@ try {
         throw "Failed to extract existing taros GeoJSON from client/data/maps.js"
     }
 
+    # Keep the hand-written lines after the bundle (e.g. Valkarion region names on the Taros-IV shapes, T044)
+    $mapsPath = Join-Path $Root "client\data\maps.js"
+    $extraLines = @([System.IO.File]::ReadAllLines($mapsPath) | Where-Object { $_ -match '^// Valkarion' -or $_ -match '^window\.MAP_GEOJSON\.valkarion' })
+
     # --- 1. Vectorize Later Han 13-Province & Commandery Map ---
     $hanImg = Join-Path $Root "scenarios\three_kingdoms\reference\han_china_map.webp"
     if (-not (Test-Path $hanImg)) { throw "Missing reference image: $hanImg" }
@@ -107,6 +111,7 @@ try {
     $worldJson = [MapVectorizer]::ToGeoJsonArray($wReg)
     $mapsJs = "// Auto-generated offline GeoJSON bundle vectorized from scenario reference maps (Later Han 13 Provinces/Commanderies + Reference World Map + Taros-IV)`n" +
               "window.MAP_GEOJSON = {`"china`":$chinaJson,`"world`":$worldJson,`"taros`":$tarosJson};`n"
+    foreach ($line in $extraLines) { $mapsJs += "$line`n" }
     [System.IO.File]::WriteAllText((Join-Path $Root "client\data\maps.js"), $mapsJs, (New-Object System.Text.UTF8Encoding($false)))
 
     # --- 4. Write client/data/han_china_map.js (13 Bold Later Han Province Borders & Labels) ---

@@ -550,14 +550,14 @@
     {
       "id": "kalax_core",
       "regionId": "kalax_core",
-      "name": "남서 군체 핵심부",
+      "name": "여명 강하 사령부",
       "lon": 22.5,
       "lat": 18.8,
       "owner": "valk_terran",
       "tileset": "Twilight",
       "mission": "본거지",
       "strength": "초기 교두보",
-      "brief": "유기물과 고농도 베스핀 가스가 지하 균열에서 끊임없이 분출되는 남서부 핵심 분지입니다. 행성 남부 전역으로 이어지는 지하 굴착망과 생체 보급의 중추적 가치를 지닙니다.",
+      "brief": "성간 함대가 오리온-IX에 처음 궤도 강하한 남서부 분지입니다. 강하선 착륙장과 함대 지상 사령부가 들어서 있어 대륙 전역으로 뻗는 병참선의 출발점입니다.",
       "isIsland": false,
       "strategicTags": [
         "capital"
@@ -566,14 +566,14 @@
     {
       "id": "kalax_core_b",
       "regionId": "kalax_core",
-      "name": "남서 외곽 둥지",
+      "name": "강하장 외곽 방벽",
       "lon": 25,
       "lat": 17.2,
       "owner": "valk_terran",
       "tileset": "Twilight",
-      "mission": "외곽 둥지",
+      "mission": "외곽 방벽",
       "strength": "보통",
-      "brief": "남서 핵심 분지의 동쪽 진입로를 감싸는 계단식 암반 지대입니다. 좁은 협곡과 천연 방벽이 겹쳐 있어 남서부 내륙을 지키는 관문 역할을 합니다.",
+      "brief": "강하 사령부 동쪽 진입로를 감싸는 계단식 암반 지대입니다. 좁은 협곡과 천연 방벽이 겹쳐 있어 남서부 내륙을 지키는 첫 방어선 역할을 합니다.",
       "isIsland": false,
       "strategicTags": [
         "choke"
@@ -582,28 +582,28 @@
     {
       "id": "spore_marsh",
       "regionId": "spore_marsh",
-      "name": "포자 늪지",
+      "name": "새벽 안개 습지",
       "lon": 14.6,
       "lat": 28.4,
       "owner": "valk_terran",
       "tileset": "Twilight",
       "mission": "전선",
       "strength": "보통",
-      "brief": "짙은 포자 안개와 발광 습지가 끝없이 펼쳐진 서부 저지대입니다. 탐지 장비의 시야가 극도로 제한되어 은밀한 기동로로 높은 전술적 가치를 지닙니다.",
+      "brief": "해가 뜰 때마다 짙은 안개가 피어오르는 서부 저지대 습지입니다. 탐지 장비의 시야가 크게 줄어들어 은밀한 기동로로 쓰입니다.",
       "isIsland": false,
       "strategicTags": []
     },
     {
       "id": "obsidian_ridge",
       "regionId": "obsidian_ridge",
-      "name": "흑요석 능선",
+      "name": "유리 능선",
       "lon": 28.1,
       "lat": 25.7,
       "owner": "valk_terran",
       "tileset": "Twilight",
-      "mission": "전진 둥지",
+      "mission": "전진 기지",
       "strength": "보통",
-      "brief": "화산 유리질 암석이 날카롭게 솟은 중서부 고지대 능선입니다. 북부 분지와 남서부 평야를 동시에 내려다보는 천연 관측 요충지입니다.",
+      "brief": "화산 유리질 암석이 칼날처럼 솟은 중서부 고지대 능선입니다. 북부 평원과 남서부 분지를 함께 내려다보는 관측 요충지입니다.",
       "isIsland": false,
       "strategicTags": [
         "choke"
@@ -612,14 +612,14 @@
     {
       "id": "crimson_hollow",
       "regionId": "crimson_hollow",
-      "name": "붉은 분화구",
+      "name": "적광 분화구",
       "lon": 34.9,
       "lat": 14.5,
       "owner": "valk_terran",
       "tileset": "Ashworld",
       "mission": "채취 거점",
       "strength": "보통",
-      "brief": "활화산 지열이 끓어오르는 남부 대형 분화구 지대입니다. 고순도 광물과 희귀 동위원소가 밀집해 장기전을 지탱하는 핵심 자원고로 꼽힙니다.",
+      "brief": "지열로 붉게 달아오른 남부의 대형 분화구 지대입니다. 고순도 광물과 희귀 동위원소가 몰려 있어 장기전을 버티게 해 주는 자원고입니다.",
       "isIsland": false,
       "strategicTags": [
         "resource"
@@ -628,14 +628,14 @@
     {
       "id": "acid_delta",
       "regionId": "acid_delta",
-      "name": "산성 삼각주",
+      "name": "갈래 삼각주",
       "lon": 20.2,
       "lat": 37.1,
       "owner": "valk_terran",
       "tileset": "Ashworld",
       "mission": "접경지",
       "strength": "보통",
-      "brief": "부식성 화학 하천이 여러 갈래로 갈라지며 형성된 험준한 삼각주입니다. 북서부와 남서부를 잇는 유일한 육상 연결 통로로 전략적 중요도가 높습니다.",
+      "brief": "광물이 녹아든 하천이 여러 갈래로 갈라지며 만든 험한 삼각주입니다. 북서부와 남서부를 잇는 유일한 육로라 놓칠 수 없는 통로입니다.",
       "isIsland": false,
       "strategicTags": [
         "choke"
@@ -644,14 +644,14 @@
     {
       "id": "venom_coast",
       "regionId": "venom_coast",
-      "name": "맹독 해안",
+      "name": "현무 절벽 해안",
       "lon": 11.3,
       "lat": 37.6,
       "owner": "valk_terran",
       "tileset": "Ashworld",
       "mission": "외곽 거점",
       "strength": "보통",
-      "brief": "유독성 간헐천과 가파른 현무암 절벽이 이어지는 서부 외곽 해안지대입니다. 서쪽 해상 우회로와 측면 감시망을 통제하는 전초 가치의 땅입니다.",
+      "brief": "검은 현무암 절벽과 뜨거운 간헐천이 이어지는 서부 외곽 해안입니다. 서쪽 바다로 돌아 들어오는 길과 측면 감시망을 지키는 전초지입니다.",
       "isIsland": false,
       "strategicTags": [
         "port"
@@ -660,28 +660,28 @@
     {
       "id": "brood_basin",
       "regionId": "brood_basin",
-      "name": "부화 분지",
+      "name": "집결 분지",
       "lon": 39.5,
       "lat": 20.9,
       "owner": "valk_terran",
       "tileset": "Twilight",
       "mission": "증원 거점",
       "strength": "높음",
-      "brief": "사방이 완만한 구릉으로 둘러싸인 중남부의 광활한 내륙 분지입니다. 다수의 수송로가 교차해 대병력이 집결하고 재보급하기에 최적의 입지를 갖춥니다.",
+      "brief": "완만한 구릉으로 둘러싸인 중남부의 넓은 내륙 분지입니다. 여러 수송로가 만나 대병력이 모이고 다시 보급받기에 가장 좋은 자리입니다.",
       "isIsland": false,
       "strategicTags": []
     },
     {
       "id": "west_isle",
       "regionId": "west_isle",
-      "name": "서부 포자섬",
+      "name": "서해 등대섬",
       "lon": 11.9,
       "lat": 19.5,
       "owner": "valk_terran",
       "tileset": "Twilight",
       "mission": "고립 거점",
       "strength": "보통",
-      "brief": "남서부 해역 너머에 홀로 떠 있는 외딴 군도 거점입니다. 육지와 격리되어 방어에 유리하며, 서해안 공중·해상 보급로를 감시하는 데 핵심적입니다.",
+      "brief": "남서부 바다 너머에 홀로 떠 있는 외딴 섬입니다. 함대가 세운 항로 등대가 서해안의 공중·해상 보급로를 지켜봅니다.",
       "isIsland": true,
       "strategicTags": [
         "island",
@@ -691,21 +691,21 @@
     {
       "id": "south_vanguard",
       "regionId": "south_vanguard",
-      "name": "남동부 선발대",
+      "name": "남동 절벽 초소",
       "lon": 72.7,
       "lat": 19.4,
       "owner": "valk_terran",
       "tileset": "Twilight",
       "mission": "보조 목표",
       "strength": "구조 가능",
-      "brief": "남동부 해안 절벽 위에 설치된 독립 전초 구역입니다. 동부 내륙의 배후를 찌를 수 있는 희소한 남방 교두보로서 높은 전략 가치를 지닙니다.",
+      "brief": "남동부 해안 절벽 위에 세운 독립 초소입니다. 동부 내륙의 뒤를 찌를 수 있는 몇 안 되는 남쪽 발판입니다.",
       "isIsland": false,
       "strategicTags": []
     },
     {
       "id": "north_basin",
       "regionId": "north_basin",
-      "name": "북부 황혼 분지",
+      "name": "북부 여명 평원",
       "lon": 24.9,
       "lat": 45.8,
       "owner": "valk_protoss",
@@ -714,7 +714,7 @@
       "mission": "EP01 M01",
       "strength": "중간",
       "file": "EP01_M01_TwilightLanding.scx",
-      "brief": "평탄한 고원과 안정적인 대기층을 지닌 북서부 대표 강하 평원입니다. 궤도 수송선 착륙과 초기 기지 건설에 가장 적합한 오리온-IX 북부의 관문입니다.",
+      "brief": "평탄한 고원과 고요한 대기를 지닌 북서부의 넓은 강하 평원입니다. 궤도 수송선이 내려앉기 쉬워 오리온-IX 북부로 들어가는 관문입니다.",
       "isIsland": false,
       "strategicTags": [
         "choke"
@@ -723,14 +723,14 @@
     {
       "id": "north_basin_b",
       "regionId": "north_basin",
-      "name": "황혼 전초지",
+      "name": "여명 고개 초소",
       "lon": 27.2,
       "lat": 43.2,
       "owner": "valk_protoss",
       "tileset": "Twilight",
       "mission": "전초지",
       "strength": "보통",
-      "brief": "북부 황혼 분지의 남쪽 고갯길에 자리한 중계 요새 구역입니다. 북부 평원과 중부 채굴 지대를 잇는 주요 군수 도로가 이곳을 관통합니다.",
+      "brief": "북부 여명 평원 남쪽 고갯길에 자리한 중계 요새입니다. 북부 평원과 중부 채굴 지대를 잇는 군수 도로가 이곳을 지납니다.",
       "isIsland": false,
       "strategicTags": [
         "resource",
@@ -740,14 +740,14 @@
     {
       "id": "iron_plateau",
       "regionId": "iron_plateau",
-      "name": "강철 고원",
+      "name": "백광 고원",
       "lon": 35.4,
       "lat": 47,
       "owner": "valk_protoss",
       "tileset": "Badlands",
       "mission": "방어 고원",
       "strength": "높음",
-      "brief": "철광석 함량이 높은 암반으로 이루어진 북부 중앙의 천연 고지대입니다. 사방이 탁 트인 고지 지형 덕분에 북부 방어선 전체의 지휘 통제 거점으로 평가받습니다.",
+      "brief": "새벽빛을 받으면 하얗게 빛나는 암반으로 이루어진 북부 중앙의 고지대입니다. 사방이 트여 있어 북부 방어선 전체를 지휘하기 좋습니다.",
       "isIsland": false,
       "strategicTags": [
         "resource"
@@ -756,28 +756,28 @@
     {
       "id": "iron_plateau_b",
       "regionId": "iron_plateau",
-      "name": "고원 보급기지",
+      "name": "고원 보급 성소",
       "lon": 38.2,
       "lat": 45.2,
       "owner": "valk_protoss",
       "tileset": "Badlands",
       "mission": "보급 기지",
       "strength": "보통",
-      "brief": "강철 고원 동남쪽 경사면에 건설된 대형 병참·정비 단지입니다. 북부 전역으로 탄약, 연료, 수리 부품을 분배하는 핵심 물류 허브입니다.",
+      "brief": "백광 고원 남동쪽 비탈에 세운 대형 병참 단지입니다. 북부 전역으로 에너지와 장비, 수리 자재를 나누어 보내는 물류 중심지입니다.",
       "isIsland": false,
       "strategicTags": []
     },
     {
       "id": "orbital_ring",
       "regionId": "orbital_ring",
-      "name": "폴 스타 궤도 항만",
+      "name": "고대 궤도 관문",
       "lon": 48.8,
       "lat": 45.7,
       "owner": "valk_protoss",
       "tileset": "Space Platform",
       "mission": "항만 거점",
       "strength": "높음",
-      "brief": "행성 정지궤도 엘리베이터와 지상 수송망이 직결되는 초대형 우주 항만입니다. 행성 외부 증원과 전역 공중 기동력을 좌우하는 최고급 전략 시설입니다.",
+      "brief": "궤도 위의 고대 차원 관문과 지상 수송망이 곧바로 이어지는 거대 항만입니다. 행성 밖 증원과 공중 기동력을 좌우하는 이 대륙 최고의 전략 시설입니다.",
       "isIsland": false,
       "strategicTags": [
         "capital",
@@ -787,14 +787,14 @@
     {
       "id": "mining_sector_a",
       "regionId": "mining_sector_a",
-      "name": "제1 채굴 구역",
+      "name": "광휘 채굴 지대",
       "lon": 33.5,
       "lat": 36.2,
       "owner": "valk_protoss",
       "tileset": "Badlands",
       "mission": "자원 요충",
       "strength": "높음",
-      "brief": "오리온-IX에서 가장 풍부한 미네랄 노천광과 베스핀 간헐천이 공존하는 산업 심장부입니다. 행성 전역의 군수 경제력을 결정짓는 핵심 자원지입니다.",
+      "brief": "오리온-IX에서 가장 풍부한 미네랄 노천광과 베스핀 간헐천이 함께 있는 산업 중심지입니다. 대륙 전역의 군수 생산력을 좌우하는 핵심 자원지입니다.",
       "isIsland": false,
       "strategicTags": [
         "resource",
@@ -804,14 +804,14 @@
     {
       "id": "cinder_pass",
       "regionId": "cinder_pass",
-      "name": "잿불 회랑",
+      "name": "대협곡 회랑",
       "lon": 46.4,
       "lat": 36.4,
       "owner": "valk_protoss",
       "tileset": "Badlands",
       "mission": "회랑 요충",
       "strength": "높음",
-      "brief": "화산재 협곡 사이로 뚫린 행성 중앙의 좁은 대륙 관통로입니다. 북부·서부·동부를 모두 잇는 십자로 지형이라 지정학적 가치가 매우 높습니다.",
+      "brief": "여명 협곡 대륙을 가로지르는 거대한 협곡 한가운데의 좁은 통로입니다. 북부·서부·동부를 모두 잇는 십자로라 이 대륙에서 가장 다툼이 잦은 곳입니다.",
       "isIsland": false,
       "strategicTags": [
         "choke"
@@ -820,14 +820,14 @@
     {
       "id": "helix_spire",
       "regionId": "helix_spire",
-      "name": "헬릭스 첨탑",
+      "name": "성좌 첨탑",
       "lon": 59,
       "lat": 44.6,
       "owner": "valk_protoss",
       "tileset": "Space Platform",
       "mission": "북동 관문",
       "strength": "높음",
-      "brief": "행성 전역의 장거리 통신과 레이더 감시망을 중계하는 고고도 나선형 송신탑입니다. 정보전과 북동부 회랑 감시의 중심지 역할을 합니다.",
+      "brief": "대륙 전역의 장거리 통신과 감시망을 이어 주는 고대 나선형 첨탑입니다. 정보전과 북동부 회랑 감시의 중심입니다.",
       "isIsland": false,
       "strategicTags": [
         "choke"
@@ -836,14 +836,14 @@
     {
       "id": "rust_mesa",
       "regionId": "rust_mesa",
-      "name": "녹슨 메사",
+      "name": "적철 메사",
       "lon": 24.2,
       "lat": 51.5,
       "owner": "valk_protoss",
       "tileset": "Badlands",
       "mission": "외곽 기지",
       "strength": "보통",
-      "brief": "붉게 산화된 철광 절벽 위에 세워진 북서부 최외곽 산업 평원입니다. 천연 절벽이 사방을 둘러싸고 있어 안정적인 후방 생산 거점으로 손꼽힙니다.",
+      "brief": "붉게 녹슨 철광 절벽 위에 펼쳐진 북서부 끝의 평원입니다. 천연 절벽이 사방을 막아 주어 안정된 후방 생산 거점이 됩니다.",
       "isIsland": false,
       "strategicTags": [
         "resource"
@@ -852,14 +852,14 @@
     {
       "id": "nw_atoll",
       "regionId": "nw_atoll",
-      "name": "북서 환초",
+      "name": "북서 산호 환초",
       "lon": 13.7,
       "lat": 48.4,
       "owner": "valk_protoss",
       "tileset": "Badlands",
       "mission": "해안 기지",
       "strength": "보통",
-      "brief": "북서 해역에 고리 모양으로 형성된 산호·암반 환초 지대입니다. 해안 방어와 서북부 해상 수송로의 안전을 책임지는 전략적 관문입니다.",
+      "brief": "북서쪽 바다에 고리 모양으로 생긴 산호·암반 환초입니다. 해안 방어와 북서부 해상 수송로의 안전을 맡는 관문입니다.",
       "isIsland": true,
       "strategicTags": [
         "island",
@@ -870,14 +870,14 @@
     {
       "id": "north_bastion",
       "regionId": "north_bastion",
-      "name": "북부 요새",
+      "name": "북극광 성채",
       "lon": 68.6,
       "lat": 48.6,
       "owner": "valk_protoss",
       "tileset": "Space Platform",
       "mission": "최전방 요새",
       "strength": "매우 높음",
-      "brief": "북동쪽 극지 경계에 건설된 중장갑 복합 방어 성채입니다. 동부 대륙의 북쪽 배후로 진입할 수 있는 핵심 요충지입니다.",
+      "brief": "극광이 일렁이는 북동쪽 끝에 세운 중장갑 방어 성채입니다. 동부 땅의 북쪽 뒤편으로 들어가는 요충지입니다.",
       "isIsland": false,
       "strategicTags": [
         "choke"
@@ -886,14 +886,14 @@
     {
       "id": "equator_jungle",
       "regionId": "equator_jungle",
-      "name": "적도 정글 분지",
+      "name": "적도 덩굴 밀림",
       "lon": 55.6,
       "lat": 30.4,
       "owner": "valk_zerg",
       "tileset": "Jungle",
       "mission": "미개척",
       "strength": "높음",
-      "brief": "거대 외계 수목과 깊은 협곡이 얽힌 적도 한복판의 밀림 지대입니다. 지형이 복잡하고 은폐처가 많아 중부와 동부를 가르는 천연 완충지대 역할을 합니다.",
+      "brief": "거대한 덩굴 수목과 깊은 협곡이 얽힌 적도 한복판의 밀림입니다. 지형이 복잡하고 숨을 곳이 많아 중부와 동부를 가르는 완충지대가 됩니다.",
       "isIsland": false,
       "strategicTags": [
         "choke"
@@ -902,14 +902,14 @@
     {
       "id": "khaydarin_vein",
       "regionId": "khaydarin_vein",
-      "name": "케이다린 광맥",
+      "name": "공명 수정 광맥",
       "lon": 44.8,
       "lat": 26.8,
       "owner": "valk_zerg",
       "tileset": "Twilight",
       "mission": "광맥 분쟁지",
       "strength": "높음",
-      "brief": "강력한 사이오닉 공명을 일으키는 고순도 케이다린 수정이 지표면까지 드러난 희귀 광맥지입니다. 기술과 에너지 패권을 좌우하는 행성 최고의 분쟁 요지입니다.",
+      "brief": "강한 사이오닉 공명을 내는 고순도 수정이 땅 위까지 드러난 희귀 광맥입니다. 기술과 에너지 주도권을 가르는 이 대륙 최고의 분쟁지입니다.",
       "isIsland": false,
       "strategicTags": [
         "resource"
@@ -918,28 +918,28 @@
     {
       "id": "ash_wasteland",
       "regionId": "ash_wasteland",
-      "name": "잿빛 황무지",
+      "name": "폭격 잿벌판",
       "lon": 73.7,
       "lat": 39.1,
       "owner": "valk_zerg",
       "tileset": "Badlands",
       "mission": "미개척",
       "strength": "매우 높음",
-      "brief": "오래전 궤도 폭격의 흔적이 남은 동북부의 광활한 화산재 평원입니다. 장애물이 적어 대규모 기갑·공중 부대가 전개하기 좋은 개활지입니다.",
+      "brief": "오래전 궤도 폭격의 흔적이 남은 동북부의 넓은 화산재 평원입니다. 막히는 곳이 적어 대규모 기갑·공중 부대가 펼치기 좋습니다.",
       "isIsland": false,
       "strategicTags": []
     },
     {
       "id": "twilight_gate",
       "regionId": "twilight_gate",
-      "name": "황혼 관문",
+      "name": "동녘 대관문",
       "lon": 65.5,
       "lat": 31.2,
       "owner": "valk_zerg",
       "tileset": "Twilight",
       "mission": "요새 후보",
       "strength": "매우 높음",
-      "brief": "고대 수정 첨탑과 겹겹의 방벽이 협곡을 가로막는 동부 대륙의 핵심 관문입니다. 동부 내륙 전역으로 통하는 대동맥을 장악하는 요새 지대입니다.",
+      "brief": "고대 수정 첨탑과 겹겹의 방벽이 협곡을 가로막은 동부의 핵심 관문입니다. 동부 내륙으로 통하는 큰길을 쥐고 있는 요새 지대입니다.",
       "isIsland": false,
       "strategicTags": [
         "capital",
@@ -949,14 +949,14 @@
     {
       "id": "twilight_gate_b",
       "regionId": "twilight_gate",
-      "name": "동부 성문",
+      "name": "동녘 이중 성문",
       "lon": 68.8,
       "lat": 33.4,
       "owner": "valk_zerg",
       "tileset": "Twilight",
       "mission": "성문 요새",
       "strength": "높음",
-      "brief": "황혼 관문 동쪽 측면을 보완하는 이중 방어 성문과 감시 회랑입니다. 동부 핵심 지대와 해안 요충을 잇는 군사 교통의 요지입니다.",
+      "brief": "동녘 대관문 동쪽을 받치는 이중 방어 성문과 감시 회랑입니다. 동부 중심지와 해안 요충을 잇는 군사 교통의 요지입니다.",
       "isIsland": false,
       "strategicTags": [
         "choke"
@@ -965,14 +965,14 @@
     {
       "id": "crystal_basin",
       "regionId": "crystal_basin",
-      "name": "수정 분지",
+      "name": "청빙 분지",
       "lon": 62.4,
       "lat": 23.8,
       "owner": "valk_zerg",
       "tileset": "Ice",
       "mission": "방어선",
       "strength": "높음",
-      "brief": "빙하와 수정 지층이 뒤섞여 푸른 빛을 발하는 남동부 내륙 분지입니다. 풍부한 수정 에너지와 견고한 천연 지형 덕분에 남동부 방어의 핵심축을 이룹니다.",
+      "brief": "빙하와 수정 지층이 뒤섞여 푸른 빛을 내는 남동부 내륙 분지입니다. 풍부한 수정 에너지와 단단한 지형 덕분에 남동부 방어의 중심축입니다.",
       "isIsland": false,
       "strategicTags": [
         "resource"
@@ -981,14 +981,14 @@
     {
       "id": "eastern_crag",
       "regionId": "eastern_crag",
-      "name": "동부 단애",
+      "name": "해돋이 단애",
       "lon": 80.3,
       "lat": 29.2,
       "owner": "valk_zerg",
       "tileset": "Twilight",
       "mission": "절벽 요새",
       "strength": "높음",
-      "brief": "동쪽 바다를 향해 깎아지른 듯 솟은 거대 해안 절벽 지대입니다. 동부 해역의 공중·해상 접근로를 한눈에 통제하는 천혜의 감시 거점입니다.",
+      "brief": "동쪽 바다를 향해 깎아지른 듯 솟은 거대한 해안 절벽입니다. 대륙에서 해가 가장 먼저 뜨는 곳이며, 동부 바다의 공중·해상 접근로를 한눈에 감시합니다.",
       "isIsland": false,
       "strategicTags": [
         "port",
@@ -998,28 +998,28 @@
     {
       "id": "sunken_archive",
       "regionId": "sunken_archive",
-      "name": "침잠 기록보관소",
+      "name": "해저 고대 유적",
       "lon": 50.5,
       "lat": 9.1,
       "owner": "valk_zerg",
       "tileset": "Installation",
       "mission": "유적 구역",
       "strength": "보통",
-      "brief": "남부 해저 지각 융기로 드러난 고대 젤나가 계통 지하 연구 시설입니다. 미지의 성간 데이터와 고대 유물이 잠들어 있어 학술·전략적 가치가 막대합니다.",
+      "brief": "남부 해저 지각이 솟아오르며 드러난 고대 문명의 지하 시설입니다. 알 수 없는 성간 기록과 유물이 잠들어 있어 학술·전략 가치가 큽니다.",
       "isIsland": false,
       "strategicTags": []
     },
     {
       "id": "oracle_isle",
       "regionId": "oracle_isle",
-      "name": "신탁의 섬",
+      "name": "외해 관문섬",
       "lon": 86.1,
       "lat": 23.8,
       "owner": "valk_zerg",
       "tileset": "Twilight",
       "mission": "외곽 섬",
       "strength": "높음",
-      "brief": "동쪽 외해에 자리한 신비로운 수정 성소 섬입니다. 해상 요새로서 방어력이 뛰어나며 동부 최외곽 차원 관문 역할을 수행합니다.",
+      "brief": "동쪽 먼 바다에 자리한 수정 성소 섬입니다. 방어가 단단한 해상 요새이며 동부 끝의 차원 관문 역할을 합니다.",
       "isIsland": true,
       "strategicTags": [
         "island",
@@ -1030,14 +1030,14 @@
     {
       "id": "prism_bay",
       "regionId": "prism_bay",
-      "name": "프리즘 만",
+      "name": "무지개 빙만",
       "lon": 86.3,
       "lat": 36.7,
       "owner": "valk_zerg",
       "tileset": "Ice",
       "mission": "해안 요충",
       "strength": "높음",
-      "brief": "빙결 해안과 수정 암초가 빛을 굴절시키는 동북부의 천연 양항입니다. 동부 함대의 보급선과 극지 항로를 연결하는 해군 거점입니다.",
+      "brief": "얼어붙은 해안과 수정 암초가 빛을 무지개처럼 꺾는 동북부의 천연 항구입니다. 동부 함대의 보급선과 극지 항로를 잇는 해군 거점입니다.",
       "isIsland": false,
       "strategicTags": [
         "port"
@@ -1046,14 +1046,14 @@
     {
       "id": "silent_plateau",
       "regionId": "silent_plateau",
-      "name": "침묵의 고원",
+      "name": "고요의 고원",
       "lon": 61.1,
       "lat": 18.2,
       "owner": "valk_zerg",
       "tileset": "Twilight",
       "mission": "중남부 고원",
       "strength": "보통",
-      "brief": "대기 음파가 기이하게 흡수되는 중남부의 정적 고원지대입니다. 침잠 기록보관소와 수정 분지 사이의 고지 연결망을 장악하는 전략 요충지입니다.",
+      "brief": "소리가 이상하게 빨려 들어가는 중남부의 고요한 고원입니다. 해저 고대 유적과 청빙 분지 사이 고지대를 쥐는 전략 요충지입니다.",
       "isIsland": false,
       "strategicTags": []
     }
@@ -1061,7 +1061,7 @@
   "previewImage": "assets/backgrounds/valkarion_sector_thumb.svg",
   "mapBackdrop": {
     "type": "geojson",
-    "geoKey": "taros",
+    "geoKey": "valkarion",
     "bounds": {
       "minLon": 2,
       "maxLon": 96,
