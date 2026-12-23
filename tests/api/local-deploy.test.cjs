@@ -111,6 +111,9 @@ test("reset deletes only the files that scenario deployed", { skip: !enabled }, 
   assert.ok(fs.existsSync(unrelated));
 });
 
+// The files in a scenario's Maps folder; none when a reset removed the folder (T036).
+const missionsIn = dir => fs.existsSync(dir) ? fs.readdirSync(dir) : [];
+
 // Finds a file by name anywhere under a folder (the per-account mission store).
 function findFile(dir, name) {
   for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
@@ -232,7 +235,7 @@ test("race change and next mission files are numbered on in the scenario's folde
   assert.equal(next.json.deployFolder, "SCInfinity_TarosIV");
   assert.ok(fs.existsSync(path.join(deployDir, next.json.fileName)));
   await call(B, "POST", "/api/reset-campaign", { headers: DEV, body: { scenarioId: "taros_iv" } });
-  assert.equal(fs.readdirSync(deployDir).filter(f => /^EP\d\d_/.test(f)).length, 0, "the reset left missions in the scenario's folder");
+  assert.equal(missionsIn(deployDir).filter(f => /^EP\d\d_/.test(f)).length, 0, "the reset left missions in the scenario's folder");
 });
 
 // T030: the number is the mission's place in the campaign: one more than the victories so far, and a race
@@ -257,5 +260,44 @@ test("victories number the next missions EP02, EP03, and a race change carries t
   assert.match(sw.json.fileName, /^EP03_Zerg_[A-Z][A-Za-z]+\.scx$/);
   assert.ok(fs.existsSync(path.join(deployDir, sw.json.fileName)));
   await call(B, "POST", "/api/reset-campaign", { headers: DEV, body: { scenarioId: "taros_iv" } });
-  assert.equal(fs.readdirSync(deployDir).filter(f => /^EP\d\d_/.test(f)).length, 0);
+  assert.equal(missionsIn(deployDir).filter(f => /^EP\d\d_/.test(f)).length, 0);
+});
+
+// T036: a reset removes the scenario's Maps folder too when nothing but our missions is in it. With any other
+// file in it the folder stays (only the missions go); another scenario's folder is never touched.
+test("reset removes the scenario's Maps folder, unless something else is in it (T036)", { skip: !enabled }, async () => {
+  for (const id of ["taros_iv", "earth_invasion"]) await call(B, "POST", "/api/reset-campaign", { headers: DEV, body: { scenarioId: id } });
+  fs.rmSync(dirOf("taros_iv"), { recursive: true, force: true });   // the earlier test's "players_own_map.scx"
+
+  const taros = await start("taros_iv", "Terran");
+  const earth = await start("earth_invasion", "Zerg");
+  // A mission file no record lists (a build before the record) is ours too and goes with the folder.
+  fs.copyFileSync(path.join(dirOf("taros_iv"), taros.fileName), path.join(dirOf("taros_iv"), "EP09_Terran_Annihilation.scx"));
+  await call(B, "POST", "/api/reset-campaign", { headers: DEV, body: { scenarioId: "taros_iv" } });
+  assert.equal(fs.existsSync(dirOf("taros_iv")), false, "the reset scenario's folder is still there");
+  assert.ok(fs.existsSync(path.join(dirOf("earth_invasion"), earth.fileName)), "another scenario's folder was touched");
+
+  // Something of the player's in the folder: the folder and that file stay, our mission goes.
+  const again = await start("taros_iv", "Protoss");
+  const own = path.join(dirOf("taros_iv"), "my_notes.txt");
+  fs.writeFileSync(own, "mine");
+  await call(B, "POST", "/api/reset-campaign", { headers: DEV, body: { scenarioId: "taros_iv" } });
+  assert.ok(fs.existsSync(own), "the player's own file was deleted");
+  assert.equal(fs.existsSync(path.join(dirOf("taros_iv"), again.fileName)), false, "our mission stayed");
+  fs.rmSync(own);
+
+  // Another account's mission recorded in the folder keeps it.
+  const mine = await start("taros_iv", "Zerg");
+  const other = { "X-User-Id": "otherplayer" };
+  await call(B, "POST", "/api/reset-campaign", { headers: other, body: { scenarioId: "taros_iv" } });
+  const o = await call(B, "POST", "/api/start-campaign", { headers: other, body: { scenarioId: "taros_iv", race: "Terran", missionLimit: 10 } });
+  assert.equal(o.status, 200, o.text);
+  await call(B, "POST", "/api/reset-campaign", { headers: DEV, body: { scenarioId: "taros_iv" } });
+  assert.ok(fs.existsSync(dirOf("taros_iv")), "another account's mission folder was removed");
+  if (o.json.fileName !== mine.fileName) assert.equal(fs.existsSync(path.join(dirOf("taros_iv"), mine.fileName)), false);
+  await call(B, "POST", "/api/reset-campaign", { headers: other, body: { scenarioId: "taros_iv" } });
+  assert.equal(fs.existsSync(dirOf("taros_iv")), false, "the last account's reset left the folder");
+
+  await call(B, "POST", "/api/reset-campaign", { headers: DEV, body: { scenarioId: "earth_invasion" } });
+  assert.equal(fs.existsSync(dirOf("earth_invasion")), false);
 });

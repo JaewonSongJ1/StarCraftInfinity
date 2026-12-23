@@ -456,9 +456,11 @@ public static class CampaignServer
         try
         {
             var (builtPath, corners) = MissionSpecBuilder.BuildFromSpec(
-                spec, baseMapsDir, buildDir, wavDir: wavDir, deployDir: deployDir, randomizeCorners: true);
-            if (deployDir != null && File.Exists(Path.Combine(deployDir, Path.GetFileName(builtPath))))
-                DeployedMissionLog.Record(workspaceRoot, userId, scenarioId, deployDir, Path.GetFileName(builtPath));
+                spec, baseMapsDir, buildDir, wavDir: wavDir, deployDir: null, randomizeCorners: true);
+            // Copied and recorded in one step, so a reset of another account (which may remove the folder, T036)
+            // never comes between them.
+            if (deployDir != null)
+                DeployedMissionLog.Deploy(workspaceRoot, userId, scenarioId, deployDir, builtPath);
             return (corners, MirrorMissionToScenarioStore(workspaceRoot, userId, scenarioId, builtPath, fileName));
         }
         finally
@@ -1321,8 +1323,19 @@ public static class CampaignServer
             // Local build, any account: delete only the mission files this account deployed for the
             // scenario being reset. Other scenarios share the deploy folder (T018).
             if (!IsOnlineCloudMode)
+            {
                 deleted += DeployedMissionLog.DeleteFor(workspaceRoot, userId,
                     string.IsNullOrWhiteSpace(targetScenarioId) ? null : targetScenarioId);
+                // The scenario's own Maps folder goes too when only our mission files were in it (T036).
+                var resetDefs = StrategicMapEngine.ListScenarioDefinitions(workspaceRoot)
+                    .Where(d => string.IsNullOrWhiteSpace(targetScenarioId) || d.Id.Equals(targetScenarioId, StringComparison.OrdinalIgnoreCase))
+                    .ToList();
+                var resetFolders = resetDefs.Select(d => ScenarioDeployFolder(d, d.Id)).ToList();
+                if (resetDefs.Count == 0 && !string.IsNullOrWhiteSpace(targetScenarioId)) resetFolders.Add(ScenarioDeployFolder(null, targetScenarioId));
+                var resetSettings = LoadSettings(settingsPath);
+                foreach (string folder in resetFolders.Distinct(StringComparer.OrdinalIgnoreCase))
+                    deleted += DeployedMissionLog.RemoveScenarioFolder(workspaceRoot, GetDeployDir(resetSettings, folder));
+            }
 
             if (isLocalUser && shouldResetServerFiles)
             {

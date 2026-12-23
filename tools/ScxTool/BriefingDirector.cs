@@ -139,7 +139,7 @@ public static class BriefingDirector
         "ally_rescue_defense" =>
             $"Mission type: ALLY RESCUE. Victory = keep the allied base of {f.Ally} standing for {f.Minutes} minutes while {f.Enemy1} besieges it. Urgency: the ally is about to fall. NEVER order the player to annihilate the enemy; the goal is to protect the ally.",
         "timed_raid" =>
-            $"Mission type: TIMED RAID. Victory = destroy the {f.Enemy1} base within {f.Minutes} minutes, before enemy reinforcements arrive. Stress speed and the ticking clock.",
+            $"Mission type: TIMED RAID. Victory = destroy every building of the {f.Enemy1} main base within {f.Minutes} minutes, before enemy reinforcements arrive. The base is in sight when the mission starts, so the player knows where it is (never say a direction or clock position). Stress speed and the ticking clock.",
         "assassination" =>
             $"Mission type: ASSASSINATION. Victory = kill the enemy commander {f.Target}. The briefing is about finding and killing that one target, not wiping out every base. {f.Target} may speak as the enemy.",
         "three_way_choice" =>
@@ -283,7 +283,7 @@ public static class BriefingDirector
         {
             ["situation"] = "{node}의 {e1} 기지가 증원을 기다리고 있습니다. 시간이 없습니다.",
             ["intel"] = "{min}분 안에 적 증원이 도착합니다. 그 전에 끝내야 합니다.",
-            ["order"] = "{min}분 안에 적 기지를 무너뜨리십시오. 늦으면 작전은 실패입니다.",
+            ["order"] = "{min}분 안에 적 본진의 건물을 모두 무너뜨리십시오. 늦으면 작전은 실패입니다.",
             ["resolve"] = "증원이 오기 전에 끝낸다. 빠르게 치고 빠진다!",
             ["retort"] = "증원이 오기 전에 너희 기지는 이미 없을 것이다.",
             ["taunt"] = "증원이 곧 도착한다. 그때까지 버티면 너희는 끝이다.",
@@ -362,7 +362,7 @@ public static class BriefingDirector
             "survival" => $"Hold the base for {f.Minutes} minutes.",
             "resource_quota" => $"Gather {ResourceGoalEn(f.ResourceFocus)}.",
             "ally_rescue_defense" => $"Keep our ally standing for {f.Minutes} minutes.",
-            "timed_raid" => $"Destroy their base within {f.Minutes} minutes.",
+            "timed_raid" => $"Destroy every building of their main base within {f.Minutes} minutes.",
             "assassination" => "Find the enemy commander and take them down.",
             "three_way_choice" => "Break one of the two forces.",
             _ => "Destroy every enemy structure. Move out."

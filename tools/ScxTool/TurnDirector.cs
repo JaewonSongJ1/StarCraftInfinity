@@ -881,7 +881,8 @@ public static class TurnDirector
     {
         // T032: 20 minutes; the climax holds for 25 (within 15-30).
         "survival" => missionRole == "climax" ? 1500u : MissionSpecCompiler.DefaultSurvivalSeconds,
-        "timed_raid" => missionRole == "climax" ? 900u : 720u,
+        // T036: 18 minutes; the climax gives the least, 15 (never under 15).
+        "timed_raid" => missionRole == "climax" ? MissionSpecBuilder.MinRaidSeconds : MissionSpecCompiler.DefaultRaidSeconds,
         "ally_rescue_defense" => 660u,
         _ => 0u
     };
