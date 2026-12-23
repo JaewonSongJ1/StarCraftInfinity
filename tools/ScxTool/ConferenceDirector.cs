@@ -129,43 +129,27 @@ public static class ConferenceDirector
 
         /// <summary>
         /// Someone in the meeting who holds the player's title too (T090: a superior cerebrate "정신체 오르쿠스" in the
-        /// meeting of the player cerebrate 넥사르, who was then called just "정신체"). Null when nobody does or the
-        /// player has no name to be told apart by.
+        /// meeting of the player cerebrate 넥사르). The player keeps the bare title and this one is called by name
+        /// (T093). Null when nobody does.
         /// </summary>
         public Member? TitleTwin => string.IsNullOrWhiteSpace(Cast.Player?.Name) || string.IsNullOrWhiteSpace(Cast.PlayerTitle) ? null
             : Everyone.FirstOrDefault(m => (m.Title + " " + m.Name).Contains(Cast.PlayerTitle, StringComparison.Ordinal));
 
         /// <summary>
-        /// The player's title and address as the lines say them: with the player's name when someone present holds the
-        /// same title ("정신체 넥사르", "정신체 넥사르님"), else the scenario's (T090).
+        /// The ways a line could name the player (T093: the player is called only by the fixed title): the full name,
+        /// each word of two or more letters ("바스크"), and the family name with the title ("서 사령관" for 서진혁).
         /// </summary>
-        public (string Title, string Address) PlayerCall()
-        {
-            var c = Cast;
-            if (TitleTwin == null) return (c.PlayerTitle, c.PlayerAddress);
-            // the short form first ("서 사령관님", T092), else a form with the name
-            string named = ShortForm() ?? NamedForms().FirstOrDefault(a => a.Contains(c.PlayerTitle)) ?? $"{c.PlayerTitle} {c.Player!.Name}";
-            return (named, c.PlayerAddress.EndsWith("님") ? named + "님" : named);
-        }
-
-        /// <summary>
-        /// The short polite way to call the player (T092): a part of the name before the title, "서 사령관" for 서진혁,
-        /// "바스크 사령관" for 엘런 바스크; the full name ("서진혁 사령관") is not short. Null when the scenario has no such
-        /// form (a cerebrate "정신체 넥사르" has no family name).
-        /// </summary>
-        public string? ShortForm()
+        public List<string> PlayerNameMarks()
         {
             var p = Cast.Player;
-            string title = Cast.PlayerTitle;
-            if (p == null || string.IsNullOrWhiteSpace(p.Name) || string.IsNullOrWhiteSpace(title)) return null;
-            return p.AddressForms.Where(a => !string.IsNullOrWhiteSpace(a) && a.EndsWith(" " + title))
-                .Select(a => (Form: a.Trim(), Part: a[..^(title.Length + 1)].Trim()))
-                .Where(x => x.Part.Length > 0 && x.Part != p.Name.Trim() && p.Name.Contains(x.Part))
-                .OrderBy(x => x.Part.Length).Select(x => x.Form).FirstOrDefault();
+            if (p == null || string.IsNullOrWhiteSpace(p.Name)) return new();
+            string name = p.Name.Trim();
+            var marks = name.Split(' ', StringSplitOptions.RemoveEmptyEntries).Where(x => x.Length >= 2).Append(name).ToList();
+            // a one-word Korean name of 3 or 4 letters starts with a one-letter family name
+            if (!name.Contains(' ') && name.Length is 3 or 4 && !string.IsNullOrWhiteSpace(Cast.PlayerTitle))
+                marks.Add($"{name[0]} {Cast.PlayerTitle}");
+            return marks.Distinct().ToList();
         }
-
-        /// <summary>The short form as the adjutant says it: with 님 when the scenario's address has it ("서 사령관님").</summary>
-        public string? ShortAddress() => ShortForm() is { } s ? (Cast.PlayerAddress.EndsWith("님") ? s + "님" : s) : null;
 
         /// <summary>
         /// The first white line of the briefing (T092): only who and where, "발카리온 성간 함대, 기함 함교". The meeting
@@ -186,14 +170,6 @@ public static class ConferenceDirector
             }
         }
 
-        /// <summary>The scenario's ways to address the player that have the name in them ("하딘 사령관" for 레오 하딘).</summary>
-        public List<string> NamedForms()
-        {
-            var p = Cast.Player;
-            if (p == null || string.IsNullOrWhiteSpace(p.Name)) return new();
-            var parts = p.Name.Split(' ', StringSplitOptions.RemoveEmptyEntries).Where(x => x.Length >= 2).Append(p.Name).ToList();
-            return p.AddressForms.Where(a => !string.IsNullOrWhiteSpace(a) && parts.Any(a.Contains)).Distinct().ToList();
-        }
     }
 
     public sealed class Script
@@ -484,25 +460,17 @@ public static class ConferenceDirector
         if (c.Player != null && !string.IsNullOrWhiteSpace(c.Player.Name))
         {
             // T062: the player is a person of this world, always present and never speaking.
-            var forms = c.Player.AddressForms.Where(a => !string.IsNullOrWhiteSpace(a)).ToList();
-            sb.AppendLine($"THE PLAYER is {c.Player.Name}, {Or(c.Player.Title, c.PlayerTitle)} of {f.PlayerFaction}{(string.IsNullOrWhiteSpace(c.Player.Identity) ? "" : $": {c.Player.Identity}")}. {c.Player.Name} is present at the whole meeting and is spoken to, but NEVER speaks (no events for the player).");
-            var twin = plan.TitleTwin;
-            if (twin == null)
+            // T093: the player is called only by the fixed title of this scenario ("사령관님", "정신체님"); a name would
+            // be a stranger to the one playing. The name is not given to the AI at all.
+            sb.AppendLine($"THE PLAYER is the {Or(c.Player.Title, c.PlayerTitle)} of {f.PlayerFaction}{(string.IsNullOrWhiteSpace(c.Player.Identity) ? "" : $": {c.Player.Identity}")}. The player is present at the whole meeting and is spoken to, but NEVER speaks (no events for the player).");
+            sb.AppendLine($"Characters address the player ONLY by the title \"{c.PlayerAddress}\" ({Or(c.Player.AddressNote, "those who speak politely add 님")}); never by any name, never a name with the title. The goal line names the player this way, like \"{c.PlayerAddress}, …\".");
+            if (plan.TitleTwin is { } twin)
             {
-                // T092: the short polite form ("서 사령관") first; a full name with the title sounds stiff in Korean.
-                string? brief = plan.ShortForm();
-                var listed = (brief != null ? forms.Where(a => a != brief).Prepend(brief) : forms).ToList();
-                sb.AppendLine($"Characters address the player as \"{c.PlayerAddress}\"{(listed.Count > 0 ? $" or by name and title ({string.Join(", ", listed.Select(a => $"\"{a}\""))})" : "")}; {Or(c.Player.AddressNote, "those who speak politely add 님")} The goal line names the player this way, like \"{plan.ShortAddress() ?? (forms.Count > 0 ? forms[0] : c.PlayerAddress)}, …\".");
-                if (brief != null) sb.AppendLine($"With the name, use the short polite form \"{brief}\" (family name and title), never the full name with the title.");
-            }
-            else
-            {
-                // T090: two of one title in the meeting; the bare title would not tell who is meant.
-                var (_, address) = plan.PlayerCall();
-                // with a short form ("서 사령관님", T092) only that one: the full name with the title sounds stiff
-                var named = plan.ShortForm() != null ? new List<string>() : plan.NamedForms().Where(a => a != address).ToList();
-                var bare = new[] { c.PlayerTitle, c.PlayerAddress }.Distinct().Select(a => $"\"{a}\"");
-                sb.AppendLine($"{twin.Name} ({twin.Title}) holds the player's title \"{c.PlayerTitle}\" too, so NEVER call the player by the bare title ({string.Join(", ", bare)}): always with the name, like \"{address}\"{(named.Count > 0 ? $" or {string.Join(", ", named.Select(a => $"\"{a}\""))}" : "")}. {Or(c.Player.AddressNote, "those who speak politely add 님")} The goal line names the player this way, like \"{address}, …\".");
+                // T093: two of one title in the meeting; the player keeps the title, the other one is called by name
+                // (the name without the title: "정신체 오르쿠스" is called "오르쿠스님")
+                string bare = twin.Name.Replace(c.PlayerTitle, "").Trim();
+                if (bare.Length == 0) bare = twin.Name;
+                sb.AppendLine($"{twin.Name} ({twin.Title}) holds the player's title \"{c.PlayerTitle}\" too: the player is still just \"{c.PlayerAddress}\", and {bare} is called by name (\"{bare}\", politely \"{bare}님\"), never by the bare title, so nobody mixes the two up.");
             }
         }
         else
@@ -536,7 +504,7 @@ public static class ConferenceDirector
         sb.AppendLine("YOU DECIDE how the conversation goes. These are only EXAMPLES, not an order to follow:");
         sb.AppendLine(plan.InPerson
             ? $"  - the adjutant may open, or a visitor may already be speaking; an arrival may be announced (\"…께서 직접 찾아오셨습니다\") or someone may simply walk in."
-            : $"  - the adjutant may open (\"{plan.PlayerCall().Address}, …\") and announce a call (\"…로부터 화상 통신이 들어왔습니다\"), or a call may cut in unannounced, or the talk may start mid-argument.");
+            : $"  - the adjutant may open (\"{c.PlayerAddress}, …\") and announce a call (\"…로부터 화상 통신이 들어왔습니다\"), or a call may cut in unannounced, or the talk may start mid-argument.");
         sb.AppendLine("  - characters may interrupt, disagree, joke, hesitate or lose their temper; the mood follows the war so far.");
         sb.AppendLine("RULES THAT HOLD:");
         sb.AppendLine("  1. Events in order. Types: \"enter\" (joins), \"say\" (a line), \"notice\" (an announcement), \"leave\" (leaves). Nobody speaks before entering or after leaving. Everyone who entered has left at the end. Only the characters listed above take part; anyone else (a target, another commander) is only talked about. An arrival is announced by someone already present; the one arriving speaks only after their \"enter\".");
@@ -720,6 +688,11 @@ public static class ConferenceDirector
             .Aggregate((Left: all, Found: new List<string>()), (acc, n) => acc.Left.Contains(n) ? (acc.Left.Replace(n, " "), acc.Found.Append(n).ToList()) : acc).Found;
         if (names.Count > 0)
             notes.Add($"고유명사: 시나리오 지명·세력 이름 {names.Count}개 ({string.Join(", ", names)}){(names.Count > MaxPlaceNames + 1 ? " — 많음" : "")}");
+        // T093: the player is called only by the title; a line with the player's name is a warning (never blocked).
+        var marks = plan.PlayerNameMarks();
+        int named = s.Events.Count(e => e.Type is "say" or "notice" && marks.Any(m => (e.Ko ?? "").Contains(m)));
+        if (named > 0)
+            notes.Add($"호칭: 플레이어 이름이 대사에 나옴 ({named}줄) — 직함으로만 부를 것");
         foreach (var e in lines)
         {
             var who = plan.Find(e.Who);
@@ -894,10 +867,8 @@ public static class ConferenceDirector
             ev.Add(new Event { Type = type, Who = m.Id, Ko = InRegister(m, ko), En = en, Objective = goal });
         string L(string role) => BriefingDirector.KoLine(plan.MissionType, role, f, plan);
         string E(string role) => BriefingDirector.EnLine(plan.MissionType, role, f, plan.EnemyRelation);
-        // with the player's name when someone present holds the same title (T090)
-        var (title, addr) = plan.PlayerCall();
-        // the goal line calls the player by the short polite form when there is one ("서 사령관님", T092)
-        string goalAddr = plan.TitleTwin == null ? plan.ShortAddress() ?? addr : addr;
+        // the player is called only by the scenario's fixed title (T093)
+        string title = plan.Cast.PlayerTitle, addr = plan.Cast.PlayerAddress, goalAddr = addr;
         var required = plan.Guests.Where(g => !plan.Optional.Contains(g.Id)).ToList();
         string Calls(IEnumerable<Member> ms) => string.Join(", ", ms.Select(m => m.Side == SideEnemy ? $"{m.FactionName}의 {m.Name}" : m.Name));
         // The announcement of who joins: a call by video, a visit in person (T056).
