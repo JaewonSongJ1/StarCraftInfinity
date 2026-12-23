@@ -630,7 +630,7 @@ public static class MissionCheck
     /// The enemies quarrel and leave, then the player's side settles the goal. The pool check builds it on every map,
     /// the briefing test reads its actions back, and a person plays it to see the lines come in order.
     /// </summary>
-    public static (ConferenceDirector.Script Script, ConferenceDirector.Plan Plan) LongConference(int lines = 30)
+    public static (ConferenceDirector.Script Script, ConferenceDirector.Plan Plan) LongConference(int lines = ConferenceDirector.MaxSpeechEvents)
     {
         var p = new ScenarioFactionDef { Id = "check_player", Name = "점검 연합군", Race = "Terran" };
         var e1 = new ScenarioFactionDef { Id = "check_swarm", Name = "점검 군체", Race = "Zerg", Leader = "여왕 점검" };
@@ -689,10 +689,10 @@ public static class MissionCheck
         return mapProblems.Count == 0 ? 0 : 1;
     }
 
-    /// <summary>The steps of <see cref="LongConference"/> with 30 lines.</summary>
+    /// <summary>The steps of <see cref="LongConference"/> with the most lines a script may have.</summary>
     public static List<MissionSpecBuilder.BriefingStep> LongConferenceSteps()
     {
-        var (script, plan) = LongConference(30);
+        var (script, plan) = LongConference();
         return ConferenceDirector.ToSteps(script, plan);
     }
 
@@ -706,7 +706,7 @@ public static class MissionCheck
         BaseMap = baseMap,
         StripResources = false,   // the real path keeps the map's resources, which also take room (T029)
         Objectives = { "적 기지를 모두 파괴하십시오." },
-        // The biggest conference there is (three factions, four portraits, 30 lines; T035, T056).
+        // The biggest conference there is (three factions, four portraits, the most lines; T035, T056, T075).
         Briefing = { Steps = LongConferenceSteps() },
         Forces = { new() { Name = "아군", Allied = true }, new() { Name = "적" }, new() { Name = "구조 대상" } },
         Players =
