@@ -19,6 +19,8 @@ public static class ConferenceDirector
     public static readonly string[] MeetingTypes = { "superior_order", "ally_proposal", "enemy_taunt", "intercepted", "three_way" };
 
     public const int MaxPresent = 4;
+    /// <summary>Places a script should name at most (T092: unknown place names lost players new to the world).</summary>
+    public const int MaxPlaceNames = 2;
     /// <summary>
     /// Most lines (say and notice) a script may have, counted after a speaker's lines in a row are joined
     /// (<see cref="JoinSameSpeaker"/>): one line is one transmission (T056: 30; T075: 20; T086: 12, still too long in the game).
@@ -141,8 +143,47 @@ public static class ConferenceDirector
         {
             var c = Cast;
             if (TitleTwin == null) return (c.PlayerTitle, c.PlayerAddress);
-            string named = NamedForms().FirstOrDefault(a => a.Contains(c.PlayerTitle)) ?? $"{c.PlayerTitle} {c.Player!.Name}";
+            // the short form first ("서 사령관님", T092), else a form with the name
+            string named = ShortForm() ?? NamedForms().FirstOrDefault(a => a.Contains(c.PlayerTitle)) ?? $"{c.PlayerTitle} {c.Player!.Name}";
             return (named, c.PlayerAddress.EndsWith("님") ? named + "님" : named);
+        }
+
+        /// <summary>
+        /// The short polite way to call the player (T092): a part of the name before the title, "서 사령관" for 서진혁,
+        /// "바스크 사령관" for 엘런 바스크; the full name ("서진혁 사령관") is not short. Null when the scenario has no such
+        /// form (a cerebrate "정신체 넥사르" has no family name).
+        /// </summary>
+        public string? ShortForm()
+        {
+            var p = Cast.Player;
+            string title = Cast.PlayerTitle;
+            if (p == null || string.IsNullOrWhiteSpace(p.Name) || string.IsNullOrWhiteSpace(title)) return null;
+            return p.AddressForms.Where(a => !string.IsNullOrWhiteSpace(a) && a.EndsWith(" " + title))
+                .Select(a => (Form: a.Trim(), Part: a[..^(title.Length + 1)].Trim()))
+                .Where(x => x.Part.Length > 0 && x.Part != p.Name.Trim() && p.Name.Contains(x.Part))
+                .OrderBy(x => x.Part.Length).Select(x => x.Form).FirstOrDefault();
+        }
+
+        /// <summary>The short form as the adjutant says it: with 님 when the scenario's address has it ("서 사령관님").</summary>
+        public string? ShortAddress() => ShortForm() is { } s ? (Cast.PlayerAddress.EndsWith("님") ? s + "님" : s) : null;
+
+        /// <summary>
+        /// The first white line of the briefing (T092): only who and where, "발카리온 성간 함대, 기함 함교". The meeting
+        /// place loses the faction's name in front ("칼락스 군체의 메인 하이브" → "메인 하이브").
+        /// </summary>
+        public string SceneLine
+        {
+            get
+            {
+                string faction = Cast.Adjutant.FactionName.Trim(), place = (Scene ?? "").Trim();
+                if (faction.Length > 0 && place.StartsWith(faction))
+                {
+                    place = place[faction.Length..].Trim();
+                    if (place.StartsWith("의 ")) place = place[2..].Trim();
+                }
+                if (place.Length == 0) return faction;
+                return faction.Length == 0 ? place : $"{faction}, {place}";
+            }
         }
 
         /// <summary>The scenario's ways to address the player that have the name in them ("하딘 사령관" for 레오 하딘).</summary>
@@ -438,7 +479,8 @@ public static class ConferenceDirector
             ? $"The briefing is a MEETING IN PERSON at {plan.Scene}: people come to the camp and talk face to face. This is an age without radios or screens."
             : $"The briefing is a VIDEO CONFERENCE held at {plan.Scene}.";
         sb.AppendLine(medium + " Write it as a script (fields \"scene\" and \"events\").");
-        sb.AppendLine($"\"scene\" is ONE Korean sentence (max {SceneLineChars} chars) setting the mood at that place, from the war so far.");
+        // T092: the first white line is only who and where; the server writes it.
+        sb.AppendLine($"\"scene\" is just \"{plan.SceneLine}\" (who and where; no mood sentence). The server writes it as it is.");
         if (c.Player != null && !string.IsNullOrWhiteSpace(c.Player.Name))
         {
             // T062: the player is a person of this world, always present and never speaking.
@@ -446,12 +488,19 @@ public static class ConferenceDirector
             sb.AppendLine($"THE PLAYER is {c.Player.Name}, {Or(c.Player.Title, c.PlayerTitle)} of {f.PlayerFaction}{(string.IsNullOrWhiteSpace(c.Player.Identity) ? "" : $": {c.Player.Identity}")}. {c.Player.Name} is present at the whole meeting and is spoken to, but NEVER speaks (no events for the player).");
             var twin = plan.TitleTwin;
             if (twin == null)
-                sb.AppendLine($"Characters address the player as \"{c.PlayerAddress}\"{(forms.Count > 0 ? $" or by name and title ({string.Join(", ", forms.Select(a => $"\"{a}\""))})" : "")}; {Or(c.Player.AddressNote, "those who speak politely add 님")} The goal line names the player this way, like \"{(forms.Count > 0 ? forms[0] : c.PlayerAddress)}, …\".");
+            {
+                // T092: the short polite form ("서 사령관") first; a full name with the title sounds stiff in Korean.
+                string? brief = plan.ShortForm();
+                var listed = (brief != null ? forms.Where(a => a != brief).Prepend(brief) : forms).ToList();
+                sb.AppendLine($"Characters address the player as \"{c.PlayerAddress}\"{(listed.Count > 0 ? $" or by name and title ({string.Join(", ", listed.Select(a => $"\"{a}\""))})" : "")}; {Or(c.Player.AddressNote, "those who speak politely add 님")} The goal line names the player this way, like \"{plan.ShortAddress() ?? (forms.Count > 0 ? forms[0] : c.PlayerAddress)}, …\".");
+                if (brief != null) sb.AppendLine($"With the name, use the short polite form \"{brief}\" (family name and title), never the full name with the title.");
+            }
             else
             {
                 // T090: two of one title in the meeting; the bare title would not tell who is meant.
                 var (_, address) = plan.PlayerCall();
-                var named = plan.NamedForms().Where(a => a != address).ToList();
+                // with a short form ("서 사령관님", T092) only that one: the full name with the title sounds stiff
+                var named = plan.ShortForm() != null ? new List<string>() : plan.NamedForms().Where(a => a != address).ToList();
                 var bare = new[] { c.PlayerTitle, c.PlayerAddress }.Distinct().Select(a => $"\"{a}\"");
                 sb.AppendLine($"{twin.Name} ({twin.Title}) holds the player's title \"{c.PlayerTitle}\" too, so NEVER call the player by the bare title ({string.Join(", ", bare)}): always with the name, like \"{address}\"{(named.Count > 0 ? $" or {string.Join(", ", named.Select(a => $"\"{a}\""))}" : "")}. {Or(c.Player.AddressNote, "those who speak politely add 님")} The goal line names the player this way, like \"{address}, …\".");
             }
@@ -462,6 +511,8 @@ public static class ConferenceDirector
         sb.AppendLine($"  - {Describe(c.Adjutant, c)}");
         foreach (var g in plan.Guests) sb.AppendLine($"  - {Describe(g, c)}{(plan.Optional.Contains(g.Id) ? " May be left out." : "")}");
         sb.AppendLine("Give every character a voice of their own from their personality, and let their roles meet: someone decides, someone objects, someone is wrong and is corrected, someone lightens the mood.");
+        // T092 (user, T086 samples): a player new to this world should follow every line.
+        sb.AppendLine($"PLAIN WORDS: a player who does not know this world must follow every line. Name at most {MaxPlaceNames} places, the mission's own place first; no other planets, sectors, star clusters, networks or invented terms. Call other sides mostly by their race (테란, 저그, 프로토스) or a short name, the full faction name at most once: \"프로토스 통신을 감청하는 데 성공했습니다\" rather than a network's name. Say the story in everyday words.");
         // T062 (P015 second review): a conversation, feelings in the punctuation, a register kept, the world's own words.
         sb.AppendLine("A REAL CONVERSATION: every line reacts to the line just before it — answers it, pushes back, mocks it, agrees and adds, or asks back. Nobody makes a speech past the others; nobody drops one line and vanishes. A question (?) is answered by someone else in the next line or two.");
         sb.AppendLine("FEELINGS IN THE PUNCTUATION: anger, alarm, surprise, triumph end with \"!\"; questions, doubt, disbelief end with \"?\"; a calm report ends with \".\". Never a long run of lines that all end with a period; most scripts have several \"!\" and \"?\".");
@@ -663,6 +714,12 @@ public static class ConferenceDirector
         // T086: the length of the whole script, for the record (the AI is asked for WantTotalChars).
         int total = s.Events.Where(e => e.Type is "say" or "notice").Sum(e => (e.Ko ?? "").Trim().Length);
         notes.Add($"분량: 대사와 알림 {s.Events.Count(e => e.Type is "say" or "notice")}줄, {total}자 (요청 {WantSpeechMin}~{WantSpeechMax}줄, {WantTotalCharsMin}~{WantTotalCharsMax}자)");
+        // T092: the scenario's own names (places and factions) the lines say; many of them lose a player new to the world.
+        string all = string.Join(" ", s.Events.Where(e => e.Type is "say" or "notice").Select(e => e.Ko ?? ""));
+        var names = plan.PlaceNames.Where(n => n.Length >= 2).Distinct().OrderByDescending(n => n.Length)
+            .Aggregate((Left: all, Found: new List<string>()), (acc, n) => acc.Left.Contains(n) ? (acc.Left.Replace(n, " "), acc.Found.Append(n).ToList()) : acc).Found;
+        if (names.Count > 0)
+            notes.Add($"고유명사: 시나리오 지명·세력 이름 {names.Count}개 ({string.Join(", ", names)}){(names.Count > MaxPlaceNames + 1 ? " — 많음" : "")}");
         foreach (var e in lines)
         {
             var who = plan.Find(e.Who);
@@ -690,7 +747,8 @@ public static class ConferenceDirector
             if (e.Ko != null) e.Ko = TidyLine(e.Ko, plan.Find(e.Who)?.Name);
             if (e.En != null) e.En = AiMissionDirector.CleanSingleLine(e.En, 260)?.Trim('"');
         }
-        s.Scene = TidyLine(s.Scene ?? "", null);
+        // the first white line is only who and where (T092), whatever the AI wrote there
+        s.Scene = plan.SceneLine;
         int lastGoal = s.Events.FindLastIndex(e => e.Objective && e.Type is "say" or "notice");
         if (lastGoal >= 0)
             s.Events = s.Events.Where((e, i) => i <= lastGoal || e.Type == "leave").ToList();
@@ -838,6 +896,8 @@ public static class ConferenceDirector
         string E(string role) => BriefingDirector.EnLine(plan.MissionType, role, f, plan.EnemyRelation);
         // with the player's name when someone present holds the same title (T090)
         var (title, addr) = plan.PlayerCall();
+        // the goal line calls the player by the short polite form when there is one ("서 사령관님", T092)
+        string goalAddr = plan.TitleTwin == null ? plan.ShortAddress() ?? addr : addr;
         var required = plan.Guests.Where(g => !plan.Optional.Contains(g.Id)).ToList();
         string Calls(IEnumerable<Member> ms) => string.Join(", ", ms.Select(m => m.Side == SideEnemy ? $"{m.FactionName}의 {m.Name}" : m.Name));
         // The announcement of who joins: a call by video, a visit in person (T056).
@@ -889,7 +949,7 @@ public static class ConferenceDirector
                 Say(g, L("internal"), E("internal"));
                 Say(g, L("internal2"), E("internal2"));
                 Leave(g);
-                Say(a, $"{addr}, 들으셨습니까. {L("order")}", E("order"), goal: true);
+                Say(a, $"{goalAddr}, 들으셨습니까. {L("order")}", E("order"), goal: true);
                 break;
             }
             case "three_way":
@@ -905,7 +965,7 @@ public static class ConferenceDirector
                 Say(a, L("retort"), E("retort"));
                 Leave(g1);
                 Leave(g2);
-                Say(a, $"{addr}, {L("order")}", E("order"), goal: true);
+                Say(a, $"{goalAddr}, {L("order")}", E("order"), goal: true);
                 break;
             }
             default: // enemy_taunt
@@ -921,12 +981,12 @@ public static class ConferenceDirector
                 Say(a, L("retort"), E("retort"));
                 Say(g, L("taunt2"), E("taunt2"));
                 Leave(g);
-                Say(a, $"{addr}, {L("order")}", E("order"), goal: true);
+                Say(a, $"{goalAddr}, {L("order")}", E("order"), goal: true);
                 break;
             }
         }
         Leave(a);
-        return new Script { MeetingType = plan.MeetingType, Scene = BuiltinScene(plan, f), Events = ev, Source = "builtin" };
+        return new Script { MeetingType = plan.MeetingType, Scene = plan.SceneLine, Events = ev, Source = "builtin" };
     }
 
     // Adjectives among the built-in lines: "부족합니다" is "부족하다", not "부족한다".
@@ -1023,10 +1083,6 @@ public static class ConferenceDirector
         if (last >= 0xAC00 && last <= 0xD7A3) return (last - 0xAC00) % 28 == 0;
         return !char.IsDigit(last) || "2459".Contains(last);   // 둘/넷/다섯/아홉 … are read with a vowel end
     }
-
-    private static string BuiltinScene(Plan plan, BriefingDirector.Facts f) => f.RecentSetback
-        ? $"{plan.Scene}. 잇따른 손실로 무거운 공기가 감돕니다."
-        : $"{plan.Scene}. {f.Node} 출격을 앞두고 긴장감이 감돕니다.";
 
     // ------------------------------------------------------------------
     // Script to briefing steps

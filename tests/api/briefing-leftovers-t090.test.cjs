@@ -39,11 +39,11 @@ test("someone with the player's title in the meeting: the player is called by na
       assert.doesNotMatch(e.ko.replaceAll("정신체 넥사르", ""), /정신체님/, `${s.type}/${s.meeting}: ${e.ko}`);
     }
   }
-  // a commander with a 사령관 in the meeting: every 사령관님 is 서진혁 사령관님 (a two-word name finds its form, "하딘 사령관")
+  // a commander with a 사령관 in the meeting: every 사령관님 is 서 사령관님, the short form (T092; a two-word name finds its form, "하딘 사령관")
   const earth = samples.filter(s => s.scenario === "earth_invasion" && s.race === "Terran" && /holds the player's title "사령관"/.test(s.prompt));
   assert.ok(earth.length > 0);
   for (const s of earth) for (const e of s.script.events.filter(e => e.ko))
-    assert.doesNotMatch(e.ko.replaceAll("서진혁 사령관님", ""), /사령관님/, e.ko);
+    assert.doesNotMatch(e.ko.replaceAll("서 사령관님", ""), /사령관님/, e.ko);
   const taros = samples.find(s => s.scenario === "taros_iv" && s.race === "Terran" && /holds the player's title/.test(s.prompt));
   assert.match(taros.prompt, /like "하딘 사령관/);
   assert.doesNotMatch(taros.prompt, /bare title \("사령관", "사령관"\)/);

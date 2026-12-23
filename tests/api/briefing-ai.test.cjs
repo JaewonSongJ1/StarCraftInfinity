@@ -174,7 +174,8 @@ for (const [m, source, calls] of cases) {
     assert.equal(conferenceCalls, calls, "conference prompts sent to the AI");
     if (source === "ai") {
       assert.ok(b.script.events.every(e => e.who !== "adjutant"), JSON.stringify(b.script.events));
-      assert.equal(b.script.scene, "작전실에 낮은 경보음이 울립니다.");
+      // T092: the first white line is the server's "faction, place", not the AI's mood sentence
+      assert.match(b.script.scene, /^헬리온 개척단, \S/);
     }
     if (m === "good") {
       // T056: the story the compiler builds reaches the AI: the place, the stakes, the battle's own facts.
