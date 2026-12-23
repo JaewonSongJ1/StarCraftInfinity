@@ -4,22 +4,25 @@ using System.Text.RegularExpressions;
 namespace ScxTool;
 
 /// <summary>
-/// The mission briefing as a video conference (T039). A script is a scene line and events in order: someone
-/// joins (a portrait appears), speaks, announces an incoming call, or leaves (the portrait goes). The adjutant joins
-/// first and calls the player by title, announces the call, then the others join. Enemies argue and leave first;
-/// the plan and the mission goal come only after they are gone, and everyone leaves at the end. Up to four people
-/// take part at once (the briefing's four portrait slots); the player is the silent fifth.
-/// The server picks the meeting type and who takes part (T033's five patterns live on as meeting types), the AI
-/// writes the script, and the server checks it against these rules: a script that breaks one is replaced by the
-/// built-in script of the same meeting.
+/// The mission briefing as a conference (T039; T056). A script is a scene line and events in order: someone joins
+/// (a portrait appears), speaks, makes an announcement, or leaves (the portrait goes). Up to four people take part at
+/// once (the briefing's four portrait slots); the player is the silent fifth.
+/// The server picks the meeting type, who takes part and the story material (why here, why now, what is at stake,
+/// each character's traits); the AI writes the conversation. Since T056 the server no longer fixes the order of the
+/// conversation, only what must hold: nobody speaks before joining or after leaving, at most four at once, no
+/// position on the map, no goal while an enemy listens, the last line gives the goal. A script that breaks one is
+/// replaced by the built-in script of the same meeting.
+/// A scenario meets by video (SF) or in person ("in_person", history: people come to the camp; no calls at all).
 /// </summary>
 public static class ConferenceDirector
 {
     public static readonly string[] MeetingTypes = { "superior_order", "ally_proposal", "enemy_taunt", "intercepted", "three_way" };
 
     public const int MaxPresent = 4;
-    /// <summary>Most lines (say and notice) an AI script may have, before long lines are split.</summary>
-    public const int MaxSpeechEvents = 12;
+    /// <summary>Most lines (say and notice) a script may have (T056: 30; the briefing writes one action a line).</summary>
+    public const int MaxSpeechEvents = 30;
+    /// <summary>Lines the AI is asked for: a conversation, not a line each (T056).</summary>
+    public const int WantSpeechMin = 20, WantSpeechMax = 28;
     /// <summary>Longest briefing line, speaker name not counted (T033); longer lines become two.</summary>
     public const int MaxLineChars = BriefingDirector.MaxLineChars;
     /// <summary>StarCraft runs at most 64 actions in a trigger; the briefing is one trigger.</summary>
@@ -28,6 +31,7 @@ public static class ConferenceDirector
     public const int HeaderActions = 2;
 
     public const string SideAdjutant = "adjutant", SideAlly = "ally", SideEnemy = "enemy";
+    public const string MediumVideo = "video", MediumInPerson = "in_person";
 
     public sealed class Member
     {
@@ -42,6 +46,8 @@ public static class ConferenceDirector
         public string SpeechStyle { get; init; } = "";
         public string Personality { get; init; } = "";
         public bool IsLeader { get; init; }
+        /// <summary>The member's traits from scenarios/character_traits.json (T056), empty without them.</summary>
+        public List<CharacterTraits.Trait> Traits { get; init; } = new();
     }
 
     /// <summary>Everyone who could join this mission's conference.</summary>
@@ -53,9 +59,27 @@ public static class ConferenceDirector
         public string PlayerTitle { get; init; } = "사령관";
         public string PlayerAddress { get; init; } = "사령관님";
         public string HqScene { get; init; } = "";
+        /// <summary>video | in_person (the scenario's briefingMedium, T056).</summary>
+        public string Medium { get; init; } = MediumVideo;
         public List<Member> Allies { get; init; } = new();
         public List<Member> Enemies1 { get; init; } = new();
         public List<Member> Enemies2 { get; init; } = new();
+    }
+
+    /// <summary>
+    /// What the mission is about, for the AI to weave into the conversation (T056): why this place, why now, what each
+    /// side wants, what changes when the player wins or loses, and the battle's own facts (waves, reinforcements,
+    /// target) for an intercepted order to match. Empty parts are left out of the prompt.
+    /// </summary>
+    public sealed class Story
+    {
+        public string WhyHere { get; init; } = "";
+        public string WhyNow { get; init; } = "";
+        public string PlayerAim { get; init; } = "";
+        public string EnemyAim { get; init; } = "";
+        public string IfWin { get; init; } = "";
+        public string IfLose { get; init; } = "";
+        public string BattleFacts { get; init; } = "";
     }
 
     public sealed class Plan
@@ -63,12 +87,19 @@ public static class ConferenceDirector
         public string MeetingType { get; init; } = "enemy_taunt";
         public string MissionType { get; init; } = "annihilation";
         public Cast Cast { get; init; } = new();
-        /// <summary>Who joins after the adjutant, in order.</summary>
+        /// <summary>Who may join besides the adjutant, in the order they usually come.</summary>
         public List<Member> Guests { get; init; } = new();
+        /// <summary>Guests the AI may leave out (an ally who joins the talk after the enemy, T056).</summary>
+        public HashSet<string> Optional { get; init; } = new(StringComparer.OrdinalIgnoreCase);
         public string EnemyRelation { get; init; } = "hostile";
         public bool PlayerNoDiplomacy { get; init; }
         public string Scene { get; init; } = "";
+        public Story Story { get; init; } = new();
+        /// <summary>Place and faction names a line may say as they are, compass word inside them or not ("남부 정제소", T056).</summary>
+        public List<string> PlaceNames { get; init; } = new();
 
+        public string Medium => Cast.Medium;
+        public bool InPerson => Cast.Medium == MediumInPerson;
         public IEnumerable<Member> Everyone => Guests.Prepend(Cast.Adjutant);
         public Member? Find(string? id) => Everyone.FirstOrDefault(m => m.Id.Equals(id ?? "", StringComparison.OrdinalIgnoreCase));
     }
@@ -100,27 +131,61 @@ public static class ConferenceDirector
     /// <summary>What the compiler knows when the scenario has no briefing cast for a side (older or custom scenarios).</summary>
     public sealed record Defaults(string CommanderLabel, ushort CommanderPortrait, string HeroName, ushort HeroPortrait);
 
+    /// <summary>A faction name without its bracketed part ("조조군 (위)" → "조조군").</summary>
+    public static string ShortName(string name) => Regex.Replace(name ?? "", @"\s*[\(\[（].*?[\)\]）]\s*", " ").Trim();
+
+    public static string MediumOf(ScenarioDefinition sc) =>
+        string.Equals((sc.BriefingMedium ?? "").Trim(), MediumInPerson, StringComparison.OrdinalIgnoreCase) ? MediumInPerson : MediumVideo;
+
     public static Cast BuildCast(ScenarioDefinition sc, string playerRace, ScenarioFactionDef pFac, ScenarioFactionDef e1Fac,
-        ScenarioFactionDef? e2Fac, int missionNum, Defaults d, string? assassinationTarget, string e1Race, string? e2Race)
+        ScenarioFactionDef? e2Fac, int missionNum, Defaults d, string? assassinationTarget, string e1Race, string? e2Race,
+        IReadOnlyDictionary<string, CharacterTraits.Trait>? traits = null, int? year = null)
     {
         var bc = sc.BriefingCast;
-        var adj = bc?.Adjutants.FirstOrDefault(kv => kv.Key.Equals(playerRace, StringComparison.OrdinalIgnoreCase)).Value;
+        traits ??= new Dictionary<string, CharacterTraits.Trait>();
+        // Only people active in the campaign year take part (T056: no 손견 and 주유 at one meeting).
         List<BriefingMemberDef> MembersOf(string factionId) =>
-            bc?.FactionMembers.FirstOrDefault(kv => kv.Key.Equals(factionId, StringComparison.OrdinalIgnoreCase)).Value ?? new();
+            (bc?.FactionMembers.FirstOrDefault(kv => kv.Key.Equals(factionId, StringComparison.OrdinalIgnoreCase)).Value ?? new())
+            .Where(m => m.ActiveIn(year)).ToList();
+        var adj = bc?.Adjutants.FirstOrDefault(kv => kv.Key.Equals(playerRace, StringComparison.OrdinalIgnoreCase)).Value;
+        if (adj != null && !adj.ActiveIn(year))
+        {
+            // An adjutant not yet (or no longer) active gives way to someone of the player's side who is, with the
+            // adjutant's place toward the player (title, address, scene) kept.
+            var stand = MembersOf(pFac.Id).FirstOrDefault(m => !m.IsLeader) ?? MembersOf(pFac.Id).FirstOrDefault();
+            // Nobody of the player's side is active that year: an unnamed aide of the faction, as an enemy side with
+            // nobody active sends an unnamed envoy (T056 review: no 조조 as adjutant after his death).
+            adj = stand == null ? new BriefingAdjutantDef
+            {
+                Id = $"{pFac.Id}_aide", Name = $"{ShortName(pFac.Name)} 참모", Title = "참모", FactionId = pFac.Id, PortraitUnitId = adj.PortraitUnitId,
+                SpeechStyle = "간결하고 사무적인 존댓말", Personality = "차분하고 신중함", Relation = "subordinate",
+                PlayerTitle = adj.PlayerTitle, PlayerAddress = adj.Relation == "superior" ? adj.PlayerTitle : adj.PlayerAddress, HqScene = adj.HqScene
+            } : new BriefingAdjutantDef
+            {
+                Id = stand.Id, Name = stand.Name, Title = stand.Title, FactionId = pFac.Id, PortraitUnitId = stand.PortraitUnitId,
+                SpeechStyle = stand.SpeechStyle, Personality = stand.Personality, Traits = stand.Traits, ActiveYears = stand.ActiveYears,
+                Relation = stand.IsLeader ? "superior" : adj.Relation, PlayerTitle = adj.PlayerTitle,
+                PlayerAddress = stand.IsLeader ? adj.PlayerTitle : adj.PlayerAddress, HqScene = adj.HqScene
+            };
+        }
 
         string defaultTitle = playerRace switch { "Zerg" => "정신체", "Protoss" => "집정관", _ => "사령관" };
         var adjutant = adj != null
-            ? Make(adj, SideAdjutant, pFac, playerRace)
+            ? Make(adj, SideAdjutant, pFac, playerRace, traits)
             : new Member { Id = "hq", Name = d.CommanderLabel, Title = "부관", Side = SideAdjutant, FactionId = pFac.Id, FactionName = pFac.Name, Race = playerRace, Portrait = d.CommanderPortrait };
 
         var allies = MembersOf(pFac.Id).Where(m => !m.Id.Equals(adjutant.Id, StringComparison.OrdinalIgnoreCase))
-            .Select(m => Make(m, SideAlly, pFac, playerRace)).ToList();
+            .Select(m => Make(m, SideAlly, pFac, playerRace, traits)).ToList();
         if (allies.Count == 0)
             allies.Add(new Member { Id = "hero", Name = d.HeroName, Title = "야전 지휘관", Side = SideAlly, FactionId = pFac.Id, FactionName = pFac.Name, Race = playerRace, Portrait = d.HeroPortrait });
 
         List<Member> Enemies(ScenarioFactionDef fac, string race)
         {
-            var list = MembersOf(fac.Id).Select(m => Make(m, SideEnemy, fac, race)).ToList();
+            var list = MembersOf(fac.Id).Select(m => Make(m, SideEnemy, fac, race, traits)).ToList();
+            // A side whose listed people are all out of the campaign year sends an unnamed envoy (T056), not its leader by name.
+            bool listed = bc?.FactionMembers.Any(kv => kv.Key.Equals(fac.Id, StringComparison.OrdinalIgnoreCase) && kv.Value.Count > 0) == true;
+            if (list.Count == 0 && listed)
+                list.Add(new Member { Id = $"{fac.Id}_envoy", Name = $"{fac.Name} 사자", Title = "사자", Side = SideEnemy, FactionId = fac.Id, FactionName = fac.Name, Race = race, Portrait = BriefingDirector.EnemyPortrait(race), Personality = "거만하고 위협적임" });
             if (list.Count == 0)
                 list.Add(new Member { Id = $"{fac.Id}_leader", Name = BriefingDirector.LeaderName(fac, missionNum), Title = $"{fac.Name} 지도자", Side = SideEnemy, FactionId = fac.Id, FactionName = fac.Name, Race = race, Portrait = BriefingDirector.EnemyPortrait(race), IsLeader = true });
             return Rotate(list, missionNum);
@@ -140,13 +205,14 @@ public static class ConferenceDirector
             PlayerTitle = !string.IsNullOrWhiteSpace(adj?.PlayerTitle) ? adj!.PlayerTitle : defaultTitle,
             PlayerAddress = !string.IsNullOrWhiteSpace(adj?.PlayerAddress) ? adj!.PlayerAddress : defaultTitle + "님",
             HqScene = !string.IsNullOrWhiteSpace(adj?.HqScene) ? adj!.HqScene : $"{pFac.Name} 지휘소",
+            Medium = MediumOf(sc),
             Allies = Rotate(allies, missionNum),
             Enemies1 = e1,
             Enemies2 = e2
         };
     }
 
-    private static Member Make(BriefingMemberDef m, string side, ScenarioFactionDef fac, string race) => new()
+    private static Member Make(BriefingMemberDef m, string side, ScenarioFactionDef fac, string race, IReadOnlyDictionary<string, CharacterTraits.Trait> traits) => new()
     {
         Id = m.Id,
         Name = m.Name,
@@ -158,7 +224,8 @@ public static class ConferenceDirector
         Portrait = m.PortraitUnitId,
         SpeechStyle = m.SpeechStyle,
         Personality = m.Personality,
-        IsLeader = m.IsLeader
+        IsLeader = m.IsLeader,
+        Traits = CharacterTraits.Resolve(m.Traits, traits)
     };
 
     /// <summary>Missions take turns through a side's members, so the same person is not always the one who calls.</summary>
@@ -194,17 +261,21 @@ public static class ConferenceDirector
         return usable[(int)((uint)(seed + missionNum) % (uint)usable.Count)];
     }
 
-    public static Plan MakePlan(string meetingType, string missionType, Cast cast, string enemyRelation, bool playerNoDiplomacy)
+    public static Plan MakePlan(string meetingType, string missionType, Cast cast, string enemyRelation, bool playerNoDiplomacy,
+        Story? story = null, IEnumerable<string>? placeNames = null)
     {
         var usable = UsableTypes(cast);
         if (!usable.Contains(meetingType)) meetingType = usable.Contains("enemy_taunt") ? "enemy_taunt" : usable[0];
+        var optional = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var guests = meetingType switch
         {
-            "superior_order" => new List<Member> { cast.Allies.FirstOrDefault(a => a.IsLeader) ?? cast.Allies[0] },
-            // The one with the plan, then the one who decides (a leader when there is one).
+            // The superior, and (when there is one) an ally whose traits clash with the superior's, to argue with.
+            "superior_order" => WithSecondAlly(new List<Member> { cast.Allies.FirstOrDefault(a => a.IsLeader) ?? cast.Allies[0] }, cast, optional),
+            // The one with the plan, then the one who decides (a leader when there is one); a clashing pair first.
             "ally_proposal" => ProposalPair(cast.Allies),
-            "three_way" => new List<Member> { cast.Enemies1[0], cast.Enemies2[0] },
-            _ => new List<Member> { cast.Enemies1[0] }
+            "three_way" => WithSecondAlly(new List<Member> { cast.Enemies1[0], cast.Enemies2[0] }, cast, optional),
+            // An enemy, and an ally who can answer the taunt or plan against the overheard orders.
+            _ => WithSecondAlly(new List<Member> { cast.Enemies1[0] }, cast, optional)
         };
         return new Plan
         {
@@ -212,16 +283,30 @@ public static class ConferenceDirector
             MissionType = missionType,
             Cast = cast,
             Guests = guests,
+            Optional = optional,
             EnemyRelation = enemyRelation,
             PlayerNoDiplomacy = playerNoDiplomacy,
-            Scene = cast.HqScene
+            Scene = cast.HqScene,
+            Story = story ?? new Story(),
+            PlaceNames = (placeNames ?? Enumerable.Empty<string>()).Where(n => !string.IsNullOrWhiteSpace(n)).Distinct().OrderByDescending(n => n.Length).ToList()
         };
+    }
+
+    /// <summary>One more ally the AI may bring in (optional): the one whose traits clash with someone already there, else the first.</summary>
+    private static List<Member> WithSecondAlly(List<Member> guests, Cast cast, HashSet<string> optional)
+    {
+        var free = cast.Allies.Where(a => !guests.Contains(a)).ToList();
+        if (free.Count == 0 || guests.Count + 1 >= MaxPresent) return guests;
+        var pick = free.FirstOrDefault(a => guests.Any(g => CharacterTraits.Clash(a.Traits, g.Traits)) || CharacterTraits.Clash(a.Traits, cast.Adjutant.Traits)) ?? free[0];
+        optional.Add(pick.Id);
+        return guests.Append(pick).ToList();
     }
 
     private static List<Member> ProposalPair(List<Member> allies)
     {
         var decider = allies.FirstOrDefault(a => a.IsLeader) ?? allies[1];
-        var proposer = allies.First(a => a != decider);
+        var others = allies.Where(a => a != decider).ToList();
+        var proposer = others.FirstOrDefault(a => CharacterTraits.Clash(a.Traits, decider.Traits)) ?? others[0];
         return new List<Member> { proposer, decider };
     }
 
@@ -229,52 +314,126 @@ public static class ConferenceDirector
     // AI prompt
     // ------------------------------------------------------------------
 
-    private static readonly Dictionary<string, string> TypeFlow = new()
+    /// <summary>What each meeting is for (T056): its purpose, not an order of lines to follow.</summary>
+    private static string Purpose(Plan plan, BriefingDirector.Facts f)
     {
-        ["superior_order"] = "ALLIED SUPERIOR'S ORDERS. The adjutant reports, then announces a call from {g1}. {g1} joins, explains the stakes and gives the order with the mission goal. Everyone leaves.",
-        ["ally_proposal"] = "AN ALLY'S PROPOSAL. The adjutant announces a call from {g1} and {g2}. {g1} introduces themself and proposes the operation with a concrete reason; {g2} weighs it, agrees and gives the order with the mission goal. Everyone leaves.",
-        ["enemy_taunt"] = "ENEMY TAUNT, THEN THE PLAN. The adjutant reports, then announces an incoming transmission from {g1} (enemy). {g1} joins and warns, mocks or threatens; the adjutant fires back; {g1} has the last insult and cuts the link (leaves). Only after {g1} has left, the adjutant tells the player the plan and the mission goal. Everyone leaves.",
-        ["intercepted"] = "INTERCEPTED ENEMY CHANNEL. The adjutant announces they intercepted {g1}'s channel. {g1} joins (heard, not talking to the player) and gives orders to their own troops, revealing their intent. {g1}'s channel closes (leaves). Then the adjutant gives the player the plan and the mission goal. Everyone leaves.",
-        ["three_way"] = "THREE-WAY QUARREL. The adjutant announces a call from {g1} and {g2} (two enemy sides). Both join; they quarrel with each other and with the adjutant (warnings, mockery, threats), then both cut the link (leave). Only then the adjutant gives the plan and the mission goal. Everyone leaves."
-    };
+        var g = plan.Guests.Where(m => !plan.Optional.Contains(m.Id)).ToList();
+        string N(int i) => i < g.Count ? g[i].Name : "";
+        string player = f.PlayerFaction;
+        return plan.MeetingType switch
+        {
+            "superior_order" =>
+                $"{N(0)}, a superior on the player's side, comes to give this mission. The player must come away knowing why it matters to {player} now and what {N(0)} expects. Others may question it, worry or push back before the order stands. No enemy takes part in this meeting: the enemy is only talked about.",
+            "ally_proposal" =>
+                $"{N(0)} brings a plan and {N(1)} has to decide. Their views clash (see their personalities): {N(0)} argues for it, {N(1)} tests it with real objections, and the plan that survives the argument is the mission. No enemy takes part in this meeting: the enemy is only talked about.",
+            "intercepted" => plan.InPerson
+                ? $"The player's side has the words of {N(0)} giving orders to their own troops: what a spy overheard in the enemy camp, or the letter taken from a captured messenger. {N(0)}'s lines are those words. They carry CONCRETE intelligence: what {N(0)}'s troops will do, when (at dawn, when the beacon fire is lit, at the drum) and against what (for example \"증원이 도착하면 정제소를 친다\", \"보급로를 끊어라\") — never where on the map. Make it match the battle facts above. Then the player's side weighs what they learned and builds the counter-plan from it; the goal follows from that plan."
+                : $"The player's side overhears {N(0)} giving orders to their own troops on an enemy channel; {N(0)} does not talk to the player. The orders carry CONCRETE intelligence: what {N(0)}'s troops will do, when or on what signal, and against what (for example \"증원이 도착하면 정제소를 친다\", \"보급선을 끊어라\") — never where on the map. Make it match the battle facts above. After the channel closes, the player's side weighs what they heard and builds the counter-plan from it; the goal follows from that plan.",
+            "three_way" =>
+                $"{N(0)} and {N(1)}, two enemy sides, face the player's side. It is a real quarrel: each one answers the other's last words with mockery or threats, two or three rounds each, in their own voices (\"두고 보자\", \"죽여 주마\" and the like, but their own words). Both leave; then the player's side settles its plan.",
+            _ =>
+                $"{N(0)}, the enemy, confronts the player's side to taunt them. It becomes a real exchange: {N(0)} mocks or threatens, the adjutant or an ally hits back by turning {N(0)}'s own words around, and {N(0)} answers that again — two or three rounds back and forth. {N(0)} leaves; then the player's side works out the plan."
+        };
+    }
 
-    /// <summary>The prompt part for the conference: cast, meeting flow, mission rules and the script format.</summary>
+    /// <summary>
+    /// How long each part of the meeting runs (T056): flash-lite wrote 9 to 13 lines when only the total was asked,
+    /// so each meeting says how many lines its parts take.
+    /// </summary>
+    private static string Shape(Plan plan)
+    {
+        var g = plan.Guests.Where(m => !plan.Optional.Contains(m.Id)).ToList();
+        string N(int i) => i < g.Count ? g[i].Name : "";
+        return plan.MeetingType switch
+        {
+            "superior_order" => $"at least 10 lines of real discussion with {N(0)} (questions, doubts, pushback) before the order stands, then the goal.",
+            "ally_proposal" => $"{N(0)}'s plan and {N(1)}'s objections take at least 12 lines of back and forth before the decision.",
+            "intercepted" => $"{N(0)}'s words take 5 to 7 lines in a row; nobody of the player's side speaks while {N(0)} is present (they only listen). After that, at least 10 lines of the player's side planning the counter-move.",
+            "three_way" => $"{N(0)} and {N(1)} each speak at least 4 times before they leave; after they leave, at least 8 lines of the player's side settling the plan.",
+            _ => $"{N(0)} speaks at least 4 times and each is answered by the player's side; after {N(0)} leaves, at least 8 lines of the player's side working out the plan."
+        };
+    }
+
+    /// <summary>The prompt part for the conference: the story, the characters, the meeting's purpose and the rules that hold.</summary>
     public static string PromptSection(Plan plan, BriefingDirector.Facts f, string chronicle)
     {
         var c = plan.Cast;
+        var st = plan.Story;
         var sb = new StringBuilder();
         sb.AppendLine(BriefingDirector.TypeInstruction(plan.MissionType, f));
         sb.AppendLine($"War chronicle so far: {chronicle}");
         sb.AppendLine();
-        sb.AppendLine("The briefing is a VIDEO CONFERENCE. Write it as a script (fields \"scene\" and \"events\").");
-        sb.AppendLine($"Scene: the conference is held at {plan.Scene}. \"scene\" is ONE Korean sentence (max {MaxLineChars} chars) setting the mood at that place, based on the war so far.");
-        sb.AppendLine($"The player is the silent fifth participant, the {c.PlayerTitle} of {f.PlayerFaction}. The player never speaks.");
-        sb.AppendLine("Participants (use exactly these ids in \"who\"):");
-        sb.AppendLine($"  - \"{c.Adjutant.Id}\" = {c.Adjutant.Name} ({c.Adjutant.Title}), ADJUTANT, {RelationText(c.Relation)}. Calls the player \"{c.PlayerAddress}\". Style: {Or(c.Adjutant.SpeechStyle, "calm and professional")}.");
-        foreach (var g in plan.Guests)
-            sb.AppendLine($"  - \"{g.Id}\" = {g.Name} ({g.Title}, {g.FactionName}, {g.Race}), {(g.Side == SideEnemy ? "ENEMY" : "ALLY")}. {(g.Side == SideEnemy ? $"Personality: {Or(g.Personality, "hostile")}" : $"Style: {Or(g.SpeechStyle, "military")}")}.");
-        var names = plan.Guests.Select((g, i) => (Key: "{g" + (i + 1) + "}", g.Name)).ToList();
-        string flow = TypeFlow[plan.MeetingType];
-        foreach (var (key, name) in names) flow = flow.Replace(key, name);
-        sb.AppendLine($"Meeting type: {flow}");
+
+        sb.AppendLine("STORY OF THIS MISSION (the conversation must carry it: why this battle is fought here and now and what is at stake. Let it come out in what the characters argue about, order, fear or joke about; never read it out as a list):");
+        void Line(string label, string text) { if (!string.IsNullOrWhiteSpace(text)) sb.AppendLine($"  - {label}: {WithoutPositions(text, plan.PlaceNames)}"); }
+        Line("Why here", st.WhyHere);
+        Line("Why now", st.WhyNow);
+        Line($"What {f.PlayerFaction} wants", st.PlayerAim);
+        Line("What the enemy wants", st.EnemyAim);
+        Line("If the player wins", st.IfWin);
+        Line("If the player loses", st.IfLose);
+        Line("Battle facts the characters know", st.BattleFacts);
+        sb.AppendLine();
+
+        string medium = plan.InPerson
+            ? $"The briefing is a MEETING IN PERSON at {plan.Scene}: people come to the camp and talk face to face. This is an age without radios or screens."
+            : $"The briefing is a VIDEO CONFERENCE held at {plan.Scene}.";
+        sb.AppendLine(medium + " Write it as a script (fields \"scene\" and \"events\").");
+        sb.AppendLine($"\"scene\" is ONE Korean sentence (max {MaxLineChars} chars) setting the mood at that place, from the war so far.");
+        sb.AppendLine($"The player is the silent participant, the {c.PlayerTitle} of {f.PlayerFaction}. The player never speaks; characters address the player as \"{c.PlayerAddress}\" when they do.");
+        sb.AppendLine("CHARACTERS (use exactly these ids in \"who\"):");
+        sb.AppendLine($"  - {Describe(c.Adjutant, c)}");
+        foreach (var g in plan.Guests) sb.AppendLine($"  - {Describe(g, c)}{(plan.Optional.Contains(g.Id) ? " May be left out." : "")}");
+        sb.AppendLine("Give every character a voice of their own from their personality, and let their roles meet: someone decides, someone objects, someone is wrong and is corrected, someone lightens the mood. Each line answers what was just said; nobody drops one line and vanishes.");
+        sb.AppendLine();
+        sb.AppendLine($"PURPOSE OF THIS MEETING: {Purpose(plan, f)}");
+        sb.AppendLine($"LENGTH: {Shape(plan)}");
         if (plan.MeetingType == "three_way")
             sb.AppendLine(plan.EnemyRelation == "allied"
-                ? $"{plan.Guests[0].FactionName} and {plan.Guests[1].FactionName} are ALLIED this time: partners with distrust, both against {f.PlayerFaction}. They never deny or question that they fight together."
-                : $"{plan.Guests[0].FactionName} and {plan.Guests[1].FactionName} are hostile to each other, and both threaten {f.PlayerFaction}.");
+                ? $"{plan.Guests[0].FactionName} and {plan.Guests[1].FactionName} are ALLIED this time: partners who distrust each other, both against {f.PlayerFaction}. They never deny or question that they fight together."
+                : $"{plan.Guests[0].FactionName} and {plan.Guests[1].FactionName} are hostile to each other as well, and both threaten {f.PlayerFaction}. They never speak as allies.");
         if (plan.PlayerNoDiplomacy)
             sb.AppendLine($"{f.PlayerFaction} never negotiates: no offers of truce, deals or alliances.");
-        sb.AppendLine("CONFERENCE RULES:");
-        sb.AppendLine($"  1. Events in order. Types: \"enter\" (joins), \"say\" (a line), \"notice\" (the adjutant announces an incoming call), \"leave\" (leaves).");
-        sb.AppendLine($"  2. First event: enter of \"{c.Adjutant.Id}\"; next the adjutant speaks to the player, starting with \"{c.PlayerAddress},\".");
-        sb.AppendLine($"  3. Before any other participant enters, the adjutant gives a \"notice\": \"…로부터 화상 통신이 들어왔습니다. 연결하겠습니다.\" (or that an enemy channel was intercepted).");
-        sb.AppendLine("  4. Nobody speaks before entering or after leaving. Whoever enters stays until their part is done and then leaves with a \"leave\" event.");
-        sb.AppendLine("  5. Enemies leave BEFORE any concrete plan or mission goal is said. Never tell the goal while an enemy is present.");
-        sb.AppendLine("  6. Mark the line(s) that tell the player the mission goal with \"objective\": true (only allies or the adjutant, only after every enemy has left). The last line of the script is such a line.");
-        sb.AppendLine($"  7. After the last objective line: only \"leave\" events, the adjutant last. Everyone who entered leaves.");
-        sb.AppendLine($"  8. At most {MaxSpeechEvents} say/notice events. Each Korean line max {MaxLineChars} chars, 1-2 sentences, natural spoken Korean; never write the speaker's name at the start of a line.");
-        sb.AppendLine("  9. Each line has \"ko\" (Korean subtitle) and \"en\" (short English voice line, max 130 chars).");
-        sb.AppendLine("  10. Never say where any base is: no clock directions, no compass words at all (북쪽, 동쪽, 남서쪽 ...), no coordinates.");
-        sb.AppendLine("  11. Write correct standard Korean; no made-up or misspelled words. Every \"who\" is one of the ids above, never a role name such as \"adjutant\".");
+        sb.AppendLine("YOU DECIDE how the conversation goes. These are only EXAMPLES, not an order to follow:");
+        sb.AppendLine(plan.InPerson
+            ? $"  - the adjutant may open, or a visitor may already be speaking; an arrival may be announced (\"…께서 직접 찾아오셨습니다\") or someone may simply walk in."
+            : $"  - the adjutant may open (\"{c.PlayerAddress}, …\") and announce a call (\"…로부터 화상 통신이 들어왔습니다\"), or a call may cut in unannounced, or the talk may start mid-argument.");
+        sb.AppendLine("  - characters may interrupt, disagree, joke, hesitate or lose their temper; the mood follows the war so far.");
+        sb.AppendLine("RULES THAT HOLD:");
+        sb.AppendLine("  1. Events in order. Types: \"enter\" (joins), \"say\" (a line), \"notice\" (an announcement), \"leave\" (leaves). Nobody speaks before entering or after leaving. Everyone who entered has left at the end. Only the characters listed above take part; anyone else (a target, another commander) is only talked about. An arrival is announced by someone already present; the one arriving speaks only after their \"enter\".");
+        sb.AppendLine($"  2. At most {MaxPresent} characters present at the same time.");
+        sb.AppendLine("  3. Never say where anything is on the map — not in the title, the scene or any line: no compass words at all (북쪽, 동쪽, 남서쪽, 북부, 남부, 동방 ...), no clock directions, no coordinates. A place name given above may be said as it is.");
+        sb.AppendLine("  4. While an enemy is present, never tell the mission goal or the plan.");
+        sb.AppendLine("  5. The last spoken line gives the mission goal, said by the adjutant or an ally, marked \"objective\": true. After it only \"leave\" events.");
+        sb.AppendLine($"  6. Write AT LEAST {WantSpeechMin} and at most {WantSpeechMax} say/notice events (never more than {MaxSpeechEvents}); count them before you answer: ten or twelve lines are far too few. Each Korean line one or two short sentences, at most {MaxLineChars} chars (a longer line takes two briefing lines and uses up the briefing's room); never write the speaker's name inside a line. Each line has \"ko\" and \"en\" (short English voice line, max 130 chars).");
+        sb.AppendLine("  7. Correct standard Korean spelling and grammar; no made-up words. Every \"who\" is one of the ids above.");
+        if (plan.InPerson)
+            sb.AppendLine("  8. No words of calls or devices anywhere: never 통신, 연결, 채널, 화상, 교신, 무전, 송신, 수신, 신호, 회선. People come in person, messengers ride, spies report.");
+        return sb.ToString();
+    }
+
+    private static string Describe(Member m, Cast c)
+    {
+        string side = m.Side switch
+        {
+            SideAdjutant => $"ADJUTANT, {RelationText(c.Relation)}",
+            SideEnemy => "ENEMY",
+            _ => "ALLY"
+        };
+        var sb = new StringBuilder($"\"{m.Id}\" = {m.Name} ({m.Title}, {m.FactionName}, {m.Race}), {side}.");
+        if (m.Traits.Count > 0)
+        {
+            sb.Append($" Personality: {string.Join(" / ", m.Traits.Select(t => t.Personality).Where(p => !string.IsNullOrWhiteSpace(p)))}.");
+            sb.Append($" Speech: {string.Join(" / ", m.Traits.Select(t => t.SpeechStyle).Where(p => !string.IsNullOrWhiteSpace(p)))}.");
+            var roles = m.Traits.Select(t => t.ConversationRole).Where(p => !string.IsNullOrWhiteSpace(p)).ToList();
+            if (roles.Count > 0) sb.Append($" In a conversation: {string.Join(" / ", roles)}.");
+            if (!string.IsNullOrWhiteSpace(m.SpeechStyle)) sb.Append($" Also: {m.SpeechStyle}.");
+        }
+        else
+        {
+            if (!string.IsNullOrWhiteSpace(m.Personality)) sb.Append($" Personality: {m.Personality}.");
+            sb.Append($" Speech: {Or(m.SpeechStyle, m.Side == SideEnemy ? "hostile" : "military")}.");
+        }
         return sb.ToString();
     }
 
@@ -304,14 +463,44 @@ public static class ConferenceDirector
     /// Text for the AI prompt without compass sides ("동쪽 진입로" → "진입로"), T050: about 30 city descriptions have
     /// them, and an AI that copied one into a line had its whole script replaced by the built-in one.
     /// </summary>
-    public static string WithoutPositions(string? text)
+    public static string WithoutPositions(string? text, IEnumerable<string>? placeNames = null)
     {
         if (string.IsNullOrWhiteSpace(text)) return "";
-        string v = Regex.Replace(text, @"(북서|북동|남서|남동|[동서남북]{1,2})\s*(쪽|방향)(의)?\s*|\d{1,2}\s*시\s*방향(의)?\s*", "");
+        // Place names stay as they are ("남서 군체 핵심부"); bare sides elsewhere go too (T056: "남서부 핵심 분지" →
+        // "핵심 분지"), as the checker refuses them in a line.
+        var keep = (placeNames ?? Enumerable.Empty<string>()).Where(n => n.Length >= 2).OrderByDescending(n => n.Length).ToList();
+        string v = text;
+        for (int i = 0; i < keep.Count; i++) v = v.Replace(keep[i], $"\uE000{i}\uE001");
+        v = Regex.Replace(v, @"(북서|북동|남서|남동|[동서남북]{1,2})\s*(쪽|방향)(의)?\s*|\d{1,2}\s*시\s*방향(의)?\s*", "");
+        v = BareCompass.Replace(v, "");
+        v = Regex.Replace(v, "\uE000(\\d+)\uE001", m => keep[int.Parse(m.Groups[1].Value)]);
         return Regex.Replace(v, @"[ \t]{2,}", " ").Trim();
     }
 
     private static readonly Regex PositionWords = new(@"\{P\d+_CLOCK\}|\d{1,2}\s*시\s*방향|\(\s*\d{1,2}\s*시\s*\)|(북서|북동|남서|남동)\s*(쪽|방향)|[동서남북]{1,2}\s*쪽|[동서남북]{1,2}\s*방향|o'?clock|\b(north|south|east|west)(ern)?\b", RegexOptions.IgnoreCase);
+    /// <summary>
+    /// A compass side without 쪽/방향 (T056): "북부", "남방", "동녘". Inside a place name the scenario gives
+    /// ("남부 정제소") it is that place's name, not a position on the battle map, and is allowed: the names are taken
+    /// out of the text before this is matched.
+    /// </summary>
+    // (not "남부끄럽다", "남부럽지"; no "편": "남편")
+    private static readonly Regex BareCompass = new(@"(북서|북동|남서|남동|[동서남북])(부|방|녘)(?!끄|럽)\s*");
+
+    /// <summary>The text says where something is on the map (compass words, clock directions), place names given aside.</summary>
+    public static bool HasPosition(string? text, IEnumerable<string>? placeNames = null)
+    {
+        if (string.IsNullOrWhiteSpace(text)) return false;
+        string v = text;
+        foreach (var n in (placeNames ?? Enumerable.Empty<string>()).OrderByDescending(n => n.Length))
+            if (n.Length >= 2) v = v.Replace(n, " ");
+        return PositionWords.IsMatch(v) || BareCompass.IsMatch(v);
+    }
+
+    /// <summary>Words of calls and devices, wrong in a meeting in person (T056).</summary>
+    private static readonly Regex CallWords = new(@"통신|연결|채널|화상|교신|무전|송신|수신|신호|회선|접속|송출|홀로그램|스크린");
+
+    public static bool HasCallWords(string? text) => !string.IsNullOrWhiteSpace(text) && CallWords.IsMatch(text);
+
     /// <summary>Survival, resource and rescue missions are not won by wiping the enemy out (T033).</summary>
     // Spaced forms too ("쓸어 버리", "전부 처치", T035).
     private static readonly Regex AssaultWords = new(@"섬멸|쓸어\s*버|전멸\s*시|궤멸\s*시|박살|초토화|모조리|(전부|모두|싹\s*다|싹)\s*(처치|파괴|없애|죽이|쓸어)|wipe\s*out|annihilate", RegexOptions.IgnoreCase);
@@ -319,6 +508,10 @@ public static class ConferenceDirector
     /// <summary>
     /// Tidies a script (trims lines, drops a speaker name the line starts with, drops lines after the last goal line
     /// that are not leaves) and lists what breaks the conference rules. An empty list: the script can be used.
+    /// The rules (T056): nobody speaks before joining or after leaving, everyone has left at the end, at most four at
+    /// once, no position on the map (scene and lines; the title is checked by the compiler), no goal while an enemy is
+    /// present and never from an enemy, the last line is a goal line, the mission type's victory (no wipe-out order for
+    /// a survival), required guests speak, the briefing fits one trigger; in person, no words of calls.
     /// </summary>
     public static List<string> Check(Script s, Plan plan)
     {
@@ -338,19 +531,15 @@ public static class ConferenceDirector
             s.Events = s.Events.Where((e, i) => i <= lastGoal || e.Type == "leave").ToList();
 
         if (string.IsNullOrWhiteSpace(s.Scene)) problems.Add("장면 설명 없음");
-        if (PositionWords.IsMatch(s.Scene)) problems.Add("장면 설명에 위치 표현");
+        if (HasPosition(s.Scene, plan.PlaceNames)) problems.Add("장면 설명에 위치 표현");
+        if (plan.InPerson && HasCallWords(s.Scene)) problems.Add("대면 회의의 장면 설명에 통신 말");
         if (s.Scene.Length > 2 * MaxLineChars) problems.Add($"장면 설명이 {s.Scene.Length}자 (최대 {2 * MaxLineChars}자)");
         if (s.Events.Count == 0) { problems.Add("사건 없음"); return problems; }
-        var adj = plan.Cast.Adjutant;
-        if (s.Events[0].Type != "enter" || !Same(s.Events[0].Who, adj.Id)) problems.Add("부관이 먼저 들어오지 않음");
-        if (s.Events.Count < 2 || s.Events[1].Type is not ("say" or "notice") || !Same(s.Events[1].Who, adj.Id)) problems.Add("부관이 먼저 말하지 않음");
-        else if (!(s.Events[1].Ko ?? "").StartsWith(plan.Cast.PlayerAddress, StringComparison.Ordinal)) problems.Add($"부관 첫 대사가 \"{plan.Cast.PlayerAddress}\"로 시작하지 않음");
 
         var present = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        var entered = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var spoke = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        bool announced = false;
         int speech = 0, goals = 0;
+        int lastSpeech = s.Events.FindLastIndex(e => e.Type is "say" or "notice");
         for (int i = 0; i < s.Events.Count; i++)
         {
             var e = s.Events[i];
@@ -360,14 +549,10 @@ public static class ConferenceDirector
             {
                 case "enter":
                     if (!present.Add(who.Id)) problems.Add($"사건 {i + 1}: {who.Name}이(가) 이미 들어와 있음");
-                    if (entered.Contains(who.Id)) problems.Add($"사건 {i + 1}: {who.Name}이(가) 다시 들어옴");
-                    entered.Add(who.Id);
-                    if (who.Side != SideAdjutant && !announced) problems.Add($"사건 {i + 1}: 알림 없이 {who.Name}이(가) 들어옴");
                     if (present.Count > MaxPresent) problems.Add($"사건 {i + 1}: 동시에 {present.Count}명");
                     break;
                 case "leave":
                     if (!present.Remove(who.Id)) problems.Add($"사건 {i + 1}: 없는 {who.Name}이(가) 나감");
-                    if (who.Side == SideAdjutant && present.Count > 0) problems.Add($"사건 {i + 1}: 부관이 다른 인물보다 먼저 나감");
                     break;
                 case "say":
                 case "notice":
@@ -377,18 +562,17 @@ public static class ConferenceDirector
                     if (string.IsNullOrWhiteSpace(e.Ko)) problems.Add($"사건 {i + 1}: 빈 대사");
                     // A line longer than one briefing line is split in two; longer than two does not fit.
                     else if (e.Ko.Length > 2 * MaxLineChars) problems.Add($"사건 {i + 1}: 대사가 {e.Ko.Length}자 (최대 {2 * MaxLineChars}자)");
-                    if (e.Type == "notice")
-                    {
-                        if (who.Side != SideAdjutant) problems.Add($"사건 {i + 1}: 부관이 아닌 인물의 알림");
-                        announced = true;
-                    }
-                    if (PositionWords.IsMatch(e.Ko ?? "")) problems.Add($"사건 {i + 1}: 위치 표현");
+                    if (HasPosition(e.Ko, plan.PlaceNames)) problems.Add($"사건 {i + 1}: 위치 표현");
+                    if (plan.InPerson && HasCallWords(e.Ko)) problems.Add($"사건 {i + 1}: 대면 회의에 통신 말");
                     if (e.Objective)
                     {
                         goals++;
                         if (who.Side == SideEnemy) problems.Add($"사건 {i + 1}: 적이 목표를 말함");
                         if (present.Any(id => plan.Find(id)?.Side == SideEnemy)) problems.Add($"사건 {i + 1}: 적이 있는데 목표를 말함");
                     }
+                    // An intercepted enemy is only listened to (T056): the player's side does not answer while it is there.
+                    if (plan.MeetingType == "intercepted" && who.Side != SideEnemy && present.Any(id => plan.Find(id)?.Side == SideEnemy))
+                        problems.Add($"사건 {i + 1}: 감청 중에 {who.Name}이(가) 말함");
                     if (who.Side != SideEnemy && plan.MissionType is "survival" or "resource_quota" or "ally_rescue_defense" && AssaultWords.IsMatch(e.Ko ?? ""))
                         problems.Add($"사건 {i + 1}: {plan.MissionType} 미션에 섬멸 지시");
                     break;
@@ -399,9 +583,10 @@ public static class ConferenceDirector
         }
         if (present.Count > 0) problems.Add($"끝까지 남은 인물: {string.Join(", ", present)}");
         if (goals == 0) problems.Add("목표 대사 없음");
+        else if (lastSpeech >= 0 && !s.Events[lastSpeech].Objective) problems.Add("마지막 대사가 목표가 아님");
         if (lastGoal >= 0 && s.Events.Skip(lastGoal + 1).Any(e => e.Type != "leave")) problems.Add("목표 뒤에 대사가 있음");
         if (speech > MaxSpeechEvents) problems.Add($"대사 {speech}줄 (최대 {MaxSpeechEvents}줄)");
-        foreach (var g in plan.Guests)
+        foreach (var g in plan.Guests.Where(g => !plan.Optional.Contains(g.Id)))
             if (!spoke.Contains(g.Id)) problems.Add($"{g.Name}이(가) 말하지 않음");
         if (problems.Count == 0 && ActionCount(ToSteps(s, plan)) > MaxBriefingActions)
             problems.Add($"브리핑 트리거 액션이 {MaxBriefingActions}개를 넘음");
@@ -446,16 +631,21 @@ public static class ConferenceDirector
         string L(string role) => BriefingDirector.KoLine(plan.MissionType, role, f, plan);
         string E(string role) => BriefingDirector.EnLine(plan.MissionType, role, f, plan.EnemyRelation);
         string addr = c.PlayerAddress, title = c.PlayerTitle;
+        var required = plan.Guests.Where(g => !plan.Optional.Contains(g.Id)).ToList();
         string Calls(IEnumerable<Member> ms) => string.Join(", ", ms.Select(m => m.Side == SideEnemy ? $"{m.FactionName}의 {m.Name}" : m.Name));
+        // The announcement of who joins: a call by video, a visit in person (T056).
+        string Arrival(IEnumerable<Member> ms, bool enemy) => plan.InPerson
+            ? $"{addr}, {AiMissionDirector.KoJosa(Calls(ms), "이/가")} 직접 찾아왔습니다. 들라 하겠습니다."
+            : $"{addr}, {AiMissionDirector.KoJosa(Calls(ms), "으로/로")}부터 {(enemy ? "" : "화상 ")}통신이 들어왔습니다. 연결하겠습니다.";
 
         Enter(a);
         switch (plan.MeetingType)
         {
             case "superior_order":
             {
-                var g = plan.Guests[0];
+                var g = required[0];
                 Say(a, $"{addr}, {L("situation")}", E("situation"));
-                Say(a, $"{addr}, {AiMissionDirector.KoJosa(Calls(plan.Guests), "으로/로")}부터 화상 통신이 들어왔습니다. 연결하겠습니다.", "Incoming transmission. Connecting.", type: "notice");
+                Say(a, Arrival(new[] { g }, false), plan.InPerson ? "A visitor has come in person." : "Incoming transmission. Connecting.", type: "notice");
                 Enter(g);
                 Say(g, $"{title}, {g.Name}입니다. {L("intel")}", E("intel"));
                 Say(g, L("order"), E("order"), goal: true);
@@ -464,9 +654,9 @@ public static class ConferenceDirector
             }
             case "ally_proposal":
             {
-                var (p, d) = (plan.Guests[0], plan.Guests[1]);
+                var (p, d) = (required[0], required[1]);
                 Say(a, $"{addr}, {L("situation")}", E("situation"));
-                Say(a, $"{addr}, {AiMissionDirector.KoJosa(Calls(plan.Guests), "으로/로")}부터 화상 통신이 들어왔습니다. 연결하겠습니다.", "Incoming transmission. Connecting.", type: "notice");
+                Say(a, Arrival(required, false), plan.InPerson ? "Visitors have come in person." : "Incoming transmission. Connecting.", type: "notice");
                 Enter(p);
                 Enter(d);
                 Say(p, $"{title}, {p.Name}입니다. 이번 작전에 대해 드릴 말씀이 있습니다.", "I have a proposal for this operation.");
@@ -482,9 +672,12 @@ public static class ConferenceDirector
             }
             case "intercepted":
             {
-                var g = plan.Guests[0];
+                var g = required[0];
                 Say(a, $"{addr}, {L("situation")}", E("situation"));
-                Say(a, $"{addr}, {g.FactionName}의 통신을 가로챘습니다. 연결하겠습니다.", "We intercepted their channel. Listen.", type: "notice");
+                Say(a, plan.InPerson
+                        ? $"{addr}, 첩자가 {g.FactionName}의 진중에서 엿들은 말을 전해 왔습니다."
+                        : $"{addr}, {g.FactionName}의 통신을 가로챘습니다. 연결하겠습니다.",
+                    plan.InPerson ? "Our spy brought back what he overheard." : "We intercepted their channel. Listen.", type: "notice");
                 Enter(g);
                 Say(g, L("internal"), E("internal"));
                 Say(g, L("internal2"), E("internal2"));
@@ -494,9 +687,9 @@ public static class ConferenceDirector
             }
             case "three_way":
             {
-                var (g1, g2) = (plan.Guests[0], plan.Guests[1]);
+                var (g1, g2) = (required[0], required[1]);
                 Say(a, $"{addr}, {L("situation")}", E("situation"));
-                Say(a, $"{addr}, {AiMissionDirector.KoJosa(Calls(plan.Guests), "으로/로")}부터 통신이 들어왔습니다. 연결하겠습니다.", "Two transmissions incoming. Connecting.", type: "notice");
+                Say(a, Arrival(required, true), plan.InPerson ? "Envoys of both sides have come." : "Two transmissions incoming. Connecting.", type: "notice");
                 Enter(g1);
                 Enter(g2);
                 Say(g1, L("e1_to_e2"), E("e1_to_e2"));
@@ -510,9 +703,12 @@ public static class ConferenceDirector
             }
             default: // enemy_taunt
             {
-                var g = plan.Guests[0];
+                var g = required[0];
                 Say(a, $"{addr}, {L("situation")}", E("situation"));
-                Say(a, $"{addr}, {AiMissionDirector.KoJosa(Calls(plan.Guests), "으로/로")}부터 통신이 들어왔습니다. 연결하겠습니다.", "Enemy transmission incoming. Connecting.", type: "notice");
+                Say(a, plan.InPerson
+                        ? $"{addr}, {AiMissionDirector.KoJosa(Calls(new[] { g }), "이/가")} 보낸 사자가 와 있습니다. 들라 하겠습니다."
+                        : Arrival(new[] { g }, true),
+                    plan.InPerson ? "An enemy envoy has come." : "Enemy transmission incoming. Connecting.", type: "notice");
                 Enter(g);
                 Say(g, L("taunt"), E("taunt"));
                 Say(a, L("retort"), E("retort"));
@@ -574,6 +770,10 @@ public static class ConferenceDirector
     // ------------------------------------------------------------------
 
     public const string EndLine = "화상 회의가 종료되었습니다.";
+    public const string EndLineInPerson = "회의를 마쳤습니다.";
+
+    /// <summary>The closing narration: the call ends by video, the meeting ends in person (T056).</summary>
+    public static string EndLineOf(Plan plan) => plan.InPerson ? EndLineInPerson : EndLine;
 
     /// <summary>
     /// The briefing steps of a script: the scene as a narration line, enter = show the portrait, leave = hide it,
@@ -632,19 +832,19 @@ public static class ConferenceDirector
                 }
             }
         }
-        steps.Add(Narrate($"\x06{EndLine}"));
+        steps.Add(Narrate($"\x06{EndLineOf(plan)}"));
         return steps;
     }
 
     private static MissionSpecBuilder.BriefingStep Narrate(string text) =>
         new() { Action = "narrate", Subtitle = text, DurationMs = (uint)Math.Clamp(2000 + text.Length * 30, 2500, 4500) };
 
-    /// <summary>Actions the builder writes for the steps, the header included (a line with its sound counts four).</summary>
+    /// <summary>Actions the builder writes for the steps, the header included: a line is one transmission action (T056).</summary>
     public static int ActionCount(IEnumerable<MissionSpecBuilder.BriefingStep> steps) => HeaderActions + steps.Sum(st => st.Action switch
     {
         "show" or "hide" or "wait" => 1,
         "narrate" => 2,
-        "speak" => st.Continued ? 3 : 4,
+        "speak" => 1,
         _ => 0
     });
 

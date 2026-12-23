@@ -173,6 +173,47 @@ class Program
             case "check-pool-missions":
                 // ScxTool check-pool-missions <poolDir> [keepDir]
                 return MissionCheck.CheckPoolCommand(args[1], args.Length >= 3 ? args[2] : null);
+            case "briefing-data":
+            {
+                // T056 tests: ScxTool briefing-data <workspaceRoot> <scenarioId> lore <budget>
+                //   | relation <factionA> <factionB> <coalition true|false>   (with an empty diplomacy table)
+                //   | cast <playerFactionId> <year|->                          (who may take part that year)
+                if (args.Length < 4) return 1;
+                Console.OutputEncoding = new UTF8Encoding(false);
+                var sc = StrategicMapEngine.LoadScenario(args[1], args[2], bypassCache: true) ?? throw new ArgumentException("scenario " + args[2]);
+                switch (args[3])
+                {
+                    case "lore":
+                        Console.WriteLine(ScenarioLore.Load(args[1], sc.Id, int.Parse(args[4])));
+                        return 0;
+                    case "relation":
+                        Console.WriteLine(BriefingDirector.EnemyRelation(new CampaignWorldState(), StrategicMapEngine.GetFaction(sc, args[4]),
+                            StrategicMapEngine.GetFaction(sc, args[5]), args[6] == "true", sc.EnemyAlliances));
+                        return 0;
+                    case "cast":
+                    {
+                        var pFac = StrategicMapEngine.GetFaction(sc, args[4]);
+                        int? year = args[5] == "-" ? null : int.Parse(args[5]);
+                        var json = new System.Text.Json.Nodes.JsonObject();
+                        foreach (var fac in sc.Factions)
+                        {
+                            if (fac.Id == pFac.Id) continue;
+                            var cast = ConferenceDirector.BuildCast(sc, pFac.Race, pFac, fac, null, 0,
+                                new ConferenceDirector.Defaults("사령부", 106, "영웅", 0), null, fac.Race, null, CharacterTraits.Load(args[1]), year);
+                            json[fac.Id] = System.Text.Json.JsonSerializer.SerializeToNode(cast.Enemies1.Select(m => m.Name), Json);
+                            json["adjutant"] = cast.Adjutant.Name;
+                            json["allies"] = System.Text.Json.JsonSerializer.SerializeToNode(cast.Allies.Select(m => m.Name), Json);
+                        }
+                        Console.WriteLine(json.ToJsonString(Json));
+                        return 0;
+                    }
+                }
+                return 1;
+            }
+            case "briefing-order-map":
+                // T056: ScxTool briefing-order-map <poolDir> <baseMap> <outDir> [lines]: a 30-line numbered briefing to play
+                if (args.Length < 4) return 1;
+                return MissionCheck.BriefingOrderMapCommand(args[1], args[2], args[3], args.Length >= 5 ? int.Parse(args[4]) : 30);
             case "check-mission":
             {
                 // ScxTool check-mission <mission.scx> [baseMap.scx]: what a player would miss (victory, briefing, texts)
@@ -386,7 +427,7 @@ class Program
         : sc.Factions.Where(x => !x.Minor).GroupBy(x => x.Race).Select(g => g.First());
 
     /// <summary>The conference cast and facts the samples use for one scenario, player faction and mission type.</summary>
-    static (ConferenceDirector.Cast Cast, BriefingDirector.Facts Facts)? SampleCast(ScenarioDefinition sc, ScenarioFactionDef pFac, string type, string focus)
+    static (ConferenceDirector.Cast Cast, BriefingDirector.Facts Facts)? SampleCast(ScenarioDefinition sc, ScenarioFactionDef pFac, string type, string focus, string? workspaceRoot = null)
     {
         var enemies = sc.Factions.Where(x => x.Id != pFac.Id && !x.Minor).OrderByDescending(x => x.Power).ToList();
         if (enemies.Count == 0) return null;
@@ -396,7 +437,7 @@ class Program
         bool two = type == "three_way_choice" && e2 != null;
         var cast = ConferenceDirector.BuildCast(sc, pFac.Race, pFac, e1, two ? e2 : null, missionNum,
             new ConferenceDirector.Defaults("사령부", 106, "강유진 사령관 Lv.3", 0),
-            type == "assassination" ? "포식자 군주" : null, e1.Race, two ? e2!.Race : null);
+            type == "assassination" ? "포식자 군주" : null, e1.Race, two ? e2!.Race : null, CharacterTraits.Load(workspaceRoot));
         var facts = new BriefingDirector.Facts
         {
             Node = "중앙 고원", PlayerFaction = pFac.Name, Enemy1 = e1.Name, Enemy2 = e2?.Name ?? e1.Name,
@@ -412,6 +453,18 @@ class Program
     /// allows, the conference plan, the AI prompt part, the built-in script with its problems (none expected) and the
     /// briefing steps it becomes.
     /// </summary>
+    /// <summary>The story material the samples show in their prompts (T056); a real mission builds its own.</summary>
+    static readonly ConferenceDirector.Story SampleStory = new()
+    {
+        WhyHere = "The central plateau holds the only refinery between the two fronts.",
+        WhyNow = "Last battle: the outpost fell after a long siege.",
+        PlayerAim = "Hold the line until the main fleet arrives.",
+        EnemyAim = "Cut the supply road and starve the front.",
+        IfWin = "The way opens to the river valley.",
+        IfLose = "The supply road is cut.",
+        BattleFacts = "Enemy attack waves come about 6 min after the start and every 3 min after, from 2 direction(s), aimed at the player's base."
+    };
+
     static string BriefingSamplesJson(string workspaceRoot)
     {
         var samples = new System.Text.Json.Nodes.JsonArray();
@@ -420,19 +473,20 @@ class Program
         foreach (string type in SampleTypes)
         foreach (string focus in type == "resource_quota" ? new[] { "minerals", "gas", "both" } : new[] { "" })
         {
-            if (SampleCast(sc, pFac, type, focus) is not var (cast, facts)) continue;
+            if (SampleCast(sc, pFac, type, focus, workspaceRoot) is not var (cast, facts)) continue;
             foreach (string meeting in ConferenceDirector.UsableTypes(cast))
             foreach (string relation in meeting == "three_way" ? new[] { "allied", "hostile" } : new[] { "hostile" })
             {
-                var plan = ConferenceDirector.MakePlan(meeting, type, cast, relation, pFac.NoDiplomacy);
+                var plan = ConferenceDirector.MakePlan(meeting, type, cast, relation, pFac.NoDiplomacy, SampleStory, MissionSpecCompiler.PlaceNames(sc));
                 var script = ConferenceDirector.Builtin(plan, facts);
                 var problems = ConferenceDirector.Check(script, plan);
                 var steps = ConferenceDirector.ToSteps(script, plan);
                 samples.Add(new System.Text.Json.Nodes.JsonObject
                 {
                     ["scenario"] = sc.Id, ["race"] = pFac.Race, ["faction"] = pFac.Id, ["type"] = type, ["focus"] = focus,
-                    ["meeting"] = meeting, ["relation"] = relation, ["playerAddress"] = cast.PlayerAddress,
-                    ["cast"] = System.Text.Json.JsonSerializer.SerializeToNode(plan.Everyone.Select(m => new { m.Id, m.Name, m.Side, m.FactionId, m.Portrait }), Json),
+                    ["meeting"] = meeting, ["relation"] = relation, ["playerAddress"] = cast.PlayerAddress, ["medium"] = cast.Medium,
+                    ["optional"] = System.Text.Json.JsonSerializer.SerializeToNode(plan.Optional, Json),
+                    ["cast"] = System.Text.Json.JsonSerializer.SerializeToNode(plan.Everyone.Select(m => new { m.Id, m.Name, m.Side, m.FactionId, m.Portrait, Traits = m.Traits.Select(t => t.Id) }), Json),
                     ["prompt"] = ConferenceDirector.PromptSection(plan, facts, ""),
                     ["script"] = System.Text.Json.JsonSerializer.SerializeToNode(script, Json),
                     ["problems"] = System.Text.Json.JsonSerializer.SerializeToNode(problems, Json),
@@ -458,8 +512,8 @@ class Program
         var sc = StrategicMapEngine.LoadScenario(a[1], a[2], bypassCache: true) ?? throw new ArgumentException("scenario " + a[2]);
         var pFac = sc.Factions.First(x => x.Id == a[3]);
         string focus = a[5] == "-" ? "" : a[5];
-        var (cast, _) = SampleCast(sc, pFac, a[4], focus) ?? throw new ArgumentException("no enemies");
-        var plan = ConferenceDirector.MakePlan(a[6], a[4], cast, a[7], pFac.NoDiplomacy);
+        var (cast, _) = SampleCast(sc, pFac, a[4], focus, a[1]) ?? throw new ArgumentException("no enemies");
+        var plan = ConferenceDirector.MakePlan(a[6], a[4], cast, a[7], pFac.NoDiplomacy, SampleStory, MissionSpecCompiler.PlaceNames(sc));
         var script = System.Text.Json.JsonSerializer.Deserialize<ConferenceDirector.Script>(File.ReadAllText(a[8], Encoding.UTF8),
             new System.Text.Json.JsonSerializerOptions { PropertyNameCaseInsensitive = true })!;
         var problems = ConferenceDirector.Check(script, plan);

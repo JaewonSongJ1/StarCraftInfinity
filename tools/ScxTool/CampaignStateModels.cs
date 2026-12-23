@@ -39,6 +39,10 @@ public sealed class ScenarioDefinition
     public List<string> Bonuses { get; set; } = new();
     /// <summary>Who takes part in the briefing conference (T038): an adjutant per race and members per faction.</summary>
     public BriefingCastDef? BriefingCast { get; set; }
+    /// <summary>How the briefing meets (T055 data, T056): "video" (a video conference, the default) or "in_person" (people come to the camp; no calls, channels or links).</summary>
+    public string BriefingMedium { get; set; } = "video";
+    /// <summary>Which enemy factions may fight as allies (T055 data, T056); null = any. Two enemies not listed are hostile to each other.</summary>
+    public EnemyAlliancesDef? EnemyAlliances { get; set; }
 
     /// <summary>A copy with another continent's cities, routes and regions (T048); everything else is shared.</summary>
     public ScenarioDefinition WithMap(List<ScenarioNodeDef> nodes, List<List<string>> routes, Dictionary<string, string> territoryMap)
@@ -63,6 +67,17 @@ public sealed class ContinentMapDef
     public Dictionary<string, string> TerritoryMap { get; set; } = new(StringComparer.OrdinalIgnoreCase);
 }
 
+/// <summary>"enemyAlliances": { "allowed": [["factionA", "factionB"], ...] } (T055).</summary>
+public sealed class EnemyAlliancesDef
+{
+    public List<List<string>> Allowed { get; set; } = new();
+
+    /// <summary>The two factions are a listed pair (either order).</summary>
+    public bool Allows(string a, string b) => Allowed.Any(p => p.Count >= 2 &&
+        ((p[0].Equals(a, StringComparison.OrdinalIgnoreCase) && p[1].Equals(b, StringComparison.OrdinalIgnoreCase)) ||
+         (p[0].Equals(b, StringComparison.OrdinalIgnoreCase) && p[1].Equals(a, StringComparison.OrdinalIgnoreCase))));
+}
+
 /// <summary>Briefing conference cast from scenario.json (T038, read by T039).</summary>
 public sealed class BriefingCastDef
 {
@@ -79,6 +94,14 @@ public class BriefingMemberDef
     public ushort PortraitUnitId { get; set; }
     public string SpeechStyle { get; set; } = "";
     public string Personality { get; set; } = "";
+    /// <summary>Trait ids from scenarios/character_traits.json (T055), one or two.</summary>
+    public List<string> Traits { get; set; } = new();
+    /// <summary>[first, last] year the person was active for this faction (Three Kingdoms, T055); empty: always.</summary>
+    public List<int> ActiveYears { get; set; } = new();
+
+    /// <summary>Active in that year, or no years given, or no year known (T056).</summary>
+    public bool ActiveIn(int? year) => year == null || ActiveYears.Count == 0
+        || (year >= ActiveYears[0] && year <= ActiveYears[ActiveYears.Count > 1 ? 1 : 0]);
 }
 
 public sealed class BriefingAdjutantDef : BriefingMemberDef

@@ -18,7 +18,7 @@ public static class MissionCheck
     // TRIG action types that carry a string id, and which field.
     private const byte ActVictory = 1, ActPlayWav = 8, ActDisplayText = 9, ActSetObjectives = 12;
     // MBRF (briefing) action types.
-    private const byte BrPlayWav = 2, BrTextMessage = 3, BrObjectives = 4;
+    private const byte BrPlayWav = 2, BrTextMessage = 3, BrObjectives = 4, BrTransmission = 8;
 
     private sealed record Action(byte Type, uint Text, uint Wav);
 
@@ -73,8 +73,8 @@ public static class MissionCheck
         if (!briefActions.Any(a => a.Type == BrObjectives)) problems.Add("브리핑의 미션 목표 없음");
         foreach (var a in briefActions)
         {
-            if (a.Type is BrTextMessage or BrObjectives) CheckString($"브리핑 글({a.Type})", a.Text);
-            if (a.Type == BrPlayWav) CheckString("브리핑 소리", a.Wav);
+            if (a.Type is BrTextMessage or BrObjectives or BrTransmission) CheckString($"브리핑 글({a.Type})", a.Text);
+            if (a.Type is BrPlayWav or BrTransmission) CheckString("브리핑 소리", a.Wav);
         }
 
         problems.AddRange(BriefingProblems(doc, strings));
@@ -123,7 +123,8 @@ public static class MissionCheck
     /// Most briefing text lines a mission shows (a conference: scene, up to twelve spoken lines each split in at most two,
     /// the closing line; T039), and the most characters of one (speaker name included, T033).
     /// </summary>
-    public const int MaxBriefingLines = 28, MaxBriefingLineChars = 130;
+    // T056: a line is one transmission, so up to about 60 fit in the briefing trigger.
+    public const int MaxBriefingLines = 62, MaxBriefingLineChars = 130;
 
     /// <summary>
     /// The briefing as StarCraft plays it (T033, T039): a talking portrait must be on screen (shown and not hidden since),
@@ -155,6 +156,10 @@ public static class MissionCheck
                     case 7:
                         if (!shown.Contains(slot)) problems.Add($"브리핑: 화면에 없는 초상화 {slot}번이 말함");
                         break;
+                    case BrTransmission:
+                        if (!shown.Contains(slot)) problems.Add($"브리핑: 화면에 없는 초상화 {slot}번이 말함");
+                        if (BitConverter.ToUInt32(data, o + 8) == 0) problems.Add("브리핑: 소리 없는 대사");
+                        goto case BrTextMessage;
                     case BrTextMessage:
                         lines++;
                         string text = strings.Get((int)BitConverter.ToUInt32(data, o + 4)) ?? "";
@@ -619,6 +624,78 @@ public static class MissionCheck
         catch { return 1; }
     }
 
+    /// <summary>
+    /// The longest conference there is (T056): four on screen (two enemies, an ally, the adjutant) and
+    /// <paramref name="lines"/> numbered lines ("[n/N]"), every third one long enough to take two briefing lines.
+    /// The enemies quarrel and leave, then the player's side settles the goal. The pool check builds it on every map,
+    /// the briefing test reads its actions back, and a person plays it to see the lines come in order.
+    /// </summary>
+    public static (ConferenceDirector.Script Script, ConferenceDirector.Plan Plan) LongConference(int lines = 30)
+    {
+        var p = new ScenarioFactionDef { Id = "check_player", Name = "점검 연합군", Race = "Terran" };
+        var e1 = new ScenarioFactionDef { Id = "check_swarm", Name = "점검 군체", Race = "Zerg", Leader = "여왕 점검" };
+        var e2 = new ScenarioFactionDef { Id = "check_fleet", Name = "점검 함대", Race = "Protoss", Leader = "집행관 점검" };
+        var sc = new ScenarioDefinition { Id = "check", Name = "점검", Factions = { p, e1, e2 } };
+        var cast = ConferenceDirector.BuildCast(sc, "Terran", p, e1, e2, 1,
+            new ConferenceDirector.Defaults("사령부", 106, "점검 영웅 Lv.3", 0), null, "Zerg", "Protoss");
+        var plan = ConferenceDirector.MakePlan("three_way", "three_way_choice", cast, "hostile", false);
+        string a = cast.Adjutant.Id, g1 = plan.Guests[0].Id, g2 = plan.Guests[1].Id, ally = plan.Guests.Count > 2 ? plan.Guests[2].Id : a;
+        var ev = new List<ConferenceDirector.Event>();
+        void Enter(string who) => ev.Add(new() { Type = "enter", Who = who });
+        void Leave(string who) => ev.Add(new() { Type = "leave", Who = who });
+        int n = 0;
+        void Say(string who, bool goal = false)
+        {
+            n++;
+            string text = $"[{n}/{lines}] {n}번째 대사입니다.";
+            if (n % 3 == 0) text += " 이 대사는 길어서 브리핑 두 줄로 나뉩니다. 앞줄이 끝나면 소리 없이 뒷줄이 이어서 나와야 순서가 맞습니다. 두 줄 모두 같은 초상화가 말하는지, 순서가 맞는지 확인해 주십시오.";
+            ev.Add(new() { Type = n == 2 ? "notice" : "say", Who = who, Ko = text, En = $"Line {n}.", Objective = goal });
+        }
+        Enter(a); Say(a); Say(a);
+        Enter(ally); Say(ally);
+        Enter(g1); Enter(g2);
+        int quarrel = lines - 8;   // the rest: the enemies quarrel, then the player's side plans
+        string[] turn = { g1, g2, a, ally };
+        for (int i = 0; n < 3 + quarrel; i++) Say(turn[i % turn.Length]);
+        Leave(g1); Leave(g2);
+        while (n < lines - 1) Say(n % 2 == 0 ? a : ally);
+        Say(a, goal: true);
+        Leave(ally); Leave(a);
+        return (new ConferenceDirector.Script { MeetingType = "three_way", Scene = "점검 지휘소. 브리핑 순서 점검을 시작합니다.", Events = ev, Source = "builtin" }, plan);
+    }
+
+    /// <summary>
+    /// ScxTool briefing-order-map &lt;poolDir&gt; &lt;baseMap&gt; &lt;outDir&gt; [lines]: a mission whose briefing is
+    /// <see cref="LongConference"/>, for a person to play (T056). Prints the map's path and the number of briefing actions.
+    /// </summary>
+    public static int BriefingOrderMapCommand(string poolDir, string baseMap, string outDir, int lines)
+    {
+        var (script, plan) = LongConference(lines);
+        var problems = ConferenceDirector.Check(script, plan);
+        if (problems.Count > 0) { Console.WriteLine("[브리핑 순서 점검] 대본 문제: " + string.Join("; ", problems)); return 1; }
+        var spec = BaseSampleSpec(baseMap, "annihilation", $"CHECK_briefing_order_{lines}.scx");
+        spec.Title = $"브리핑 순서 점검 ({lines}줄)";
+        spec.Briefing = new MissionSpecBuilder.BriefingSpec { OpeningPattern = "three_way", Script = script, Steps = ConferenceDirector.ToSteps(script, plan) };
+        Directory.CreateDirectory(outDir);
+        var saved = Console.Out;
+        Console.SetOut(TextWriter.Null);
+        string path;
+        try { (path, _) = MissionSpecBuilder.BuildFromSpec(spec, poolDir, outDir, randomizeCorners: false); }
+        finally { Console.SetOut(saved); }
+        var mapProblems = Problems(path, Path.Combine(poolDir, baseMap));
+        Console.WriteLine(path);
+        Console.WriteLine($"[브리핑 순서 점검] 대사 {lines}줄, 브리핑 액션 {ConferenceDirector.ActionCount(spec.Briefing.Steps)}개, " +
+            (mapProblems.Count == 0 ? "미션 점검 문제 없음" : "미션 점검: " + string.Join("; ", mapProblems)));
+        return mapProblems.Count == 0 ? 0 : 1;
+    }
+
+    /// <summary>The steps of <see cref="LongConference"/> with 30 lines.</summary>
+    public static List<MissionSpecBuilder.BriefingStep> LongConferenceSteps()
+    {
+        var (script, plan) = LongConference(30);
+        return ConferenceDirector.ToSteps(script, plan);
+    }
+
     /// <summary>The built-in three-way conference for a scenario without a briefing cast, as briefing steps.</summary>
     public static List<MissionSpecBuilder.BriefingStep> SampleConferenceSteps()
     {
@@ -643,8 +720,8 @@ public static class MissionCheck
         BaseMap = baseMap,
         StripResources = false,   // the real path keeps the map's resources, which also take room (T029)
         Objectives = { "적 기지를 모두 파괴하십시오." },
-        // The biggest conference there is (three factions, four portraits; T035), as the compiler makes it.
-        Briefing = { Steps = SampleConferenceSteps() },
+        // The biggest conference there is (three factions, four portraits, 30 lines; T035, T056).
+        Briefing = { Steps = LongConferenceSteps() },
         Forces = { new() { Name = "아군", Allied = true }, new() { Name = "적" }, new() { Name = "구조 대상" } },
         Players =
         {

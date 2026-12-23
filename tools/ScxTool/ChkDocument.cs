@@ -471,6 +471,14 @@ public struct TriggerAction
         => new() { FirstGroup = slot0Based, ActionType = 6 };
     public static TriggerAction BriefingTalkingPortrait(uint slot0Based, uint durationMs)
         => new() { FirstGroup = slot0Based, Time = durationMs, ActionType = 7 };
+    /// <summary>
+    /// A whole briefing line in one action (T056), as the official campaign briefings write theirs: the portrait in
+    /// the slot talks, the text shows and the sound plays, and the briefing goes on when the line is done. Time is
+    /// the sound's length; the line lasts <paramref name="durationMs"/> (modifier 7 = set to, in SecondGroup).
+    /// One action a line instead of four lets about 30 lines fit in the briefing's one trigger of 64 actions.
+    /// </summary>
+    public static TriggerAction BriefingTransmission(uint textStrId, uint slot0Based, uint wavStrId, uint wavMs, uint durationMs)
+        => new() { TextString = textStrId, WavString = wavStrId, Time = wavMs, FirstGroup = slot0Based, SecondGroup = durationMs, Number = 7, ActionType = 8, Flags = 0x04 };
 }
 
 public class ChkTrigger
