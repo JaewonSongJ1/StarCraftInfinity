@@ -20,7 +20,10 @@ namespace ScxTool;
 /// </summary>
 public sealed class TerrainLayers
 {
-    public const int FormatVersion = 2;
+    /// <summary>3 (T058): the file ends with the SHA-256 of everything before it, so a changed byte anywhere makes it unreadable.</summary>
+    public const int FormatVersion = 3;
+    /// <summary>Most layers a file may hold, and most bytes a JSON layer may unpack to (T057 review: a made-up file cannot take much memory).</summary>
+    public const int MaxLayers = 64, MaxJsonBytes = 1 << 20;
     public const string FileExtension = ".layers";
     private static readonly byte[] Magic = Encoding.ASCII.GetBytes("SCIL");
 
@@ -217,7 +220,8 @@ public sealed class TerrainLayers
     /// <summary>
     /// "SCIL", u16 version, u16 width, u16 height (tiles), 32-byte map SHA-256, u16 layer count, then per layer:
     /// u8 name length, ASCII name, u8 cell bytes (0 JSON, 1 byte, 2 ushort), u8 scale (0, 1 or 4), u8 filter,
-    /// u32 raw length, u32 stored length, deflate data. Little-endian throughout. Filter (whichever packs smaller):
+    /// u32 raw length, u32 stored length, deflate data; last, the SHA-256 of all the bytes before it (version 3).
+    /// Little-endian throughout. Filter (whichever packs smaller):
     /// 0 none; 1 each cell minus the cell to its left in the row (mod 2^bits); 2 as 1, then for ushort cells all low
     /// bytes followed by all high bytes.
     /// </summary>
@@ -253,24 +257,33 @@ public sealed class TerrainLayers
             w.Write(packed);
         }
         w.Flush();
+        w.Write(SHA256.HashData(ms.ToArray()));
+        w.Flush();
         return ms.ToArray();
     }
 
     public static TerrainLayers Load(byte[] file)
     {
-        using var r = new BinaryReader(new MemoryStream(file));
-        if (file.Length < 44 || !r.ReadBytes(4).SequenceEqual(Magic)) throw new InvalidDataException("Not a terrain layers file");
-        int version = r.ReadUInt16();
+        if (file.Length < 44 + 32 || !file.AsSpan(0, 4).SequenceEqual(Magic)) throw new InvalidDataException("Not a terrain layers file");
+        int version = BitConverter.ToUInt16(file, 4);
         if (version != FormatVersion) throw new InvalidDataException($"Terrain layers version {version}, expected {FormatVersion}");
+        // the whole file as it was written (T057 review: a changed byte inside a layer read as other values)
+        if (!SHA256.HashData(file.AsSpan(0, file.Length - 32)).AsSpan().SequenceEqual(file.AsSpan(file.Length - 32)))
+            throw new InvalidDataException("Terrain layers file checksum does not match");
+        using var r = new BinaryReader(new MemoryStream(file, 0, file.Length - 32));
+        r.ReadBytes(6);
         int w = r.ReadUInt16(), h = r.ReadUInt16();
         var layers = new TerrainLayers(w, h, r.ReadBytes(32));
         int count = r.ReadUInt16();
+        if (count > MaxLayers) throw new InvalidDataException($"{count} layers (at most {MaxLayers})");
         for (int i = 0; i < count; i++)
         {
             string name = Encoding.ASCII.GetString(r.ReadBytes(r.ReadByte()));
             int cellBytes = r.ReadByte(), scale = r.ReadByte(), filter = r.ReadByte();
             uint raw = r.ReadUInt32(), stored = r.ReadUInt32();
-            if (stored > file.Length || raw > 64u * 1024 * 1024) throw new InvalidDataException($"Layer {name}: bad length");
+            // a grid unpacks to exactly its size, a JSON layer to MaxJsonBytes at most
+            long most = cellBytes == 0 ? MaxJsonBytes : (long)w * scale * h * scale * cellBytes;
+            if (stored > file.Length || raw > most) throw new InvalidDataException($"Layer {name}: bad length");
             byte[] data = Inflate(r.ReadBytes((int)stored), (int)raw);
             if (cellBytes is not (0 or 1 or 2) || (cellBytes != 0 && scale is not (1 or 4))
                 || (cellBytes != 0 && data.Length != w * scale * h * scale * cellBytes)

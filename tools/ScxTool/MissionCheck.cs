@@ -98,7 +98,12 @@ public static class MissionCheck
             int left = ChkUnit.ParseAll(doc.GetSectionData("UNIT") ?? Array.Empty<byte>()).Count(u => mapOwn.Contains((u.Serial, u.UnitId, u.X, u.Y, u.Owner)));
             if (left > 0) problems.Add($"원본 맵의 플레이어 유닛이 {left}개 남음");
         }
-        if (grid != null) problems.AddRange(PlacementProblems(doc, grid));
+        // T058: with the base map's terrain layers v2, the placement check on the layers (overlaps, power, creep,
+        // ground reached, mining paths, wave paths); without, the tile check as before
+        byte[] dimP = doc.GetSectionData("DIM ") ?? new byte[] { 128, 0, 128, 0 };
+        var layers = MissionLayers.For(baseMapPath, BitConverter.ToUInt16(dimP, 0), BitConverter.ToUInt16(dimP, 2));
+        if (layers != null) problems.AddRange(layers.Problems(doc));
+        else if (grid != null) problems.AddRange(PlacementProblems(doc, grid));
         return problems;
     }
 
@@ -419,6 +424,9 @@ public static class MissionCheck
         public int FarTiles { get; set; }
         public double NearestTiles { get; set; }
         public double NearestDefenseTiles { get; set; }
+        /// <summary>By the ground path from the player's start (T058, with terrain layers v2; null without): the nearest enemy (tiles; 999 none reachable), and the share beyond the far radius.</summary>
+        public double? NearestPathTiles { get; set; }
+        public double? FarSharePath { get; set; }
         public int EnemyFactions { get; set; }
         public int PlayerArmy { get; set; }
         public int PlayerWorkers { get; set; }
@@ -457,7 +465,7 @@ public static class MissionCheck
     }
 
     /// <summary>Counts the enemy forces of a built mission: the computers not on the human's force.</summary>
-    public static ForceCount CountForces(string scxPath, JsonObject? rules, int farTiles = 0, bool enemyStartFar = true)
+    public static ForceCount CountForces(string scxPath, JsonObject? rules, int farTiles = 0, bool enemyStartFar = true, MissionLayers? layers = null)
     {
         var doc = ChkDocument.Parse(MpqArchive.Open(scxPath).ReadFile(@"staredit\scenario.chk"));
         var units = ChkUnit.ParseAll(doc.GetSectionData("UNIT") ?? Array.Empty<byte>());
@@ -513,6 +521,13 @@ public static class MissionCheck
         c.FarShare = placed.Count == 0 ? 1 : placed.Count(u => Tiles(u) > farTiles) / (double)placed.Count;
         c.FarTiles = farTiles;
         c.NearestTiles = placed.Count == 0 ? 999 : placed.Min(Tiles);
+        int startK = layers != null && start != null ? layers.StartIndexAt(start.X, start.Y) : -1;
+        if (startK >= 0)
+        {
+            double PathOf(ChkUnit u) => Math.Min(999, layers!.PathTiles(startK, u.X, u.Y));
+            c.NearestPathTiles = placed.Count == 0 ? 999 : placed.Min(PathOf);
+            c.FarSharePath = placed.Count == 0 ? 1 : placed.Count(u => PathOf(u) > farTiles) / (double)placed.Count;
+        }
         var defs = mine.Where(u => EnemyForces.IsDefense(u.UnitId)).ToList();
         c.NearestDefenseTiles = defs.Count == 0 ? 999 : defs.Min(Tiles);
         // squads: combat units of a slot linked within 6 tiles, three or more
@@ -568,7 +583,7 @@ public static class MissionCheck
     /// ranges, a base for every enemy faction, nothing of the enemy within the safe radius of the player's start,
     /// and at least the far share of it beyond the far radius.
     /// </summary>
-    public static List<string> DeploymentProblems(string scxPath, DifficultyRules.Plan plan, JsonObject? rules, int mapShortSideTiles = 0)
+    public static List<string> DeploymentProblems(string scxPath, DifficultyRules.Plan plan, JsonObject? rules, int mapShortSideTiles = 0, MissionLayers? layers = null)
     {
         if (mapShortSideTiles <= 0)
         {
@@ -576,7 +591,7 @@ public static class MissionCheck
             mapShortSideTiles = Math.Min(BitConverter.ToUInt16(d, 0), BitConverter.ToUInt16(d, 2));
         }
         var p = new List<string>();
-        var c = CountForces(scxPath, rules, DifficultyRules.FarTiles(plan.FarRadiusTiles, plan.SafeRadiusTiles, mapShortSideTiles));
+        var c = CountForces(scxPath, rules, DifficultyRules.FarTiles(plan.FarRadiusTiles, plan.SafeRadiusTiles, mapShortSideTiles), layers: layers);
         bool commando = plan.Layout == "route_gauntlet";
         void InRange(string what, int value, DifficultyRules.Range r, int minFloor = 0)
         {
@@ -590,6 +605,8 @@ public static class MissionCheck
         if (!commando && c.Bases < c.EnemyFactions) p.Add($"배치 규모: 적 세력 {c.EnemyFactions}에 본부 {c.Bases}");
         int safe = DifficultyRules.SafeTiles(plan.SafeRadiusTiles, mapShortSideTiles);
         if (c.NearestTiles < safe) p.Add($"배치: 플레이어 시작점 {c.NearestTiles:F0}타일 안에 적 (안전 반경 {safe})");
+        // the safe radius by the ground path too (T058): a spot near on the ground and behind a cliff by air both count
+        if (c.NearestPathTiles < safe) p.Add($"배치: 플레이어 시작점에서 지상 경로 {c.NearestPathTiles:F0}타일 안에 적 (안전 반경 {safe})");
         if (c.NearestDefenseTiles < safe + MissionSpecBuilder.DefenseExtraSafeTiles) p.Add($"배치: 플레이어 본진 곁 {c.NearestDefenseTiles:F0}타일에 적 방어 건물");
         // a squad is the combat units linked within 6 tiles (placement.squadLinkTiles)
         if (plan.SquadLargestMax > 0 && c.LargestSquad > plan.SquadLargestMax) p.Add($"배치: 한데 뭉친 적 병력 {c.LargestSquad}기 (최대 {plan.SquadLargestMax})");
@@ -751,7 +768,8 @@ public static class MissionCheck
         // SCI_POOL_COUNTS=file.csv: every mission's enemy and player counts, for the rule table's tuning (T052)
         string? countsPath = Environment.GetEnvironmentVariable("SCI_POOL_COUNTS");
         using var counts = string.IsNullOrEmpty(countsPath) ? null : new StreamWriter(countsPath, false, new System.Text.UTF8Encoding(true));
-        counts?.WriteLine("tier,race,type,map,buildings,defense,army,bases,workers,squads,largestSquad,waves,playerArmy,playerWorkers,playerDefense,ruleBuildings,ruleDefense,ruleArmy");
+        counts?.WriteLine("tier,race,type,map,buildings,defense,army,bases,workers,squads,largestSquad,waves,playerArmy,playerWorkers,playerDefense,ruleBuildings,ruleDefense,ruleArmy,leftOut,crowded,farLost,buildMs,farTiles,nearestTiles,nearestPathTiles,farShare,farSharePath");
+        long buildMsTotal = 0; int leftOutTotal = 0, crowdedTotal = 0, farLostTotal = 0;
         var savedOut = Console.Out;
         try
         {
@@ -768,6 +786,7 @@ public static class MissionCheck
                     try
                     {
                         // Enemy forces by the rule table (T052), the tiers in turn over the maps and types.
+                        var clock = System.Diagnostics.Stopwatch.StartNew();
                         var spec = SampleSpec(map, type, outName);
                         // the enemy's race in turn, so the protoss (power) and terran paths are checked too
                         var (eRace, eAi) = PoolEnemyRaces[built % PoolEnemyRaces.Length];
@@ -779,24 +798,33 @@ public static class MissionCheck
                         if (entry != null && entry.Width > 0 && BaseMapCatalog.ShortSide(entry) < BaseMapCatalog.MinShortSideFromMid) tier = Math.Min(tier, 2);
                         var plan = EnemyForces.ApplyToSpec(spec, rules, tier, null, tiles > 0 ? tiles : 16384, 0, new Random(built));
                         var (path, _) = MissionSpecBuilder.BuildFromSpec(spec, poolDir, outDir, randomizeCorners: true, cornerRng: new Random(built));
+                        long buildMs = clock.ElapsedMilliseconds;
+                        buildMsTotal += buildMs;
                         Console.SetOut(savedOut);
                         problems = Problems(path, Path.Combine(poolDir, map));
                         if (plan != null)
                         {
-                            var deployProblems = DeploymentProblems(path, plan, rules);
+                            byte[] dimM = ChkDocument.Parse(MpqArchive.Open(path).ReadFile(@"staredit\scenario.chk")).GetSectionData("DIM ") ?? new byte[] { 128, 0, 128, 0 };
+                            var layers = MissionLayers.For(Path.Combine(poolDir, map), BitConverter.ToUInt16(dimM, 0), BitConverter.ToUInt16(dimM, 2));
+                            var deployProblems = DeploymentProblems(path, plan, rules, 0, layers);
+                            int leftOut = spec.Players.Sum(p => p.Deployment?.LeftOut ?? 0);
+                            int crowded = spec.Players.Sum(p => p.Deployment?.Crowded ?? 0);
+                            int farLost = spec.Players.Sum(p => p.Deployment?.FarLost ?? 0);
+                            leftOutTotal += leftOut; crowdedTotal += crowded; farLostTotal += farLost;
                             if (counts != null)
                             {
                                 var c = CountForces(path, rules);
+                                int shortSideM = Math.Min(BitConverter.ToUInt16(dimM, 0), BitConverter.ToUInt16(dimM, 2));
+                                var cp = CountForces(path, rules, DifficultyRules.FarTiles(plan.FarRadiusTiles, plan.SafeRadiusTiles, shortSideM), layers: layers);
+                                static string F(double? v) => v is not double d ? "" : d.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture);
                                 static string R(DifficultyRules.Range r) => $"{r.Min:0}-{r.Max:0}";
                                 counts.WriteLine(string.Join(",", tier, eRace, type, "\"" + map.Replace("\"", "") + "\"", c.Buildings, c.Defense, c.Army, c.Bases, c.Workers, c.Squads, c.LargestSquad, c.Waves,
-                                    c.PlayerArmy, c.PlayerWorkers, c.PlayerDefense, R(plan.Buildings), R(plan.Defense), R(plan.Army)));
+                                    c.PlayerArmy, c.PlayerWorkers, c.PlayerDefense, R(plan.Buildings), R(plan.Defense), R(plan.Army), leftOut, crowded, farLost, buildMs,
+                                    cp.FarTiles, F((double?)cp.NearestTiles), F(cp.NearestPathTiles), F((double?)cp.FarShare), F(cp.FarSharePath)));
                             }
                             // The map has no room left (the builder searched all of it): units it could not place, or
                             // squads it could not set apart (islands, small platforms), are a note, not a problem, when
                             // that is all that is wrong. Too many notes still fail the check (NoteShareMax).
-                            int leftOut = spec.Players.Sum(p => p.Deployment?.LeftOut ?? 0);
-                            int crowded = spec.Players.Sum(p => p.Deployment?.Crowded ?? 0);
-                            int farLost = spec.Players.Sum(p => p.Deployment?.FarLost ?? 0);
                             bool roomOnly = deployProblems.Count > 0 && deployProblems.All(d =>
                                 (leftOut > 0 && d.StartsWith("배치 규모:") && ShortOfRange(d)) || (farLost > 0 && d.Contains("타일 밖 적")));
                             // (a squad above placement.squadLargestMax is always a problem: the builder leaves out what does not fit)
@@ -830,6 +858,8 @@ public static class MissionCheck
             if (keepDir == null) try { Directory.Delete(outDir, recursive: true); } catch { /* temp */ }
         }
         foreach (string n in notes) Console.WriteLine(n);
+        // T058: what the placer gave up, and how long a mission took to build, for before/after comparisons
+        Console.WriteLine($"[미션 점검] 못 놓은 적 {leftOutTotal}, 떨어뜨리지 못한 병력군 {crowdedTotal}, 멀리 두지 못한 병력군 {farLostTotal}, 참고 {notes.Count}, 미션 하나 평균 {(built > 0 ? buildMsTotal / (double)built : 0):F0}ms");
         bool tooManyNotes = built > 0 && notes.Count > built * NoteShareMax;
         if (tooManyNotes) Console.WriteLine($"[미션 점검] 자리 모자람 참고가 {notes.Count}개로 {NoteShareMax:P0}를 넘음: 배치기 고장일 수 있음");
         Console.WriteLine(PlacementGrid.TilesetDir() == null
