@@ -241,6 +241,34 @@ class Program
                 }
                 return 1;
             }
+            case "briefing-script-map":
+                // T083: ScxTool briefing-script-map <poolDir> <baseMap> <outDir> <script.txt>: a mission with a written-out briefing script
+                if (args.Length < 5) return 1;
+                Console.OutputEncoding = new UTF8Encoding(false);
+                return MissionCheck.BriefingScriptMapCommand(args[1], args[2], args[3], args[4]);
+            case "dump-briefing":
+            {
+                // T083: ScxTool dump-briefing <map.scx|scm>: the briefing (MBRF) actions, one line each:
+                // type, time, slot (group 1), number (group 2), modifier, wav and text strings
+                Console.OutputEncoding = new UTF8Encoding(false);
+                var bdoc = ChkDocument.Parse(MpqArchive.Open(args[1]).ReadFile(@"staredit\scenario.chk"));
+                var bstr = StrxTable.Effective(bdoc);
+                byte[] mbrf = bdoc.GetSectionData("MBRF") ?? Array.Empty<byte>();
+                for (int t = 0; t + 2400 <= mbrf.Length; t += 2400)
+                {
+                    Console.WriteLine($"-- trigger {t / 2400}");
+                    for (int i = 0; i < 64; i++)
+                    {
+                        int o = t + 320 + i * 32;
+                        byte type = mbrf[o + 26];
+                        if (type == 0) continue;
+                        uint text = BitConverter.ToUInt32(mbrf, o + 4), wav = BitConverter.ToUInt32(mbrf, o + 8);
+                        string s = text == 0 ? "" : (bstr.Get((int)text) ?? "").Replace("\r", " ").Replace("\n", " ");
+                        Console.WriteLine($"{i,2} type={type} time={BitConverter.ToUInt32(mbrf, o + 12)} slot={BitConverter.ToUInt32(mbrf, o + 16)} num={BitConverter.ToUInt32(mbrf, o + 20)} unit={BitConverter.ToUInt16(mbrf, o + 24)} mod={mbrf[o + 27]} flags={mbrf[o + 28]} wav={(wav == 0 ? "" : bstr.Get((int)wav))} text={(s.Length > 50 ? s[..50] : s)}");
+                    }
+                }
+                return 0;
+            }
             case "briefing-order-map":
                 // T056: ScxTool briefing-order-map <poolDir> <baseMap> <outDir> [lines]: a numbered briefing of the most lines (20 since T075) to play
                 if (args.Length < 4) return 1;

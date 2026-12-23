@@ -8,7 +8,8 @@
 1. [agents/COMMON.md](agents/COMMON.md) — 모든 역할의 공통 규칙, 파일 소유권, 작업 흐름
 2. 맡은 역할의 지침 — 사용자가 역할을 정하지 않았으면 총괄
    - 총괄 [agents/lead.md](agents/lead.md)
-   - 서버 [agents/server.md](agents/server.md)
+   - 서버-맵 [agents/server.md](agents/server.md)
+   - 서버-AI [agents/server-ai.md](agents/server-ai.md)
    - 클라이언트 [agents/client.md](agents/client.md)
    - 콘텐츠 [agents/content.md](agents/content.md)
    - 디자인 [agents/design.md](agents/design.md)

@@ -428,12 +428,10 @@ public static partial class MissionSpecBuilder
                 var savedOk = spotOk;
                 try
                 {
-                    // a protoss building in its owner's power, a zerg colony on its owner's creep, when the owner has some
-                    // (T058); with no such spot, where it can stand as before
+                    // a protoss building in its owner's power, when the owner has some (T058); with no such spot, where it
+                    // can stand as before. Zerg buildings need no creep: the game spreads creep under pre-placed ones (T084)
                     if (layers != null && NeedsPower(uid) && layers.HasField(MissionLayers.FieldPower, owner))
                         spotOk = (cx, cy) => layers.InField(MissionLayers.FieldPower, owner, cx, cy);
-                    else if (layers != null && MissionLayers.NeedsCreep(uid) && layers.HasField(MissionLayers.FieldCreep, owner))
-                        spotOk = (cx, cy) => layers.InField(MissionLayers.FieldCreep, owner, cx, cy);
                     var (fw, fh, fb) = GetFootprint(uid);
                     var spot = FindClearSpot(px, py, uid, home);
                     if (spotOk != savedOk && !IsAreaClear(spot.X, spot.Y, fw, fh, fb))
@@ -638,10 +636,9 @@ public static partial class MissionSpecBuilder
                 var saved = spotOk;
                 var savedUid = placingUid;
                 placingUid = uid;
-                // power and creep from the layers when there are some (T058): zerg colonies on their owner's creep
+                // power from the layers when there are some (T058); no creep rule for zerg buildings (T084: the game
+                // spreads creep under pre-placed zerg buildings, far from any hatchery too, and they do not decay)
                 if (power) spotOk = layers != null ? (cx, cy) => layers.InField(MissionLayers.FieldPower, own, cx, cy) : (cx, cy) => Powered(own, cx, cy);
-                else if (layers != null && MissionLayers.NeedsCreep(uid) && layers.HasField(MissionLayers.FieldCreep, own))
-                    spotOk = (cx, cy) => layers.InField(MissionLayers.FieldCreep, own, cx, cy);
                 else if (army) spotOk = (cx, cy) => JoinedSize(own, cx, cy) <= dep.SquadMax;
                 try { return PutWhere(uid, own, x, y, home, hw, hh, isB, power, army); }
                 finally { spotOk = saved; placingUid = savedUid; }
@@ -846,9 +843,9 @@ public static partial class MissionSpecBuilder
                 wayChokes = layers.ChokesOnWay(fromHuman, fromMain, mainHq.X, mainHq.Y);
             }
             // a defense cluster's spot at a choke on the way, on its high side: the main base's entrance (within 30
-            // tiles of it on the ground; for zerg only on its creep) or a choke further out (beyond the far radius
-            // first); never within the safe radius and the defense's extra tiles; each choke once
-            (int X, int Y)? ChokeSite(string site, bool zerg)
+            // tiles of it on the ground) or a choke further out (beyond the far radius first); never within the safe
+            // radius and the defense's extra tiles; zerg too, as their buildings need no creep (T084)
+            (int X, int Y)? ChokeSite(string site)
             {
                 if (!terrainPlan || fromMain == null) return null;
                 int minFromPlayer = (safeTiles + DefenseExtraSafeTiles + 3) * 32;
@@ -860,13 +857,11 @@ public static partial class MissionSpecBuilder
                 bool keepFar = Dist(mainHq, humanPos) > farFloorPx + 14 * 32;
                 var pick = site == "main_entrance"
                     ? cands.Where(w => w.FromB <= 36 * 32).OrderBy(w => w.FromB)
-                    : zerg ? Enumerable.Empty<(TerrainLayers.Choke Choke, int FromA, int FromB)>()
                     : cands.Where(w => w.FromB > 10 * 32 && w.FromB <= 60 * 32).OrderBy(w => w.FromB);
                 foreach (var w in pick)
                 {
                     int uses = chokeUses.GetValueOrDefault(w.Choke.Id);
                     var s = layers!.HighSide(w.Choke, fromMain, uses == 0 ? 3 : 7);
-                    if (zerg && !layers.InField(MissionLayers.FieldCreep, owner, s.X, s.Y)) continue;
                     if (site == "choke" && keepFar && Dist(s, humanPos) < farFloorPx) continue;
                     if (Dist(s, humanPos) < minFromPlayer) continue;
                     chokeUses[w.Choke.Id] = uses + 1;
@@ -878,7 +873,7 @@ public static partial class MissionSpecBuilder
             foreach (var cl in dep.DefenseClusters)
             {
                 bool zerg = p.Race == "Zerg";
-                var atChoke = cl.Site is "main_entrance" or "choke" ? ChokeSite(cl.Site, zerg) : null;
+                var atChoke = cl.Site is "main_entrance" or "choke" ? ChokeSite(cl.Site) : null;
                 if (layers != null && cl.Site is "main_entrance" or "choke") { dep.ChokeWanted++; if (atChoke != null) dep.ChokeSites++; }
                 (int X, int Y) site = atChoke ?? cl.Site switch
                 {
@@ -1187,10 +1182,14 @@ public static partial class MissionSpecBuilder
                     briefing.Actions.Add(TriggerAction.BriefingWait(step.DurationMs));
                     break;
                 case "narrate":
-                    // A line with no one speaking (T039): the scene, the end of the conference.
-                    briefing.Actions.Add(TriggerAction.BriefingTextMessage((uint)strx.Add(step.Subtitle ?? ""), step.DurationMs + 300));
-                    briefing.Actions.Add(TriggerAction.BriefingWait(step.DurationMs + 300));
+                {
+                    // A line with no one speaking (T039): the scene, the end of the conference. The wait gives the time
+                    // to read it (T083).
+                    uint ms = Math.Max(step.DurationMs, BriefingTiming.ReadingMs(step.Subtitle));
+                    briefing.Actions.Add(TriggerAction.BriefingTextMessage((uint)strx.Add(step.Subtitle ?? ""), ms));
+                    briefing.Actions.Add(TriggerAction.BriefingWait(ms));
                     break;
+                }
                 case "speak":
                 {
                     // One transmission a line (T056): the voice when there is one, else the beep; the second half
@@ -1218,7 +1217,9 @@ public static partial class MissionSpecBuilder
                         RegisterWav(sWav);
                         wavMs = WavMs(bytes) ?? step.DurationMs;
                     }
-                    briefing.Actions.Add(TriggerAction.BriefingTransmission((uint)sLine, step.Slot, (uint)sWav, wavMs, Math.Max(step.DurationMs + 300, wavMs + 300)));
+                    // the line lasts for its voice and the time to read it, whichever is longer (T083)
+                    uint lineMs = Math.Max(Math.Max(step.DurationMs, BriefingTiming.ReadingMs(step.Subtitle)), wavMs + 300);
+                    briefing.Actions.Add(TriggerAction.BriefingTransmission((uint)sLine, step.Slot, (uint)sWav, lineMs));
                     break;
                 }
             }

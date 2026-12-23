@@ -470,8 +470,14 @@ public struct TriggerAction
     /// the sound's length; the line lasts <paramref name="durationMs"/> (modifier 7 = set to, in SecondGroup).
     /// One action a line instead of four lets about 30 lines fit in the briefing's one trigger of 64 actions.
     /// </summary>
-    public static TriggerAction BriefingTransmission(uint textStrId, uint slot0Based, uint wavStrId, uint wavMs, uint durationMs)
-        => new() { TextString = textStrId, WavString = wavStrId, Time = wavMs, FirstGroup = slot0Based, SecondGroup = durationMs, Number = 7, ActionType = 8, Flags = 0x04 };
+    /// <summary>
+    /// A briefing line spoken by a portrait (T056). The briefing waits for the Time field, so it holds the whole line:
+    /// the voice and the time to read the text (T083: it held only the beep, 400 ms, and the lines flashed by; the
+    /// "set duration" modifier is not used in briefings). As in Blizzard's campaign briefings, the modifier is left at
+    /// subtract 0 (modifier 9, number 0).
+    /// </summary>
+    public static TriggerAction BriefingTransmission(uint textStrId, uint slot0Based, uint wavStrId, uint lineMs)
+        => new() { TextString = textStrId, WavString = wavStrId, Time = lineMs, FirstGroup = slot0Based, SecondGroup = 0, Number = 9, ActionType = 8, Flags = 0x04 };
 }
 
 public class ChkTrigger

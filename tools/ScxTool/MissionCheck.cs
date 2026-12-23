@@ -166,11 +166,18 @@ public static class MissionCheck
                         if (BitConverter.ToUInt32(data, o + 8) == 0) problems.Add("브리핑: 소리 없는 대사");
                         goto case BrTextMessage;
                     case BrTextMessage:
+                    {
                         lines++;
                         string text = strings.Get((int)BitConverter.ToUInt32(data, o + 4)) ?? "";
+                        // T083: the briefing waits for a transmission's Time field, and for the Wait after a text line
+                        uint held = type == BrTransmission ? BitConverter.ToUInt32(data, o + 12)
+                            : i + 1 < 64 && data[o + 32 + 26] == 1 ? BitConverter.ToUInt32(data, o + 32 + 12) : 0;
+                        uint need = BriefingTiming.ReadingMs(text);
+                        if (held < need) problems.Add($"브리핑: 읽을 시간이 모자란 대사 {held}ms (최소 {need}ms)");
                         int visible = text.Count(c => c >= ' ');
                         if (visible > MaxBriefingLineChars) problems.Add($"브리핑: 대사가 {visible}자 (최대 {MaxBriefingLineChars}자)");
                         break;
+                    }
                 }
             }
         }
@@ -702,6 +709,62 @@ public static class MissionCheck
         var mapProblems = Problems(path, Path.Combine(poolDir, baseMap));
         Console.WriteLine(path);
         Console.WriteLine($"[브리핑 순서 점검] 대사 {lines}줄, 브리핑 액션 {ConferenceDirector.ActionCount(spec.Briefing.Steps)}개, " +
+            (mapProblems.Count == 0 ? "미션 점검 문제 없음" : "미션 점검: " + string.Join("; ", mapProblems)));
+        return mapProblems.Count == 0 ? 0 : 1;
+    }
+
+    /// <summary>
+    /// ScxTool briefing-script-map &lt;poolDir&gt; &lt;baseMap&gt; &lt;outDir&gt; &lt;script.txt&gt;: a mission whose briefing is a
+    /// written-out script, such as one the AI wrote, for a person to play (T083: are the lines there long enough to
+    /// read). The file is UTF-8, one entry a line, fields split by "|":
+    ///   scene|text · member|id|name|adjutant/ally/enemy|race|portrait unit id · enter|id · leave|id ·
+    ///   say|id|text · notice|id|text · goal|id|text
+    /// The file name (without .txt) names the map.
+    /// </summary>
+    public static int BriefingScriptMapCommand(string poolDir, string baseMap, string outDir, string scriptFile)
+    {
+        string scene = "";
+        ConferenceDirector.Member? adjutant = null;
+        var guests = new List<ConferenceDirector.Member>();
+        var ev = new List<ConferenceDirector.Event>();
+        foreach (string raw in File.ReadAllLines(scriptFile, System.Text.Encoding.UTF8))
+        {
+            var f = raw.Split('|');
+            if (f.Length < 2 || raw.TrimStart().StartsWith('#')) continue;
+            switch (f[0].Trim())
+            {
+                case "scene": scene = f[1].Trim(); break;
+                case "member":
+                {
+                    var m = new ConferenceDirector.Member { Id = f[1].Trim(), Name = f[2].Trim(), Side = f[3].Trim(), Race = f[4].Trim(), Portrait = ushort.Parse(f[5].Trim()) };
+                    if (m.Side == ConferenceDirector.SideAdjutant) adjutant = m; else guests.Add(m);
+                    break;
+                }
+                case "enter": case "leave": ev.Add(new() { Type = f[0].Trim(), Who = f[1].Trim() }); break;
+                case "say": case "notice": case "goal":
+                    ev.Add(new() { Type = f[0].Trim() == "goal" ? "say" : f[0].Trim(), Who = f[1].Trim(), Ko = f[2].Trim(), Objective = f[0].Trim() == "goal" });
+                    break;
+            }
+        }
+        if (adjutant == null) { Console.WriteLine("[브리핑 대본 맵] 부관(member|…|adjutant|…)이 없습니다."); return 1; }
+        var plan = new ConferenceDirector.Plan { Cast = new ConferenceDirector.Cast { Adjutant = adjutant }, Guests = guests };
+        var script = new ConferenceDirector.Script { Scene = scene, Events = ev, Source = "file" };
+        var steps = ConferenceDirector.ToSteps(script, plan);
+        int actions = ConferenceDirector.ActionCount(steps);
+        if (actions > ConferenceDirector.MaxBriefingActions) { Console.WriteLine($"[브리핑 대본 맵] 브리핑 액션 {actions}개 (최대 {ConferenceDirector.MaxBriefingActions}개)"); return 1; }
+        string name = Path.GetFileNameWithoutExtension(scriptFile);
+        var spec = BaseSampleSpec(baseMap, "annihilation", $"CHECK_briefing_{name}.scx");
+        spec.Title = $"브리핑 대본 점검 ({name})";
+        spec.Briefing = new MissionSpecBuilder.BriefingSpec { OpeningPattern = "script", Script = script, Steps = steps };
+        Directory.CreateDirectory(outDir);
+        var saved = Console.Out;
+        Console.SetOut(TextWriter.Null);
+        string path;
+        try { (path, _) = MissionSpecBuilder.BuildFromSpec(spec, poolDir, outDir, randomizeCorners: false); }
+        finally { Console.SetOut(saved); }
+        var mapProblems = Problems(path, Path.Combine(poolDir, baseMap));
+        Console.WriteLine(path);
+        Console.WriteLine($"[브리핑 대본 맵] 대사 {ev.Count(e => e.Type is "say" or "notice")}줄, 브리핑 액션 {actions}개, " +
             (mapProblems.Count == 0 ? "미션 점검 문제 없음" : "미션 점검: " + string.Join("; ", mapProblems)));
         return mapProblems.Count == 0 ? 0 : 1;
     }

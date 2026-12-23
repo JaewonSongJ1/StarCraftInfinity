@@ -991,7 +991,7 @@ public static class ConferenceDirector
                         {
                             Action = "speak",
                             Slot = slot,
-                            DurationMs = (uint)Math.Clamp(2600 + parts[i].Length * 40, 3200, 6000),
+                            DurationMs = BriefingTiming.ReadingMs(parts[i]),
                             Subtitle = $"\x07{m.Name}: \x04{parts[i]}",
                             Speaker = m.Side,
                             Race = m.Race,
@@ -1009,7 +1009,7 @@ public static class ConferenceDirector
     }
 
     private static MissionSpecBuilder.BriefingStep Narrate(string text) =>
-        new() { Action = "narrate", Subtitle = text, DurationMs = (uint)Math.Clamp(2000 + text.Length * 30, 2500, 4500) };
+        new() { Action = "narrate", Subtitle = text, DurationMs = BriefingTiming.ReadingMs(text) };
 
     /// <summary>Actions the builder writes for the steps, the header included: a line is one transmission action (T056).</summary>
     public static int ActionCount(IEnumerable<MissionSpecBuilder.BriefingStep> steps) => HeaderActions + steps.Sum(st => st.Action switch

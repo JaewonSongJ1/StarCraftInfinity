@@ -21,7 +21,8 @@
 | 역할 | 지침 | 수정할 수 있는 파일 |
 |---|---|---|
 | 총괄 | [lead.md](lead.md) | `README.md`, `PatchNote.md`, `client/version.js`, `.gitignore`, `agents/**`, `handoff/**`, `inbox.md`, `TODO_Private.md`, `docs/ONLINE_ARCHITECTURE_PLAN.md`, `docs/GENERATIVE_MAP_MODEL_IDEA.md` |
-| 서버 | [server.md](server.md) | `tools/ScxTool/**`, `tools/Launcher/**`, `StarCraftInfinity.exe`, `tools/voice/**`, `base_maps/**`, `Dockerfile`, `.dockerignore`, `scripts/build-release.ps1`, `docs/DEPLOY_GUIDE.md`, `docs/supabase_schema.sql`, `tests/api/**` |
+| 서버-맵 | [server.md](server.md) | `tools/ScxTool/**` 중 맵 생성·지형 층·배치·맵 풀·미션 점검·리플레이 파일(목록은 server.md), `tools/Launcher/**`, `StarCraftInfinity.exe`, `base_maps/**`, `tools/layers-compare.cjs`, `docs/TERRAIN_LAYERS_V2.md`, `tests/api/**` 중 맵 쪽 테스트 |
+| 서버-AI | [server-ai.md](server-ai.md) | `tools/ScxTool/**` 중 AI 호출·브리핑 대본과 트리거·API·로그인·저장·전쟁 지도 규칙 파일(목록은 server-ai.md), `tools/voice/**`, `Dockerfile`, `.dockerignore`, `scripts/build-release.ps1`, `docs/DEPLOY_GUIDE.md`, `docs/supabase_schema.sql`, `tests/api/**` 중 AI·API 쪽 테스트 |
 | 클라이언트 | [client.md](client.md) | `client/index.html`, `client/styles.css`, `client/js/**`, `client/territory-engine.js`, `client/auth-client.js`, `client/folder-bridge.js`, `tests/unit/**` |
 | 콘텐츠 | [content.md](content.md) | `scenarios/**`, `client/data/**`, `docs/GLOBAL_CAMPAIGN_RULES.md`, `docs/BRIEFING_GUIDE.md`, `docs/MISSION_TYPES.md`, `docs/SCENARIO_GUIDE.md`, `scripts/vectorize-maps.ps1`, `tools/map_vectorizer/**` |
 | 디자인 | [design.md](design.md) | `client/assets/**`, `docs/DESIGN_GUIDE.md` |
@@ -38,7 +39,7 @@
 1. **사용자**가 `inbox.md`에 하고 싶은 일을 적는다. 어느 역할의 일인지 정하지 않아도 된다.
 2. **총괄**이 inbox를 읽고 항목마다 담당 역할을 정해 작업 파일(`handoff/T012-짧은-이름.md`)을 만든다. 여러 역할이 필요한 항목은 역할별 작업으로 나누고 순서(선행 작업)를 적는다.
 3. **담당 역할**이 자기 작업을 순서대로 하고, 하나 끝날 때마다 작업 파일에 기록하고 상태를 `검수 요청`으로 바꾼다.
-4. **검수**가 다른 세션에서 변경 내용을 직접 확인하고 `승인` 또는 `수정 필요`를 적는다. `수정 필요`면 담당 역할이 고치고 다시 검수를 요청한다. 검수 강도(`꼼꼼히`·`가볍게`·`묶어서`)는 작업마다 총괄이 정한다 ([HANDOFF.md](HANDOFF.md) "검수 강도"). `가볍게`는 검수 역할 대신 총괄이 훑어보고 승인한다.
+4. **검수**가 다른 세션에서 변경 내용을 직접 확인하고 `승인` 또는 `수정 필요`를 적는다. `수정 필요`면 담당 역할이 고치고 다시 검수를 요청한다. 검수 강도(`꼼꼼히`·`가볍게`·`묶어서`)는 작업마다 총괄이 정하고, 기본은 `가볍게`다 ([HANDOFF.md](HANDOFF.md) "검수 강도"). `가볍게`는 검수 역할 대신 총괄이 훑어보고 승인한다.
 5. **총괄**이 `승인`된 작업을 main에 병합하고, 버전과 패치노트를 올리고, 작업 파일을 `handoff/done/`으로 옮긴다.
 
 사용자가 역할을 정하지 않고 말을 걸면 총괄로 일합니다.
