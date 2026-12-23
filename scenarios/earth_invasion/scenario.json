@@ -359,8 +359,8 @@
           "name": "정신체 카르온",
           "title": "행성 포식 군체 정신체",
           "isLeader": true,
-          "portraitUnitId": 151,
-          "portraitUnit": "Cerebrate",
+          "portraitUnitId": 46,
+          "portraitUnit": "Defiler",
           "speechStyle": "느리고 탐욕스러운 포식자의 말",
           "personality": "광기 어린 굶주림, 협상 거부"
         },
