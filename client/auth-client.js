@@ -87,6 +87,27 @@
 
   // Keeps the access token, its refresh token and expiry together. The access token is written last,
   // so another tab that hears about it (storage event) reads a matching refresh token.
+  // The "sub" claim (the Supabase account id) of a JWT access token, or "". Read without checking the
+  // signature: only ever used to decide that two tokens need NOT wait for the server to say whose they
+  // are (T117), never to treat anyone as signed in. The server checks every token it is sent.
+  function jwtSub(tok) {
+    try {
+      const part = String(tok || "").split(".")[1];
+      if (!part) return "";
+      const b64 = part.replace(/-/g, "+").replace(/_/g, "/");
+      const json = JSON.parse(atob(b64 + "===".slice((b64.length + 3) % 4)));
+      return json && typeof json.sub === "string" ? json.sub : "";
+    } catch {
+      return "";
+    }
+  }
+
+  // Both tokens name the same Supabase account (a refresh in another tab). Test tokens have no sub.
+  function sameAccountToken(a, b) {
+    const sa = jwtSub(a);
+    return !!sa && sa === jwtSub(b);
+  }
+
   function saveSession(access, refresh, expiresAt) {
     try {
       if (!access) {
@@ -209,7 +230,8 @@
 
   // Trades the refresh token for a new pair. "ok" (state.token is the new one), "invalid" (Supabase
   // refused it: the session is over), "network" (try again later; nothing changed) or "none" (no
-  // refresh token, or no Supabase) or "gone" (signed out while it ran: nothing kept, no notice).
+  // refresh token, or no Supabase) or "gone" (the stored sign-in changed under it: signed out, another
+  // account, another tab's pair. Nothing is kept; the caller runs followStoredToken()).
   function refreshSession() {
     if (!refreshInFlight) {
       refreshInFlight = runRefresh().finally(() => { refreshInFlight = null; });
@@ -221,9 +243,11 @@
     if (!state.supabaseUrl || !supabaseAnonKey) return "none";
     const startToken = state.token;
     return withRefreshLock(async () => {
-      // Another tab may have refreshed while this one waited: use its token.
+      // Another tab may have refreshed while this one waited: use its token. Only quietly when it is
+      // the same account; anything else is followed like a sign-in change (T117).
       const stored = readLocal(TOKEN_KEY);
-      if (stored && stored !== startToken) {
+      if (stored !== startToken) {
+        if (!stored || !sameAccountToken(stored, startToken)) return "gone";
         const storedExp = Number(readLocal(EXPIRES_KEY)) || jwtExp(stored);
         if (storedExp - nowS() > REFRESH_AHEAD_S / 2) {
           state.token = stored;
@@ -244,20 +268,16 @@
       }
       let data = null;
       try { data = await res.json(); } catch {}
-      // Signed out (here or in another tab) while the call was out: keep nothing, say nothing (T115).
-      if (!readLocal(TOKEN_KEY)) return "gone";
+      // The stored sign-in changed while the call was out: signed out here or in another tab, another
+      // account signed in there, or another tab rotated the pair. Whatever came back is not stored over
+      // it (T115, T117); the caller follows what is stored now.
+      if (readLocal(TOKEN_KEY) !== stored) return "gone";
       if (res.ok && data && typeof data.access_token === "string" && data.access_token) {
         saveSession(data.access_token, data.refresh_token || refresh, expiryFromReply(data, data.access_token));
         state.token = data.access_token;
         return "ok";
       }
       if (res.status >= 500 || res.status === 429 || res.status === 408) return "network";
-      // Refused. A tab that rotated the token meanwhile wins: take its pair.
-      const again = readLocal(TOKEN_KEY);
-      if (again && again !== startToken && readLocal(REFRESH_KEY) !== refresh) {
-        state.token = again;
-        return "ok";
-      }
       return "invalid";
     });
   }
@@ -300,6 +320,7 @@
     if (outcome === "ok") scheduleRefresh();
     else if (outcome === "network") scheduleRefresh(RETRY_AFTER_NETWORK_MS);
     else if (outcome === "invalid") expireSession();
+    else if (outcome === "gone") followStoredToken();
   }
 
   // Refreshes now if the token runs out within the refresh margin. Resolves when done; the outcome
@@ -309,6 +330,7 @@
     const exp = currentExpiry();
     if (exp && exp - nowS() > REFRESH_AHEAD_S) return "fresh";
     const outcome = await refreshSession();
+    if (outcome === "gone") await followStoredToken();
     if (outcome === "ok" || outcome === "none" || outcome === "gone") { scheduleRefresh(); return "fresh"; }
     if (outcome === "invalid") { expireSession(); return "expired"; }
     scheduleRefresh(RETRY_AFTER_NETWORK_MS);
@@ -325,6 +347,10 @@
       await refreshMe({ noRefresh: true });
       return state.authenticated;
     }
+    if (outcome === "gone") {
+      await followStoredToken();
+      return state.authenticated && !state.authPending;
+    }
     if (outcome === "invalid") expireSession();
     else if (outcome === "network") scheduleRefresh(RETRY_AFTER_NETWORK_MS);
     return false;
@@ -336,12 +362,16 @@
   // checks the token on every request it serves (T112 item 2).
   async function refreshMe(opts = {}) {
     if (window.location.protocol === "file:") return getState();
+    const askedWith = state.token;
     let res = null;
     let data = null;
     try {
       res = await fetch("/api/auth/me", { headers: getAuthHeaders() });
       try { data = await res.json(); } catch {}
     } catch {}
+    // The sign-in changed while the answer was on its way (signed out, another tab's token): the
+    // answer is about a token no longer held, so it changes nothing (T117).
+    if (state.token !== askedWith) return getState();
     if (!res || !res.ok || !data || !data.ok) {
       // No clear answer (offline, 503 auth_unavailable, ...): keep what is known, ask again soon.
       if (state.token) {
@@ -363,9 +393,10 @@
         scheduleRefresh();
         return refreshMe({ noRefresh: true });
       }
+      if (outcome === "gone") return followStoredToken();
       if (outcome === "network") {
         scheduleRefresh(RETRY_AFTER_NETWORK_MS);
-      } else if (outcome !== "gone") {
+      } else {
         expireSession();
         return getState();
       }
@@ -602,29 +633,38 @@
     return () => expiredListeners.delete(fn);
   }
 
+  // Takes whatever sign-in is stored now (another tab signed in, out, as someone else, or refreshed)
+  // and asks the server who that is. The same account with a new token (its sub unchanged) goes on
+  // quietly: no pending wait, so its key is still sent if the server cannot answer just then (T117
+  // item 3; a key goes only with the account it was saved for, and the server checks the token).
+  // Any other token waits as authPending until the server says. Only a different account (or none)
+  // makes the page reload its data.
+  function followStoredToken() {
+    const tok = loadToken();
+    if (tok === state.token) return Promise.resolve(getState());
+    const before = userKey(state);
+    const prev = state.token;
+    state.token = tok;
+    if (!tok) {
+      clearRefreshTimer();
+      clearMeRetry();
+      state.authenticated = false;
+      state.authPending = false;
+      state.user = null;
+    } else if (!(state.authenticated && !state.authPending && sameAccountToken(tok, prev))) {
+      state.authPending = true;
+    }
+    return refreshMe({ noRefresh: true }).then(snap => {
+      scheduleRefresh();
+      if (userKey(snap) !== before) externalListeners.forEach(fn => { try { fn(snap); } catch {} });
+      return snap;
+    });
+  }
+
   if (typeof window.addEventListener === "function") {
     window.addEventListener("storage", e => {
       if (!e || e.key !== TOKEN_KEY || !state.initialized) return;
-      const tok = loadToken();
-      if (tok === state.token) return;
-      const before = userKey(state);
-      state.token = tok;
-      if (!tok) {
-        clearRefreshTimer();
-        clearMeRetry();
-        state.authenticated = false;
-        state.authPending = false;
-        state.user = null;
-      } else {
-        // Whose token this is stays open until the server says (it may be another account).
-        state.authPending = true;
-      }
-      // A refresh in another tab gives the same account a new token: take it quietly. Only a
-      // different account (or none) reloads the page's data.
-      refreshMe({ noRefresh: true }).then(snap => {
-        scheduleRefresh();
-        if (userKey(snap) !== before) externalListeners.forEach(fn => { try { fn(snap); } catch {} });
-      });
+      followStoredToken();
     });
   }
 

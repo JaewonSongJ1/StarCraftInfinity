@@ -26,7 +26,7 @@ const { CLIENT_DIR, clientScripts } = require("./client-scripts.cjs");
 const SUPA = "https://proj.supabase.co";
 const ANON = "sb_publishable_test";
 const nowS = () => Math.floor(Date.now() / 1000);
-const jwt = (exp, tag = "") => `h.${Buffer.from(JSON.stringify({ exp, tag })).toString("base64url")}.sig${tag}`;
+const jwt = (exp, tag = "", sub) => `h.${Buffer.from(JSON.stringify(sub ? { exp, tag, sub } : { exp, tag })).toString("base64url")}.sig${tag}`;
 
 function memoryStorage(shared) {
   const m = shared || new Map();
@@ -49,7 +49,7 @@ function makeBackend() {
   };
   backend.issue = (userId, expIn = 3600, session) => {
     const n = ++backend.counter;
-    const access = jwt(nowS() + expIn, `a${n}`);
+    const access = jwt(nowS() + expIn, `a${n}`, `sub-${userId}`);
     const refresh = `r${n}`;
     const sess = session || `s${n}`;
     backend.valid.set(access, userId);
@@ -405,7 +405,7 @@ function loadPage(backend) {
     fetch: (...a) => backend.fetch(...a),
     requestAnimationFrame: () => 0, cancelAnimationFrame: () => {},
     matchMedia: () => ({ matches: false, addEventListener() {} }),
-    addEventListener() {}, removeEventListener() {}, getComputedStyle: () => stub(), Image: function () { return stub(); }, Audio: function () { return stub(); }
+    addEventListener(t, fn) { (sandbox.__winListeners[t] = sandbox.__winListeners[t] || []).push(fn); }, removeEventListener() {}, __winListeners: {}, getComputedStyle: () => stub(), Image: function () { return stub(); }, Audio: function () { return stub(); }
   };
   sandbox.window = sandbox;
   return { sandbox, elements, init() {
@@ -750,4 +750,208 @@ test("page: playing online while the sign-in is still unchecked says the server 
   backend.apiDown = false;
   await run("AuthClient.refreshMe()");
   assert.equal(run("ensureSignedInForOnlinePlay()"), true);
+});
+
+// --- Races (T117) ---
+
+// Holds /api/auth/me answers until release() (the reply is computed when released, from the token sent).
+function holdMe(backend) {
+  const realFetch = backend.fetch;
+  const held = [];
+  backend.fetch = (url, opts) => {
+    if (String(url) === "/api/auth/me") return new Promise(r => held.push(() => r(realFetch(url, opts))));
+    return realFetch(url, opts);
+  };
+  return { held, release: () => { held.splice(0).forEach(fn => fn()); backend.fetch = realFetch; } };
+}
+
+test("a late /api/auth/me answer from before sign-out does not sign the page back in (item 1)", async () => {
+  const backend = makeBackend();
+  const app = loadAuth({ backend });
+  signIn(app.local, backend);
+  await app.auth.init();
+  backend.logoutMode = "network"; // Supabase cannot be told: the old token stays valid at the server
+  const gate = holdMe(backend);
+  const asking = app.auth.refreshMe();
+  await new Promise(r => setTimeout(r, 5));
+  assert.equal(gate.held.length, 1, "the question is on its way");
+  await app.auth.logout();
+  gate.release();
+  await asking;
+  const st = app.auth.getState();
+  assert.equal(st.token, "");
+  assert.equal(st.authenticated, false, "still signed out");
+  assert.equal(st.user, null);
+});
+
+test("a late /api/auth/me answer about the previous account is dropped after another tab switched accounts", async () => {
+  const backend = makeBackend();
+  const shared = new Map();
+  const app = loadAuth({ backend, shared });
+  signIn(app.local, backend, "u1");
+  await app.auth.init();
+  const gate = holdMe(backend);
+  const asking = app.auth.refreshMe(); // asked with u1's token
+  await new Promise(r => setTimeout(r, 5));
+  signIn(app.local, backend, "u2"); // another tab signs in as u2
+  gate.release(); // the u1 answer and the u2 answer (asked by the storage event below) both come back
+  for (const fn of app.winListeners.storage) fn({ key: "sc_infinity_auth_token_v1" });
+  await asking;
+  await new Promise(r => setTimeout(r, 10));
+  assert.equal(app.auth.getState().user.userId, "u2");
+});
+
+test("a refresh that comes back after sign-out is never stored, even when Supabase could not be told (gone)", async () => {
+  for (const logoutMode of ["ok", "network"]) {
+    const backend = makeBackend();
+    backend.logoutMode = logoutMode;
+    const app = loadAuth({ backend });
+    signIn(app.local, backend, "u1", 60); // start-up refreshes it
+    const realFetch = backend.fetch;
+    let loggedOut = null;
+    backend.fetch = async (url, opts) => {
+      const res = realFetch(url, opts);
+      // Supabase has the refresh request first; the player signs out before its answer arrives.
+      if (String(url).includes("/auth/v1/token") && !loggedOut) loggedOut = app.auth.logout();
+      return res;
+    };
+    await app.auth.init();
+    await loggedOut;
+    for (const k of TOKEN_KEYS) assert.equal(app.local.getItem(k), null, `${logoutMode}: ${k}`);
+    assert.equal(app.auth.getState().token, "", logoutMode);
+    assert.equal(app.auth.getState().authenticated, false, logoutMode);
+    assert.equal(app.expired.length, 0, logoutMode);
+  }
+});
+
+test("a refresh that comes back after another tab signed in as someone else does not overwrite them (item 2)", async () => {
+  for (const viaSignOut of [true, false]) {
+    const backend = makeBackend();
+    backend.logoutMode = "network";
+    const shared = new Map();
+    const app = loadAuth({ backend, shared });
+    signIn(app.local, backend, "u1", 60);
+    const external = [];
+    app.auth.onExternalChange(st => external.push(st.user && st.user.userId));
+    const realFetch = backend.fetch;
+    let u2 = null;
+    backend.fetch = async (url, opts) => {
+      const res = realFetch(url, opts);
+      if (String(url).includes("/auth/v1/token") && !u2) {
+        // Another tab: (signs out and) signs in as u2 while this tab's refresh is out.
+        if (viaSignOut) for (const k of TOKEN_KEYS) app.local.removeItem(k);
+        u2 = signIn(app.local, backend, "u2");
+      }
+      return res;
+    };
+    await app.auth.init();
+    await new Promise(r => setTimeout(r, 10));
+    const label = viaSignOut ? "sign-out then u2" : "u2 over u1";
+    assert.equal(app.local.getItem("sc_infinity_auth_token_v1"), u2.access, `${label}: u2's token stays stored`);
+    assert.equal(app.local.getItem("sc_infinity_auth_refresh_v1"), u2.refresh, `${label}: u2's refresh token stays stored`);
+    assert.equal(app.auth.getAuthHeaders().Authorization, `Bearer ${u2.access}`, `${label}: this tab follows u2`);
+    assert.equal(app.auth.getState().user.userId, "u2", label);
+    assert.equal(app.expired.length, 0, label);
+  }
+});
+
+test("another tab refreshing the same account keeps it signed in, not pending, even if /api/auth/me fails then (item 3)", async () => {
+  const backend = makeBackend();
+  const shared = new Map();
+  const app = loadAuth({ backend, shared });
+  signIn(app.local, backend, "u1");
+  await app.auth.init();
+  backend.meMode = "503";
+  // Another tab refreshes: a new pair for the same account.
+  const next = backend.issue("u1");
+  app.local.setItem("sc_infinity_auth_refresh_v1", next.refresh);
+  app.local.setItem("sc_infinity_auth_expires_v1", String(next.exp));
+  app.local.setItem("sc_infinity_auth_token_v1", next.access);
+  for (const fn of app.winListeners.storage) fn({ key: "sc_infinity_auth_token_v1" });
+  await new Promise(r => setTimeout(r, 10));
+  const st = app.auth.getState();
+  assert.equal(st.authPending, false, "same account: no wait");
+  assert.equal(st.authenticated, true);
+  assert.equal(st.user.userId, "u1");
+  assert.equal(app.auth.getAuthHeaders().Authorization, `Bearer ${next.access}`);
+  // A token without an account id (or another account) still waits.
+  app.local.setItem("sc_infinity_auth_token_v1", jwt(nowS() + 3600, "x"));
+  for (const fn of app.winListeners.storage) fn({ key: "sc_infinity_auth_token_v1" });
+  await new Promise(r => setTimeout(r, 10));
+  assert.equal(app.auth.getState().authPending, true);
+});
+
+test("page: the same account refreshed in another tab while the server is away keeps sending its own key (item 3)", async () => {
+  const backend = makeBackend();
+  const page = loadPage(backend);
+  signIn(page.sandbox.localStorage, backend, "u1");
+  page.init();
+  await page.sandbox.AuthClient.whenReady();
+  await new Promise(r => setTimeout(r, 30));
+  const run = c => vm.runInContext(c, page.sandbox);
+  assert.equal(run(`saveAiKey("gemini", "AIzaSySAMEACCOUNT-012345", true)`), true);
+  backend.meMode = "503";
+  const next = backend.issue("u1");
+  const ls = page.sandbox.localStorage;
+  ls.setItem("sc_infinity_auth_refresh_v1", next.refresh);
+  ls.setItem("sc_infinity_auth_expires_v1", String(next.exp));
+  ls.setItem("sc_infinity_auth_token_v1", next.access);
+  const listeners = page.sandbox.__winListeners.storage || [];
+  assert.ok(listeners.length >= 1, "the page listens for other tabs");
+  for (const fn of listeners) fn({ key: "sc_infinity_auth_token_v1" });
+  await new Promise(r => setTimeout(r, 20));
+  assert.equal(run("AuthClient.getState().authPending"), false);
+  assert.equal(run("AuthClient.getAuthHeaders().Authorization"), `Bearer ${next.access}`);
+  assert.equal(run("getAiKeyAccount()"), "acct:u1");
+  assert.equal(run("loadAiKey() && loadAiKey().key"), "AIzaSySAMEACCOUNT-012345", "the player's own key goes with the next mission");
+  assert.ok(ls.getItem("sc_infinity_ai_key_v1"));
+});
+
+test("the /api/auth/me retry timer is set once however often the server fails (item 4)", async () => {
+  const backend = makeBackend();
+  const app = loadAuth({ backend });
+  signIn(app.local, backend);
+  await app.auth.init();
+  backend.meMode = "503";
+  const before = app.timers.length;
+  for (let i = 0; i < 4; i++) await app.auth.refreshMe();
+  const retries = app.timers.slice(before).filter(t => t.ms === 30000);
+  assert.equal(retries.length, 1, "one retry timer");
+  // When it fires and fails again, it sets the next one (still one at a time).
+  await retries[0].fn();
+  assert.equal(app.timers.slice(before).filter(t => t.ms === 30000).length, 2);
+});
+
+test("page: no mission starts while another account's token is still being checked (no trial spent)", async () => {
+  const backend = makeBackend();
+  const page = loadPage(backend);
+  signIn(page.sandbox.localStorage, backend, "u1");
+  page.init();
+  await page.sandbox.AuthClient.whenReady();
+  await new Promise(r => setTimeout(r, 30));
+  const run = c => vm.runInContext(c, page.sandbox);
+  page.sandbox.__toasts = [];
+  run("toast = m => __toasts.push(String(m))");
+  assert.equal(run("ensureSignedInForOnlinePlay()"), true, "signed in: go on");
+  backend.meMode = "503";
+  signIn(page.sandbox.localStorage, backend, "u2"); // another tab, another account
+  for (const fn of page.sandbox.__winListeners.storage || []) fn({ key: "sc_infinity_auth_token_v1" });
+  await new Promise(r => setTimeout(r, 20));
+  const st = run("AuthClient.getState()");
+  assert.equal(st.authPending, true);
+  assert.equal(run("ensureSignedInForOnlinePlay()"), false, "held back until the account is known");
+  assert.match(page.sandbox.__toasts.join("\n"), /로그인 서버에 잠시 닿지 않습니다/);
+  backend.meMode = "ok";
+  await run("AuthClient.refreshMe()");
+  assert.equal(run("AuthClient.getState().user.userId"), "u2");
+  assert.equal(run("ensureSignedInForOnlinePlay()"), true);
+});
+
+test("switching race goes through the same sign-in and trial checks as starting a mission", () => {
+  const src = fs.readFileSync(path.join(CLIENT_DIR, "js", "scenario-select.js"), "utf8");
+  const body = src.slice(src.indexOf("async function applySwitchRaceConfirmed()"));
+  const head = body.slice(0, body.indexOf('fetch("/api/switch-race"'));
+  assert.ok(head.includes("ensureSignedInForOnlinePlay()"), "sign-in check");
+  assert.ok(head.includes("await confirmAiForNextMission()"), "trial check");
+  assert.ok(head.indexOf("ensureSignedInForOnlinePlay()") < head.indexOf("raceMap[sc.id] = newRace"), "before anything changes");
 });
