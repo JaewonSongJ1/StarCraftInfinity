@@ -1,6 +1,7 @@
 // T077: POST /api/settings changes only the fields the body has. Before, one "ai…" field (aiThinkingLevel alone)
 // replaced the whole AI block and wiped the saved API key; a body without the folders reset them.
-//   - aiThinkingLevel alone keeps the key, provider, model, base URL and map-image switch
+//   - aiQuality alone (T102; aiThinkingLevel before) keeps the key, provider, model, base URL and map-image switch,
+//     and the old aiThinkingLevel of the file is not written again
 //   - the folders alone (the settings screen) keep every AI field
 //   - aiModel alone keeps the key
 //   - the key is cleared only on purpose ("aiApiKey": "")
@@ -74,8 +75,8 @@ async function post(body) {
   return r;
 }
 
-test("aiThinkingLevel alone keeps the key, provider, model and the other fields", { skip: !enabled }, async () => {
-  const r = await post({ aiThinkingLevel: "low" });
+test("aiQuality alone keeps the key, provider, model and the other fields; the old aiThinkingLevel goes", { skip: !enabled }, async () => {
+  const r = await post({ aiQuality: "low" });
   assert.equal(r.status, 200, r.text);
   assert.equal(r.json.settings.aiApiKey, "");
   assert.equal(r.json.aiKeySaved, true);
@@ -84,7 +85,8 @@ test("aiThinkingLevel alone keeps the key, provider, model and the other fields"
   assert.equal(field(s, "aiProvider"), "gemini");
   assert.equal(field(s, "aiModel"), "gemini-4-helium");
   assert.equal(field(s, "aiSendMapImage"), false);
-  assert.equal(field(s, "aiThinkingLevel"), "low");
+  assert.equal(field(s, "aiQuality"), "low");
+  assert.equal(field(s, "aiThinkingLevel"), undefined);
   assert.equal(field(s, "mapsDir"), MAPS);
   assert.equal(field(s, "deployFolderName"), "Keep");
 });
@@ -98,7 +100,7 @@ test("the folders alone (the settings screen) keep every AI field", { skip: !ena
   assert.equal(field(s, "aiApiKey"), KEY);
   assert.equal(field(s, "aiProvider"), "gemini");
   assert.equal(field(s, "aiModel"), "gemini-4-helium");
-  assert.equal(field(s, "aiThinkingLevel"), "low");
+  assert.equal(field(s, "aiQuality"), "low");
   assert.equal(field(s, "aiSendMapImage"), false);
 });
 

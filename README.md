@@ -132,8 +132,16 @@ node tests/run.cjs --unit   # 지도·점령 규칙만 (수 초)
 
 각 시나리오의 세계관(`SCENARIO.md`)과 직전 전투 결과를 바탕으로 AI가 미션 제목·설명·인게임 브리핑 대사(한글 자막 + 영어 음성 대본)를 동적으로 생성합니다. AI는 **서버가 제공**하며, 사용자가 환경 설정에서 API 키를 입력하는 항목은 없습니다.
 
-- **온라인(Cloud Run)**: 서버 환경 변수 `SERVER_AI_PROVIDER` / `SERVER_AI_MODEL` / `SERVER_AI_KEY`로 설정하며, 유저별·전체 일일 한도(`SERVER_AI_USER_DAILY_LIMIT` / `SERVER_AI_GLOBAL_DAILY_LIMIT`)를 넘으면 시나리오별 내장 템플릿으로 자동 전환됩니다. ([배포 가이드](docs/DEPLOY_GUIDE.md))
-- **로컬 실행(`StarCraftInfinity.exe`)**: 같은 `SERVER_AI_*` 환경 변수를 지정하거나, `campaign/settings.json`(Git 제외)의 `aiProvider` / `aiModel` / `aiApiKey` / `aiBaseUrl` 값을 직접 입력합니다. 지원 제공자: Google Gemini(기본 모델 `gemini-3.5-flash-lite`), OpenAI, Anthropic Claude, Ollama(로컬 LLM).
+- **온라인(Cloud Run)**: 서버 환경 변수 `SERVER_AI_PROVIDER` / `SERVER_AI_KEY`(Gemini가 아니면 `SERVER_AI_MODEL`, 품질 단계는 `SERVER_AI_QUALITY`)로 설정하며, 유저별·전체 일일 한도(`SERVER_AI_USER_DAILY_LIMIT` / `SERVER_AI_GLOBAL_DAILY_LIMIT`)를 넘으면 시나리오별 내장 템플릿으로 자동 전환됩니다. ([배포 가이드](docs/DEPLOY_GUIDE.md))
+- **로컬 실행(`StarCraftInfinity.exe`)**: 같은 `SERVER_AI_*` 환경 변수를 지정하거나, `campaign/settings.json`(Git 제외)의 `aiProvider` / `aiModel` / `aiApiKey` / `aiBaseUrl` 값을 직접 입력합니다. 지원 제공자: Google Gemini(모델은 아래 품질 단계 표), OpenAI, Anthropic Claude, Ollama(로컬 LLM).
+- **AI 품질 3단계**(T102, 설정 `aiQuality`, 화면은 요청마다 `X-AI-Quality` 헤더로 보냄, 기본 `high`). 모델 이름은 `tools/ScxTool/AiQuality.cs` 한곳에 있습니다.
+  | 단계 | 세계 정세(turn plan) · 지역 미리보기 | 미션 · 브리핑 (재시도 포함) · 연결 확인 |
+  | --- | --- | --- |
+  | 없음 `none` | AI를 부르지 않음 (내장 로직) | AI를 부르지 않음 (내장 로직) |
+  | 낮음 `low` | `gemini-3.5-flash-lite`, 생각 설정 없음 | `gemini-3.5-flash-lite`, 생각 설정 없음 |
+  | 높음 `high` | `gemini-3.5-flash-lite`, 생각 설정 없음 | `gemini-4-helium`, 생각 수준 `low` |
+  - Gemini에서는 설정의 `aiModel`을 쓰지 않고 이 표를 따릅니다. 다른 제공자(OpenAI, Claude, Ollama)는 자기 모델 하나를 모든 호출에 쓰고, 낮음·높음이 같습니다.
+  - 예전 설정의 `aiThinkingLevel`(T062 생각 수준)만 있으면 높음으로 봅니다. 이 필드는 읽기만 하고 다시 저장하지 않습니다.
 - API 키는 브라우저로 전달되지 않으며(`/api/state` 응답에서 제외), AI가 설정되지 않았거나 오프라인이면 내장 템플릿으로 자동 폴백됩니다.
 
 ### 5. 브리핑 음성 생성 환경 (선택 사항)

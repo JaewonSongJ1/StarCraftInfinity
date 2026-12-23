@@ -179,7 +179,7 @@ public static partial class CampaignServer
                 ok = true,
                 debug = _debugMode,
                 settings = AiRuntimePolicy.RedactForClient(settings),
-                ai = new { available = aiInfo.Available, provider = aiInfo.Provider, sendMapImage = aiInfo.SendMapImage },
+                ai = new { available = aiInfo.Available, provider = aiInfo.Provider, sendMapImage = aiInfo.SendMapImage, aiQuality = aiInfo.Quality },
                 defaultSettings = CreateDefaultSettings(),
                 mapsDirExists,
                 installDirExists,

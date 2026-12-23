@@ -130,13 +130,11 @@ public static class TurnDirector
         var report = MapTopologyAnalyzer.Analyze(sc, world);
         var fallback = GenerateFallbackPlan(sc, world, choices, chronicle, report, majorEventHint);
 
-        string provider = AiMissionDirector.NormalizeProvider(settings.AiProvider);
-        if (provider == "none" || report.Candidates.Count == 0)
+        // T102: the AI quality tier picks the model ("none" = the built-in plan)
+        var route = AiQuality.For(settings, AiQuality.Use.TurnPlan);
+        string provider = route.Provider, model = route.Model;
+        if (!route.Calls || report.Candidates.Count == 0)
             return fallback;
-
-        string model = string.IsNullOrWhiteSpace(settings.AiModel)
-            ? AiMissionDirector.GetDefaultModel(provider)
-            : settings.AiModel.Trim();
 
         if (provider != "ollama" && string.IsNullOrWhiteSpace(settings.AiApiKey))
             return fallback;
@@ -150,7 +148,7 @@ public static class TurnDirector
             string raw = AiMissionDirector.CallProviderRawAsync(
                 provider, model, settings.AiApiKey, settings.AiBaseUrl,
                 systemPrompt, userPrompt, imageToSend, maxOutputTokens: 2600,
-                thinkingLevel: AiThinking.Effective(settings), purpose: "turn plan")
+                thinkingLevel: route.Thinking, purpose: "turn plan")
                 .GetAwaiter().GetResult();
 
             string cleaned = AiMissionDirector.ExtractJsonObject(raw);

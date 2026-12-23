@@ -3,9 +3,9 @@ using System.Collections.Concurrent;
 namespace ScxTool;
 
 /// <summary>
-/// How much the model thinks before it answers (T062): none | low | medium | high. Only Gemini gets it
-/// (generationConfig.thinkingConfig.thinkingLevel); other providers ignore it. An empty setting means the default,
-/// medium, so a settings file from before T062 thinks too; "none" turns it off.
+/// The thinking level one Gemini call sends (T062): none | low | medium | high, in
+/// generationConfig.thinkingConfig.thinkingLevel; "none" sends no thinkingConfig. Since T102 the player does not pick
+/// it: the AI quality tier does, per call (AiQuality.For).
 /// </summary>
 public static class AiThinking
 {
@@ -18,10 +18,6 @@ public static class AiThinking
         if (v.Length == 0) return Default;
         return Levels.Contains(v) ? v : Default;
     }
-
-    /// <summary>The level a call sends: the setting's for Gemini, none for every other provider.</summary>
-    public static string Effective(CampaignServer.ServerSettings s) =>
-        AiMissionDirector.NormalizeProvider(s.AiProvider) == "gemini" ? Normalize(s.AiThinkingLevel) : "none";
 
     /// <summary>
     /// Output room for the thinking (Gemini counts thought tokens inside maxOutputTokens), so the answer is not cut

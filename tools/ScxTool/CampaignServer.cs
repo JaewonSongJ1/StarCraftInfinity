@@ -61,8 +61,14 @@ public static partial class CampaignServer
         public string AiApiKey { get; set; } = "";
         public string AiBaseUrl { get; set; } = "";
         public bool AiSendMapImage { get; set; } = true;
-        /// <summary>none | low | medium | high (T062); empty = medium. Only Gemini calls send it.</summary>
-        public string AiThinkingLevel { get; set; } = "";
+        /// <summary>The AI quality tier (T102): none | low | high; empty or unknown = high. See AiQuality.</summary>
+        public string AiQuality { get; set; } = "";
+        /// <summary>
+        /// The old thinking level (T062, before T102). Read from an old settings file but never used and never
+        /// written again (null is left out of the file); a file with only this field is quality high.
+        /// </summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string? AiThinkingLevel { get; set; }
     }
 
     private static string ResolveRequestUserId(HttpRequest req) =>
@@ -197,7 +203,7 @@ public static partial class CampaignServer
             ctx.Response.StatusCode = 204;
             ctx.Response.Headers.Append("Access-Control-Allow-Origin", "*");
             ctx.Response.Headers.Append("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
-            ctx.Response.Headers.Append("Access-Control-Allow-Headers", "Content-Type, Authorization, X-User-Id, X-Guest-Id, X-AI-Provider, X-AI-Model, X-AI-Key, X-AI-BaseUrl, X-AI-Thinking");
+            ctx.Response.Headers.Append("Access-Control-Allow-Headers", "Content-Type, Authorization, X-User-Id, X-Guest-Id, X-AI-Provider, X-AI-Model, X-AI-Key, X-AI-BaseUrl, X-AI-Quality");
             return;
         }
 

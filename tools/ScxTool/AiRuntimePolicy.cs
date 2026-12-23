@@ -62,6 +62,25 @@ public static class AiRuntimePolicy
         return provider != "none" && (provider == "ollama" || !string.IsNullOrWhiteSpace(req.Headers["X-AI-Key"].ToString()));
     }
 
+    /// <summary>
+    /// The quality tier the page asks for (T102): X-AI-Quality (none | low | high), sent with or without the
+    /// player's own key, so "none" online stops the server's AI too. Null when the header is missing or empty.
+    /// </summary>
+    private static string? HeaderQuality(HttpRequest req)
+    {
+        string raw = req.Headers["X-AI-Quality"].ToString().Trim();
+        return raw.Length == 0 ? null : AiQuality.Normalize(raw);
+    }
+
+    /// <summary>Settings that call no AI (quality "none", or a used-up quota).</summary>
+    private static CampaignServer.ServerSettings NoAi(CampaignServer.ServerSettings s)
+    {
+        var c = CloneSettings(s);
+        c.AiProvider = "none";
+        c.AiApiKey = "";
+        return c;
+    }
+
     private static int _loggedForwardShape;
 
     /// <summary>
@@ -110,6 +129,11 @@ public static class AiRuntimePolicy
         string? hdrVision = req.Headers["X-AI-Send-Map-Image"].ToString();
 
         bool hasByokHeader = hdrProvider != "none" && (hdrProvider == "ollama" || !string.IsNullOrWhiteSpace(hdrKey));
+        string? hdrQuality = HeaderQuality(req);
+        // T102: quality "none" calls no AI and uses no quota, whoever would pay
+        if (hdrQuality == AiQuality.None || (hdrQuality == null && !hasByokHeader && !HasServerManagedAi() && AiQuality.Of(localSettings) == AiQuality.None)
+            || (hdrQuality == null && !hasByokHeader && HasServerManagedAi() && AiQuality.Normalize(Environment.GetEnvironmentVariable("SERVER_AI_QUALITY")) == AiQuality.None))
+            return new EffectiveAiResolution { Settings = NoAi(localSettings), Mode = "quality_none", UserDailyLimit = userLimit, GlobalDailyLimit = globalLimit };
         var counts = Usage.Get(today, new[] { userKey, globalKey });
         int userUsed = counts[userKey];
         int globalUsed = counts[globalKey];
@@ -120,8 +144,8 @@ public static class AiRuntimePolicy
             cloned.AiApiKey = hdrKey;
             cloned.AiModel = string.IsNullOrWhiteSpace(hdrModel) ? AiMissionDirector.GetDefaultModel(hdrProvider) : hdrModel;
             cloned.AiBaseUrl = hdrBaseUrl;
-            // The player's own thinking level with their own key (T062); none sent = the default.
-            cloned.AiThinkingLevel = req.Headers["X-AI-Thinking"].ToString().Trim();
+            // The player's own quality tier with their own key (T102); none sent = the saved one (high by default).
+            if (hdrQuality != null) cloned.AiQuality = hdrQuality;
             if (!string.IsNullOrWhiteSpace(hdrVision))
                 cloned.AiSendMapImage = string.Equals(hdrVision, "true", StringComparison.OrdinalIgnoreCase);
 
@@ -169,7 +193,7 @@ public static class AiRuntimePolicy
 
             return new EffectiveAiResolution
             {
-                Settings = ServerManagedSettings(localSettings),
+                Settings = ServerManagedSettings(localSettings, hdrQuality),
                 Mode = "server_managed",
                 UserDailyLimit = userLimit,
                 UserUsedToday = userUsed,
@@ -178,10 +202,12 @@ public static class AiRuntimePolicy
             };
         }
 
-        // 3) Local desktop/self-hosted settings.json fallback
+        // 3) Local desktop/self-hosted settings.json fallback (the page's tier over the saved one, T102)
+        var local = CloneSettings(localSettings);
+        if (hdrQuality != null) local.AiQuality = hdrQuality;
         return new EffectiveAiResolution
         {
-            Settings = CloneSettings(localSettings),
+            Settings = local,
             Mode = "local_settings",
             UserDailyLimit = userLimit,
             UserUsedToday = userUsed,
@@ -190,7 +216,7 @@ public static class AiRuntimePolicy
         };
     }
 
-    private static CampaignServer.ServerSettings ServerManagedSettings(CampaignServer.ServerSettings localSettings)
+    private static CampaignServer.ServerSettings ServerManagedSettings(CampaignServer.ServerSettings localSettings, string? pageQuality = null)
     {
         string srvProvider = AiMissionDirector.NormalizeProvider(Environment.GetEnvironmentVariable("SERVER_AI_PROVIDER"));
         string srvModel = (Environment.GetEnvironmentVariable("SERVER_AI_MODEL") ?? "").Trim();
@@ -199,8 +225,9 @@ public static class AiRuntimePolicy
         srvSettings.AiModel = string.IsNullOrWhiteSpace(srvModel) ? AiMissionDirector.GetDefaultModel(srvProvider) : srvModel;
         srvSettings.AiApiKey = (Environment.GetEnvironmentVariable("SERVER_AI_KEY") ?? "").Trim();
         srvSettings.AiBaseUrl = (Environment.GetEnvironmentVariable("SERVER_AI_BASE_URL") ?? "").Trim();
-        // The thinking level of the server's own AI (T062): SERVER_AI_THINKING, else the default (medium).
-        srvSettings.AiThinkingLevel = (Environment.GetEnvironmentVariable("SERVER_AI_THINKING") ?? "").Trim();
+        // The quality tier of the server's own AI (T102): the page's, else SERVER_AI_QUALITY, else high. With Gemini
+        // the tier table picks the models, so SERVER_AI_MODEL is not used then (only for another provider).
+        srvSettings.AiQuality = pageQuality ?? AiQuality.Normalize(Environment.GetEnvironmentVariable("SERVER_AI_QUALITY"));
         return srvSettings;
     }
 
@@ -269,7 +296,7 @@ public static class AiRuntimePolicy
     public static EffectiveAiResolution ResolvePreview(HttpRequest req, CampaignServer.ServerSettings localSettings, string userId)
     {
         // The player's own key, or local settings: no preview limit (and no need to read mission counts).
-        if (HasByokHeader(req) || !HasServerManagedAi()) return Resolve(req, localSettings, userId, consumeQuota: false);
+        if (HasByokHeader(req) || !HasServerManagedAi() || HeaderQuality(req) == AiQuality.None) return Resolve(req, localSettings, userId, consumeQuota: false);
 
         string safeUser = LocalFileCampaignStore.SanitizeUserId(userId);
         bool guest = AuthSessionService.IsGuestUserId(safeUser);
@@ -300,7 +327,7 @@ public static class AiRuntimePolicy
 
         Usage.Increment(today, new[] { userKey, globalKey });
         // Counted apart from missions: a used-up mission quota does not stop previews.
-        return new EffectiveAiResolution { Settings = ServerManagedSettings(localSettings), Mode = "server_managed" };
+        return new EffectiveAiResolution { Settings = ServerManagedSettings(localSettings, HeaderQuality(req)), Mode = "server_managed" };
     }
 
     /// <summary>
@@ -308,7 +335,7 @@ public static class AiRuntimePolicy
     /// whether AI is available (server-managed env vars or local settings.json),
     /// which provider will answer, and whether map snapshots should be attached.
     /// </summary>
-    public static (bool Available, string Provider, bool SendMapImage) DescribeAvailability(CampaignServer.ServerSettings localSettings)
+    public static (bool Available, string Provider, bool SendMapImage, string Quality) DescribeAvailability(CampaignServer.ServerSettings localSettings)
     {
         string provider = AiMissionDirector.NormalizeProvider(localSettings.AiProvider);
         bool localReady = provider != "none" && (provider == "ollama" || !string.IsNullOrWhiteSpace(localSettings.AiApiKey));
@@ -320,7 +347,9 @@ public static class AiRuntimePolicy
         }
         bool available = provider != "none";
         bool vision = available && provider != "ollama" && localSettings.AiSendMapImage;
-        return (available, provider, vision);
+        // T102: the tier that answers when the page sends none: the saved one locally, SERVER_AI_QUALITY for the server's AI
+        string quality = localReady ? AiQuality.Of(localSettings) : AiQuality.Normalize(Environment.GetEnvironmentVariable("SERVER_AI_QUALITY"));
+        return (available, provider, vision, quality);
     }
 
     /// <summary>Copy of settings safe to send to a browser: the API key is never included.</summary>
@@ -328,6 +357,7 @@ public static class AiRuntimePolicy
     {
         var c = CloneSettings(s);
         c.AiApiKey = "";
+        c.AiQuality = AiQuality.Of(s);   // T102: the tier in force (an old file without it is high)
         return c;
     }
 
@@ -342,6 +372,6 @@ public static class AiRuntimePolicy
         AiApiKey = s.AiApiKey,
         AiBaseUrl = s.AiBaseUrl,
         AiSendMapImage = s.AiSendMapImage,
-        AiThinkingLevel = s.AiThinkingLevel
+        AiQuality = s.AiQuality
     };
 }
