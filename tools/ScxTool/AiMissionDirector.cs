@@ -33,20 +33,24 @@ public static class AiMissionDirector
 
     public sealed class MissionPromptContext
     {
-        public string ScenarioId { get; set; } = "taros_iv";
-        public string ScenarioName { get; set; } = "타로스-IV 전선";
+        public string ScenarioId { get; set; } = StrategicMapEngine.DefaultScenarioId;
+        public string ScenarioName { get; set; } = "";
         public string MissionId { get; set; } = "EP01_M01";
         public int MissionNumber { get; set; } = 1;
         public string MissionLimitLabel { get; set; } = "10";
         public string PlayerRace { get; set; } = "Terran";
-        public string PlayerFactionName { get; set; } = "헬리온 개척단";
+        public string PlayerFactionName { get; set; } = "";
         public string CommanderLabel { get; set; } = "사령부";
-        public string HeroName { get; set; } = "사령관 마르쿠스 반 Lv.1";
+        public string HeroName { get; set; } = "";
+        /// <summary>raceStorylines[race].missionDirective (T067: in place of the Earth-only goal lines).</summary>
+        public string StoryDirective { get; set; } = "";
+        /// <summary>raceStorylines[race].vsTerranDirective / vsZergDirective for the first enemy's race.</summary>
+        public string VsDirective { get; set; } = "";
         public int HeroLevel { get; set; } = 1;
         public string Enemy1Race { get; set; } = "Zerg";
-        public string Enemy1FactionName { get; set; } = "칼락스 군체";
+        public string Enemy1FactionName { get; set; } = "";
         public string Enemy2Race { get; set; } = "Protoss";
-        public string Enemy2FactionName { get; set; } = "오린 수호회";
+        public string Enemy2FactionName { get; set; } = "";
         public bool UseTwoEnemies { get; set; }
         public string NodeName { get; set; } = "전선 교두보";
         public string BattleType { get; set; } = "border_clash";
@@ -135,108 +139,6 @@ public static class AiMissionDirector
         _ => ""
     };
 
-    public static string GetDefaultBaseUrl(string provider) => NormalizeProvider(provider) switch
-    {
-        "openai" => "https://api.openai.com/v1",
-        "ollama" => "http://localhost:11434",
-        _ => ""
-    };
-
-    public static string GetScenarioDisplayName(string scenarioId) => (scenarioId ?? "").Trim().ToLowerInvariant() switch
-    {
-        "three_kingdoms" => "삼국지: 중원쟁패",
-        "earth_invasion" => "지구 침공",
-        _ => "타로스-IV 전선"
-    };
-
-    public static string GetScenarioFactionName(string scenarioId, string race)
-    {
-        string sc = (scenarioId ?? "taros_iv").Trim().ToLowerInvariant();
-        if (sc == "three_kingdoms")
-        {
-            return race switch
-            {
-                "Terran" => "조조군 (위)",
-                "Protoss" => "손견군 (오)",
-                _ => "유비군 (촉)"
-            };
-        }
-        if (sc == "earth_invasion")
-        {
-            return race switch
-            {
-                "Terran" => "지구 방위 연합",
-                "Protoss" => "황금 집행 함대",
-                _ => "행성 포식 군체"
-            };
-        }
-        return race switch
-        {
-            "Terran" => "헬리온 개척단",
-            "Protoss" => "오린 수호회",
-            _ => "칼락스 군체"
-        };
-    }
-
-    public static string GetScenarioCommanderLabel(string scenarioId, string race)
-    {
-        string sc = (scenarioId ?? "taros_iv").Trim().ToLowerInvariant();
-        if (sc == "three_kingdoms")
-        {
-            return race switch
-            {
-                "Terran" => "군사 순욱",
-                "Protoss" => "대도독 주유",
-                _ => "군사 제갈량"
-            };
-        }
-        if (sc == "earth_invasion")
-        {
-            return race switch
-            {
-                "Terran" => "통합사령부 부관",
-                "Protoss" => "조율관 아르덴",
-                _ => "여왕 카르나"
-            };
-        }
-        return race switch
-        {
-            "Terran" => "사령부 부관",
-            "Protoss" => "고위 전략관",
-            _ => "여왕 비라쉬"
-        };
-    }
-
-    public static (ushort HeroUid, string HeroBaseName, string HeroTitle, uint Hp, byte Armor, ushort Damage, int WeaponId, ushort CmdrPortrait, ushort HeroPortrait)
-        GetScenarioHeroDefaults(string scenarioId, string race)
-    {
-        string sc = (scenarioId ?? "taros_iv").Trim().ToLowerInvariant();
-        if (sc == "three_kingdoms")
-        {
-            return race switch
-            {
-                "Terran" => (20, "하후돈", "위 선봉 대장", 200u, (byte)2, 18, 1, 106, 0),
-                "Protoss" => (78, "손책", "강동 소패왕", 260u, (byte)3, 28, 67, 67, 66),
-                _ => (53, "관우", "촉 선봉 장수", 220u, (byte)2, 22, 39, 45, 38)
-            };
-        }
-        if (sc == "earth_invasion")
-        {
-            return race switch
-            {
-                "Terran" => (20, "강유진 사령관", "저항군 야전 지휘관", 200u, (byte)2, 18, 1, 106, 0),
-                "Protoss" => (78, "심판관 바렐", "선봉 함대 집행관", 260u, (byte)3, 28, 67, 67, 66),
-                _ => (53, "포식자 볼그", "침식 군체 선봉", 220u, (byte)2, 22, 39, 45, 38)
-            };
-        }
-        return race switch
-        {
-            "Terran" => (20, "사령관 마르쿠스 반", "마린 영웅", 200u, (byte)2, 18, 1, 106, 0),
-            "Protoss" => (78, "집행관 세라엘", "드라군 영웅", 260u, (byte)3, 28, 67, 67, 66),
-            _ => (53, "파쇄자 보라크", "히드라리스크 영웅", 220u, (byte)2, 22, 39, 45, 38)
-        };
-    }
-
     public static AiGenerationResult TryGenerateCreative(
         string workspaceRoot,
         CampaignServer.ServerSettings settings,
@@ -287,8 +189,8 @@ public static class AiMissionDirector
 
     public sealed class MissionPreviewRequest
     {
-        public string ScenarioId { get; set; } = "taros_iv";
-        public string ScenarioName { get; set; } = "타로스-IV 전선";
+        public string ScenarioId { get; set; } = StrategicMapEngine.DefaultScenarioId;
+        public string ScenarioName { get; set; } = "";
         public string NodeId { get; set; } = "";
         public string NodeName { get; set; } = "";
         public string Tileset { get; set; } = "";
@@ -356,6 +258,22 @@ public static class AiMissionDirector
         };
     }
 
+    /// <summary>
+    /// raceStorylines[player race].vsTerranDirective / vsZergDirective when the previewed city belongs to an enemy of
+    /// that race (found by the owner's faction name), else "".
+    /// </summary>
+    internal static string PreviewVsDirective(ScenarioDefinition? sc, MissionPreviewRequest req, out string ownerRace)
+    {
+        ownerRace = "";
+        if (sc == null || req.IsOwnedByPlayer || string.IsNullOrWhiteSpace(req.OwnerFactionName)) return "";
+        if (!sc.RaceStorylines.TryGetValue(req.PlayerRace, out var rs)) return "";
+        string owner = req.OwnerFactionName.Trim();
+        var fac = sc.Factions.FirstOrDefault(f => f.Name == owner || ConferenceDirector.ShortName(f.Name) == ConferenceDirector.ShortName(owner));
+        if (fac == null || fac.Race.Equals(req.PlayerRace, StringComparison.OrdinalIgnoreCase)) return "";
+        ownerRace = fac.Race;
+        return fac.Race switch { "Terran" => rs.VsTerranDirective, "Zerg" => rs.VsZergDirective, _ => "" };
+    }
+
     public static AiPreviewResult TryGenerateMissionPreview(
         string workspaceRoot,
         CampaignServer.ServerSettings settings,
@@ -415,12 +333,10 @@ public static class AiMissionDirector
                 sb.AppendLine($"Eliminated Factions (MUST naturally mention that these faction(s) have already been cleared and only the remaining enemy faction remains): {req.EliminatedFactionsSummary} | Remaining Enemy Faction(s): {req.RemainingEnemiesSummary}");
             if (!string.IsNullOrWhiteSpace(req.HistoricalEventSummary))
                 sb.AppendLine($"Historical Event Context: {req.HistoricalEventSummary}");
-            if (req.ScenarioId.Equals("earth_invasion", StringComparison.OrdinalIgnoreCase)
-                && req.PlayerRace.Equals("Protoss", StringComparison.OrdinalIgnoreCase)
-                && (req.OwnerFactionName.Contains("지구") || req.OwnerFactionName.Contains("테란") || req.Enemy1FactionName.Contains("지구")))
-            {
-                sb.AppendLine("SPECIAL LORE RULE (Protoss vs Terran on Earth): Protoss are NOT trying to conquer humanity — they intend to return Earth to humanity once the Zerg are eradicated. Therefore, clearly state a compelling, specific reason why Protoss MUST engage this Terran city (e.g., extremist anti-Protoss hardliners shelling purification fleets and obstructing Zerg eradication, OR rogue rebel Terran warlords exploiting the chaos to attack the Earth Defense Coalition, OR a rogue commander hiding Zerg spore contamination and refusing quarantine).");
-            }
+            // The player's storyline rule against the city owner's race (T067: from raceStorylines, not an Earth-only rule).
+            string vsRule = PreviewVsDirective(StrategicMapEngine.LoadScenario(workspaceRoot, req.ScenarioId), req, out string ownerRace);
+            if (!string.IsNullOrWhiteSpace(vsRule))
+                sb.AppendLine($"SPECIAL LORE RULE ({req.PlayerRace} vs {ownerRace}): {vsRule} State clearly a specific reason why the player MUST engage this city.");
 
             if (!string.IsNullOrWhiteSpace(lore))
             {
@@ -608,7 +524,7 @@ public static class AiMissionDirector
     private static string LoadScenarioLore(string workspaceRoot, string scenarioId)
     {
         // The story, factions, timeline and characters by importance, never the author line (T056).
-        return ScenarioLore.Load(workspaceRoot, scenarioId ?? "taros_iv", LoreBudget);
+        return ScenarioLore.Load(workspaceRoot, scenarioId ?? StrategicMapEngine.DefaultScenarioId, LoreBudget);
     }
 
     internal static string BuildSystemPrompt() =>
@@ -669,16 +585,10 @@ public static class AiMissionDirector
             sb.AppendLine($"Eliminated Factions (mention naturally that they are already cleared and only {ctx.RemainingEnemiesSummary} remains): {ctx.EliminatedFactionsSummary}");
         if (!string.IsNullOrWhiteSpace(ctx.HistoricalEventSummary))
             sb.AppendLine($"Historical Event Summary: {ctx.HistoricalEventSummary}");
-        if (ctx.ScenarioId.Equals("earth_invasion", StringComparison.OrdinalIgnoreCase))
-        {
-            string earthGoal = ctx.PlayerRace switch
-            {
-                "Terran" => "Terran Storyline Goal: Drive BOTH Zerg and Protoss alien forces off Earth and liberate humanity's homeworld.",
-                "Protoss" => "Protoss Storyline Goal: Eradicate the Zerg completely and ultimately return Earth to humanity. Whenever Protoss engages a Terran city, MUST frame it with a specific, compelling justification (e.g., extremist anti-Protoss hardliners obstructing Zerg eradication, rogue rebel Terrans attacking the Earth Defense Coalition in the chaos, or a rogue outpost hiding Zerg infection and refusing quarantine).",
-                _ => "Zerg Storyline Goal: Annihilate both Terran and Protoss resistance and conquer all of Earth for the Swarm."
-            };
-            sb.AppendLine(earthGoal);
-        }
+        if (!string.IsNullOrWhiteSpace(ctx.StoryDirective))
+            sb.AppendLine($"{ctx.PlayerRace} Storyline Goal: {ctx.StoryDirective}");
+        if (!string.IsNullOrWhiteSpace(ctx.VsDirective))
+            sb.AppendLine($"Special Rule vs {ctx.Enemy1Race} (MUST frame the battle with it): {ctx.VsDirective}");
         sb.AppendLine($"Difficulty: {ctx.DifficultyLabel} (Tier {ctx.DifficultyTier})");
         sb.AppendLine($"Player Faction: {ctx.PlayerFactionName} ({ctx.PlayerRace})");
         sb.AppendLine($"Default Commander: {ctx.CommanderLabel}");

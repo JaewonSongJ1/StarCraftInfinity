@@ -1,0 +1,241 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Text.Json;
+
+namespace ScxTool;
+
+// Map geometry: power fields, corners and starts, footprints, terrain, expansions (T067: split from MissionSpecBuilder.cs).
+public static partial class MissionSpecBuilder
+{
+    /// <summary>Protoss buildings that work only in a pylon's power field (all but the nexus, pylon and assimilator).</summary>
+    public static bool NeedsPower(ushort uid) => uid is 155 or 159 or 160 or 162 or 163 or 164 or 165 or 166 or 167 or 169 or 170 or 171 or 172;
+
+    /// <summary>
+    /// A building's centre within a pylon's power field: an ellipse rx by ry pixels round the pylon's centre. The game's
+    /// field is about 8 by 5 tiles each way; the builder keeps inside 7 by 4 (T052), the check counts by 8 by 5.
+    /// </summary>
+    public static bool InPowerField(int bx, int by, int px, int py, double rx, double ry)
+    {
+        double dx = (bx - px) / rx, dy = (by - py) / ry;
+        return dx * dx + dy * dy <= 1.0;
+    }
+    public const int PowerBuildRx = 7 * 32, PowerBuildRy = 4 * 32;
+    public const int PowerCheckRx = 8 * 32, PowerCheckRy = 5 * 32;
+    public const ushort UNIT_MAP_REVEALER = 101;
+    /// <summary>Timed raid (T036): locations 6-7 hold the enemy bases to destroy; padding around their buildings.</summary>
+    public const uint RaidZoneFirstLoc = 6;
+    private const int RaidZoneMaxCount = 2, RaidZonePad = 192, RaidRevealerMax = 16;
+    /// <summary>Timed raid (T052): the main base's buildings are those this far (pixels, x + y) from its start.</summary>
+    /// <summary>A timed raid's target is the enemy's main base: its buildings within this (x + y) of its start (T052).</summary>
+    public const int RaidMainRadius = 28 * 32;
+    /// <summary>Enemy defense buildings stay this many tiles past the safe radius from the player's start (T052).</summary>
+    public const int DefenseExtraSafeTiles = 8;
+    /// <summary>Enemy squads stand this far apart on x or y, so two never link into one group (link 6 tiles a side, T052).</summary>
+    public const int SquadApartTiles = 11;
+    /// <summary>Combat units within this many pixels on each axis are one squad (placement.squadLinkTiles 6; MissionCheck).</summary>
+    public const int SquadLinkPx = 6 * 32;
+    /// <summary>Closer, before a squad gives up standing beyond the far radius: still past the link and a squad's width.</summary>
+    public const int SquadNearTiles = 9;
+    /// <summary>Locations of the wave starting points (T052), after the support squad's 8.</summary>
+    public const uint WaveFirstLoc = 9;
+    /// <summary>The location around the rescuable support squad (after the raid targets 6 and 7), T050.</summary>
+    public const uint SupportSquadLoc = 8;
+    private const int SupportSquadPad = 128;
+    /// <summary>Seconds the timed raid keeps the enemy base in sight before the revealers go.</summary>
+    public const uint RaidRevealSeconds = 20;
+    /// <summary>Timed raid time limit (T036): never under 15 minutes.</summary>
+    public const uint MinRaidSeconds = 900, MaxRaidSeconds = 1800;
+
+    private static readonly string[] CornerOrder = { "SW", "NW", "NE", "SE" };
+
+    public static string CornerToClockLabel(string corner) => corner switch
+    {
+        "SW" => "7시",
+        "NW" => "11시",
+        "NE" => "1시",
+        "SE" => "5시",
+        "Center" => "중앙",
+        _ => corner
+    };
+
+    /// <summary>Direction from a start toward the map middle; unit offsets in a spec point this way.</summary>
+    public static (int DirX, int DirY) CornerDir(int x, int y, int midX = 2048, int midY = 2048) =>
+        (x < midX ? 1 : -1, y < midY ? 1 : -1);
+
+    /// <summary>
+    /// Maps a base map's start locations to the four corner keys (SW, NW, NE, SE) one to one, choosing the
+    /// assignment closest to the real corners. Works for any map size and for 3 to 8 starts. Corners left
+    /// without a start (2- and 3-player maps) get a stand-in spot near that corner and are listed in <paramref name="standIns"/>.
+    /// The stand-in is the free expansion closest to that corner when <paramref name="expansionSpots"/> has one
+    /// (a real base on any map, T021), otherwise a point inset from the corner (fine on our open original maps,
+    /// but on a tournament map it can fall on a cliff or in space).
+    /// </summary>
+    public static Dictionary<string, (int X, int Y)> MapStartsToCorners(
+        IReadOnlyList<(int X, int Y)> starts, int mapPxW, int mapPxH, out HashSet<string> standIns,
+        IReadOnlyList<(int X, int Y)>? expansionSpots = null)
+    {
+        var ideal = new Dictionary<string, (int X, int Y)>
+        {
+            ["SW"] = (0, mapPxH), ["NW"] = (0, 0), ["NE"] = (mapPxW, 0), ["SE"] = (mapPxW, mapPxH)
+        };
+        double D((int X, int Y) a, (int X, int Y) b) => Math.Sqrt(Math.Pow(a.X - b.X, 2) + Math.Pow(a.Y - b.Y, 2));
+
+        // Try every way to give distinct starts to the corners (at most 8P4 = 1680 for 8 starts).
+        int n = Math.Min(starts.Count, 8);
+        int slots = Math.Min(n, 4);
+        int[]? best = null;
+        string[]? bestSet = null;
+        double bestCost = double.MaxValue;
+        var cornerSets = slots == 4
+            ? new List<string[]> { CornerOrder }
+            : Combinations(CornerOrder, slots).ToList();
+        foreach (var cornerSet in cornerSets)
+        {
+            foreach (var perm in Permutations(Enumerable.Range(0, n).ToArray(), slots))
+            {
+                double cost = 0;
+                for (int i = 0; i < slots; i++) cost += D(starts[perm[i]], ideal[cornerSet[i]]);
+                if (cost < bestCost)
+                {
+                    bestCost = cost;
+                    best = perm;
+                    bestSet = cornerSet;
+                }
+            }
+        }
+
+        var result = new Dictionary<string, (int X, int Y)>();
+        if (best != null)
+            for (int i = 0; i < slots; i++) result[bestSet![i]] = starts[best[i]];
+
+        standIns = new HashSet<string>();
+        int insetX = Math.Max(384, mapPxW * 3 / 25), insetY = Math.Max(384, mapPxH * 3 / 25);
+        var freeSpots = (expansionSpots ?? Array.Empty<(int X, int Y)>()).ToList();
+        foreach (var key in CornerOrder)
+        {
+            if (result.ContainsKey(key)) continue;
+            var (ix, iy) = ideal[key];
+            (int X, int Y) inset = (ix == 0 ? insetX : mapPxW - insetX, iy == 0 ? insetY : mapPxH - insetY);
+            if (freeSpots.Count > 0)
+            {
+                var spot = freeSpots.OrderBy(p => D(p, inset)).First();
+                freeSpots.Remove(spot);
+                result[key] = spot;
+            }
+            else
+            {
+                result[key] = inset;
+            }
+            standIns.Add(key);
+        }
+        return result;
+    }
+
+    /// <summary>A unit of players 1-8 in a base map that is not a resource or a start location.</summary>
+    public static bool IsMapMakersPlayerUnit(ChkUnit u) =>
+        u.Owner < 8 && u.UnitId is not (UNIT_START_LOCATION or UNIT_MINERAL_1 or UNIT_MINERAL_2 or UNIT_MINERAL_3 or UNIT_GEYSER);
+
+    /// <summary>Half width, half height (pixels) and whether it is a building, as unit placement sees it.</summary>
+    public static (int HalfW, int HalfH, bool IsBuilding) Footprint(ushort uid) => uid switch
+    {
+        106 or 131 or 132 or 133 or 154 => (72, 56, true),            // CC / Hatchery / Lair / Hive / Nexus
+        111 or 113 or 114 or 116 or 122 or 160 or 167 or 166 => (60, 44, true),   // Barracks / Factory / Starport / Science Facility / Engineering Bay / Gateway / etc. (4x3)
+        109 or 125 or 135 or 138 or 140 or 142 or 146 or 156 or 162 or 164 => (48, 36, true), // Depot / Bunker / Pool / Pylon / Cannon / Core
+        176 or 177 or 178 => (48, 32, true),                          // Mineral fields
+        188 => (72, 48, true),                                        // Vespene geyser
+        >= 106 and <= 201 => (48, 36, true),                          // other buildings and neutral structures
+        _ => (20, 20, false)                                          // Ground/air units
+    };
+
+    /// <summary>
+    /// Whether the terrain under a unit (walkable) or building (buildable) allows it. Units are checked on the
+    /// middle of their footprint, as a unit stands on its centre; buildings on their whole footprint.
+    /// </summary>
+    public static bool TerrainAllows(PlacementGrid grid, int cx, int cy, int hw, int hh, bool isBuilding) =>
+        isBuilding
+            ? grid.AreaHas(cx - hw, cy - hh, cx + hw, cy + hh, PlacementGrid.Build)
+            : grid.AreaHas(cx - hw / 2, cy - hh / 2, cx + hw / 2, cy + hh / 2, PlacementGrid.Walk);
+
+    /// <summary>
+    /// The base map's placement grid: from the pool's catalog (the server has no tileset files), else computed
+    /// from the tileset files when they are here. Null when neither: then only units and the map edge count.
+    /// </summary>
+    public static PlacementGrid? PlacementFor(ChkDocument doc, string baseMapsDir, string baseMap)
+    {
+        byte[]? dim = doc.GetSectionData("DIM ");
+        int w = dim != null && dim.Length >= 4 ? BitConverter.ToUInt16(dim, 0) : 0;
+        int h = dim != null && dim.Length >= 4 ? BitConverter.ToUInt16(dim, 2) : 0;
+        string? stored = null;
+        try { stored = BaseMapCatalog.Load(baseMapsDir)?.Maps.FirstOrDefault(m => string.Equals(m.File, baseMap, StringComparison.OrdinalIgnoreCase))?.Placement; }
+        catch { /* a broken catalog only loses the grid */ }
+        var grid = PlacementGrid.Decode(stored);
+        if (grid != null && grid.Width == w && grid.Height == h) return grid;
+        return PlacementGrid.Compute(doc, PlacementGrid.TilesetDir());
+    }
+
+    public static List<ChkUnit> PlayableStarts(IEnumerable<ChkUnit> units)
+    {
+        var list = units.ToList();
+        var starts = list.Where(u => u.UnitId == UNIT_START_LOCATION && u.Owner < 8).ToList();
+        var minerals = list.Where(u => u.UnitId is UNIT_MINERAL_1 or UNIT_MINERAL_2 or UNIT_MINERAL_3 && u.ResourceAmount > 64).ToList();
+        var playable = starts.Where(s => minerals.Count(m => Math.Sqrt(Math.Pow(m.X - s.X, 2) + Math.Pow(m.Y - s.Y, 2)) <= 12 * 32) >= 4).ToList();
+        return playable.Count >= 2 ? playable : starts;
+    }
+
+    /// <summary>
+    /// Where a base could stand at each expansion of a map: mineral fields (more than 64, so not mineral
+    /// walls) grouped within 10 tiles, leaving out the groups at a start location's main base. The spot is
+    /// the group's middle moved 5 tiles toward the map centre, off the mineral line.
+    /// </summary>
+    public static List<(int X, int Y)> ExpansionSpots(IEnumerable<ChkUnit> units, int mapPxW, int mapPxH)
+    {
+        var list = units.ToList();
+        var starts = list.Where(u => u.UnitId == UNIT_START_LOCATION).Select(u => ((int)u.X, (int)u.Y)).ToList();
+        var minerals = list.Where(u => u.UnitId is UNIT_MINERAL_1 or UNIT_MINERAL_2 or UNIT_MINERAL_3 && u.ResourceAmount > 64)
+            .Select(u => ((int)u.X, (int)u.Y)).ToList();
+        double D((int X, int Y) a, (int X, int Y) b) => Math.Sqrt(Math.Pow(a.X - b.X, 2) + Math.Pow(a.Y - b.Y, 2));
+
+        var groups = new List<(double X, double Y, int N)>();
+        foreach (var m in minerals)
+        {
+            int idx = groups.FindIndex(g => D(((int)g.X, (int)g.Y), m) <= 10 * 32);
+            if (idx < 0) { groups.Add((m.Item1, m.Item2, 1)); continue; }
+            var g = groups[idx];
+            groups[idx] = ((g.X * g.N + m.Item1) / (g.N + 1), (g.Y * g.N + m.Item2) / (g.N + 1), g.N + 1);
+        }
+
+        var spots = new List<(int X, int Y)>();
+        int midX = mapPxW / 2, midY = mapPxH / 2;
+        foreach (var g in groups.Where(g => g.N >= 4))
+        {
+            var c = ((int)g.X, (int)g.Y);
+            if (starts.Any(s => D(s, c) <= 12 * 32)) continue;
+            double len = D(c, (midX, midY));
+            int x = len < 1 ? c.Item1 : (int)(c.Item1 + (midX - c.Item1) / len * 160);
+            int y = len < 1 ? c.Item2 : (int)(c.Item2 + (midY - c.Item2) / len * 160);
+            spots.Add((Math.Clamp(x, 64, mapPxW - 64), Math.Clamp(y, 64, mapPxH - 64)));
+        }
+        return spots;
+    }
+
+    private static IEnumerable<string[]> Combinations(string[] items, int k)
+    {
+        if (k == 0) { yield return Array.Empty<string>(); yield break; }
+        for (int i = 0; i <= items.Length - k; i++)
+            foreach (var rest in Combinations(items[(i + 1)..], k - 1))
+                yield return new[] { items[i] }.Concat(rest).ToArray();
+    }
+
+    private static IEnumerable<int[]> Permutations(int[] items, int k)
+    {
+        if (k == 0) { yield return Array.Empty<int>(); yield break; }
+        for (int i = 0; i < items.Length; i++)
+        {
+            var rest = items.Where((_, j) => j != i).ToArray();
+            foreach (var tail in Permutations(rest, k - 1))
+                yield return new[] { items[i] }.Concat(tail).ToArray();
+        }
+    }
+}

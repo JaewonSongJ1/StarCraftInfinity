@@ -99,10 +99,10 @@ public static class MissionSpecCompiler
     {
         string pRace = NormalizeRace(world.PlayerRace);
         var pFac = StrategicMapEngine.GetFaction(sc, world.PlayerFactionId);
-        string cmdrLabel = AiMissionDirector.GetScenarioCommanderLabel(sc.Id, pRace);
+        string cmdrLabel = HeroDefaults.CommanderLabel(sc, pFac, pRace);
 
         var (heroUid, heroBaseDefault, _, baseHeroHp, baseHeroArmor, baseHeroDmg, heroWep, cmdrPortrait, heroPortrait) =
-            AiMissionDirector.GetScenarioHeroDefaults(sc.Id, pRace);
+            HeroDefaults.For(pFac, pRace);
         int heroLevel = Math.Max(1, world.ActiveHero.Level);
         uint heroHp = world.ActiveHero.Hp > 0 ? world.ActiveHero.Hp : (uint)(baseHeroHp + (heroLevel - 1) * 150);
         byte heroArmor = world.ActiveHero.Armor > 0 ? world.ActiveHero.Armor : (byte)(baseHeroArmor + (heroLevel - 1));
@@ -393,6 +393,8 @@ public static class MissionSpecCompiler
             PlayerFactionName = pFac.Name,
             CommanderLabel = cmdrLabel,
             HeroName = scaledHeroName,
+            StoryDirective = sc.RaceStorylines.TryGetValue(pRace, out var storyline) ? storyline.MissionDirective : "",
+            VsDirective = storyline == null ? "" : e1Race switch { "Terran" => storyline.VsTerranDirective, "Zerg" => storyline.VsZergDirective, _ => "" },
             HeroLevel = heroLevel,
             Enemy1Race = e1Race,
             Enemy1FactionName = e1Fac.Name,

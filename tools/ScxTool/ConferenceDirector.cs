@@ -495,45 +495,12 @@ public static class ConferenceDirector
     // Checking a script
     // ------------------------------------------------------------------
 
-    // Any compass side ("북쪽 고원 끝", T035): a briefing never says where on the map anything is.
-    /// <summary>
-    /// Text for the AI prompt without compass sides ("동쪽 진입로" → "진입로"), T050: about 30 city descriptions have
-    /// them, and an AI that copied one into a line had its whole script replaced by the built-in one.
-    /// </summary>
-    public static string WithoutPositions(string? text, IEnumerable<string>? placeNames = null)
-    {
-        if (string.IsNullOrWhiteSpace(text)) return "";
-        // Place names stay as they are ("남서 군체 핵심부"); bare sides elsewhere go too (T056: "남서부 핵심 분지" →
-        // "핵심 분지"), as the checker refuses them in a line.
-        var keep = (placeNames ?? Enumerable.Empty<string>()).Where(n => n.Length >= 2).OrderByDescending(n => n.Length).ToList();
-        string v = text;
-        for (int i = 0; i < keep.Count; i++) v = v.Replace(keep[i], $"\uE000{i}\uE001");
-        v = Regex.Replace(v, @"(북서|북동|남서|남동|[동서남북]{1,2})\s*(쪽|방향)(의)?\s*|\d{1,2}\s*시\s*방향(의)?\s*", "");
-        v = BareCompass.Replace(v, "");
-        v = Regex.Replace(v, "\uE000(\\d+)\uE001", m => keep[int.Parse(m.Groups[1].Value)]);
-        return Regex.Replace(v, @"[ \t]{2,}", " ").Trim();
-    }
+    /// <summary>Text for the AI prompt without positions on the map (see <see cref="PositionText.Remove"/>).</summary>
+    public static string WithoutPositions(string? text, IEnumerable<string>? placeNames = null) => PositionText.Remove(text, placeNames);
 
-    private static readonly Regex PositionWords = new(@"\{P\d+_CLOCK\}|\d{1,2}\s*시\s*방향|\(\s*\d{1,2}\s*시\s*\)|(북서|북동|남서|남동)\s*(쪽|방향)|[동서남북]{1,2}\s*쪽|[동서남북]{1,2}\s*방향|o'?clock|\b(north|south|east|west)(ern)?\b", RegexOptions.IgnoreCase);
-    /// <summary>
-    /// A compass side without 쪽/방향 (T056): "북부", "남방", "동녘". Inside a place name the scenario gives
-    /// ("남부 정제소") it is that place's name, not a position on the battle map, and is allowed: the names are taken
-    /// out of the text before this is matched.
-    /// </summary>
-    // (not "남부끄럽다", "남부럽지"; no "편": "남편")
-    private static readonly Regex BareCompass = new(@"(북서|북동|남서|남동|[동서남북])(부|방|녘)(?!끄|럽)\s*");
+    /// <summary>The text says where something is on the map, place names given aside (see <see cref="PositionText.Has"/>).</summary>
+    public static bool HasPosition(string? text, IEnumerable<string>? placeNames = null) => PositionText.Has(text, placeNames);
 
-    /// <summary>The text says where something is on the map (compass words, clock directions), place names given aside.</summary>
-    public static bool HasPosition(string? text, IEnumerable<string>? placeNames = null)
-    {
-        if (string.IsNullOrWhiteSpace(text)) return false;
-        string v = text;
-        foreach (var n in (placeNames ?? Enumerable.Empty<string>()).OrderByDescending(n => n.Length))
-            if (n.Length >= 2) v = v.Replace(n, " ");
-        return PositionWords.IsMatch(v) || BareCompass.IsMatch(v);
-    }
-
-    /// <summary>Words of calls and devices, wrong in a meeting in person (T056).</summary>
     private static readonly Regex CallWords = new(@"통신|연결|채널|화상|교신|무전|송신|수신|신호|회선|접속|송출|홀로그램|스크린");
 
     public static bool HasCallWords(string? text) => !string.IsNullOrWhiteSpace(text) && CallWords.IsMatch(text);

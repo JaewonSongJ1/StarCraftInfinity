@@ -48,6 +48,8 @@ public sealed class ScenarioDefinition
     /// <summary>The words of this world for the briefing (T063 data, T062): use these, avoid those.</summary>
     public VocabularyDef? Vocabulary { get; set; }
 
+    /// <summary>Where the scenario stands in the list (T067); null: after those with one.</summary>
+    public int? Order { get; set; }
     public bool InDevelopment => string.Equals(Status, "in_development", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>A copy with another continent's cities, routes and regions (T048); everything else is shared.</summary>
@@ -170,6 +172,15 @@ public sealed class ScenarioFactionDef
     public string FinalGoal { get; set; } = "";
     /// <summary>Who the player is on this side (T063); null: an unnamed commander.</summary>
     public PlayerCharacterDef? PlayerCharacter { get; set; }
+    /// <summary>The hero unit the player takes into missions (T067); null: "{faction} 영웅".</summary>
+    public FieldHeroDef? FieldHero { get; set; }
+}
+
+/// <summary>factions[].fieldHero (T067): the name and title of the side's hero unit in missions. The unit and its stats are by race.</summary>
+public sealed class FieldHeroDef
+{
+    public string Name { get; set; } = "";
+    public string Title { get; set; } = "";
 }
 
 public sealed class DiplomacyDefaultDef

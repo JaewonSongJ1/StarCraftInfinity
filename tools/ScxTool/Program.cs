@@ -70,11 +70,33 @@ class Program
             Console.WriteLine("  ScxTool import-official-maps <outDir> <list.json> [more lists ...]");
             Console.WriteLine("  ScxTool upload-map-pool [poolDir] [--apply]");
             Console.WriteLine("  ScxTool preview-base-map <file.scx>");
+            Console.WriteLine("  ScxTool check-pool-missions <poolDir> [keepDir]");
+            Console.WriteLine("  ScxTool check-mission <mission.scx> [baseMap.scx]");
+            Console.WriteLine("  ScxTool build-spec <MissionSpec.json> [baseMapsDir] [outputDir] [wavDir] [deployDir]");
+            Console.WriteLine("  ScxTool extract-tilesets <StarCraftDir> [outDir] [CascLib.dll]");
+            Console.WriteLine("Inspection:");
             Console.WriteLine("  ScxTool inspect <file.scx>");
             Console.WriteLine("  ScxTool verify <file.scx>");
             Console.WriteLine("  ScxTool inspect-tiles <file.scx>");
+            Console.WriteLine("  ScxTool dump-chk <file.scx> <out.chk>");
             Console.WriteLine("  ScxTool analyze-rep <file.rep> [out.json]");
-            Console.WriteLine("  ScxTool build-spec <MissionSpec.json> [baseMapsDir] [outputDir] [wavDir] [deployDir]");
+            Console.WriteLine("  ScxTool count-forces <mission.scx> [tier missionType [role]]");
+            Console.WriteLine("  ScxTool placement-grid <map.scx>");
+            Console.WriteLine("  ScxTool briefing-order-map <poolDir> <baseMap> <outDir> [lines]");
+            Console.WriteLine("For tests:");
+            Console.WriteLine("  ScxTool briefing-samples [workspaceRoot]");
+            Console.WriteLine("  ScxTool briefing-data <workspaceRoot> <scenarioId> lore|relation|cast ...");
+            Console.WriteLine("  ScxTool check-conference-script <workspaceRoot> <scenarioId> <factionId> <missionType> <focus|-> <meeting> <relation> <script.json>");
+            Console.WriteLine("  ScxTool pick-base-maps <mapsDir> <times> [missionType] [usedMaps] [tileset] [missionNumber] [missionLimit]");
+            Console.WriteLine("  ScxTool preview-window <second,second,...>");
+            Console.WriteLine("  ScxTool preview-window-pruned <anything>");
+            Console.WriteLine("  ScxTool trigger-action-ids <anything>");
+            Console.WriteLine("  ScxTool remove-scenario-folder <workspaceRoot> <deployDir>");
+            Console.WriteLine("  ScxTool clip-title <text> <maxLen>");
+            Console.WriteLine("  ScxTool data-values <workspaceRoot> <scenarioId> <factionId> [ownerFactionName]");
+            Console.WriteLine("  ScxTool position-text <text> [placeName|placeName...]");
+            Console.WriteLine("  ScxTool paint-terrain <in.scx> <out.scx> <step>...");
+            Console.WriteLine("  ScxTool make-legacy-map <in.scx> <out.scx>");
             return 1;
         }
 
@@ -221,6 +243,38 @@ class Program
                 var problems = MissionCheck.Problems(args[1], args.Length >= 3 ? args[2] : null);
                 Console.WriteLine(problems.Count == 0 ? "[미션 점검] 문제 없음" : "[미션 점검] " + string.Join("\n  ", problems));
                 return problems.Count == 0 ? 0 : 1;
+            }
+            case "data-values":
+            {
+                // T067 tests: ScxTool data-values <workspaceRoot> <scenarioId> <factionId> [ownerFactionName]: what the
+                // server reads from the scenario data (field hero, commander, list order, preview storyline rule)
+                var sc = StrategicMapEngine.LoadScenario(args[1], args[2], bypassCache: true) ?? throw new ArgumentException("scenario " + args[2]);
+                var fac = sc.Factions.First(f => f.Id == args[3]);
+                var hero = HeroDefaults.For(fac, fac.Race);
+                string vs = AiMissionDirector.PreviewVsDirective(sc, new AiMissionDirector.MissionPreviewRequest
+                    { ScenarioId = sc.Id, PlayerRace = fac.Race, OwnerFactionName = args.Length >= 5 ? args[4] : "" }, out string ownerRace);
+                Console.OutputEncoding = new UTF8Encoding(false);
+                Console.WriteLine(new System.Text.Json.Nodes.JsonObject
+                {
+                    ["heroName"] = hero.Name, ["heroTitle"] = hero.Title, ["heroUnit"] = hero.Uid, ["heroHp"] = hero.Hp,
+                    ["commander"] = HeroDefaults.CommanderLabel(sc, fac, fac.Race),
+                    ["order"] = new System.Text.Json.Nodes.JsonArray(StrategicMapEngine.ListScenarioDefinitions(args[1], bypassCache: true)
+                        .Select(s => (System.Text.Json.Nodes.JsonNode)s.Id).ToArray()),
+                    ["previewVs"] = vs, ["ownerRace"] = ownerRace
+                }.ToJsonString(new System.Text.Json.JsonSerializerOptions { Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping }));
+                return 0;
+            }
+            case "position-text":
+            {
+                // T067 tests: ScxTool position-text <text> [placeName|placeName...]: the one position-text definition
+                var names = args.Length >= 3 ? args[2].Split('|', StringSplitOptions.RemoveEmptyEntries) : Array.Empty<string>();
+                Console.OutputEncoding = new UTF8Encoding(false);
+                Console.WriteLine(new System.Text.Json.Nodes.JsonObject
+                {
+                    ["has"] = PositionText.Has(args[1], names), ["remove"] = PositionText.Remove(args[1], names),
+                    ["marked"] = MissionSpecBuilder.HidePositions(args[1])
+                }.ToJsonString(new System.Text.Json.JsonSerializerOptions { Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping }));
+                return 0;
             }
             case "clip-title":
                 // ScxTool clip-title <text> <maxLen>: the world-situation title as the server cuts it (T052 item 8)
