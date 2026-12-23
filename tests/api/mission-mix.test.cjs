@@ -100,19 +100,12 @@ async function next(scenarioId, nodeId, extra = {}) {
   return r.json;
 }
 
-// The spec the server saved for this mission (campaign/users/<user>/.../generated_specs/<id>_<race>.json).
+// The spec the server saved for this mission. Read from this account's own folder only: walking the whole campaign
+// folder fails when another test resets its account and removes folders mid-walk (T035).
 function savedSpec(scenarioId, fileHint) {
-  const found = [];
-  const walk = d => {
-    for (const e of fs.readdirSync(d, { withFileTypes: true })) {
-      const f = path.join(d, e.name);
-      if (e.isDirectory()) walk(f);
-      else if (e.name === fileHint && f.includes(USER_ID) && f.includes(scenarioId) && f.includes("generated_specs")) found.push(f);
-    }
-  };
-  walk(path.join(LOCAL_WS, "campaign"));
-  assert.equal(found.length, 1, `spec ${fileHint}: ${found.join(", ")}`);
-  return JSON.parse(fs.readFileSync(found[0], "utf8"));
+  const f = path.join(LOCAL_WS, "campaign", "users", USER_ID, "scenarios", scenarioId, "generated_specs", fileHint);
+  assert.ok(fs.existsSync(f), `spec ${fileHint} not at ${f}`);
+  return JSON.parse(fs.readFileSync(f, "utf8"));
 }
 
 test.before(() => {

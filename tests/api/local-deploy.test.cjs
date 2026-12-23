@@ -114,9 +114,12 @@ test("reset deletes only the files that scenario deployed", { skip: !enabled }, 
 // The files in a scenario's Maps folder; none when a reset removed the folder (T036).
 const missionsIn = dir => fs.existsSync(dir) ? fs.readdirSync(dir) : [];
 
-// Finds a file by name anywhere under a folder (the per-account mission store).
+// Finds a file by name anywhere under a folder (the per-account mission store). A folder another test removes
+// while this walks (a reset of its own account) is skipped (T035).
 function findFile(dir, name) {
-  for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+  let entries;
+  try { entries = fs.readdirSync(dir, { withFileTypes: true }); } catch (e) { if (e.code === "ENOENT") return null; throw e; }
+  for (const e of entries) {
     const p = path.join(dir, e.name);
     if (e.isDirectory()) { const hit = findFile(p, name); if (hit) return hit; }
     else if (e.name === name) return p;
@@ -300,4 +303,69 @@ test("reset removes the scenario's Maps folder, unless something else is in it (
 
   await call(B, "POST", "/api/reset-campaign", { headers: DEV, body: { scenarioId: "earth_invasion" } });
   assert.equal(fs.existsSync(dirOf("earth_invasion")), false);
+});
+
+// T035: when the deploy record cannot be read, nobody knows whose files are in a folder, so a reset deletes nothing
+// and a new mission does not overwrite the record (that would lose every other account's entries).
+test("reset deletes nothing while the deploy record cannot be read, and the record is not overwritten (T035)", { skip: !enabled }, async () => {
+  const logPath = path.join(WS, "campaign", "deployed_missions.json");
+  const r = await start("taros_iv", "Terran");
+  const mission = path.join(dirOf("taros_iv"), r.fileName);
+  assert.ok(fs.existsSync(mission));
+  const good = fs.readFileSync(logPath, "utf8");
+  const broken = good.slice(0, Math.floor(good.length / 2));   // cut short, as a crash mid-write leaves it
+  fs.writeFileSync(logPath, broken);
+  try {
+    await call(B, "POST", "/api/reset-campaign", { headers: DEV, body: { scenarioId: "taros_iv" } });
+    assert.ok(fs.existsSync(mission), "a mission was deleted with an unreadable record");
+    assert.ok(fs.existsSync(dirOf("taros_iv")), "the folder was removed with an unreadable record");
+    const again = await call(B, "POST", "/api/start-campaign", { headers: DEV, body: { scenarioId: "taros_iv", race: "Zerg", missionLimit: 10 } });
+    assert.equal(again.status, 200, again.text);
+    assert.equal(fs.readFileSync(logPath, "utf8"), broken, "the unreadable record was overwritten");
+  } finally {
+    fs.writeFileSync(logPath, good);
+  }
+  await call(B, "POST", "/api/reset-campaign", { headers: DEV, body: { scenarioId: "taros_iv" } });
+  fs.rmSync(dirOf("taros_iv"), { recursive: true, force: true });   // the mission made while the record was broken
+});
+
+test("a scenario folder is kept when it holds a sub-folder, is the old shared folder, or the record cannot be read (T035)", { skip: !enabled }, () => {
+  const { spawnSync } = require("node:child_process");
+  const ws = path.join(WS, "..", "ws-folder-guard");
+  fs.rmSync(ws, { recursive: true, force: true });
+  fs.mkdirSync(path.join(ws, "campaign"), { recursive: true });
+  const logPath = path.join(ws, "campaign", "deployed_missions.json");
+  const remove = dir => {
+    const p = spawnSync("dotnet", [SCXTOOL, "remove-scenario-folder", ws, dir], { encoding: "utf8" });
+    assert.equal(p.status, 0, p.stdout + p.stderr);
+    return Number(p.stdout.trim().split(/\r?\n/).pop());
+  };
+  const folder = (name, extra) => {
+    const d = path.join(ws, "Maps", name);
+    fs.mkdirSync(d, { recursive: true });
+    fs.writeFileSync(path.join(d, "EP01_Terran_Annihilation.scx"), "x");
+    if (extra) extra(d);
+    return d;
+  };
+  // Only our mission files and no record pointing in: removed (the control case).
+  const plain = folder("SCInfinity_Plain");
+  assert.equal(remove(plain), 1);
+  assert.equal(fs.existsSync(plain), false);
+  // A sub-folder (the player's own things): kept, files too.
+  const sub = folder("SCInfinity_Sub", d => fs.mkdirSync(path.join(d, "mine")));
+  assert.equal(remove(sub), 0);
+  assert.ok(fs.existsSync(path.join(sub, "EP01_Terran_Annihilation.scx")));
+  // The folder every scenario shared before T030: kept.
+  const shared = folder("TarosIV_Campaign");
+  assert.equal(remove(shared), 0);
+  assert.ok(fs.existsSync(path.join(shared, "EP01_Terran_Annihilation.scx")));
+  // An unreadable record: kept, since another account's mission may be in it.
+  const unknown = folder("SCInfinity_Unknown");
+  fs.writeFileSync(logPath, "[{\"UserId\": \"other\", \"Scen");
+  assert.equal(remove(unknown), 0);
+  assert.ok(fs.existsSync(path.join(unknown, "EP01_Terran_Annihilation.scx")));
+  // The same folder once the record reads again (empty): removed.
+  fs.writeFileSync(logPath, "[]");
+  assert.equal(remove(unknown), 1);
+  fs.rmSync(ws, { recursive: true, force: true });
 });

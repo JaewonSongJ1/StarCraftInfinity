@@ -127,6 +127,11 @@ class Program
                 Console.WriteLine(System.Text.Json.JsonSerializer.Serialize(counts));
                 return 0;
             }
+            case "remove-scenario-folder":
+                // T035 tests: ScxTool remove-scenario-folder <workspaceRoot> <deployDir> → prints the mission files deleted
+                if (args.Length < 3) return 1;
+                Console.WriteLine(DeployedMissionLog.RemoveScenarioFolder(args[1], args[2]));
+                return 0;
             case "check-pool-missions":
                 // ScxTool check-pool-missions <poolDir> [keepDir]
                 return MissionCheck.CheckPoolCommand(args[1], args.Length >= 3 ? args[2] : null);

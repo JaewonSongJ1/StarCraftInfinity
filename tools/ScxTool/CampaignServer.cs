@@ -605,6 +605,46 @@ public static class CampaignServer
     private static string MapLogLabel(bool simulated) =>
         simulated ? "생략(베이스 맵 없음 · 디버그 모의 진행)" : "실제 .scx 생성";
 
+    /// <summary>
+    /// The last battle result shown on the battlefield panel, one file per account (T035): the local player keeps
+    /// campaign/live_battlefield.json, other accounts have their own under campaign/users. Every read, write and delete
+    /// goes through <see cref="LiveBattlefieldLock"/>, so two requests never open the file at once.
+    /// </summary>
+    internal static string LiveBattlefieldPath(string workspaceRoot, string userId) =>
+        !IsOnlineCloudMode && userId == LocalFileCampaignStore.DefaultLocalUserId
+            ? Path.Combine(workspaceRoot, "campaign", "live_battlefield.json")
+            : Path.Combine(workspaceRoot, "campaign", "users", LocalFileCampaignStore.SanitizeUserId(userId), "live_battlefield.json");
+
+    private static readonly object LiveBattlefieldLock = new();
+
+    private static void WriteLiveBattlefield(string path, JsonObject snapshot)
+    {
+        lock (LiveBattlefieldLock)
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            File.WriteAllText(path, snapshot.ToJsonString(PrettyJson), Encoding.UTF8);
+        }
+    }
+
+    private static JsonObject? ReadLiveBattlefield(string path)
+    {
+        lock (LiveBattlefieldLock)
+        {
+            if (!File.Exists(path)) return null;
+            try { return JsonNode.Parse(File.ReadAllText(path, Encoding.UTF8))?.AsObject(); }
+            catch { return null; }
+        }
+    }
+
+    private static bool DeleteLiveBattlefield(string path)
+    {
+        lock (LiveBattlefieldLock)
+        {
+            if (!File.Exists(path)) return false;
+            try { File.Delete(path); return true; } catch { return false; }
+        }
+    }
+
     private static string? QueryValue(HttpContext ctx, string key) =>
         ctx.Request.Query.TryGetValue(key, out var v) ? v.ToString() : null;
 
@@ -1339,14 +1379,14 @@ public static class CampaignServer
                     deleted += DeployedMissionLog.RemoveScenarioFolder(workspaceRoot, GetDeployDir(resetSettings, folder));
             }
 
+            if (shouldResetServerFiles && DeleteLiveBattlefield(LiveBattlefieldPath(workspaceRoot, userId))) deleted++;
+
             if (isLocalUser && shouldResetServerFiles)
             {
                 DeletePattern(replaysDir, "*.rep");
                 DeletePattern(replaysDir, "*.analysis.json");
                 DeletePattern(Path.Combine(workspaceRoot, "campaign", "generated_specs"), "*.json");
                 DeletePattern(Path.Combine(workspaceRoot, "output"), "*.scx");
-                string liveBfPathReset = Path.Combine(workspaceRoot, "campaign", "live_battlefield.json");
-                if (File.Exists(liveBfPathReset)) { try { File.Delete(liveBfPathReset); deleted++; } catch { } }
 
                 state["history"] = new JsonArray();
                 state["usedMaps"] = new JsonArray();
@@ -1838,7 +1878,7 @@ public static class CampaignServer
             double apm = Math.Round(115 + Random.Shared.NextDouble() * 55, 1);
             string durationFormatted = $"{Random.Shared.Next(7, 15):D2}:{Random.Shared.Next(0, 60):D2}";
 
-            string liveBfPathDbg = Path.Combine(workspaceRoot, "campaign", "live_battlefield.json");
+            string liveBfPathDbg = LiveBattlefieldPath(workspaceRoot, userId);
             var liveSnapshotDbg = new JsonObject
             {
                 ["updatedAtUtc"] = DateTime.UtcNow.ToString("o"),
@@ -1852,7 +1892,7 @@ public static class CampaignServer
                 ["enemyOrders"] = enemyOrders,
                 ["replayFile"] = "(debug simulated)"
             };
-            File.WriteAllText(liveBfPathDbg, liveSnapshotDbg.ToJsonString(PrettyJson), Encoding.UTF8);
+            WriteLiveBattlefield(liveBfPathDbg, liveSnapshotDbg);
             DebugLog($"[디버그 승리] {curId} 승리 결과 기록 (경기 시간={durationFormatted}, APM={apm}, 적 명령 수={enemyOrders}) → '전장 상황 업데이트' 대기");
 
             WriteJson(ctx.Response, 200, new
@@ -1920,13 +1960,13 @@ public static class CampaignServer
             string savedRepRel = "";
             ReplayAnalyzer.ReplayReport? analyzedRep = null;
 
-            string liveBfPath = Path.Combine(workspaceRoot, "campaign", "live_battlefield.json");
+            string liveBfPath = LiveBattlefieldPath(workspaceRoot, userId);
             bool usedPendingDebugSnapshot = false;
-            if (!debugWin && _debugMode && File.Exists(liveBfPath))
+            if (!debugWin && _debugMode)
             {
                 try
                 {
-                    var pendingSnap = JsonNode.Parse(File.ReadAllText(liveBfPath, Encoding.UTF8))?.AsObject();
+                    var pendingSnap = ReadLiveBattlefield(liveBfPath);
                     if (pendingSnap?["pendingUpdate"]?.GetValue<bool>() == true)
                     {
                         enemyOrders = pendingSnap["enemyOrders"]?.GetValue<int>() ?? 120;
@@ -2054,7 +2094,7 @@ public static class CampaignServer
                 ["enemyOrders"] = enemyOrders,
                 ["replayFile"] = savedRepRel
             };
-            File.WriteAllText(liveBfPath, liveSnapshot.ToJsonString(PrettyJson), Encoding.UTF8);
+            WriteLiveBattlefield(liveBfPath, liveSnapshot);
 
             if (outcome == "defeat")
             {

@@ -30,18 +30,23 @@ public static class DeployedMissionLog
     private static string LogPath(string workspaceRoot) =>
         Path.Combine(workspaceRoot, "campaign", "deployed_missions.json");
 
-    private static List<Entry> Load(string path)
+    /// <summary>
+    /// The record, empty when there is none yet. Null when it exists but cannot be read (T035): then nobody knows
+    /// which files are whose, so nothing is deleted and the file is not overwritten (that would lose every other
+    /// account's entries); the player or an operator fixes or removes it.
+    /// </summary>
+    private static List<Entry>? Load(string path)
     {
         try
         {
-            if (File.Exists(path))
-                return JsonSerializer.Deserialize<List<Entry>>(File.ReadAllText(path, Encoding.UTF8)) ?? new();
+            if (!File.Exists(path)) return new();
+            return JsonSerializer.Deserialize<List<Entry>>(File.ReadAllText(path, Encoding.UTF8)) ?? new();
         }
         catch (Exception ex)
         {
-            Console.WriteLine($"[WARN] 배포 기록({path})을 읽지 못해 새로 시작합니다: {ex.Message}");
+            Console.WriteLine($"[WARN] 배포 기록({path})을 읽지 못했습니다. 기록을 고치거나 지울 때까지 미션 파일과 폴더를 지우지 않습니다: {ex.Message}");
+            return null;
         }
-        return new();
     }
 
     private static void Save(string path, List<Entry> entries)
@@ -81,6 +86,7 @@ public static class DeployedMissionLog
         {
             string path = LogPath(workspaceRoot);
             var entries = Load(path);
+            if (entries == null) return;   // unreadable: keep it as it is, the file stays unrecorded (never deleted)
             if (entries.Any(e => Same(e.UserId, userId) && Same(e.ScenarioId, scenarioId)
                                  && Same(e.DeployDir, deployDir) && Same(e.FileName, fileName)))
                 return;
@@ -111,7 +117,9 @@ public static class DeployedMissionLog
                 var files = Directory.GetFiles(deployDir);
                 if (files.Any(f => !MissionFileName.IsMatch(Path.GetFileName(f)))) return 0;
                 var full = Path.GetFullPath(deployDir);
-                if (Load(LogPath(workspaceRoot)).Any(e => Same(Path.GetFullPath(e.DeployDir).TrimEnd('\\', '/'), full.TrimEnd('\\', '/')))) return 0;
+                var entries = Load(LogPath(workspaceRoot));
+                if (entries == null) return 0;   // unreadable record: another account's files may be in there
+                if (entries.Any(e => Same(Path.GetFullPath(e.DeployDir).TrimEnd('\\', '/'), full.TrimEnd('\\', '/')))) return 0;
                 foreach (var f in files) File.Delete(f);
                 Directory.Delete(deployDir);
                 return files.Length;
@@ -135,6 +143,7 @@ public static class DeployedMissionLog
         {
             string path = LogPath(workspaceRoot);
             var entries = Load(path);
+            if (entries == null) return 0;
             var mine = entries.Where(e => Same(e.UserId, userId)
                                           && (scenarioId == null || Same(e.ScenarioId, scenarioId))).ToList();
             if (mine.Count == 0) return 0;

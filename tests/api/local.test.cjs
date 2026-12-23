@@ -122,3 +122,31 @@ test("nothing was written outside the test workspace", () => {
   const deployDir = path.join(WS, "starcraft", "Maps", "SCInfinity_TarosIV");
   assert.ok(fs.existsSync(deployDir), "missions were not deployed to the test Maps folder");
 });
+
+// T035: the last battle result (live_battlefield.json) is kept per account. Before, every account wrote one shared
+// file without a lock, and debug wins of several accounts at once failed with "being used by another process".
+test("debug results are kept per account, and debug wins of many accounts at once all succeed (T035)", async () => {
+  const shared = path.join(WS, "campaign", "live_battlefield.json");
+  const before = fs.existsSync(shared) ? fs.readFileSync(shared, "utf8") : null;
+  const ids = Array.from({ length: 6 }, (_, i) => `livebf${i}`);
+  for (const id of ids) {
+    const r = await call(B, "POST", "/api/start-campaign", { headers: { "X-User-Id": id }, body: { scenarioId: SCENARIO, race: RACE, missionLimit: 10, enableVoice: false } });
+    assert.equal(r.status, 200, r.text);
+  }
+  const qs = new URLSearchParams({ scenarioId: SCENARIO, debugWin: "true", missionLimit: "10" });
+  const results = await Promise.all(ids.flatMap(id => [
+    call(B, "POST", `/api/complete-mission?${qs}`, { headers: { "X-User-Id": id }, body: { scenarioId: SCENARIO, outcome: "victory", mode: "analyze", missionLimit: 10 } }),
+    call(B, "POST", "/api/debug-simulate-win", { headers: { "X-User-Id": id }, body: { scenarioId: SCENARIO } })
+  ]));
+  for (const r of results) assert.equal(r.status, 200, r.text);
+  for (const id of ids) {
+    const own = path.join(WS, "campaign", "users", id, "live_battlefield.json");
+    assert.ok(fs.existsSync(own), `${id} has no result of its own`);
+    assert.equal(typeof JSON.parse(fs.readFileSync(own, "utf8").replace(/^\uFEFF/, "")).pendingUpdate, "boolean");
+  }
+  assert.equal(fs.existsSync(shared) ? fs.readFileSync(shared, "utf8") : null, before, "another account wrote the local player's result");
+  // A reset removes the account's own result.
+  await call(B, "POST", "/api/reset-campaign", { headers: { "X-User-Id": ids[0] }, body: { scenarioId: SCENARIO } });
+  assert.equal(fs.existsSync(path.join(WS, "campaign", "users", ids[0], "live_battlefield.json")), false);
+  for (const id of ids.slice(1)) await call(B, "POST", "/api/reset-campaign", { headers: { "X-User-Id": id }, body: { scenarioId: SCENARIO } });
+});
