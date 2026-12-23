@@ -95,7 +95,7 @@ const I18N = {
     insp_region_label: "지역 정보",
     insp_owner_prefix: "현재 지배 세력",
     insp_mission_preview_label: "미션 개요",
-    ending_missions_won: "{n}개 미션 달성",
+    ending_missions_won: "승리 {n}회",
     insp_complete_kicker: "캠페인 완료",
     insp_complete_victor: "승리 세력",
     insp_complete_result_label: "전역 결과",
@@ -192,7 +192,7 @@ const I18N = {
     event_expansion: "영토 확장: [{node}] 확보!",
     event_counterattack: "기습 상실: [{gain}] 확보, 하지만 [{loss}] 거점을 적에게 빼앗겼습니다!",
     event_rebellion: "내부 반란: [{gain}] 확보, 그러나 [{loss}]에서 반란이 일어나 상실했습니다!",
-    event_ending: "지역 정복 완료! ({target}개 미션 달성)",
+    event_ending: "지역 정복 완료! (승리 {target}회)",
     btn_yes: "예",
     btn_no: "아니오",
     btn_restart: "처음부터",
@@ -333,12 +333,12 @@ const I18N = {
     insp_region_label: "Region Info",
     insp_owner_prefix: "Controlling Faction",
     insp_mission_preview_label: "Mission Overview",
-    ending_missions_won: "{n} missions won",
+    ending_missions_won: "{n} wins",
     insp_complete_kicker: "Campaign Complete",
     insp_complete_victor: "Victor",
     insp_complete_result_label: "Campaign Result",
     insp_complete_missions: "Missions fought",
-    insp_complete_missions_value: "{n} ({w} won)",
+    insp_complete_missions_value: "{n} ({w} wins)",
     insp_complete_territory: "Regions held",
     insp_complete_next_label: "Next Campaign",
     insp_complete_next_text: "No city is left to attack, so this campaign is over. Pick another scenario, or reset this one on the scenario screen to start it again from the beginning.",
@@ -430,7 +430,7 @@ const I18N = {
     event_expansion: "Expanded: Captured [{node}]!",
     event_counterattack: "Counterattack: Captured [{gain}], but lost [{loss}] to rivals!",
     event_rebellion: "Rebellion: Captured [{gain}], but [{loss}] rebelled and was lost!",
-    event_ending: "Region Conquered! ({target} missions completed)",
+    event_ending: "Region Conquered! ({target} wins)",
     btn_yes: "Yes",
     btn_no: "No",
     btn_restart: "Restart",
@@ -966,11 +966,18 @@ function isConquestComplete(sc) {
   return isScenarioCompleted(sc);
 }
 
+// Victories so far: the server's count when it has one, else this browser's.
+function getScenarioWinCount(sc) {
+  const ws = getServerScenarioBundle(sc.id)?.worldState;
+  return Number(ws?.completedMissions ?? getScenarioCfg(sc).completed ?? 0) || 0;
+}
+
 function getScenarioEndingInfo(sc) {
   const race = getScenarioRace(sc);
   const fac = getScenarioFactionForRace(sc, race);
   const cfg = getScenarioCfg(sc);
-  const target = cfg.limit === "infinite" ? (cfg.completed || 0) : Number(cfg.limit || 10);
+  // The banner counts the same victories as the conquest panel (T042); the goal only when none are known.
+  const target = getScenarioWinCount(sc) || (cfg.limit === "infinite" ? (cfg.completed || 0) : Number(cfg.limit || 10));
 
   if (sc.id === "three_kingdoms") {
     const headline = currentLang === "en" ? "China Unified!" : "천하 통일 완료";
@@ -3885,7 +3892,7 @@ function renderConquestCompleteHtml(sc) {
   const ws = getServerScenarioBundle(sc.id)?.worldState;
   const victor = getFaction(sc, getPlayerFactionId(sc));
   const cfg = getScenarioCfg(sc);
-  const wins = Number(ws?.completedMissions ?? cfg.completed ?? 0) || 0;
+  const wins = getScenarioWinCount(sc);
   const fought = Math.max(wins, Array.isArray(ws?.history) ? ws.history.length : 0);
   const owned = sc.nodes.filter(n => n.owner === victor.id).length;
   el.innerHTML = `
@@ -4630,16 +4637,16 @@ function recordBridgeWrittenFile(scenarioId, entry) {
 // reset can retry.
 async function deleteScenarioBridgeFiles(scenarioId) {
   const res = await deleteScenarioBridgeRecordedFiles(scenarioId);
-  // Then the scenario's own folder in the connected folder, by the server's rule (T036/T041).
+  // Then the scenario's own folder in the connected folder, when nothing is left in it (T041/T042).
   // Quiet when it cannot: the files above are what the player is told about.
   let folder = { removed: false, files: 0 };
   try { folder = await removeScenarioBridgeFolder(scenarioId); } catch {}
   const removed = res.removed + (folder.files || 0);
-  const status = res.status === "none" && folder.removed ? "done" : res.status;
-  return { status, removed, left: res.left, folderRemoved: folder.removed ? folder.name : "" };
+  // An empty folder removed with no recorded files is not worth a message: the status stays as it was.
+  return { status: res.status, removed, left: res.left, folderRemoved: folder.removed ? folder.name : "" };
 }
 
-// Removes <connected>/<scenario folder> when only EP##_*.scx files are in it (the bridge checks that),
+// Removes <connected>/<scenario folder> once it is empty after the recorded files went (T041, T042),
 // unless another scenario uses a folder of that name or this browser still has another scenario's
 // files recorded there. Returns { removed, files, name }.
 async function removeScenarioBridgeFolder(scenarioId) {
@@ -4665,7 +4672,9 @@ async function removeScenarioBridgeFolder(scenarioId) {
     const match = await bridge.matchRootKeys([...keys]);
     if ([...keys].some(k => match[k] !== false)) return none;
   }
-  const res = await bridge.removeScenarioFolder(name);
+  // Only an empty folder (T042): EP files this browser did not record may be another account's missions
+  // copied there by a local server using the same Maps folder, so they and their folder stay.
+  const res = await bridge.removeScenarioFolder(name, { emptyOnly: true });
   return { removed: !!(res && res.removed), files: (res && res.files) || 0, name };
 }
 

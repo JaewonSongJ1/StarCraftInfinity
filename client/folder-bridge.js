@@ -328,7 +328,9 @@
   // and no sub-folder: those files first, then the empty folder. A folder with any other file is left
   // exactly as it is. Never asks for permission and never throws; returns
   // { removed: true|false, files: n deleted, reason } so the caller can stay quiet when it cannot.
-  async function removeScenarioFolder(folder) {
+  // With { emptyOnly: true } it removes the folder only when nothing at all is left in it, so mission
+  // files this browser did not record (another account's, from a local server on the same Maps) stay.
+  async function removeScenarioFolder(folder, { emptyOnly = false } = {}) {
     const name = safeFolderName(folder);
     if (!dirHandle || !name || name !== folder) return { removed: false, files: 0, reason: "invalid" };
     if (name.toLowerCase() === LEGACY_DEPLOY_FOLDER.toLowerCase()) return { removed: false, files: 0, reason: "legacy" };
@@ -347,6 +349,7 @@
         if (h.kind !== "file" || !MISSION_FILE_NAME.test(h.name)) return { removed: false, files: 0, reason: "other_files" };
         files.push(h.name);
       }
+      if (emptyOnly && files.length) return { removed: false, files: 0, reason: "mission_files_left" };
     } catch {
       return { removed: false, files: 0, reason: "unreadable" };
     }
