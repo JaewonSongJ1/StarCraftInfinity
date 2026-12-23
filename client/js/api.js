@@ -13,19 +13,27 @@ function getServerScenarioBundle(scId) {
 // quality is the local server's saved AI quality tier (T103); empty online.
 let serverAiInfo = { available: false, provider: "none", sendMapImage: false, quality: "" };
 
-// Per-user API keys (BYOK) are not offered in the UI for now. The server still accepts
-// X-AI-* headers, so a future BYOK option only needs to return them here; the AI quality
-// tier goes along with them (X-AI-Quality, T103).
+// The player's own key (T108, ai-key.js) as X-AI-Provider / X-AI-Key, with the AI quality tier as
+// X-AI-Quality (T103). Empty when no key is kept in this browser, and always with the local build.
 function getByokRequestHeaders() {
-  return withByokQualityHeader({});
+  const saved = getActiveAiKey();
+  if (!saved) return withByokQualityHeader({});
+  return buildAiKeyHeaders(saved.provider, saved.key);
 }
 
 function getAuthRequestHeaders() {
   return window.AuthClient ? window.AuthClient.getAuthHeaders() : {};
 }
 
+// JSON requests that make no AI call: the key does not go along.
 function getApiJsonHeaders() {
-  return { "Content-Type": "application/json", ...getAuthRequestHeaders(), ...getByokRequestHeaders() };
+  return { "Content-Type": "application/json", ...getAuthRequestHeaders() };
+}
+
+// Requests that may make an AI call (campaign start, next mission, mission result, race switch,
+// mission preview): these, and only these, carry the player's own key.
+function getAiApiJsonHeaders() {
+  return { ...getApiJsonHeaders(), ...getByokRequestHeaders() };
 }
 
 function shouldSendMapSnapshot() {
@@ -288,8 +296,9 @@ function applyServerScenarioState(sc, payload) {
 async function fetchServerScenarioState(scenarioId) {
   if (location.protocol === "file:") return false;
   try {
+    // The server may write the turn's world situation here, so the player's own key goes along.
     const res = await fetch(`/api/scenario-state?scenarioId=${encodeURIComponent(scenarioId)}`, {
-      headers: getAuthRequestHeaders()
+      headers: { ...getAuthRequestHeaders(), ...getByokRequestHeaders() }
     });
     if (!res.ok) return false;
     const data = await res.json();
@@ -394,6 +403,11 @@ async function syncState() {
           quality: serverAiInfo.quality
         };
       }
+      // Online, a signed-in account's AI trial (T106): { total, used, remaining }.
+      // A reply without it (a guest, the local build) clears what an earlier account had.
+      serverTrialInfo = parseTrialInfo(data.trial);
+      serverLoginRequired = data.loginRequired === true;
+      renderAiTrialStatus();
       if (data.settings && serverStateMode === "local") {
         // A server that only knows the old aiThinkingLevel (or nothing) counts as high.
         serverAiInfo.quality = normalizeAiQuality(data.settings.aiQuality);

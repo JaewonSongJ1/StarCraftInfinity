@@ -1,10 +1,11 @@
 // The AI quality tier in the settings dialog (T103, replaces the T071 thinking level):
 //  - three tiers none / low / high, default high; anything else, or only an old aiThinkingLevel, is high;
-//  - shown only with a local server, filled from its saved aiQuality (/api/state), with the selected
+//  - with a local server, filled from its saved aiQuality (/api/state), with the selected
 //    tier's description under it;
 //  - saved to the local server as aiQuality alone, never with the other AI fields (the server keeps
 //    what the request leaves out, T077), not sent at all online, and aiThinkingLevel is no longer written;
-//  - a request with the player's own key (BYOK) carries it as X-AI-Quality; other requests do not.
+//  - a request with the player's own key (BYOK) carries it as X-AI-Quality; other requests do not;
+//  - online (T108) it is shown with the own-key section, without model names, and kept in this browser.
 // Loads the real client scripts (app code included) into a sandbox with a catch-all fake DOM.
 "use strict";
 
@@ -188,16 +189,31 @@ test("after a reload the tier comes back from the server", async () => {
   assert.equal("aiThinkingLevel" in saved, false, "the old field is dropped when /api/state rewrites the settings");
 });
 
-test("online the choice is hidden and not sent", async () => {
+// T108: online the tier sits with the player's own key, names no model, and stays in this browser.
+test("online the choice goes with the own-key section and is not sent to the server", async () => {
   const app = loadApp(ONLINE_STATE);
   await app.run("syncState()");
   assert.equal(app.run("serverStateMode"), "online");
   app.run("openSettingsModal()");
-  assert.equal(app.el("fieldAiQuality").hidden, true);
+  assert.equal(app.el("fieldByok").hidden, false);
+  assert.equal(app.el("fieldAiQuality").hidden, false);
+  assert.doesNotMatch(String(app.el("aiQualityDesc").textContent), /gemini/i);
+  assert.equal(app.el("aiQualityHintByok").hidden, false);
+  assert.equal(app.el("aiQualityHintLocal").hidden, true);
+  app.el("cfgAiQuality").value = "low";
   await app.el("btnSettingsSave")._fire("click");
   assert.equal(app.posts.length, 1);
   assert.equal("aiQuality" in app.posts[0], false);
   assert.equal("aiThinkingLevel" in app.posts[0], false);
+  assert.equal(JSON.parse(app.store.get(app.run("SETTINGS_KEY"))).aiQuality, "low", "kept in this browser");
+});
+
+test("with a local server the own-key section stays hidden", async () => {
+  const app = loadApp(LOCAL_STATE);
+  await app.run("syncState()");
+  app.run("openSettingsModal()");
+  assert.equal(app.el("fieldByok").hidden, true);
+  assert.equal(app.el("aiQualityHintLocal").hidden, false);
 });
 
 test("the reset button puts the choice back to high", async () => {

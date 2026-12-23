@@ -96,11 +96,16 @@ async function onUpdateBattlefield(uploadedReplay = null) {
     }
     const res = await fetch(`/api/complete-mission?${qs.toString()}`, {
       method: "POST",
-      headers: getApiJsonHeaders(),
+      headers: getAiApiJsonHeaders(),
       body: JSON.stringify(reqPayload)
     });
     const data = await res.json();
     if (data && data.perf) console.info("[StarCraft Infinity PERF] generate-next-mission", data.perf);
+    if (isLoginRequiredReply(res, data)) {
+      openLoginRequiredModal();
+      return;
+    }
+    if (data && data.trial) applyTrialInfo(data.trial);
     if (!res.ok || !data.ok) {
       // Seamless online fallback: if server cannot find local LastReplay.rep (HTTP 404) and no replay was uploaded yet,
       // open the .rep file picker directly from '전장 상황 업데이트' so no separate upload button is needed!
@@ -216,6 +221,9 @@ async function onNextMission() {
     return;
   }
   const btn = document.getElementById("btnNextMission");
+  // Online: signed in, and told before the mission is made without AI once the trial is used up (T108).
+  if (!ensureSignedInForOnlinePlay()) return;
+  if (!(await confirmAiForNextMission())) return;
   if (!(await ensureMissionFolderReady(btn))) return;
   btn.disabled = true;
   showBusyOverlay("미션 생성중...", "선택한 거점의 작전 목표와 스타크래프트 미션(.scx)을 생성하고 있습니다.");
@@ -242,7 +250,7 @@ async function onNextMission() {
     });
     const res = await fetch(`/api/generate-next-mission?${qs.toString()}`, {
       method: "POST",
-      headers: getApiJsonHeaders(),
+      headers: getAiApiJsonHeaders(),
       body: JSON.stringify({
         scenarioId: sc.id,
         nodeId: node ? node.id : "",
@@ -269,7 +277,12 @@ async function onNextMission() {
     });
     const data = await res.json();
     if (data && data.perf) console.info("[StarCraft Infinity PERF] generate-next-mission", data.perf);
+    if (isLoginRequiredReply(res, data)) {
+      openLoginRequiredModal();
+      return;
+    }
     if (!res.ok || !data.ok) {
+      if (data && data.trial) applyTrialInfo(data.trial);
       // Generating the next mission reads no replay, so a 404 here is not a missing LastReplay.rep:
       // the server only answers 404 when it cannot find this scenario's definition.
       if (res.status === 404) {
@@ -289,6 +302,7 @@ async function onNextMission() {
     toast(data.message || "미션이 생성되었습니다.");
     await tryAutoDeployMissionToLocalFolder(data, sc.id);
     renderWarRoom(sc);
+    announceMissionAiResult(sc.id, data);
   } catch {
     toast(t("toast_server_fail"));
   } finally {

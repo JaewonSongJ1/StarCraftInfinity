@@ -377,6 +377,7 @@
           <div class="sb-title" id="wrScenarioTitle">타로스-IV 전선</div>
           <div class="sb-race" id="wrPlayerRace"></div>
           <div class="sb-progress" id="wrMissionProgress"></div>
+          <button type="button" class="sb-ai-trial" id="wrAiTrial" hidden></button>
           <button type="button" class="sc-btn small full sb-switch-race-btn" id="btnWrSwitchRace" data-i18n="wr_switch_race">플레이 종족 변경</button>
         </div>
 
@@ -440,6 +441,7 @@
             <div class="mission-cta-body">
               <div class="mission-cta-head">
                 <span class="mission-cta-title" id="missionBannerTitle" data-i18n="mission_banner_title">미션이 생성되었습니다.</span>
+                <span class="mission-ai-source" id="missionAiSource" hidden></span>
                 <span class="how-to-play-label" data-i18n="how_to_play_label">플레이 방법</span>
                 <span class="help-tip" tabindex="0" aria-label="How to play">?<span class="help-tip-box" id="howToPlayTooltip">StarCraft 를 실행하고 싱글 플레이 &gt; 브루드 워 &gt; 사용자 지정 플레이에 들어간 다음, SCInfinity_TarosIV 폴더에서 EP01_Terran_Annihilation.scx 를 선택하세요.</span></span>
               </div>
@@ -666,6 +668,40 @@
           <span data-i18n="settings_replays">Replays 폴더</span>
           <input type="text" id="cfgReplaysDir" placeholder="Documents\StarCraft\Maps\Replays" />
         </label>
+        <div class="field byok-field" id="fieldByok" hidden>
+          <span class="field-label-row">
+            <span data-i18n="ai_key_title">내 API 키</span>
+            <span class="byok-status" id="byokStatus" hidden></span>
+          </span>
+          <div class="settings-hint" data-i18n="ai_key_intro">AI 체험을 다 쓴 뒤에는 본인 API 키로 AI 미션을 만들 수 있습니다.</div>
+          <label class="byok-sub" for="cfgByokProvider" data-i18n="ai_key_provider">AI 회사</label>
+          <select id="cfgByokProvider" class="sc-select field-select">
+            <option value="gemini" data-i18n="ai_key_provider_gemini">Gemini (Google)</option>
+            <option value="claude" data-i18n="ai_key_provider_claude">Claude (Anthropic)</option>
+            <option value="openai" data-i18n="ai_key_provider_openai">OpenAI</option>
+            <option value="deepseek" data-i18n="ai_key_provider_deepseek">DeepSeek</option>
+          </select>
+          <div class="byok-provider-help">
+            <span id="byokProviderHelp"></span>
+            <a id="byokKeyLink" class="byok-key-link" href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer"></a>
+          </div>
+          <label class="byok-sub" for="cfgByokKey" data-i18n="ai_key_input">API 키</label>
+          <div class="byok-key-row">
+            <input type="password" id="cfgByokKey" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="512" />
+            <button type="button" class="fb-btn ghost" id="btnByokShow" aria-pressed="false" aria-controls="cfgByokKey">보기</button>
+          </div>
+          <label class="byok-remember">
+            <input type="checkbox" id="chkByokRemember" />
+            <span data-i18n="ai_key_remember">이 기기에 기억</span>
+          </label>
+          <div class="settings-hint" id="byokStorageHint"></div>
+          <div class="byok-actions">
+            <button type="button" class="fb-btn" id="btnByokCheck" data-i18n="ai_key_check">연결 확인</button>
+            <button type="button" class="fb-btn ghost" id="btnByokClear" data-i18n="ai_key_clear">키 지우기</button>
+            <span class="byok-check-result" id="byokCheckResult" role="status" aria-live="polite" hidden></span>
+          </div>
+          <div class="settings-hint byok-privacy" data-i18n="ai_key_privacy">키는 미션을 만들 때 우리 서버를 거쳐 해당 회사로만 전달되고 저장되지 않습니다. 요금은 키 주인 계정에 청구됩니다.</div>
+        </div>
         <div class="field" id="fieldAiQuality" hidden>
           <label for="cfgAiQuality" data-i18n="settings_ai_quality">AI 품질</label>
           <select id="cfgAiQuality" class="sc-select field-select">
@@ -674,7 +710,8 @@
             <option value="high" data-i18n="ai_quality_high" selected>높음 (기본)</option>
           </select>
           <div class="settings-hint" id="aiQualityDesc">세계 정세와 미리보기는 가벼운 모델(gemini-3.5-flash-lite), 미션 브리핑은 고급 모델(gemini-4-helium)이 씁니다. 대본이 가장 좋고 비용이 조금 더 듭니다.</div>
-          <div class="settings-hint" data-i18n="settings_ai_quality_hint">세계 정세, 미션 미리보기, 미션 브리핑을 쓰는 AI의 수준입니다. 모델 이름은 Gemini 기준입니다.</div>
+          <div class="settings-hint" id="aiQualityHintByok" data-i18n="settings_ai_quality_hint_byok" hidden>내 API 키로 미션을 만들 때만 적용됩니다. AI 체험은 서버가 정한 수준으로 만듭니다.</div>
+          <div class="settings-hint" id="aiQualityHintLocal" data-i18n="settings_ai_quality_hint">세계 정세, 미션 미리보기, 미션 브리핑을 쓰는 AI의 수준입니다. 모델 이름은 Gemini 기준입니다.</div>
         </div>
       </div>
       <div class="modal-actions">
@@ -737,6 +774,31 @@
       </div>
       <div class="modal-actions">
         <button type="button" class="sc-btn" id="btnLoginCancel" data-i18n="btn_close">닫기</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: Online play needs an account (T108) -->
+  <div class="modal-backdrop" id="modalLoginRequired" hidden>
+    <div class="sc-modal auth-modal">
+      <div class="modal-title" data-i18n="login_required_title">로그인이 필요합니다</div>
+      <p class="modal-text" data-i18n="login_required_text">온라인에서는 로그인한 계정으로 캠페인을 진행합니다. 로그인하면 AI 미션 체험 3회를 드립니다.</p>
+      <div class="modal-actions">
+        <button type="button" class="sc-btn primary" id="btnLoginRequiredLogin" data-i18n="login_required_btn">로그인</button>
+        <button type="button" class="sc-btn" id="btnLoginRequiredClose" data-i18n="btn_close">닫기</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: AI trial used up (T108) -->
+  <div class="modal-backdrop" id="modalTrialUsed" hidden>
+    <div class="sc-modal">
+      <div class="modal-title" id="trialUsedTitle">AI 체험 3회를 모두 썼습니다</div>
+      <p class="modal-text" id="trialUsedText"></p>
+      <div class="modal-actions">
+        <button type="button" class="sc-btn primary" id="btnTrialUsedKey" data-i18n="ai_trial_btn_key">내 API 키 연결</button>
+        <button type="button" class="sc-btn" id="btnTrialUsedContinue">AI 없이 계속</button>
+        <button type="button" class="sc-btn" id="btnTrialUsedCancel" data-i18n="btn_cancel">취소</button>
       </div>
     </div>
   </div>
@@ -870,6 +932,7 @@
   <script src="js/maps-folder.js"></script>
   <script src="js/battle-flow.js"></script>
   <script src="js/settings.js"></script>
+  <script src="js/ai-key.js"></script>
   <script src="js/auth-ui.js"></script>
   <script src="js/main.js"></script>
 </body>

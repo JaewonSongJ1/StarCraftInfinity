@@ -256,7 +256,8 @@ function renderInspectorHtml(sc, node, preview, aiStatus) {
 
 async function fetchAiMissionPreviewIfEnabled(sc, node, basePreview) {
   if (location.protocol === "file:") return;
-  if (!serverAiInfo.available) return;
+  // The player's own key (T108) makes the preview possible even when the server has no AI of its own.
+  if (!serverAiInfo.available && !getActiveAiKey()) return;
 
   const cacheKey = getAiPreviewCacheKey(sc, node, basePreview);
   if (aiPreviewCache.has(cacheKey)) {
@@ -277,7 +278,7 @@ async function fetchAiMissionPreviewIfEnabled(sc, node, basePreview) {
     const ownerFac = getFaction(sc, node.owner);
     const res = await fetch("/api/preview-mission", {
       method: "POST",
-      headers: getApiJsonHeaders(),
+      headers: getAiApiJsonHeaders(),
       body: JSON.stringify({
         scenarioId: sc.id,
         scenarioName: sc.name,
@@ -390,7 +391,8 @@ function renderInspector(sc) {
     return;
   }
 
-  const aiEnabled = location.protocol !== "file:" && serverAiInfo.available;
+  // The server's own AI, or the player's own key (T108).
+  const aiEnabled = location.protocol !== "file:" && (serverAiInfo.available || !!getActiveAiKey());
   if (aiEnabled) {
     fetchAiMissionPreviewIfEnabled(sc, node, basePreview);
   } else {
@@ -510,6 +512,7 @@ function renderWarRoom(sc) {
   renderHeroes(sc);
   renderChronicleAndDiplomacy(sc);
   renderMissionProgress(sc);
+  renderAiTrialStatus();
   updateActionButtonsUi();
   // Keep the ending text under the map (a language switch re-applies the default banner text).
   if (isConquestComplete(sc)) {

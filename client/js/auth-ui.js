@@ -136,6 +136,9 @@ function startLogin({ enterMenuAfter = false } = {}) {
 }
 
 async function signOut() {
+  // The player's own key goes with the account that used it: whoever signs in next on this
+  // browser starts without it (T108).
+  clearAiKey();
   await window.AuthClient.logout();
   await refreshAfterAuthChange();
   toast(currentLang === "en" ? "Signed out." : "로그아웃되었습니다.");
@@ -161,5 +164,21 @@ async function refreshAfterAuthChange() {
   saveRaceMap(raceMap);
   saveCampaignCfgMap(campaignCfgMap);
   await syncServerScenariosSummary(true);
+  await refreshAiTrialFromServer();
   if (activeScreen === "select") renderScenarioSelect();
+}
+
+// The signed-in account's AI trial count (T106), after a sign-in change.
+async function refreshAiTrialFromServer() {
+  serverTrialInfo = null;
+  if (location.protocol === "file:") { renderAiTrialStatus(); return; }
+  try {
+    const res = await fetch("/api/state", { headers: getAuthRequestHeaders() });
+    const data = res.ok ? await res.json() : null;
+    if (data && data.ok) {
+      serverTrialInfo = parseTrialInfo(data.trial);
+      serverLoginRequired = data.loginRequired === true;
+    }
+  } catch {}
+  renderAiTrialStatus();
 }

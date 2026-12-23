@@ -206,22 +206,29 @@ document.getElementById("cfgAiQuality").addEventListener("change", () => syncAiQ
 document.getElementById("btnSettingsCancel").addEventListener("click", () => {
   if (currentLang !== settingsInitialLang) applyLanguage(settingsInitialLang);
   document.getElementById("modalSettings").hidden = true;
+  setByokKeyVisible(false);
 });
 
+initAiKeyUi();
+
 document.getElementById("btnSettingsSave").addEventListener("click", async () => {
+  // The player's own key (T108) stays in this browser; a key that cannot be kept keeps the dialog open.
+  if (!saveByokFromForm()) return;
   if (cfgLangEl) applyLanguage(cfgLangEl.value);
   const cfg = {
     installDir: document.getElementById("cfgInstallDir").value.trim() || DEFAULT_SETTINGS.installDir,
     mapsDir: document.getElementById("cfgMapsDir").value.trim() || DEFAULT_SETTINGS.mapsDir,
     replaysDir: document.getElementById("cfgReplaysDir").value.trim() || DEFAULT_SETTINGS.replaysDir
   };
-  // T103: the AI quality tier is saved only to the local server, the one place it takes effect.
-  // The server keeps every AI setting the request leaves out (T077), so the key is not touched.
-  // The old aiThinkingLevel is no longer written.
+  // T103: with the local build the AI quality tier is saved to its server, the one place it takes
+  // effect there. The server keeps every AI setting the request leaves out (T077), so the key is not
+  // touched. Online the tier only goes with the player's own key (X-AI-Quality, T108), so it stays in
+  // this browser and is not posted. The old aiThinkingLevel is no longer written.
   const qualityField = document.getElementById("fieldAiQuality");
   const qualityEl = document.getElementById("cfgAiQuality");
   const quality = qualityField && !qualityField.hidden && qualityEl
     ? normalizeAiQuality(qualityEl.value) : "";
+  const postQuality = quality && getServerModeNow() === "local" ? quality : "";
   if (quality) cfg.aiQuality = quality;
   else {
     const prev = loadSettings().aiQuality;
@@ -229,19 +236,21 @@ document.getElementById("btnSettingsSave").addEventListener("click", async () =>
   }
   try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(cfg)); } catch {}
   document.getElementById("modalSettings").hidden = true;
+  setByokKeyVisible(false);
+  renderAiTrialStatus();
   if (location.protocol !== "file:") {
     try {
       const body = { installDir: cfg.installDir, mapsDir: cfg.mapsDir, replaysDir: cfg.replaysDir };
-      if (quality) body.aiQuality = quality;
+      if (postQuality) body.aiQuality = postQuality;
       const res = await fetch("/api/settings", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(body)
       });
       const data = await res.json();
-      if (quality && data.ok && data.settings) {
+      if (postQuality && data.ok && data.settings) {
         // A server that does not echo aiQuality yet keeps the choice just made.
-        serverAiInfo.quality = normalizeAiQuality(data.settings.aiQuality || quality);
+        serverAiInfo.quality = normalizeAiQuality(data.settings.aiQuality || postQuality);
       }
       if (typeof data.mapsDirExists === "boolean") {
         serverMapsDirExists = data.mapsDirExists;
@@ -387,6 +396,9 @@ document.getElementById("btnIntroStart").addEventListener("click", async () => {
     return;
   }
 
+  // Online play needs an account, and a player whose AI trial is used up is asked first (T108).
+  if (!ensureSignedInForOnlinePlay()) return;
+  if (!(await confirmAiForNextMission())) return;
   // Check the Maps folder before saving anything, so cancelling leaves no half-started campaign.
   if (!(await ensureMissionFolderReady(btn))) return;
   const limitVal = sel ? sel.value : "10";
@@ -406,6 +418,7 @@ document.getElementById("btnIntroStart").addEventListener("click", async () => {
   }
   saveScenarioMapState(sc);
 
+  let startCampaignAiResult = null;
   if (location.protocol !== "file:") {
     btn.disabled = true;
     showBusyOverlay("미션 생성중...", "초기 전황을 분석하고 첫 스타크래프트 미션(.scx)을 생성하고 있습니다.");
@@ -414,7 +427,7 @@ document.getElementById("btnIntroStart").addEventListener("click", async () => {
       const mapImageBase64 = shouldSendMapSnapshot() ? captureMapSnapshotPng(sc) : null;
       const res = await fetch("/api/start-campaign", {
         method: "POST",
-        headers: getApiJsonHeaders(),
+        headers: getAiApiJsonHeaders(),
         body: JSON.stringify({
           scenarioId: activeScenarioId,
           race: selectedIntroRace,
@@ -425,6 +438,10 @@ document.getElementById("btnIntroStart").addEventListener("click", async () => {
       });
       const data = await res.json();
       if (data && data.perf) console.info("[StarCraft Infinity PERF] start-campaign", data.perf);
+      if (isLoginRequiredReply(res, data)) {
+        openLoginRequiredModal();
+        return;
+      }
       if (res.ok && data.ok) {
         if (data.worldState) applyServerScenarioState(sc, data);
         liveCampaignPhase = "ready_to_play";
@@ -434,7 +451,9 @@ document.getElementById("btnIntroStart").addEventListener("click", async () => {
         document.getElementById("missionBannerText").textContent = t("mission_banner_created");
         toast(data.message || t("toast_next_done"));
         await tryAutoDeployMissionToLocalFolder(data, sc.id);
+        startCampaignAiResult = data;
       } else {
+        if (data && data.trial) applyTrialInfo(data.trial);
         showInfo(
           t("info_title"),
           `${data.error || t("toast_server_fail")}\n(HTTP ${res.status})`
@@ -451,6 +470,8 @@ document.getElementById("btnIntroStart").addEventListener("click", async () => {
     }
   }
   enterWarRoom();
+  // Said once the war room is up, so the note is not lost behind the screen change.
+  if (startCampaignAiResult) announceMissionAiResult(sc.id, startCampaignAiResult);
 });
 
 document.getElementById("btnWrBack").addEventListener("click", () => {
