@@ -10,12 +10,14 @@ function getServerScenarioBundle(scId) {
 
 // AI availability as reported by the server (/api/state). The client never holds an AI key:
 // the server answers with its own AI (SERVER_AI_* env vars) or the local settings.json.
-let serverAiInfo = { available: false, provider: "none", sendMapImage: false };
+// model and thinkingLevel are the local server's saved settings (T071); empty online.
+let serverAiInfo = { available: false, provider: "none", sendMapImage: false, model: "", thinkingLevel: "" };
 
 // Per-user API keys (BYOK) are not offered in the UI for now. The server still accepts
-// X-AI-* headers, so a future BYOK option only needs to return them here.
+// X-AI-* headers, so a future BYOK option only needs to return them here; the thinking
+// level goes along with them (X-AI-Thinking, T071).
 function getByokRequestHeaders() {
-  return {};
+  return withByokThinkingHeader({});
 }
 
 function getAuthRequestHeaders() {
@@ -388,8 +390,14 @@ async function syncState() {
         serverAiInfo = {
           available: !!data.ai.available,
           provider: data.ai.provider || "none",
-          sendMapImage: !!data.ai.sendMapImage
+          sendMapImage: !!data.ai.sendMapImage,
+          model: serverAiInfo.model,
+          thinkingLevel: serverAiInfo.thinkingLevel
         };
+      }
+      if (data.settings && serverStateMode === "local") {
+        serverAiInfo.model = String(data.settings.aiModel || "");
+        serverAiInfo.thinkingLevel = normalizeAiThinkingLevel(data.settings.aiThinkingLevel);
       }
       if (data.settings) {
         const merged = {
@@ -397,6 +405,9 @@ async function syncState() {
           mapsDir: data.settings.mapsDir || DEFAULT_SETTINGS.mapsDir,
           replaysDir: data.settings.replaysDir || DEFAULT_SETTINGS.replaysDir
         };
+        // The BYOK thinking level lives only in this browser (T071), so keep it.
+        const keptThinking = loadSettings().aiThinkingLevel;
+        if (keptThinking) merged.aiThinkingLevel = keptThinking;
         try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(merged)); } catch {}
       }
       if (data.state) {

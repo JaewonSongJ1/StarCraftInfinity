@@ -26,6 +26,35 @@ function loadSettings() {
   return { ...DEFAULT_SETTINGS };
 }
 
+// --- AI THINKING LEVEL (T071) ---
+// How long the AI thinks before it writes a mission (server T062): only Gemini uses it. The local
+// server keeps it in its settings (aiThinkingLevel); a player's own key (BYOK) sends it as X-AI-Thinking.
+// The online server's own AI uses SERVER_AI_THINKING, so the choice is shown only with a local server.
+const AI_THINKING_LEVELS = ["none", "low", "medium", "high"];
+const DEFAULT_AI_THINKING = "medium";
+const DEFAULT_AI_MODEL = "gemini-4-helium";
+
+function normalizeAiThinkingLevel(raw) {
+  const v = String(raw || "").trim().toLowerCase();
+  return AI_THINKING_LEVELS.includes(v) ? v : DEFAULT_AI_THINKING;
+}
+
+// Adds X-AI-Thinking to a request that carries the player's own key; any other request is left alone.
+function withByokThinkingHeader(headers) {
+  if (!headers || !headers["X-AI-Provider"]) return headers;
+  return { ...headers, "X-AI-Thinking": normalizeAiThinkingLevel(loadSettings().aiThinkingLevel) };
+}
+
+function syncAiThinkingField() {
+  const field = document.getElementById("fieldAiThinking");
+  if (!field) return;
+  const show = getServerModeNow() === "local";
+  field.hidden = !show;
+  if (!show) return;
+  const modelEl = document.getElementById("aiThinkingModel");
+  if (modelEl) modelEl.textContent = t("settings_ai_model", { model: serverAiInfo.model || DEFAULT_AI_MODEL });
+}
+
 let settingsInitialLang = currentLang;
 
 function openSettingsModal() {
@@ -37,6 +66,9 @@ function openSettingsModal() {
   document.getElementById("cfgMapsDir").value = cfg.mapsDir;
   document.getElementById("cfgReplaysDir").value = cfg.replaysDir;
   syncMapsSettingsExtras();
+  const cfgThinking = document.getElementById("cfgAiThinking");
+  if (cfgThinking) cfgThinking.value = normalizeAiThinkingLevel(serverAiInfo.thinkingLevel || cfg.aiThinkingLevel);
+  syncAiThinkingField();
   document.getElementById("modalSettings").hidden = false;
 }
 

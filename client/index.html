@@ -666,6 +666,17 @@
           <span data-i18n="settings_replays">Replays 폴더</span>
           <input type="text" id="cfgReplaysDir" placeholder="Documents\StarCraft\Maps\Replays" />
         </label>
+        <div class="field" id="fieldAiThinking" hidden>
+          <label for="cfgAiThinking" data-i18n="settings_ai_thinking">AI 생각 수준</label>
+          <select id="cfgAiThinking" class="sc-select field-select">
+            <option value="none" data-i18n="ai_thinking_none">끔</option>
+            <option value="low" data-i18n="ai_thinking_low">낮음</option>
+            <option value="medium" data-i18n="ai_thinking_medium">보통 (기본)</option>
+            <option value="high" data-i18n="ai_thinking_high">높음</option>
+          </select>
+          <div class="settings-hint" id="aiThinkingModel">모델: gemini-4-helium</div>
+          <div class="settings-hint" data-i18n="settings_ai_thinking_hint">높을수록 미션 대본이 좋아지지만 생성이 느려집니다. 보통이면 브리핑에 20~30초 걸립니다. Gemini 모델에만 적용됩니다.</div>
+        </div>
       </div>
       <div class="modal-actions">
         <button class="sc-btn" id="btnSettingsReset" data-i18n="btn_reset">기본값</button>
