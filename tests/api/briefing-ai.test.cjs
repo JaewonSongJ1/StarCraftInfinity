@@ -1,0 +1,162 @@
+// T035 (items 12, 13): the briefing script the AI writes, end to end, with a fake AI in place of a real one.
+// The server runs in its own workspace with the "ollama" provider pointed at a small HTTP server in this test,
+// so no AI credits are spent and no key is needed. The fake answers the conference prompt with a script built
+// from the participants the prompt names; each case breaks it a different way:
+//   - a good script is used (source "ai")
+//   - a script that breaks a conference rule is replaced by the built-in one (source "builtin")
+//   - "adjutant" for the adjutant's id (the real AI did this, T039) is read as the adjutant
+//   - unquoted JSON keys (the real AI did this too) are read leniently
+//   - an answer that cannot be read is asked for once more; two such answers fall back to the built-in script
+"use strict";
+
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const net = require("node:net");
+const http = require("node:http");
+const { spawn } = require("node:child_process");
+const { call } = require("../helpers/api.cjs");
+
+const LOCAL_WS = process.env.SCI_LOCAL_WS;
+const SCXTOOL = LOCAL_WS ? path.join(LOCAL_WS, "..", "server", "ScxTool.dll") : "";
+const enabled = !!LOCAL_WS && fs.existsSync(SCXTOOL);
+const USER = { "X-User-Id": "aitester" };
+
+let WS, B, proc, fake;
+let mode = "good";
+let conferenceCalls = 0;
+
+function freePort() {
+  return new Promise((resolve, reject) => {
+    const srv = net.createServer();
+    srv.unref();
+    srv.on("error", reject);
+    srv.listen(0, "127.0.0.1", () => { const { port } = srv.address(); srv.close(() => resolve(port)); });
+  });
+}
+
+// A script that keeps every rule, from the ids and the address the prompt gives.
+function scriptFor(prompt) {
+  const cast = [...prompt.matchAll(/^\s*- "([^"]+)" = .*?, (ADJUTANT|ENEMY|ALLY)\b/gm)].map(m => ({ id: m[1], side: m[2] }));
+  const address = (prompt.match(/starting with "([^"]+?),"/) || [])[1] || "사령관님";
+  const adj = cast.find(c => c.side === "ADJUTANT").id;
+  const guests = cast.filter(c => c.side !== "ADJUTANT").map(c => c.id);
+  const events = [
+    { type: "enter", who: adj },
+    { type: "say", who: adj, ko: `${address}, 새 보고가 들어왔습니다.`, en: "A new report." },
+    { type: "notice", who: adj, ko: "통신이 연결됩니다.", en: "A call." },
+    ...guests.map(g => ({ type: "enter", who: g })),
+    ...guests.map(g => ({ type: "say", who: g, ko: "우리 쪽 사정도 들어 두시오.", en: "Hear us." })),
+    ...guests.map(g => ({ type: "leave", who: g })),
+    { type: "say", who: adj, ko: "이번 작전의 목표를 완수해 주십시오.", en: "Complete the goal.", objective: true },
+    { type: "leave", who: adj },
+  ];
+  return { title: "가짜 AI 작전", scene: "작전실에 낮은 경보음이 울립니다.", events, adj };
+}
+
+function answer(prompt) {
+  if (!/VIDEO CONFERENCE/.test(prompt)) return "{}";   // other AI calls fall back to their built-in text
+  conferenceCalls++;
+  const s = scriptFor(prompt);
+  const json = () => JSON.stringify({ title: s.title, scene: s.scene, events: s.events });
+  switch (mode) {
+    case "good": return json();
+    case "broken": s.events = s.events.filter(e => e.type !== "notice"); return json();   // guests join unannounced
+    case "alias": for (const e of s.events) if (e.who === s.adj) e.who = "adjutant"; return json();
+    case "bare-keys": return json().replace(/"(title|scene|events|type|who|ko|en|objective)":/g, "$1:");
+    case "garbage-then-good": return conferenceCalls % 2 === 1 ? "작전 브리핑을 준비 중입니다" : json();
+    case "garbage": return "{ 이건 JSON이 아닙니다";
+    default: throw new Error(mode);
+  }
+}
+
+test.before(async () => {
+  if (!enabled) return;
+  fake = http.createServer((req, res) => {
+    let body = "";
+    req.on("data", c => { body += c; });
+    req.on("end", () => {
+      let content = "{}";
+      try {
+        const msg = JSON.parse(body).messages || [];
+        content = answer(msg.filter(m => m.role === "user").map(m => m.content).join("\n"));
+      } catch (e) { content = "{}"; }
+      res.writeHead(200, { "Content-Type": "application/json" });
+      res.end(JSON.stringify({ message: { role: "assistant", content } }));
+    });
+  });
+  await new Promise(r => fake.listen(0, "127.0.0.1", r));
+
+  WS = path.join(LOCAL_WS, "..", "ws-briefing-ai");
+  fs.rmSync(WS, { recursive: true, force: true });
+  for (const dir of ["client", "scenarios", "base_maps"]) fs.cpSync(path.join(LOCAL_WS, dir), path.join(WS, dir), { recursive: true });
+  const maps = path.join(WS, "profile", "Maps");
+  fs.mkdirSync(maps, { recursive: true });
+  fs.mkdirSync(path.join(WS, "campaign"), { recursive: true });
+  fs.writeFileSync(path.join(WS, "campaign", "settings.json"), JSON.stringify({
+    mapsDir: maps,
+    aiProvider: "ollama",
+    aiBaseUrl: `http://127.0.0.1:${fake.address().port}`,
+    aiModel: "fake"
+  }, null, 2));
+
+  const env = { ...process.env };
+  for (const k of Object.keys(env)) if (/^(SERVER_AI_|SUPABASE_|SCX_|GEMINI|OPENAI|ANTHROPIC)/i.test(k)) delete env[k];
+  const port = await freePort();
+  const log = fs.openSync(path.join(WS, "..", "ws-briefing-ai.log"), "w");
+  proc = spawn("dotnet", [SCXTOOL, "serve", WS, String(port), "-debug=true"], { cwd: WS, env, stdio: ["ignore", log, log], windowsHide: true });
+  B = `http://127.0.0.1:${port}`;
+  const deadline = Date.now() + 60000;
+  while (Date.now() < deadline) {
+    try { if ((await fetch(B + "/health")).ok) return; } catch { /* starting */ }
+    await new Promise(r => setTimeout(r, 300));
+  }
+  throw new Error("briefing-ai test server did not start");
+});
+
+test.after(() => {
+  if (proc && proc.exitCode === null) proc.kill();
+  if (fake) fake.close();
+});
+
+// Starts taros_iv, wins mission 1 and builds mission 2 with the fake in the given mode; returns the saved briefing.
+async function missionTwo(m) {
+  const scenarioId = "taros_iv";
+  await call(B, "POST", "/api/reset-campaign", { headers: USER, body: { scenarioId } });
+  const r = await call(B, "POST", "/api/start-campaign", { headers: USER, body: { scenarioId, race: "Terran", missionLimit: 10, enableVoice: false } });
+  assert.equal(r.status, 200, r.text);
+  const qs = new URLSearchParams({ scenarioId, debugWin: "true", missionLimit: "10" });
+  const w = await call(B, "POST", `/api/complete-mission?${qs}`, { headers: USER, body: { scenarioId, outcome: "victory", mode: "analyze", missionLimit: 10 } });
+  assert.equal(w.status, 200, w.text);
+  const st = await call(B, "GET", `/api/scenario-state?scenarioId=${scenarioId}`, { headers: USER });
+  mode = m;
+  conferenceCalls = 0;
+  const n = await call(B, "POST", "/api/generate-next-mission", { headers: USER, body: { scenarioId, nodeId: st.json.worldState.selectedNodeId, missionLimit: 10, enableVoice: false } });
+  assert.equal(n.status, 200, n.text);
+  const dir = path.join(WS, "campaign", "users", USER["X-User-Id"], "scenarios", scenarioId, "generated_specs");
+  const file = fs.readdirSync(dir).filter(f => /^EP02_/.test(f) && f.endsWith(".json")).sort().pop();
+  assert.ok(file, `no EP02 spec in ${fs.readdirSync(dir)}`);
+  return JSON.parse(fs.readFileSync(path.join(dir, file), "utf8").replace(/^\uFEFF/, "")).briefing;
+}
+
+const cases = [
+  ["good", "ai", 1],
+  ["broken", "builtin", 1],
+  ["alias", "ai", 1],
+  ["bare-keys", "ai", 1],
+  ["garbage-then-good", "ai", 2],
+  ["garbage", "builtin", 2],
+];
+
+for (const [m, source, calls] of cases) {
+  test(`the AI's briefing script: ${m} → ${source} (T035)`, { skip: !enabled }, async () => {
+    const b = await missionTwo(m);
+    assert.equal(b.script.source, source, JSON.stringify(b.script).slice(0, 400));
+    assert.equal(conferenceCalls, calls, "conference prompts sent to the AI");
+    if (source === "ai") {
+      assert.ok(b.script.events.every(e => e.who !== "adjutant"), JSON.stringify(b.script.events));
+      assert.equal(b.script.scene, "작전실에 낮은 경보음이 울립니다.");
+    }
+  });
+}

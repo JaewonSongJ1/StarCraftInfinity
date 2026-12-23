@@ -140,6 +140,18 @@ class Program
                 Console.WriteLine(string.Join(",", counts));
                 return 0;
             }
+            case "preview-window-pruned":
+            {
+                // T035 tests: ScxTool preview-window-pruned <anything> → a caller's counts at 0 s, at 61 s while the clean-up takes
+                // its quiet window out just before the count, and at 62 s. The count at 61 s must not be lost: 1,1,2.
+                string who = "test:" + Guid.NewGuid().ToString("N");
+                long s = TimeSpan.TicksPerSecond;
+                int a = AiRuntimePolicy.CountPreviewInLastMinute(who, 0);
+                int b = AiRuntimePolicy.CountPreviewInLastMinute(who, 61 * s, () => AiRuntimePolicy.PrunePreviewWindows(61 * s));
+                int c = AiRuntimePolicy.CountPreviewInLastMinute(who, 62 * s);
+                Console.WriteLine($"{a},{b},{c}");
+                return 0;
+            }
             case "trigger-action-ids":
                 // T035 tests: the action numbers the builder writes, so a wrong number (T032) is caught even for an
                 // action no mission uses yet. ScxTool trigger-action-ids <anything>
