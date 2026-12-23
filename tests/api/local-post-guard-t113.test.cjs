@@ -125,8 +125,8 @@ test("the page itself still saves settings: JSON from this PC's origin, same-ori
     assert.equal(r.status, 200, `${origin}: ${r.text}`);
   }
   assert.equal(saved().aiQuality, "low");
-  // GET from another site is not refused (reading is guarded by CORS)
-  assert.equal((await raw(B(), "GET", "/api/state", { headers: { Origin: EVIL, "Sec-Fetch-Site": "cross-site" } })).status, 200);
+  // T114: a GET to the API from another site is refused too (some GETs save or call the AI)
+  assert.equal((await raw(B(), "GET", "/api/state", { headers: { Origin: EVIL, "Sec-Fetch-Site": "cross-site" } })).status, 403);
   // a raw replay upload keeps its own body type
   const rep = await raw(B(), "POST", "/api/analyze-replay?fileName=x.rep", { headers: { "Content-Type": "application/octet-stream" }, body: "not a replay" });
   assert.notEqual(rep.status, 415, rep.text);
