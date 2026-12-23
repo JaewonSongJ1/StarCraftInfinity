@@ -609,6 +609,7 @@ public static partial class CampaignServer
             var tn = world.Nodes.FirstOrDefault(n => n.Id.Equals(chosenOffer.NodeId, StringComparison.OrdinalIgnoreCase));
             if (tn != null) tn.File = newFile;
             StrategicMapEngine.SaveWorldState(workspaceRoot, world, userId);
+            aiResNext.CommitMission();   // T106 review 3
 
             var syncedState = isLocalUser ? SyncLegacyStateJson(statePath, world) : new JsonObject();
 

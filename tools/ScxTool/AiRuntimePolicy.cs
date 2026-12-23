@@ -31,6 +31,8 @@ public static class AiRuntimePolicy
     private const string GlobalUsageKey = "__global__";
     /// <summary>Missions the server's own AI made today, all players together (T106): the daily cost cap counts these.</summary>
     private const string GlobalMissionKey = "mission:__global__";
+    /// <summary>World-situation plans the server's AI made today outside a mission request, all players together (T106 review 1).</summary>
+    private const string GlobalTurnPlanKey = "turnplan:__global__";
 
     private static readonly MemoryTrialStore MemoryTrials = new();
     private static readonly Lazy<ITrialStore> LazyTrials = new(() =>
@@ -55,8 +57,8 @@ public static class AiRuntimePolicy
         TurnPlan
     }
 
-    /// <summary>The trial count shown to the page (T106).</summary>
-    public sealed record TrialInfo(int Total, int Used, int Remaining);
+    /// <summary>The trial count shown to the page (T106). Unknown when the count could not be read: then no server AI.</summary>
+    public sealed record TrialInfo(int Total, int Used, int Remaining, bool Unknown = false);
 
     public sealed class EffectiveAiResolution
     {
@@ -92,12 +94,31 @@ public static class AiRuntimePolicy
         /// day's mission total, or given back when the AI did not make it. Once per request; later calls do nothing.
         /// A request that ends without calling this gives the trial mission back (the claim is disposed with it).
         /// </summary>
+        private bool KeepOnCommit { get; set; }
+
+        /// <summary>
+        /// The mission is saved (T106 review 3): a trial mission the AI made is kept now. Without this call the
+        /// request gives it back when it ends.
+        /// </summary>
+        public void CommitMission()
+        {
+            if (Claim == null || Claim.Settled || !KeepOnCommit) return;
+            Claim.Settle(true);
+            if (Trial != null) Trial = TrialOf(Claim.Key);
+        }
+
         public void FinishMission(bool aiMadeMission, string? errorKind = null)
         {
+            // Given back now when the AI did not make it; kept only by CommitMission once the mission is saved, so an
+            // error after the script (map build, saving) does not cost the player a trial (T106 review 3).
             if (Claim != null && !Claim.Settled)
             {
-                Claim.Settle(aiMadeMission);
-                if (Trial != null) Trial = TrialOf(Claim.Key);
+                if (aiMadeMission) KeepOnCommit = true;
+                else
+                {
+                    Claim.Settle(false);
+                    if (Trial != null) Trial = TrialOf(Claim.Key);
+                }
             }
             // T107: the player's own key refused (wrong, out of credit, no such model): the page says which. No trial
             // mission stands in for it, so the player learns that the key needs looking at.
@@ -127,7 +148,7 @@ public static class AiRuntimePolicy
             if (keep)
             {
                 Usage.Increment(TodayUtcKey(), new[] { GlobalMissionKey });
-                Console.WriteLine($"[체험] {ShortKey(Key)} 체험 미션 {Trials.Used(Key)}/{TrialTotal}회 사용");
+                Console.WriteLine($"[체험] {ShortKey(Key)} 체험 미션 {Trials.Used(Key)?.ToString() ?? "?"}/{TrialTotal}회 사용");
             }
             else
             {
@@ -150,7 +171,10 @@ public static class AiRuntimePolicy
 
     private static TrialInfo TrialOf(string key)
     {
-        int total = TrialTotal, used = Math.Min(Trials.Used(key), total);
+        int total = TrialTotal;
+        int? read = Trials.Used(key);
+        if (read == null) return new TrialInfo(total, 0, 0, Unknown: true);
+        int used = Math.Min(read.Value, total);
         return new TrialInfo(total, used, Math.Max(0, total - used));
     }
 
@@ -253,6 +277,9 @@ public static class AiRuntimePolicy
         // are counted as trial missions); the all-player cap counts missions the server's AI made today.
         int userLimit = GetEnvInt("SERVER_AI_USER_DAILY_LIMIT", 25);
         int globalLimit = GetEnvInt("SERVER_AI_GLOBAL_DAILY_MISSION_LIMIT", 200);
+        // T106 review 1: world-situation plans outside a mission, all players together, so the cost does not grow
+        // with the number of accounts that still have a trial mission.
+        int turnPlanGlobalLimit = GetEnvInt("SERVER_AI_GLOBAL_DAILY_TURNPLAN_LIMIT", 1500);
         // Guests can mint a new id just by clearing storage, so their quota follows the client IP instead.
         string userKey = AuthSessionService.IsGuestUserId(safeUser)
             ? $"ip:{GetClientIp(req)}"
@@ -307,9 +334,10 @@ public static class AiRuntimePolicy
         //    missions for accounts (T106)
         if (serverAi)
         {
-            var counts = Usage.Get(today, new[] { userKey, GlobalMissionKey });
+            var counts = Usage.Get(today, new[] { userKey, GlobalMissionKey, GlobalTurnPlanKey });
             int userUsed = counts[userKey];
             int globalUsed = counts[GlobalMissionKey];
+            int turnPlansToday = counts[GlobalTurnPlanKey];
             EffectiveAiResolution Builtin(string mode, string source, string? notice) => new()
             {
                 Settings = NoAi(localSettings),
@@ -326,12 +354,16 @@ public static class AiRuntimePolicy
 
             if (CampaignServer.IsOnlineCloudMode && !account)
                 return Builtin("login_required", "builtin_login_required", "로그인하면 서버 AI로 미션을 만들 수 있습니다.");
+            if (trial is { Unknown: true })
+                return Builtin("server_quota_fallback", "builtin_unavailable", "체험 횟수를 확인하지 못해 이번에는 AI 없이 만듭니다. 체험 횟수는 줄지 않습니다.");
             if (trial != null && trial.Remaining <= 0)
                 return Builtin("trial_used", "builtin_trial_used", $"AI 체험 미션 {trial.Total}회를 모두 써서 AI 없이 기본 대본으로 만듭니다. 내 API 키를 연결하면 AI로 만들 수 있습니다.");
             if (globalUsed >= globalLimit)
                 return Builtin("server_quota_fallback", "builtin_daily_limit", "오늘 서버의 AI 예산을 다 써서 AI 없이 기본 대본으로 만듭니다. 체험 횟수는 줄지 않습니다.");
             if (charge == Charge.TurnPlan && userUsed >= userLimit)
                 return Builtin("server_quota_fallback", "builtin_daily_limit", $"오늘의 서버 AI 전황 분석 한도({userLimit}회)에 도달해 기본 전황을 씁니다.");
+            if (charge == Charge.TurnPlan && turnPlansToday >= turnPlanGlobalLimit)
+                return Builtin("server_quota_fallback", "builtin_daily_limit", "오늘 서버의 AI 전황 분석 예산을 다 써서 기본 전황을 씁니다.");
 
             TrialClaim? claim = null;
             if (charge == Charge.Mission)
@@ -351,7 +383,7 @@ public static class AiRuntimePolicy
             }
             else if (charge == Charge.TurnPlan)
             {
-                userUsed = Usage.Increment(today, new[] { userKey })[userKey];
+                userUsed = Usage.Increment(today, new[] { userKey, GlobalTurnPlanKey })[userKey];
             }
 
             return new EffectiveAiResolution

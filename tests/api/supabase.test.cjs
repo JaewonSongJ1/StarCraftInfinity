@@ -204,7 +204,7 @@ test("a guest online gets 401 login_required for missions and no trial count", {
 test("an account has 3 trial missions; each mission the AI makes uses one, in the trial_usage table", { skip: !enabled }, async () => {
   const h = await account();
   const st = await state(h);
-  assert.deepEqual(st.trial, { total: 3, used: 0, remaining: 3 });
+  assert.deepEqual(st.trial, { total: 3, used: 0, remaining: 3, unknown: false });
   assert.equal(st.aiSource, "trial");
   assert.equal(st.loginRequired, false);
 
@@ -213,10 +213,10 @@ test("an account has 3 trial missions; each mission the AI makes uses one, in th
   const r = await withAiMissions(() => start(h));
   assert.equal(fake.state.missionCalls, calls + 1, "the mission briefing was not asked of the AI");
   assert.equal(r.aiSource, "trial");
-  assert.deepEqual(r.trial, { total: 3, used: 1, remaining: 2 });
+  assert.deepEqual(r.trial, { total: 3, used: 1, remaining: 2, unknown: false });
   assert.equal(trialRow(h)?.used, 1);
   assert.equal(globalMissionRow()?.count, globalBefore + 1, "the day's mission total");
-  assert.deepEqual((await state(h)).trial, { total: 3, used: 1, remaining: 2 });
+  assert.deepEqual((await state(h)).trial, { total: 3, used: 1, remaining: 2, unknown: false });
 });
 
 test("a mission the AI fails to make does not use a trial mission", { skip: !enabled }, async () => {
@@ -224,7 +224,7 @@ test("a mission the AI fails to make does not use a trial mission", { skip: !ena
   const globalBefore = globalMissionRow()?.count ?? 0;
   const r = await start(h);   // the fake refuses the briefing: built-in script
   assert.equal(r.aiSource, "builtin_ai_failed");
-  assert.deepEqual(r.trial, { total: 3, used: 0, remaining: 3 });
+  assert.deepEqual(r.trial, { total: 3, used: 0, remaining: 3, unknown: false });
   assert.equal(trialRow(h)?.used ?? 0, 0, "the trial mission was not given back");
   assert.equal(globalMissionRow()?.count ?? 0, globalBefore);
   assert.match(fs.readFileSync(LOG, "latin1"), /u:dev_[0-9a-f]{4}(?![0-9a-f])/, "the log names the account only by a short id");
@@ -237,7 +237,7 @@ test("after 3 trial missions the next mission is made without AI (built-in scrip
   const r = await withAiMissions(() => start(h));
   assert.equal(r.aiSource, "builtin_trial_used");
   assert.equal(r.aiUsed, false);
-  assert.deepEqual(r.trial, { total: 3, used: 3, remaining: 0 });
+  assert.deepEqual(r.trial, { total: 3, used: 3, remaining: 0, unknown: false });
   assert.equal(fake.state.missionCalls, calls, "the AI was asked after the trial ran out");
   assert.equal(trialRow(h).used, 3);
   assert.equal((await state(h)).aiSource, "builtin_trial_used");
@@ -256,7 +256,7 @@ test("a player's own key uses no trial mission", { skip: !enabled }, async () =>
   const r = await start({ ...h, "X-AI-Provider": "gemini", "X-AI-Key": "fake-byok-key-T106", "X-AI-Quality": "low" });
   assert.equal(r.aiMode, "byok_header");
   assert.equal(r.aiSource, "builtin_ai_failed", "the fake Gemini fails, so the built-in script");
-  assert.deepEqual(r.trial, { total: 3, used: 0, remaining: 3 });
+  assert.deepEqual(r.trial, { total: 3, used: 0, remaining: 3, unknown: false });
   assert.equal(trialRow(h)?.used ?? 0, 0);
   assert.ok(!fs.readFileSync(LOG, "latin1").includes("fake-byok-key-T106"), "the key is in the log");
 });
@@ -272,7 +272,7 @@ test("at the day's mission cap missions are built in and no trial mission is use
     const r = await withAiMissions(() => start(h));
     assert.equal(r.aiSource, "builtin_daily_limit");
     assert.equal(fake.state.missionCalls, calls);
-    assert.deepEqual(r.trial, { total: 3, used: 0, remaining: 3 });
+    assert.deepEqual(r.trial, { total: 3, used: 0, remaining: 3, unknown: false });
   } finally {
     row.count = saved;
   }
@@ -282,7 +282,7 @@ test("the trial counts survive a server restart", { skip: !enabled }, async () =
   const h = await account();
   setTrialUsed(h, 2);
   await restartServer();
-  assert.deepEqual((await state(h)).trial, { total: 3, used: 2, remaining: 1 });
+  assert.deepEqual((await state(h)).trial, { total: 3, used: 2, remaining: 1, unknown: false });
 });
 
 test("when the trial count cannot be read from the database no trial mission is given, and the log says so", { skip: !enabled }, async () => {
@@ -298,6 +298,94 @@ test("when the trial count cannot be read from the database no trial mission is 
   assert.equal(trialRow(h)?.used ?? 0, 0);
   // Only the ASCII part: on Windows the redirected console log is not UTF-8.
   assert.match(fs.readFileSync(LOG, "utf8"), /DB\(trial_usage\).*docs\/supabase_schema\.sql/);
+});
+
+// ---------------------------------------------------------------- T106 review: world-situation plans, outage, saving
+
+const userRow = h => usageRows().find(r => r.usage_key === "u:" + userOf(h));
+function setUsage(key, count) {
+  let row = usageRows().find(r => r.usage_key === key);
+  if (!row) { row = { day: today(), usage_key: key, count: 0 }; (fake.tables.get("ai_usage") || fake.tables.set("ai_usage", []).get("ai_usage")).push(row); }
+  const saved = row.count;
+  row.count = count;
+  return () => { row.count = saved; };
+}
+// Asks for a world-situation plan; how many times the server's AI was called for it.
+async function turnPlanCalls(h) {
+  const before = fake.state.chatCalls;
+  const r = await call(B, "POST", "/api/generate-turn-plan", { headers: h, body: { scenarioId: SCENARIO } });
+  assert.equal(r.status, 200, r.text);
+  return fake.state.chatCalls - before;
+}
+
+test("world-situation plans use the server's AI up to 25 a day per account, then the built-in plan", { skip: !enabled }, async () => {
+  const h = await account();
+  await start(h);
+  assert.equal(await turnPlanCalls(h), 1, "a plan with trial missions left asks the AI");
+  const used = userRow(h).count;
+  setUsage("u:" + userOf(h), 25);
+  assert.equal(await turnPlanCalls(h), 0, "the AI was asked past the daily limit");
+  assert.equal(userRow(h).count, 25, "a plan past the limit was counted");
+  assert.ok(used >= 1);
+});
+
+test("world-situation plans of all accounts stop at the day's cap (1500)", { skip: !enabled }, async () => {
+  const h = await account();
+  await start(h);
+  const before = usageRows().find(r => r.usage_key === "turnplan:__global__")?.count ?? 0;
+  assert.equal(await turnPlanCalls(h), 1);
+  assert.equal(usageRows().find(r => r.usage_key === "turnplan:__global__").count, before + 1, "the day's plan total");
+  const restore = setUsage("turnplan:__global__", 1500);
+  try {
+    assert.equal(await turnPlanCalls(h), 0, "the AI was asked past the day's cap");
+  } finally {
+    restore();
+  }
+});
+
+test("an account with no trial missions left gets no world-situation plan from the server's AI", { skip: !enabled }, async () => {
+  const h = await account();
+  await start(h);
+  setTrialUsed(h, 3);
+  assert.equal(await turnPlanCalls(h), 0);
+});
+
+test("when the trial count cannot be read, no server AI at all: plans, previews, and the page sees unknown", { skip: !enabled }, async () => {
+  const h = await account();
+  await start(h);
+  setTrialUsed(h, 3);
+  fake.state.failRpc.add("get_trial_usage");
+  try {
+    const st = await state(h);
+    assert.equal(st.aiSource, "builtin_unavailable");
+    assert.equal(st.trial.unknown, true);
+    assert.equal(st.trial.remaining, 0, "an outage shows trial missions left");
+    assert.equal(await turnPlanCalls(h), 0, "a plan asked the AI during the outage");
+    const before = fake.state.chatCalls;
+    const p = await call(B, "POST", "/api/preview-mission", { headers: h, body: { scenarioId: SCENARIO, nodeId: "outage_city", nodeName: "장애 도시", playerRace: "Terran", ownerFactionName: "적군" } });
+    assert.equal(p.status, 200, p.text);
+    assert.equal(fake.state.chatCalls, before, "a preview asked the AI during the outage");
+  } finally {
+    fake.state.failRpc.clear();
+  }
+});
+
+test("a mission that fails after the AI's script (saving) gives the trial mission back", { skip: !enabled }, async () => {
+  const h = await account();
+  const calls = fake.state.missionCalls;
+  fake.state.scripted = false;
+  fake.state.failSavesAfterScript = true;
+  let r;
+  try {
+    r = await withAiMissions(() => call(B, "POST", "/api/start-campaign", { headers: h, body: { scenarioId: SCENARIO, race: "Terran", missionLimit: 10 } }));
+  } finally {
+    fake.state.failSavesAfterScript = false;
+  }
+  assert.notEqual(r.status, 200, "the save did not fail: " + r.text.slice(0, 200));
+  assert.equal(fake.state.missionCalls, calls + 1, "the AI did not write the script, so nothing was tested");
+  // The claim is given back when the response is disposed, just after the error answer went out.
+  for (let i = 0; i < 40 && (trialRow(h)?.used ?? 0) !== 0; i++) await new Promise(res => setTimeout(res, 50));
+  assert.equal(trialRow(h)?.used ?? 0, 0, "the trial mission was used by a mission that was never saved");
 });
 
 // ---------------------------------------------------------------- region preview limits (T002, T106)

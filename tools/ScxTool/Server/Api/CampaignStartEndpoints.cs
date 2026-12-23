@@ -210,6 +210,7 @@ public static partial class CampaignServer
             var targetNodeRt = world.Nodes.FirstOrDefault(n => n.Id.Equals(chosenOffer.NodeId, StringComparison.OrdinalIgnoreCase));
             if (targetNodeRt != null) targetNodeRt.File = fileName;
             StrategicMapEngine.SaveWorldState(workspaceRoot, world, userId);
+            aiResStart.CommitMission();   // T106 review 3: the trial mission counts once the mission is saved
 
             // Sync legacy campaign_state.json for backwards compatibility (local single-user mode only)
             var state = isLocalUser ? SyncLegacyStateJson(statePath, world) : new JsonObject();
@@ -440,6 +441,7 @@ public static partial class CampaignServer
             var tn = world.Nodes.FirstOrDefault(n => n.Id.Equals(chosenOffer.NodeId, StringComparison.OrdinalIgnoreCase));
             if (tn != null) tn.File = fileName;
             StrategicMapEngine.SaveWorldState(workspaceRoot, world, userId);
+            aiResSw.CommitMission();   // T106 review 3
 
             var state = isLocalUser ? SyncLegacyStateJson(statePath, world) : new JsonObject();
             string pFactionName = StrategicMapEngine.GetFaction(scDef, world.PlayerFactionId).Name;
