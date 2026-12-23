@@ -332,13 +332,14 @@ async function applySwitchRaceConfirmed() {
   if (applyBtn) applyBtn.disabled = true;
   toast(t("toast_generating", { race: getRaceLabel(newRace) }));
 
+  let switchRaceAiResult = null;
   if (location.protocol !== "file:") {
     showBusyOverlay("종족 전환 및 미션 생성중...", "새 지휘 세력의 전선 판도와 반격 미션을 생성하고 있습니다.");
     try {
       const mapImageBase64 = shouldSendMapSnapshot() ? captureMapSnapshotPng(sc) : null;
       const res = await fetch("/api/switch-race", {
         method: "POST",
-        headers: getApiJsonHeaders(),
+        headers: getAiApiJsonHeaders(),
         body: JSON.stringify({
           scenarioId: sc.id,
           race: newRace,
@@ -369,7 +370,11 @@ async function applySwitchRaceConfirmed() {
         document.getElementById("missionBannerText").textContent = t("mission_banner_created");
         toast(data.message || t("toast_next_done"));
         await tryAutoDeployMissionToLocalFolder(data, sc.id);
+        switchRaceAiResult = data;
+      } else if (isLoginRequiredReply(res, data)) {
+        openLoginRequiredModal();
       } else {
+        if (data && data.trial) applyTrialInfo(data.trial);
         showInfo(t("info_title"), `${data.error || t("toast_server_fail")}\n(HTTP ${res.status})`);
       }
     } catch {
@@ -387,4 +392,5 @@ async function applySwitchRaceConfirmed() {
   saveScenarioMapState(sc);
   closeSwitchRaceView();
   renderWarRoom(sc);
+  if (switchRaceAiResult) announceMissionAiResult(sc.id, switchRaceAiResult);
 }

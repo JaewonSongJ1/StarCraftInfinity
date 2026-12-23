@@ -1,0 +1,433 @@
+// The player's own API key and the online AI trial (T108):
+//  - the key is kept in this tab (sessionStorage) by default, on this device (localStorage) only when
+//    asked, in one place at a time, and is cleared by "clear key" and by signing out;
+//  - it is sent only as X-AI-Provider / X-AI-Key / X-AI-Quality (low|high, never X-AI-BaseUrl), only on
+//    requests that make AI calls, never with the local build, never in a URL or a log line;
+//  - the trial count from /api/state and from each mission is shown ("AI 체험 2 / 3 남음"), or the key in
+//    use; a used-up trial asks before the next mission ([내 API 키 연결] / [AI 없이 계속]);
+//  - online, a guest is asked to sign in, also when the server answers 401 login_required;
+//  - "연결 확인" posts to the check path with the key in headers only and names each outcome.
+// Loads the real client scripts (app code included) into a sandbox with a catch-all fake DOM.
+"use strict";
+
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const vm = require("node:vm");
+const { CLIENT_DIR, clientScripts } = require("./client-scripts.cjs");
+
+const KEY = "AIzaSyTESTKEY-0123456789abcdef";
+
+function stub() {
+  const kept = {};
+  return new Proxy(function () {}, {
+    get(t, k) {
+      if (k in kept) return kept[k];
+      if (k === Symbol.toPrimitive) return () => "";
+      if (k === Symbol.iterator) return function* () {};
+      if (k === "then" || typeof k === "symbol") return undefined;
+      if (k === "length") return 0;
+      return stub();
+    },
+    set(t, k, v) { kept[k] = v; return true; },
+    apply() { return stub(); }
+  });
+}
+
+function element() {
+  const listeners = {};
+  const base = stub();
+  const el = new Proxy({}, {
+    get(t, k) {
+      if (k === "addEventListener") return (type, fn) => { (listeners[type] = listeners[type] || []).push(fn); };
+      if (k === "_fire") return async type => { for (const fn of listeners[type] || []) await fn({ preventDefault() {}, target: el }); };
+      if (k === "setAttribute") return (n, v) => { t["attr:" + n] = String(v); };
+      if (k === "getAttribute") return n => t["attr:" + n];
+      if (k === "dataset") return (t.dataset = t.dataset || {});
+      if (k in t) return t[k];
+      return base[k];
+    },
+    set(t, k, v) { t[k] = v; return true; }
+  });
+  return el;
+}
+
+function memoryStorage() {
+  const m = new Map();
+  return {
+    _map: m,
+    getItem: k => (m.has(k) ? m.get(k) : null),
+    setItem: (k, v) => m.set(k, String(v)),
+    removeItem: k => m.delete(k),
+    clear: () => m.clear()
+  };
+}
+
+// auth: { online, signedIn }. routes: url prefix -> (opts) => { status, body } (or throws).
+function loadApp({ online = true, signedIn = true, routes = {} } = {}) {
+  const elements = new Map();
+  const docBase = stub();
+  const document = new Proxy({}, {
+    get(t, k) {
+      if (k === "getElementById") return id => { if (!elements.has(id)) elements.set(id, element()); return elements.get(id); };
+      if (k === "querySelectorAll") return () => [];
+      return docBase[k];
+    }
+  });
+  const local = memoryStorage();
+  const session = memoryStorage();
+  const calls = [];
+  const logs = [];
+  const logger = {};
+  for (const m of ["log", "info", "warn", "error", "debug"]) logger[m] = (...a) => logs.push(a.map(String).join(" "));
+  const sandbox = {
+    console: logger, setTimeout, clearTimeout, setInterval, clearInterval, URLSearchParams, URL, document, AbortController,
+    localStorage: local, sessionStorage: session,
+    location: { protocol: "http:", hostname: online ? "play.example.test" : "localhost", search: "", href: "http://x/index.html", origin: "http://x", pathname: "/" },
+    navigator: { language: "ko", userAgent: "node" },
+    fetch: async (url, opts = {}) => {
+      calls.push({ url: String(url), opts });
+      for (const [prefix, fn] of Object.entries(routes)) {
+        if (String(url).startsWith(prefix)) {
+          const r = await fn(opts);
+          return { ok: r.status >= 200 && r.status < 300, status: r.status, json: async () => r.body };
+        }
+      }
+      return { ok: false, status: 404, json: async () => ({}) };
+    },
+    requestAnimationFrame: () => 0, cancelAnimationFrame: () => {},
+    matchMedia: () => ({ matches: false, addEventListener() {} }),
+    addEventListener() {}, removeEventListener() {}, getComputedStyle: () => stub(), Image: function () { return stub(); }, Audio: function () { return stub(); }
+  };
+  sandbox.window = sandbox;
+  vm.createContext(sandbox);
+  for (const rel of clientScripts()) {
+    const file = path.join(CLIENT_DIR, rel);
+    vm.runInContext(fs.readFileSync(file, "utf8"), sandbox, { filename: file });
+  }
+  const auth = sandbox.AuthClient;
+  const authState = { onlineMode: online, modeSource: "config", authenticated: signedIn, user: signedIn ? { authenticated: true, displayName: "T" } : null };
+  sandbox.AuthClient = new Proxy(auth, {
+    get(t, k) {
+      if (k === "getState") return () => ({ ...t.getState(), ...authState });
+      if (k === "logout") return async () => { authState.authenticated = false; return { ok: true }; };
+      return t[k];
+    }
+  });
+  const run = code => vm.runInContext(code, sandbox);
+  const json = code => JSON.parse(run(`JSON.stringify(${code})`));
+  return { run, json, el: id => sandbox.document.getElementById(id), local, session, calls, logs, authState };
+}
+
+// Startup (auth init, the sign-in refresh) runs its own requests; tests begin once they are done.
+async function loadReady(opts) {
+  const app = loadApp(opts);
+  await new Promise(r => setTimeout(r, 30));
+  return app;
+}
+
+const STATE_ONLINE = trial => ({ status: 200, body: { ok: true, mapsDirExists: null, ai: { available: true, provider: "gemini" }, ...(trial ? { trial } : {}) } });
+
+test("the key is kept in this tab by default, on this device only when asked, never both", async () => {
+  const app = await loadReady();
+  assert.equal(app.run("loadAiKey()"), null);
+  assert.equal(app.run(`saveAiKey("gemini", " ${KEY} ", false)`), true);
+  assert.deepEqual(app.json("loadAiKey()"), { provider: "gemini", key: KEY, remember: false });
+  assert.ok(app.session.getItem("sc_infinity_ai_key_v1"));
+  assert.equal(app.local.getItem("sc_infinity_ai_key_v1"), null);
+  assert.equal(app.run(`saveAiKey("claude", "sk-ant-abcdefgh12345", true)`), true);
+  assert.deepEqual(app.json("loadAiKey()"), { provider: "claude", key: "sk-ant-abcdefgh12345", remember: true });
+  assert.equal(app.session.getItem("sc_infinity_ai_key_v1"), null, "moving to the device clears the tab copy");
+  app.run("clearAiKey()");
+  assert.equal(app.run("loadAiKey()"), null);
+  assert.equal(app.local.getItem("sc_infinity_ai_key_v1"), null);
+});
+
+test("unknown providers, ollama and malformed keys are refused", async () => {
+  const app = await loadReady();
+  for (const [p, k] of [["ollama", KEY], ["", KEY], ["gemini", "short"], ["gemini", "has space inside key"], ["openai", "키한글문자열입니다요"]]) {
+    assert.equal(app.run(`saveAiKey(${JSON.stringify(p)}, ${JSON.stringify(k)}, false)`), false, `${p}/${k}`);
+  }
+  app.session.setItem("sc_infinity_ai_key_v1", JSON.stringify({ provider: "ollama", key: KEY }));
+  assert.equal(app.run("loadAiKey()"), null, "a stored entry for another provider is ignored");
+  app.session.setItem("sc_infinity_ai_key_v1", "{not json");
+  assert.equal(app.run("loadAiKey()"), null);
+  assert.deepEqual(app.json("AI_KEY_PROVIDERS"), ["gemini", "claude", "openai", "deepseek"]);
+});
+
+test("only AI requests carry the key, with quality low or high and no base URL", async () => {
+  const app = await loadReady();
+  assert.deepEqual(app.json("getByokRequestHeaders()"), {});
+  app.run(`saveAiKey("deepseek", "sk-deepseek-0123456789", false)`);
+  const ai = app.json("getAiApiJsonHeaders()");
+  assert.equal(ai["X-AI-Provider"], "deepseek");
+  assert.equal(ai["X-AI-Key"], "sk-deepseek-0123456789");
+  assert.equal(ai["X-AI-Quality"], "high");
+  assert.equal("X-AI-BaseUrl" in ai, false);
+  assert.equal("X-AI-Model" in ai, false);
+  const plain = app.json("getApiJsonHeaders()");
+  assert.equal(Object.keys(plain).some(k => k.startsWith("X-AI-")), false, "non-AI JSON requests do not carry the key");
+  app.run(`localStorage.setItem(SETTINGS_KEY, JSON.stringify({ aiQuality: "low" }))`);
+  assert.equal(app.json("getAiApiJsonHeaders()")["X-AI-Quality"], "low");
+  app.run(`localStorage.setItem(SETTINGS_KEY, JSON.stringify({ aiQuality: "none" }))`);
+  assert.equal(app.json("getAiApiJsonHeaders()")["X-AI-Quality"], "high", "the local build's none is not sent with a key");
+});
+
+test("the local build never sends a key, even one left in storage", async () => {
+  const app = await loadReady({ online: false });
+  app.run(`saveAiKey("gemini", ${JSON.stringify(KEY)}, true)`);
+  assert.deepEqual(app.json("getByokRequestHeaders()"), {});
+  assert.equal(app.run("isAiKeyModeAvailable()"), false);
+});
+
+test("each AI endpoint uses the key headers, and the others do not", async () => {
+  const ai = ["/api/start-campaign", "/api/generate-next-mission", "/api/complete-mission", "/api/switch-race", "/api/preview-mission"];
+  const plain = ["/api/reset-campaign", "/api/scenario-settings", "/api/settings", "/api/state", "/api/debug-simulate-win"];
+  const src = fs.readdirSync(path.join(CLIENT_DIR, "js")).filter(f => f.endsWith(".js"))
+    .map(f => fs.readFileSync(path.join(CLIENT_DIR, "js", f), "utf8")).join("\n");
+  const headersFor = p => {
+    const re = new RegExp("fetch\\(`?\"?" + p.replace(/[/-]/g, "\\$&") + "[\\s\\S]{0,160}?headers:\\s*([^\\n]+)", "g");
+    return [...src.matchAll(re)].map(m => m[1]);
+  };
+  for (const p of ai) {
+    const hs = headersFor(p);
+    assert.ok(hs.length >= 1, `${p}: fetch not found`);
+    for (const h of hs) assert.match(h, /getAiApiJsonHeaders\(\)/, `${p} should carry the key`);
+  }
+  for (const p of plain) {
+    for (const h of headersFor(p)) assert.doesNotMatch(h, /getAiApiJsonHeaders|getByokRequestHeaders/, `${p} must not carry the key`);
+  }
+  // The scenario-state read may write the world situation, so it carries the key too.
+  assert.match(src, /scenario-state[\s\S]{0,200}getByokRequestHeaders\(\)/);
+});
+
+test("the trial count shows in the war room and the settings, or the key in use", async () => {
+  const app = await loadReady({ routes: { "/api/state": () => STATE_ONLINE({ total: 3, used: 1, remaining: 2 }), "/api/scenarios": () => ({ status: 500, body: {} }) } });
+  await app.run("syncState()");
+  assert.equal(app.el("wrAiTrial").hidden, false);
+  assert.equal(app.el("wrAiTrial").textContent, "AI 체험 2 / 3 남음");
+  assert.equal(app.el("byokStatus").textContent, "AI 체험 2 / 3 남음");
+  app.run(`saveAiKey("openai", "sk-proj-0123456789", false)`);
+  app.run("renderAiTrialStatus()");
+  assert.equal(app.el("wrAiTrial").textContent, "내 API 키 사용 중 (OpenAI)");
+  app.run("clearAiKey()");
+  app.run(`applyTrialInfo({ total: 3, used: 3, remaining: 0 })`);
+  assert.match(app.el("wrAiTrial").textContent, /0 \/ 3/);
+  app.run(`applyLanguage("en")`);
+  assert.match(app.el("wrAiTrial").textContent, /AI trial: 0 \/ 3/);
+});
+
+test("nothing about the trial shows for a guest or with the local build", async () => {
+  const guest = await loadReady({ signedIn: false, routes: { "/api/state": () => STATE_ONLINE(null) } });
+  await guest.run("syncState()");
+  guest.run("renderAiTrialStatus()");
+  assert.equal(guest.el("wrAiTrial").hidden, true);
+  const local = await loadReady({ online: false, routes: { "/api/state": () => ({ status: 200, body: { ok: true, mapsDirExists: true, settings: {}, trial: { total: 3, used: 0, remaining: 3 } } }) } });
+  await local.run("syncState()");
+  assert.equal(local.el("wrAiTrial").hidden, true);
+});
+
+test("a later /api/state without a trial (signed out) clears the count", async () => {
+  let trial = { total: 3, used: 0, remaining: 3 };
+  const app = await loadReady({ routes: { "/api/state": () => STATE_ONLINE(trial) } });
+  await app.run("syncState()");
+  assert.equal(app.json("serverTrialInfo").remaining, 3);
+  trial = null;
+  await app.run("syncState()");
+  assert.equal(app.run("serverTrialInfo"), null);
+});
+
+test("trial numbers are checked before use", async () => {
+  const app = await loadReady();
+  assert.equal(app.run("parseTrialInfo(null)"), null);
+  assert.equal(app.run(`parseTrialInfo({ total: "x" })`), null);
+  assert.deepEqual(app.json(`parseTrialInfo({ total: 3, used: 1 })`), { total: 3, used: 1, remaining: 2 });
+  assert.deepEqual(app.json(`parseTrialInfo({ total: 3, used: 9, remaining: -6 })`), { total: 3, used: 9, remaining: 0 });
+});
+
+test("with the trial used up the next mission asks first; continue goes on and is not asked again this tab", async () => {
+  const app = await loadReady();
+  app.run(`applyTrialInfo({ total: 3, used: 3, remaining: 0 })`);
+  const pending = app.run("confirmAiForNextMission()");
+  await new Promise(r => setImmediate(r));
+  assert.equal(app.el("modalTrialUsed").hidden, false);
+  assert.equal(app.el("trialUsedTitle").textContent, "AI 체험 3회를 모두 썼습니다");
+  await app.el("btnTrialUsedContinue")._fire("click");
+  assert.equal(await pending, true);
+  assert.equal(app.el("modalTrialUsed").hidden, true);
+  assert.equal(await app.run("confirmAiForNextMission()"), true, "not asked twice in one tab");
+});
+
+test("connect-my-key stops the mission and opens the key settings", async () => {
+  const app = await loadReady();
+  app.run(`applyTrialInfo({ total: 3, used: 3, remaining: 0 })`);
+  const pending = app.run("confirmAiForNextMission()");
+  await new Promise(r => setImmediate(r));
+  await app.el("btnTrialUsedKey")._fire("click");
+  assert.equal(await pending, false);
+  assert.equal(app.el("modalSettings").hidden, false);
+  assert.equal(app.el("fieldByok").hidden, false);
+  // Cancel also stops it, and asks again next time.
+  const again = app.run("confirmAiForNextMission()");
+  await new Promise(r => setImmediate(r));
+  await app.el("btnTrialUsedCancel")._fire("click");
+  assert.equal(await again, false);
+});
+
+test("no question while trials remain or with a key", async () => {
+  const app = await loadReady();
+  app.run(`applyTrialInfo({ total: 3, used: 1, remaining: 2 })`);
+  assert.equal(await app.run("confirmAiForNextMission()"), true);
+  app.run(`applyTrialInfo({ total: 3, used: 3, remaining: 0 })`);
+  app.run(`saveAiKey("gemini", ${JSON.stringify(KEY)}, false)`);
+  assert.equal(await app.run("confirmAiForNextMission()"), true);
+  assert.notEqual(app.el("modalTrialUsed").hidden, false);
+});
+
+test("the mission's aiSource is labelled, and a built-in mission after the trial says so", async () => {
+  const app = await loadReady();
+  app.run(`activeScenarioId = "s1"`);
+  assert.equal(app.run(`noteMissionAiResult("s1", { aiSource: "trial", trial: { total: 3, used: 2, remaining: 1 } })`), "");
+  assert.equal(app.el("missionAiSource").textContent, "AI 체험으로 만듦");
+  assert.equal(app.json("serverTrialInfo").remaining, 1);
+  assert.equal(app.run(`noteMissionAiResult("s1", { aiSource: "byok" })`), "");
+  assert.equal(app.el("missionAiSource").textContent, "내 API 키로 만듦");
+  assert.equal(app.run(`noteMissionAiResult("s1", { aiSource: "builtin_trial_used" })`), "trial_used");
+  assert.equal(app.el("missionAiSource").textContent, "기본 대본");
+  assert.equal(app.run(`noteMissionAiResult("s1", { aiSource: "builtin_byok_error", aiSourceReason: "quota" })`), "key_failed");
+  assert.match(app.run(`describeKeyFailure({ aiSourceReason: "quota" })`), /크레딧이나 사용 한도/);
+  app.run(`announceMissionAiResult("s1", { aiSource: "builtin_trial_used" })`);
+  assert.equal(app.el("modalTrialUsed").hidden, false);
+  assert.equal(app.el("btnTrialUsedCancel").hidden, true, "after the fact there is nothing to cancel");
+});
+
+test("online a guest is asked to sign in, and a 401 login_required means the same", async () => {
+  const guest = await loadReady({ signedIn: false });
+  assert.equal(guest.run("ensureSignedInForOnlinePlay()"), false);
+  assert.equal(guest.el("modalLoginRequired").hidden, false);
+  const user = await loadReady();
+  assert.equal(user.run("ensureSignedInForOnlinePlay()"), true);
+  assert.equal(user.run(`isLoginRequiredReply({ status: 401 }, { error: "login_required" })`), true);
+  assert.equal(user.run(`isLoginRequiredReply({ status: 401 }, { error: "other" })`), false);
+  const local = await loadReady({ online: false, signedIn: false });
+  assert.equal(local.run("ensureSignedInForOnlinePlay()"), true, "the local build plays without an account");
+});
+
+test("connection check: key only in headers, each outcome named", async () => {
+  let reply = { status: 200, body: { ok: true, result: "ok" } };
+  const app = await loadReady({ routes: { "/api/ai/check-key": () => (typeof reply === "function" ? reply() : reply) } });
+  app.run("openSettingsModal()");
+  app.el("cfgByokProvider").value = "gemini";
+  app.el("cfgByokKey").value = KEY;
+  await app.el("btnByokCheck")._fire("click");
+  const call = app.calls.find(c => c.url === "/api/ai/check-key");
+  assert.equal(call.opts.method, "POST");
+  assert.equal(call.opts.headers["X-AI-Key"], KEY);
+  assert.equal(call.opts.headers["X-AI-Provider"], "gemini");
+  assert.equal(String(call.opts.body).includes(KEY), false);
+  assert.equal(call.url.includes(KEY), false);
+  assert.match(app.el("byokCheckResult").textContent, /Gemini 키로 연결/);
+  assert.equal(app.el("byokCheckResult").dataset.kind, "ok");
+  const cases = [
+    [{ status: 200, body: { ok: false, result: "invalid_key" } }, /키가 맞지 않습니다/],
+    [{ status: 200, body: { ok: false, result: "quota" } }, /크레딧/],
+    [{ status: 200, body: { ok: false, result: "model_missing" } }, /모델/],
+    [{ status: 502, body: { ok: false, result: "network" } }, /AI 회사에 연결하지/],
+    [{ status: 404, body: {} }, /아직 연결 확인을 지원하지/],
+    [{ status: 401, body: { ok: false, error: "login_required" } }, /로그인/],
+    [() => { throw new TypeError("Failed to fetch"); }, /인터넷 연결/],
+    [{ status: 500, body: { ok: false } }, /알 수 없는/]
+  ];
+  for (const [r, re] of cases) {
+    reply = r;
+    await app.el("btnByokCheck")._fire("click");
+    assert.match(app.el("byokCheckResult").textContent, re);
+  }
+  assert.equal(app.logs.some(l => l.includes(KEY)), false, "the key is never logged");
+  // Not saved by checking.
+  assert.equal(app.run("loadAiKey()"), null);
+});
+
+test("an empty or malformed key is not checked or saved, and keeps the dialog open", async () => {
+  const app = await loadReady({ routes: { "/api/settings": () => ({ status: 200, body: { ok: true } }) } });
+  app.run("openSettingsModal()");
+  app.el("cfgByokKey").value = "";
+  await app.el("btnByokCheck")._fire("click");
+  assert.match(app.el("byokCheckResult").textContent, /먼저 입력/);
+  app.el("cfgByokKey").value = "has a space";
+  await app.el("btnSettingsSave")._fire("click");
+  assert.equal(app.el("modalSettings").hidden, false);
+  assert.match(app.el("byokCheckResult").textContent, /모양이 올바르지/);
+  assert.equal(app.calls.filter(c => c.url === "/api/settings").length, 0);
+});
+
+test("save keeps the key where asked; an empty field clears it; clear-key acts at once", async () => {
+  const app = await loadReady({ routes: { "/api/settings": () => ({ status: 200, body: { ok: true } }) } });
+  app.run("openSettingsModal()");
+  app.el("cfgByokProvider").value = "claude";
+  app.el("cfgByokKey").value = "  sk-ant-api03-abcdefgh  ";
+  app.el("chkByokRemember").checked = true;
+  await app.el("btnSettingsSave")._fire("click");
+  assert.equal(app.el("modalSettings").hidden, true);
+  assert.deepEqual(app.json("loadAiKey()"), { provider: "claude", key: "sk-ant-api03-abcdefgh", remember: true });
+  const posted = app.calls.find(c => c.url === "/api/settings");
+  assert.equal(String(posted.opts.body).includes("sk-ant"), false, "the key is not posted with the settings");
+  assert.equal(Object.keys(posted.opts.headers).some(k => k.startsWith("X-AI-")), false);
+  // Reopening fills the section from storage.
+  app.run("openSettingsModal()");
+  assert.equal(app.el("cfgByokProvider").value, "claude");
+  assert.equal(app.el("cfgByokKey").value, "sk-ant-api03-abcdefgh");
+  assert.equal(app.el("chkByokRemember").checked, true);
+  assert.equal(app.el("cfgByokKey").type, "password", "the key opens hidden");
+  await app.el("btnByokShow")._fire("click");
+  assert.equal(app.el("cfgByokKey").type, "text");
+  await app.el("btnByokShow")._fire("click");
+  assert.equal(app.el("cfgByokKey").type, "password");
+  await app.el("btnByokClear")._fire("click");
+  assert.equal(app.run("loadAiKey()"), null);
+  assert.equal(app.el("cfgByokKey").value, "");
+  // Saving with an empty field leaves no key.
+  app.run(`saveAiKey("gemini", ${JSON.stringify(KEY)}, false)`);
+  app.run("openSettingsModal()");
+  app.el("cfgByokKey").value = "";
+  await app.el("btnSettingsSave")._fire("click");
+  assert.equal(app.run("loadAiKey()"), null);
+});
+
+test("signing out clears the key from this browser", async () => {
+  const app = await loadReady({ routes: { "/api/scenarios": () => ({ status: 500, body: {} }), "/api/state": () => STATE_ONLINE(null) } });
+  app.run(`saveAiKey("gemini", ${JSON.stringify(KEY)}, true)`);
+  await app.run("signOut()");
+  assert.equal(app.run("loadAiKey()"), null);
+  assert.equal(app.local.getItem("sc_infinity_ai_key_v1"), null);
+});
+
+test("text shown from the server never carries the key", async () => {
+  const app = await loadReady();
+  assert.equal(app.run(`scrubAiKey("bad key ${KEY} rejected", ${JSON.stringify(KEY)})`), "bad key •••• rejected");
+});
+
+test("page: hidden key field, official key pages, both languages complete", async () => {
+  const html = fs.readFileSync(path.join(CLIENT_DIR, "index.html"), "utf8");
+  const input = html.match(/<input[^>]*id="cfgByokKey"[^>]*>/)[0];
+  assert.match(input, /type="password"/);
+  assert.match(input, /autocomplete="off"/);
+  assert.match(html, /id="byokKeyLink"[^>]*rel="noopener noreferrer"/);
+  const app = await loadReady();
+  const info = app.json("AI_KEY_PROVIDER_INFO");
+  assert.deepEqual(Object.fromEntries(Object.entries(info).map(([k, v]) => [k, new URL(v.url).host])), {
+    gemini: "aistudio.google.com", claude: "platform.claude.com", openai: "platform.openai.com", deepseek: "platform.deepseek.com"
+  });
+  for (const v of Object.values(info)) assert.equal(new URL(v.url).protocol, "https:");
+  const src = fs.readFileSync(path.join(CLIENT_DIR, "js", "ai-key.js"), "utf8") + fs.readFileSync(path.join(CLIENT_DIR, "js", "settings.js"), "utf8");
+  const used = new Set([...src.matchAll(/\bt\("([a-z0-9_]+)"/g)].map(m => m[1]));
+  for (const p of ["gemini", "claude", "openai", "deepseek"]) used.add(`ai_key_help_${p}`);
+  for (const k of ["ai_quality_low_desc_byok", "ai_quality_high_desc_byok"]) used.add(k);
+  for (const m of Object.values(app.json("AI_KEY_CHECK_MESSAGES"))) used.add(m[0]);
+  for (const k of [...html.matchAll(/data-i18n="((?:ai_key|ai_trial|login_required|settings_ai_quality)[a-z0-9_]*)"/g)].map(m => m[1])) used.add(k);
+  for (const lang of ["ko", "en"]) {
+    const dict = app.json(`I18N[${JSON.stringify(lang)}]`);
+    for (const k of used) assert.ok(dict[k], `${lang}: ${k} missing`);
+  }
+});

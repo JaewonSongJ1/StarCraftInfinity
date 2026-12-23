@@ -43,21 +43,35 @@ function normalizeAiQuality(raw) {
 }
 
 // Adds X-AI-Quality to a request that carries the player's own key; any other request is left alone.
+// With a key only low or high is sent (T108): "none" is the local build's no-AI choice.
 function withByokQualityHeader(headers) {
   if (!headers || !headers["X-AI-Provider"]) return headers;
-  return { ...headers, "X-AI-Quality": normalizeAiQuality(loadSettings().aiQuality) };
+  const q = normalizeAiQuality(loadSettings().aiQuality);
+  return { ...headers, "X-AI-Quality": q === "none" ? DEFAULT_AI_QUALITY : q };
 }
 
-// Shows the field with a local server, and the selected tier's description under it.
+// Shows the field with a local server, and the selected tier's description under it. Online it sits in
+// the player's own key section (T108): low and high only, for requests made with that key, and the
+// descriptions name no model, since each company's models differ (server T107 picks them).
 function syncAiQualityField() {
   const field = document.getElementById("fieldAiQuality");
   if (!field) return;
-  const show = getServerModeNow() === "local";
+  const local = getServerModeNow() === "local";
+  const byok = !local && isAiKeyModeAvailable();
+  const show = local || byok;
   field.hidden = !show;
   if (!show) return;
   const sel = document.getElementById("cfgAiQuality");
+  const noneOpt = sel && sel.querySelector ? sel.querySelector('option[value="none"]') : null;
+  if (noneOpt) { noneOpt.hidden = byok; noneOpt.disabled = byok; }
+  if (byok && sel && normalizeAiQuality(sel.value) === "none") sel.value = DEFAULT_AI_QUALITY;
+  const tier = normalizeAiQuality(sel && sel.value);
   const descEl = document.getElementById("aiQualityDesc");
-  if (descEl) descEl.textContent = t(`ai_quality_${normalizeAiQuality(sel && sel.value)}_desc`, AI_QUALITY_MODELS);
+  if (descEl) descEl.textContent = byok ? t(`ai_quality_${tier}_desc_byok`) : t(`ai_quality_${tier}_desc`, AI_QUALITY_MODELS);
+  const hintLocal = document.getElementById("aiQualityHintLocal");
+  if (hintLocal) hintLocal.hidden = byok;
+  const hintByok = document.getElementById("aiQualityHintByok");
+  if (hintByok) hintByok.hidden = !byok;
 }
 
 let settingsInitialLang = currentLang;
@@ -73,6 +87,7 @@ function openSettingsModal() {
   syncMapsSettingsExtras();
   const cfgQuality = document.getElementById("cfgAiQuality");
   if (cfgQuality) cfgQuality.value = normalizeAiQuality(serverAiInfo.quality || cfg.aiQuality);
+  syncByokField();
   syncAiQualityField();
   document.getElementById("modalSettings").hidden = false;
 }

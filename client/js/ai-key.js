@@ -1,0 +1,540 @@
+// The player's own AI key (BYOK) and the online AI trial (T108; server T106 trial, T107 providers).
+//  - Online play needs a signed-in account. Each account gets a few AI-made missions for free (the
+//    trial, counted by the server); after that the player connects their own key or goes on with the
+//    built-in scripts.
+//  - The key never goes to our server's storage: it stays in this browser (sessionStorage, or
+//    localStorage when "remember on this device" is on) and is sent only as X-AI-* headers on the
+//    requests that make AI calls. It is never put in a URL, a log line or a message shown on screen.
+//  - The local desktop build keeps its own AI settings (campaign/settings.json): none of this shows there.
+// Part of the client split from app.js (T066); all page scripts share one global scope.
+
+const AI_KEY_PROVIDERS = ["gemini", "claude", "openai", "deepseek"];
+const AI_KEY_STORE_KEY = "sc_infinity_ai_key_v1";
+const AI_TRIAL_PROMPT_DISMISSED_KEY = "sc_infinity_trial_used_dismissed";
+// Provisional path until server T107 names it (see handoff/T108).
+const AI_KEY_CHECK_PATH = "/api/ai/check-key";
+const AI_KEY_CHECK_TIMEOUT_MS = 25000;
+
+// Where each company hands out keys (official pages only), and how a key usually starts.
+const AI_KEY_PROVIDER_INFO = {
+  gemini: { url: "https://aistudio.google.com/apikey", placeholder: "AIza…" },
+  claude: { url: "https://platform.claude.com/settings/keys", placeholder: "sk-ant-…" },
+  openai: { url: "https://platform.openai.com/api-keys", placeholder: "sk-…" },
+  deepseek: { url: "https://platform.deepseek.com/api_keys", placeholder: "sk-…" }
+};
+
+function normalizeAiKeyProvider(raw) {
+  const v = String(raw || "").trim().toLowerCase();
+  return AI_KEY_PROVIDERS.includes(v) ? v : "";
+}
+
+// A header value must be printable ASCII; keys are long single tokens. Whitespace around it is trimmed.
+function isPlausibleAiKey(key) {
+  return typeof key === "string" && /^[\x21-\x7e]{8,512}$/.test(key);
+}
+
+function aiKeyStorages() {
+  const out = {};
+  try { out.session = window.sessionStorage || null; } catch { out.session = null; }
+  try { out.local = window.localStorage || null; } catch { out.local = null; }
+  return out;
+}
+
+function readAiKeyFrom(storage) {
+  if (!storage) return null;
+  try {
+    const raw = storage.getItem(AI_KEY_STORE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    const provider = normalizeAiKeyProvider(parsed && parsed.provider);
+    const key = parsed && typeof parsed.key === "string" ? parsed.key.trim() : "";
+    if (!provider || !isPlausibleAiKey(key)) return null;
+    return { provider, key };
+  } catch {
+    return null;
+  }
+}
+
+// The saved key, from this tab first, then from this device. null when there is none.
+function loadAiKey() {
+  const { session, local } = aiKeyStorages();
+  const fromSession = readAiKeyFrom(session);
+  if (fromSession) return { ...fromSession, remember: false };
+  const fromLocal = readAiKeyFrom(local);
+  if (fromLocal) return { ...fromLocal, remember: true };
+  return null;
+}
+
+function clearAiKey() {
+  const { session, local } = aiKeyStorages();
+  try { if (session) session.removeItem(AI_KEY_STORE_KEY); } catch {}
+  try { if (local) local.removeItem(AI_KEY_STORE_KEY); } catch {}
+}
+
+// Keeps the key in exactly one place: this tab (default) or this device (remember).
+function saveAiKey(provider, key, remember) {
+  const p = normalizeAiKeyProvider(provider);
+  const k = String(key || "").trim();
+  if (!p || !isPlausibleAiKey(k)) return false;
+  clearAiKey();
+  const { session, local } = aiKeyStorages();
+  const target = remember ? local : session;
+  if (!target) return false;
+  try {
+    target.setItem(AI_KEY_STORE_KEY, JSON.stringify({ provider: p, key: k }));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+// The local build never offers the key screen, so a key is used only away from the local server.
+function isAiKeyModeAvailable() {
+  if (location.protocol === "file:") return false;
+  return getServerModeNow() !== "local";
+}
+
+function getActiveAiKey() {
+  return isAiKeyModeAvailable() ? loadAiKey() : null;
+}
+
+// X-AI-Quality (low or high) is added by withByokQualityHeader (settings.js).
+function buildAiKeyHeaders(provider, key) {
+  return withByokQualityHeader({ "X-AI-Provider": provider, "X-AI-Key": key });
+}
+
+// Hides the key in any text that is about to be shown, in case a server echoed it back.
+function scrubAiKey(text, key) {
+  let s = String(text == null ? "" : text);
+  const k = key || (loadAiKey() || {}).key;
+  if (k && k.length >= 4) s = s.split(k).join("••••");
+  return s;
+}
+
+// --- Account and trial state ---
+// trial: { total, used, remaining } from /api/state and from each mission the server makes (T106).
+let serverTrialInfo = null;
+// What the last mission of each scenario was made with: "trial" | "byok" | "builtin…" (T106/T107).
+const lastAiSourceByScenario = {};
+
+function parseTrialInfo(raw) {
+  if (!raw || typeof raw !== "object") return null;
+  const total = Number(raw.total);
+  const used = Number(raw.used);
+  let remaining = Number(raw.remaining);
+  if (!Number.isFinite(total) || total < 0) return null;
+  if (!Number.isFinite(remaining)) remaining = Number.isFinite(used) ? total - used : NaN;
+  if (!Number.isFinite(remaining)) return null;
+  remaining = Math.max(0, Math.min(total, Math.floor(remaining)));
+  return { total: Math.floor(total), used: Number.isFinite(used) ? Math.floor(used) : total - remaining, remaining };
+}
+
+function applyTrialInfo(raw) {
+  const info = parseTrialInfo(raw);
+  if (!info) return;
+  serverTrialInfo = info;
+  renderAiTrialStatus();
+}
+
+function isOnlineGuest() {
+  if (location.protocol === "file:" || !window.AuthClient) return false;
+  const st = window.AuthClient.getState();
+  return !!st.onlineMode && !st.authenticated;
+}
+
+function isOnlineSignedIn() {
+  if (location.protocol === "file:" || !window.AuthClient) return false;
+  const st = window.AuthClient.getState();
+  return !!st.onlineMode && !!st.authenticated;
+}
+
+// Short names for status lines; the select shows the longer ai_key_provider_* labels.
+const AI_KEY_PROVIDER_NAMES = { gemini: "Gemini", claude: "Claude", openai: "OpenAI", deepseek: "DeepSeek" };
+
+function aiKeyProviderLabel(provider) {
+  return AI_KEY_PROVIDER_NAMES[provider] || "";
+}
+
+// "AI 체험 2 / 3 남음", or "내 API 키 사용 중 (Gemini)" while a key is in use. "" when nothing applies.
+function getAiTrialStatusText() {
+  if (!isAiKeyModeAvailable()) return "";
+  const key = getActiveAiKey();
+  if (key) return t("ai_trial_using_key", { provider: aiKeyProviderLabel(key.provider) });
+  if (!isOnlineSignedIn() || !serverTrialInfo) return "";
+  if (serverTrialInfo.remaining <= 0) return t("ai_trial_used_up_short", { total: serverTrialInfo.total });
+  return t("ai_trial_remaining", { remaining: serverTrialInfo.remaining, total: serverTrialInfo.total });
+}
+
+function renderAiTrialStatus() {
+  const text = getAiTrialStatusText();
+  const usedUp = !getActiveAiKey() && !!serverTrialInfo && serverTrialInfo.remaining <= 0;
+  const badge = document.getElementById("wrAiTrial");
+  if (badge) {
+    badge.hidden = !text;
+    badge.textContent = text;
+    badge.classList.toggle("used-up", usedUp);
+    badge.classList.toggle("own-key", !!getActiveAiKey());
+    badge.title = text ? t("ai_trial_badge_tip") : "";
+  }
+  const status = document.getElementById("byokStatus");
+  if (status) {
+    status.hidden = !text;
+    status.textContent = text;
+    status.classList.toggle("used-up", usedUp);
+  }
+  renderMissionAiSource();
+}
+
+function aiSourceLabel(source) {
+  const s = String(source || "").toLowerCase();
+  if (!s) return "";
+  if (s === "trial") return t("ai_source_trial");
+  if (s === "byok") return t("ai_source_byok");
+  if (s.startsWith("builtin")) return t("ai_source_builtin");
+  return ""; // anything else (the local build's own AI, names added later) is not labelled
+}
+
+function renderMissionAiSource() {
+  const el = document.getElementById("missionAiSource");
+  if (!el) return;
+  const source = typeof activeScenarioId !== "undefined" ? lastAiSourceByScenario[activeScenarioId] : "";
+  const label = isAiKeyModeAvailable() ? aiSourceLabel(source) : "";
+  el.hidden = !label;
+  el.textContent = label;
+  el.dataset.source = label ? String(source).toLowerCase().split("_")[0] : "";
+}
+
+// Reason codes the server gives when the player's own key could not make the mission (T107).
+const AI_KEY_PROBLEM_KEYS = {
+  invalid_key: "ai_key_check_invalid_key",
+  quota: "ai_key_check_quota",
+  model_missing: "ai_key_check_model_missing",
+  network: "ai_key_check_network"
+};
+
+// After the server made a mission: keep its trial count and say what made it.
+// Returns what the caller should still tell the player: "trial_used" | "key_failed" | "".
+function noteMissionAiResult(scId, data) {
+  if (!data || typeof data !== "object") return "";
+  if (data.trial) applyTrialInfo(data.trial);
+  const source = typeof data.aiSource === "string" ? data.aiSource.trim().toLowerCase() : "";
+  if (!source) return "";
+  if (scId) lastAiSourceByScenario[scId] = source;
+  renderMissionAiSource();
+  if (!source.startsWith("builtin")) return "";
+  if (source === "builtin_trial_used") return "trial_used";
+  if (source.startsWith("builtin_byok") || source.startsWith("builtin_key")) return "key_failed";
+  return "";
+}
+
+function describeKeyFailure(data) {
+  const reason = String((data && (data.aiSourceReason || data.aiReason)) || "").toLowerCase();
+  const reasonText = AI_KEY_PROBLEM_KEYS[reason] ? t(AI_KEY_PROBLEM_KEYS[reason]) : t("ai_key_check_unknown");
+  return t("ai_key_failed_builtin", { reason: reasonText });
+}
+
+// Tells the player what the server's answer means for the trial and key, once the mission is made.
+function announceMissionAiResult(scId, data) {
+  const outcome = noteMissionAiResult(scId, data);
+  if (outcome === "trial_used") {
+    if (!isTrialPromptDismissed()) openTrialUsedModal("after");
+  } else if (outcome === "key_failed") {
+    showInfo(t("info_title"), scrubAiKey(describeKeyFailure(data)));
+  } else if (data && data.aiSource === "trial" && serverTrialInfo && serverTrialInfo.remaining <= 0) {
+    toast(t("ai_trial_last_used"));
+  }
+}
+
+// --- Sign-in gate (online) ---
+function isLoginRequiredReply(res, data) {
+  return !!res && res.status === 401 && !!data && data.error === "login_required";
+}
+
+function openLoginRequiredModal() {
+  const modal = document.getElementById("modalLoginRequired");
+  if (modal) modal.hidden = false;
+}
+
+// True when the player may go on; otherwise the sign-in note is shown.
+function ensureSignedInForOnlinePlay() {
+  if (!isOnlineGuest()) return true;
+  openLoginRequiredModal();
+  return false;
+}
+
+// --- Trial used up ---
+function isTrialPromptDismissed() {
+  try { return window.sessionStorage.getItem(AI_TRIAL_PROMPT_DISMISSED_KEY) === "1"; } catch { return false; }
+}
+
+function dismissTrialPrompt() {
+  try { window.sessionStorage.setItem(AI_TRIAL_PROMPT_DISMISSED_KEY, "1"); } catch {}
+}
+
+let trialUsedResolve = null;
+
+// mode "before": asked before making a mission (resolves "key" | "continue" | "cancel").
+// mode "after": the mission was already made with the built-in script.
+function openTrialUsedModal(mode = "before") {
+  const modal = document.getElementById("modalTrialUsed");
+  if (!modal) return Promise.resolve("continue");
+  const total = serverTrialInfo ? serverTrialInfo.total : 3;
+  const text = document.getElementById("trialUsedText");
+  if (text) text.textContent = t(mode === "after" ? "ai_trial_used_text_after" : "ai_trial_used_text", { total });
+  const title = document.getElementById("trialUsedTitle");
+  if (title) title.textContent = t("ai_trial_used_title", { total });
+  const cont = document.getElementById("btnTrialUsedContinue");
+  if (cont) cont.textContent = t(mode === "after" ? "btn_ok" : "ai_trial_btn_continue");
+  const cancel = document.getElementById("btnTrialUsedCancel");
+  if (cancel) cancel.hidden = mode === "after";
+  modal.hidden = false;
+  if (trialUsedResolve) trialUsedResolve("cancel");
+  return new Promise(resolve => { trialUsedResolve = resolve; });
+}
+
+function closeTrialUsedModal(answer) {
+  const modal = document.getElementById("modalTrialUsed");
+  if (modal) modal.hidden = true;
+  if (answer === "continue") dismissTrialPrompt();
+  const resolve = trialUsedResolve;
+  trialUsedResolve = null;
+  if (answer === "key") openAiKeySettings();
+  if (resolve) resolve(answer);
+}
+
+// Before a mission is made online: true to go on (with AI, or knowingly without it).
+async function confirmAiForNextMission() {
+  if (!isOnlineSignedIn() || getActiveAiKey()) return true;
+  if (!serverTrialInfo || serverTrialInfo.remaining > 0) return true;
+  if (isTrialPromptDismissed()) return true;
+  const answer = await openTrialUsedModal("before");
+  return answer === "continue";
+}
+
+// --- Settings: own key ---
+function openAiKeySettings() {
+  openSettingsModal();
+  const field = document.getElementById("fieldByok");
+  if (field && !field.hidden) {
+    try { field.scrollIntoView({ block: "start", behavior: "smooth" }); } catch {}
+    const input = document.getElementById("cfgByokKey");
+    if (input) setTimeout(() => { try { input.focus(); } catch {} }, 60);
+  }
+}
+
+function setByokCheckResult(text, kind = "") {
+  const el = document.getElementById("byokCheckResult");
+  if (!el) return;
+  el.textContent = text || "";
+  el.hidden = !text;
+  el.dataset.kind = kind;
+}
+
+function setByokKeyVisible(visible) {
+  const input = document.getElementById("cfgByokKey");
+  const btn = document.getElementById("btnByokShow");
+  if (input) input.type = visible ? "text" : "password";
+  if (btn) {
+    btn.textContent = t(visible ? "ai_key_hide" : "ai_key_show");
+    btn.setAttribute("aria-pressed", visible ? "true" : "false");
+  }
+}
+
+function getSelectedByokProvider() {
+  const sel = document.getElementById("cfgByokProvider");
+  return normalizeAiKeyProvider(sel && sel.value) || AI_KEY_PROVIDERS[0];
+}
+
+function syncByokProviderHelp() {
+  const provider = getSelectedByokProvider();
+  const info = AI_KEY_PROVIDER_INFO[provider];
+  const help = document.getElementById("byokProviderHelp");
+  if (help) help.textContent = t(`ai_key_help_${provider}`);
+  const link = document.getElementById("byokKeyLink");
+  if (link) {
+    link.href = info.url;
+    link.textContent = t("ai_key_get_link", { provider: aiKeyProviderLabel(provider) });
+  }
+  const input = document.getElementById("cfgByokKey");
+  if (input) input.placeholder = info.placeholder;
+}
+
+function syncByokRememberHint() {
+  const chk = document.getElementById("chkByokRemember");
+  const hint = document.getElementById("byokStorageHint");
+  if (hint) hint.textContent = t(chk && chk.checked ? "ai_key_storage_device" : "ai_key_storage_tab");
+}
+
+// Fills the key section from what this browser holds. Shown only online.
+function syncByokField() {
+  const field = document.getElementById("fieldByok");
+  if (!field) return;
+  const show = isAiKeyModeAvailable();
+  field.hidden = !show;
+  if (!show) return;
+  const saved = loadAiKey();
+  const sel = document.getElementById("cfgByokProvider");
+  if (sel) sel.value = saved ? saved.provider : AI_KEY_PROVIDERS[0];
+  const input = document.getElementById("cfgByokKey");
+  if (input) input.value = saved ? saved.key : "";
+  const chk = document.getElementById("chkByokRemember");
+  if (chk) chk.checked = !!(saved && saved.remember);
+  const clearBtn = document.getElementById("btnByokClear");
+  if (clearBtn) clearBtn.disabled = !saved;
+  setByokKeyVisible(false);
+  setByokCheckResult("");
+  syncByokProviderHelp();
+  syncByokRememberHint();
+  renderAiTrialStatus();
+}
+
+// Rewrites the section's built-in-code texts in the current language, keeping what was typed.
+function syncByokTexts() {
+  const field = document.getElementById("fieldByok");
+  if (field && !field.hidden) {
+    syncByokProviderHelp();
+    syncByokRememberHint();
+    const input = document.getElementById("cfgByokKey");
+    setByokKeyVisible(!!input && input.type === "text");
+  }
+  renderAiTrialStatus();
+}
+
+// What the key section holds right now: { provider, key } (key "" when empty), or { error }.
+function readByokForm() {
+  const provider = getSelectedByokProvider();
+  const input = document.getElementById("cfgByokKey");
+  const key = String((input && input.value) || "").trim();
+  if (!key) return { provider, key: "" };
+  if (!isPlausibleAiKey(key)) return { provider, key, error: t("ai_key_bad_format") };
+  return { provider, key };
+}
+
+// Saves the section on "save". false (and a note in the section) when the key cannot be kept.
+function saveByokFromForm() {
+  const field = document.getElementById("fieldByok");
+  if (!field || field.hidden) return true;
+  const form = readByokForm();
+  if (form.error) {
+    setByokCheckResult(form.error, "error");
+    return false;
+  }
+  if (!form.key) {
+    clearAiKey();
+  } else {
+    const chk = document.getElementById("chkByokRemember");
+    if (!saveAiKey(form.provider, form.key, !!(chk && chk.checked))) {
+      setByokCheckResult(t("ai_key_store_fail"), "error");
+      return false;
+    }
+  }
+  renderAiTrialStatus();
+  return true;
+}
+
+function onByokClear() {
+  clearAiKey();
+  const input = document.getElementById("cfgByokKey");
+  if (input) input.value = "";
+  const chk = document.getElementById("chkByokRemember");
+  if (chk) chk.checked = false;
+  const clearBtn = document.getElementById("btnByokClear");
+  if (clearBtn) clearBtn.disabled = true;
+  setByokKeyVisible(false);
+  syncByokRememberHint();
+  setByokCheckResult(t("ai_key_cleared"), "ok");
+  renderAiTrialStatus();
+}
+
+// Asks the server to make one tiny call with the key in the form (T107). The key goes only in headers.
+async function checkAiKeyConnection(provider, key) {
+  const controller = typeof AbortController === "function" ? new AbortController() : null;
+  const timer = controller ? setTimeout(() => controller.abort(), AI_KEY_CHECK_TIMEOUT_MS) : null;
+  try {
+    const res = await fetch(AI_KEY_CHECK_PATH, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...getAuthRequestHeaders(), ...buildAiKeyHeaders(provider, key) },
+      body: "{}",
+      signal: controller ? controller.signal : undefined
+    });
+    let data = null;
+    try { data = await res.json(); } catch {}
+    if (isLoginRequiredReply(res, data)) return { result: "login_required" };
+    if (res.status === 404 || res.status === 405) return { result: "not_ready" };
+    const result = data && typeof data.result === "string" ? data.result.toLowerCase() : "";
+    if (data && data.ok && (!result || result === "ok")) return { result: "ok", model: data.model || "" };
+    if (result) return { result };
+    return { result: "unknown" };
+  } catch (err) {
+    return { result: err && err.name === "AbortError" ? "timeout" : "network_client" };
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
+const AI_KEY_CHECK_MESSAGES = {
+  ok: ["ai_key_check_ok", "ok"],
+  invalid_key: ["ai_key_check_invalid_key", "error"],
+  quota: ["ai_key_check_quota", "error"],
+  model_missing: ["ai_key_check_model_missing", "error"],
+  network: ["ai_key_check_network", "error"],
+  network_client: ["ai_key_check_network_client", "error"],
+  timeout: ["ai_key_check_timeout", "error"],
+  login_required: ["ai_key_check_login", "error"],
+  not_ready: ["ai_key_check_not_ready", "warn"],
+  unknown: ["ai_key_check_unknown", "error"]
+};
+
+async function onByokCheck() {
+  const form = readByokForm();
+  if (form.error) { setByokCheckResult(form.error, "error"); return; }
+  if (!form.key) { setByokCheckResult(t("ai_key_empty"), "error"); return; }
+  const btn = document.getElementById("btnByokCheck");
+  if (btn) btn.disabled = true;
+  setByokCheckResult(t("ai_key_checking"), "busy");
+  try {
+    const out = await checkAiKeyConnection(form.provider, form.key);
+    const [msgKey, kind] = AI_KEY_CHECK_MESSAGES[out.result] || AI_KEY_CHECK_MESSAGES.unknown;
+    setByokCheckResult(scrubAiKey(t(msgKey, { provider: aiKeyProviderLabel(form.provider) }), form.key), kind);
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
+
+function initAiKeyUi() {
+  const sel = document.getElementById("cfgByokProvider");
+  if (sel) sel.addEventListener("change", () => { syncByokProviderHelp(); setByokCheckResult(""); });
+  const show = document.getElementById("btnByokShow");
+  if (show) show.addEventListener("click", () => {
+    const input = document.getElementById("cfgByokKey");
+    setByokKeyVisible(!!input && input.type === "password");
+  });
+  const chk = document.getElementById("chkByokRemember");
+  if (chk) chk.addEventListener("change", syncByokRememberHint);
+  const check = document.getElementById("btnByokCheck");
+  if (check) check.addEventListener("click", onByokCheck);
+  const clear = document.getElementById("btnByokClear");
+  if (clear) clear.addEventListener("click", onByokClear);
+  const input = document.getElementById("cfgByokKey");
+  if (input) input.addEventListener("input", () => setByokCheckResult(""));
+
+  const badge = document.getElementById("wrAiTrial");
+  if (badge) badge.addEventListener("click", openAiKeySettings);
+
+  const btnKey = document.getElementById("btnTrialUsedKey");
+  if (btnKey) btnKey.addEventListener("click", () => closeTrialUsedModal("key"));
+  const btnCont = document.getElementById("btnTrialUsedContinue");
+  if (btnCont) btnCont.addEventListener("click", () => closeTrialUsedModal("continue"));
+  const btnCancel = document.getElementById("btnTrialUsedCancel");
+  if (btnCancel) btnCancel.addEventListener("click", () => closeTrialUsedModal("cancel"));
+
+  const btnLogin = document.getElementById("btnLoginRequiredLogin");
+  if (btnLogin) btnLogin.addEventListener("click", () => {
+    document.getElementById("modalLoginRequired").hidden = true;
+    startLogin();
+  });
+  const btnLoginClose = document.getElementById("btnLoginRequiredClose");
+  if (btnLoginClose) btnLoginClose.addEventListener("click", () => {
+    document.getElementById("modalLoginRequired").hidden = true;
+  });
+}
