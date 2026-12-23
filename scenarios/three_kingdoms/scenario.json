@@ -7,6 +7,7 @@
   "subtitle": "",
   "badge": "",
   "status": "in_development",
+  "order": 4,
   "arc": "제1장: 황건적의 난 & 군웅할거 (184년)",
   "missionCountOptions": [
     5,
@@ -120,7 +121,11 @@
           "adjutantId": "sima_yi",
           "successionNote": "조비가 병사하고 태자 조예가 황제에 올랐다."
         }
-      ]
+      ],
+      "fieldHero": {
+        "name": "하후돈",
+        "title": "위 선봉 대장"
+      }
     },
     {
       "id": "shu",
@@ -214,7 +219,11 @@
           "adjutantId": "zhuge_liang",
           "successionNote": "유비가 백제성에서 죽고 태자 유선이 즉위했다. 나라의 일은 승상 제갈량이 맡았다."
         }
-      ]
+      ],
+      "fieldHero": {
+        "name": "관우",
+        "title": "촉 선봉 장수"
+      }
     },
     {
       "id": "wu",
@@ -338,7 +347,11 @@
           "adjutantId": "lu_xun",
           "successionNote": "손권이 무창에서 황제에 올랐다."
         }
-      ]
+      ],
+      "fieldHero": {
+        "name": "손책",
+        "title": "강동 소패왕"
+      }
     },
     {
       "id": "yellow_turbans",
