@@ -80,6 +80,7 @@ public static class MissionCheck
         problems.AddRange(BriefingProblems(doc, strings));
         problems.AddRange(StartProblems(doc));
         problems.AddRange(RaidProblems(doc));
+        problems.AddRange(GridProblems(doc));
 
         byte[]? sprp = doc.GetSectionData("SPRP");
         if (sprp == null || sprp.Length < 2) problems.Add("맵 이름(SPRP) 없음");
@@ -104,6 +105,38 @@ public static class MissionCheck
         var layers = MissionLayers.For(baseMapPath, BitConverter.ToUInt16(dimP, 0), BitConverter.ToUInt16(dimP, 2));
         if (layers != null) problems.AddRange(layers.Problems(doc));
         else if (grid != null) problems.AddRange(PlacementProblems(doc, grid));
+        return problems;
+    }
+
+    /// <summary>
+    /// Buildings as the game places them (T085): every building of players 1-8 on the tile grid (its top-left corner on
+    /// a 32px line; a pre-placed building off it had to be lifted and landed before it took an add-on), and the add-on
+    /// spot of a command center, factory, starport or science facility (2x2 tiles right of it, along its bottom edge)
+    /// with no other unit in it. Start locations and map revealers are not units in the game and do not count.
+    /// </summary>
+    public static List<string> GridProblems(ChkDocument doc)
+    {
+        var problems = new List<string>();
+        var units = ChkUnit.ParseAll(doc.GetSectionData("UNIT") ?? Array.Empty<byte>());
+        bool Counts(ChkUnit u) => u.UnitId != MissionSpecBuilder.UNIT_START_LOCATION && u.UnitId != MissionSpecBuilder.UNIT_MAP_REVEALER;
+        int off = 0;
+        foreach (var u in units.Where(u => u.Owner < 8 && Counts(u)))
+        {
+            var (hw, hh, isB) = MissionSpecBuilder.Footprint(u.UnitId);
+            if (!isB) continue;
+            if (!MissionLayers.Aligned(u.X, u.Y, hw, hh) && off++ < 10) problems.Add($"P{u.Owner + 1} 건물 {u.UnitId}이 ({u.X},{u.Y})에서 타일 격자 밖에 있음");
+            if (!MissionLayers.HasAddon(u.UnitId)) continue;
+            var (ax, ay) = MissionLayers.AddonTile(u.X, u.Y, hw, hh);
+            int l = ax * 32, t = ay * 32, r = l + 64, b = t + 64;
+            foreach (var q in units)
+            {
+                if (ReferenceEquals(q, u) || !Counts(q)) continue;
+                var (qw, qh, _) = MissionSpecBuilder.Footprint(q.UnitId);
+                if (q.X - qw < r && q.X + qw > l && q.Y - qh < b && q.Y + qh > t)
+                    problems.Add($"P{u.Owner + 1} 건물 {u.UnitId}({u.X},{u.Y})의 애드온 자리에 P{q.Owner + 1} 유닛 {q.UnitId}({q.X},{q.Y})");
+            }
+        }
+        if (off > 10) problems.Add($"타일 격자 밖 건물: 그 밖에 {off - 10}개");
         return problems;
     }
 
