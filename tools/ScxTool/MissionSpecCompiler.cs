@@ -360,7 +360,7 @@ public static class MissionSpecCompiler
         var conferenceCast = ConferenceDirector.BuildCast(sc, pRace, pFac, e1Fac, twoEnemySides ? e2Fac : null, missionNum,
             new ConferenceDirector.Defaults(cmdrLabel, cmdrPortrait, scaledHeroName, heroPortrait),
             mType == "assassination" ? targetBossName : null, e1Race, twoEnemySides ? e2Race : null, CharacterTraits.Load(workspaceRoot),
-            offer.HistoricalYear ?? StrategicMapEngine.GetCampaignYear(sc, world));
+            StrategicMapEngine.CampaignYearFor(sc, world, offer));
         string meetingType = ConferenceDirector.PickType(sc.Id, pRace, missionNum, mType, conferenceCast);
         if (ConferenceDirector.UsableTypes(conferenceCast).Contains(offer.DebugBriefingPattern)) meetingType = offer.DebugBriefingPattern;
         var briefingPlan = ConferenceDirector.MakePlan(meetingType, mType, conferenceCast,

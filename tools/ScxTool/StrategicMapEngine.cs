@@ -677,6 +677,13 @@ public static class StrategicMapEngine
         return "normal";
     }
 
+    /// <summary>
+    /// The campaign year a mission plays in (T056): the year its offer was made in, else the year now. The one place
+    /// that decides it for the briefing (who is active, the prompt's year); T060's scenario timeline goes in here.
+    /// </summary>
+    public static int? CampaignYearFor(ScenarioDefinition sc, CampaignWorldState world, MissionOffer? offer = null) =>
+        offer?.HistoricalYear ?? GetCampaignYear(sc, world);
+
     public static int? GetCampaignYear(ScenarioDefinition sc, CampaignWorldState world)
     {
         if (!sc.Id.Equals("three_kingdoms", StringComparison.OrdinalIgnoreCase)) return null;
