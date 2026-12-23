@@ -138,6 +138,14 @@ function getScenarioWinCount(sc) {
   return Number(ws?.completedMissions ?? getScenarioCfg(sc).completed ?? 0) || 0;
 }
 
+// A faction that enters later through a scenario event (historicalEvents[].arrivals) and whose event
+// has not fired yet: it holds nothing because it has not arrived, not because it was wiped out (T079).
+function isFactionAwaitingArrival(sc, factionId) {
+  const fired = sc && sc._triggeredEvents;
+  return ((sc && sc.historicalEvents) || []).some(ev =>
+    (ev.arrivals || []).some(a => a && a.factionId === factionId) && !(fired && fired.has(ev.id)));
+}
+
 // Fills an ending text from the scenario data (T069; docs/SCENARIO_GUIDE.md, raceStorylines): {planet} is
 // the server's current planet, else planetName; {continent} the current continent, else continents[0];
 // {faction} the player faction's name; {sector} the sector's name. A text that names a value nobody knows

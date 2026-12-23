@@ -1,6 +1,7 @@
 {
   "id": "three_kingdoms",
   "kind": "generative",
+  "eliminationSummary": false,
   "author": "Jaewon Song · Co-developed with Gemini",
   "originalWork": "나관중 《삼국지연의》 / 진수 《삼국지》",
   "name": "삼국지: 중원쟁패",
