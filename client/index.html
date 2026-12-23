@@ -666,16 +666,15 @@
           <span data-i18n="settings_replays">Replays 폴더</span>
           <input type="text" id="cfgReplaysDir" placeholder="Documents\StarCraft\Maps\Replays" />
         </label>
-        <div class="field" id="fieldAiThinking" hidden>
-          <label for="cfgAiThinking" data-i18n="settings_ai_thinking">AI 생각 수준</label>
-          <select id="cfgAiThinking" class="sc-select field-select">
-            <option value="none" data-i18n="ai_thinking_none">끔</option>
-            <option value="low" data-i18n="ai_thinking_low">낮음</option>
-            <option value="medium" data-i18n="ai_thinking_medium">보통 (기본)</option>
-            <option value="high" data-i18n="ai_thinking_high">높음</option>
+        <div class="field" id="fieldAiQuality" hidden>
+          <label for="cfgAiQuality" data-i18n="settings_ai_quality">AI 품질</label>
+          <select id="cfgAiQuality" class="sc-select field-select">
+            <option value="none" data-i18n="ai_quality_none">없음</option>
+            <option value="low" data-i18n="ai_quality_low">낮음</option>
+            <option value="high" data-i18n="ai_quality_high" selected>높음 (기본)</option>
           </select>
-          <div class="settings-hint" id="aiThinkingModel">모델: gemini-4-helium</div>
-          <div class="settings-hint" data-i18n="settings_ai_thinking_hint">높을수록 미션 대본이 좋아지지만 생성이 느려집니다. 보통이면 브리핑에 20초 안팎이 걸립니다. Gemini 모델에만 적용됩니다.</div>
+          <div class="settings-hint" id="aiQualityDesc">세계 정세와 미리보기는 가벼운 모델(gemini-3.5-flash-lite), 미션 브리핑은 고급 모델(gemini-4-helium)이 씁니다. 대본이 가장 좋고 비용이 조금 더 듭니다.</div>
+          <div class="settings-hint" data-i18n="settings_ai_quality_hint">세계 정세, 미션 미리보기, 미션 브리핑을 쓰는 AI의 수준입니다. 모델 이름은 Gemini 기준입니다.</div>
         </div>
       </div>
       <div class="modal-actions">
