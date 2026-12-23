@@ -262,7 +262,7 @@ public static class AiMissionDirector
     /// raceStorylines[player race].vsTerranDirective / vsZergDirective when the previewed city belongs to an enemy of
     /// that race (found by the owner's faction name), else "".
     /// </summary>
-    private static string PreviewVsDirective(ScenarioDefinition? sc, MissionPreviewRequest req, out string ownerRace)
+    internal static string PreviewVsDirective(ScenarioDefinition? sc, MissionPreviewRequest req, out string ownerRace)
     {
         ownerRace = "";
         if (sc == null || req.IsOwnedByPlayer || string.IsNullOrWhiteSpace(req.OwnerFactionName)) return "";
