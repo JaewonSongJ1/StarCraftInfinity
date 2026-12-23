@@ -23,7 +23,7 @@ public static class ScenarioLore
         catch { return ""; }
     }
 
-    private static readonly Regex AuthorLine = new(@"저작자|작성자|author|[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}", RegexOptions.IgnoreCase);
+    private static readonly Regex AuthorLine = new(@"저작자|작성자|\bauthors?\b|[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}", RegexOptions.IgnoreCase);
 
     /// <summary>Lower ranks go in first: 0 the title block, then story, factions, timeline, characters; map and data notes last.</summary>
     private static int Rank(string heading)

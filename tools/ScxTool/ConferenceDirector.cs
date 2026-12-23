@@ -131,6 +131,9 @@ public static class ConferenceDirector
     /// <summary>What the compiler knows when the scenario has no briefing cast for a side (older or custom scenarios).</summary>
     public sealed record Defaults(string CommanderLabel, ushort CommanderPortrait, string HeroName, ushort HeroPortrait);
 
+    /// <summary>A faction name without its bracketed part ("조조군 (위)" → "조조군").</summary>
+    public static string ShortName(string name) => Regex.Replace(name ?? "", @"\s*[\(\[（].*?[\)\]）]\s*", " ").Trim();
+
     public static string MediumOf(ScenarioDefinition sc) =>
         string.Equals((sc.BriefingMedium ?? "").Trim(), MediumInPerson, StringComparison.OrdinalIgnoreCase) ? MediumInPerson : MediumVideo;
 
@@ -150,7 +153,14 @@ public static class ConferenceDirector
             // An adjutant not yet (or no longer) active gives way to someone of the player's side who is, with the
             // adjutant's place toward the player (title, address, scene) kept.
             var stand = MembersOf(pFac.Id).FirstOrDefault(m => !m.IsLeader) ?? MembersOf(pFac.Id).FirstOrDefault();
-            adj = stand == null ? adj : new BriefingAdjutantDef
+            // Nobody of the player's side is active that year: an unnamed aide of the faction, as an enemy side with
+            // nobody active sends an unnamed envoy (T056 review: no 조조 as adjutant after his death).
+            adj = stand == null ? new BriefingAdjutantDef
+            {
+                Id = $"{pFac.Id}_aide", Name = $"{ShortName(pFac.Name)} 참모", Title = "참모", FactionId = pFac.Id, PortraitUnitId = adj.PortraitUnitId,
+                SpeechStyle = "간결하고 사무적인 존댓말", Personality = "차분하고 신중함", Relation = "subordinate",
+                PlayerTitle = adj.PlayerTitle, PlayerAddress = adj.Relation == "superior" ? adj.PlayerTitle : adj.PlayerAddress, HqScene = adj.HqScene
+            } : new BriefingAdjutantDef
             {
                 Id = stand.Id, Name = stand.Name, Title = stand.Title, FactionId = pFac.Id, PortraitUnitId = stand.PortraitUnitId,
                 SpeechStyle = stand.SpeechStyle, Personality = stand.Personality, Traits = stand.Traits, ActiveYears = stand.ActiveYears,
@@ -317,7 +327,7 @@ public static class ConferenceDirector
             "ally_proposal" =>
                 $"{N(0)} brings a plan and {N(1)} has to decide. Their views clash (see their personalities): {N(0)} argues for it, {N(1)} tests it with real objections, and the plan that survives the argument is the mission. No enemy takes part in this meeting: the enemy is only talked about.",
             "intercepted" => plan.InPerson
-                ? $"The player's side has the words of {N(0)} giving orders to their own troops: what a spy overheard in the enemy camp, or the letter taken from a captured messenger. {N(0)}'s lines are those words. They carry CONCRETE intelligence: what {N(0)}'s troops will do, when or on what signal, and against what (for example \"증원이 도착하면 정제소를 친다\", \"보급로를 끊어라\") — never where on the map. Make it match the battle facts above. Then the player's side weighs what they learned and builds the counter-plan from it; the goal follows from that plan."
+                ? $"The player's side has the words of {N(0)} giving orders to their own troops: what a spy overheard in the enemy camp, or the letter taken from a captured messenger. {N(0)}'s lines are those words. They carry CONCRETE intelligence: what {N(0)}'s troops will do, when (at dawn, when the beacon fire is lit, at the drum) and against what (for example \"증원이 도착하면 정제소를 친다\", \"보급로를 끊어라\") — never where on the map. Make it match the battle facts above. Then the player's side weighs what they learned and builds the counter-plan from it; the goal follows from that plan."
                 : $"The player's side overhears {N(0)} giving orders to their own troops on an enemy channel; {N(0)} does not talk to the player. The orders carry CONCRETE intelligence: what {N(0)}'s troops will do, when or on what signal, and against what (for example \"증원이 도착하면 정제소를 친다\", \"보급선을 끊어라\") — never where on the map. Make it match the battle facts above. After the channel closes, the player's side weighs what they heard and builds the counter-plan from it; the goal follows from that plan.",
             "three_way" =>
                 $"{N(0)} and {N(1)}, two enemy sides, face the player's side. It is a real quarrel: each one answers the other's last words with mockery or threats, two or three rounds each, in their own voices (\"두고 보자\", \"죽여 주마\" and the like, but their own words). Both leave; then the player's side settles its plan.",

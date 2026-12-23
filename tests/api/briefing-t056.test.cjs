@@ -80,6 +80,9 @@ test("a 30-line conference is one briefing trigger of at most 64 actions, its li
     lines.push({ text: plain(str(a.text)), wav: str(a.wav) });
   }
   assert.equal(shown.size, 0);
+  // Each line is spoken in its speaker's slot: everyone shown on screen speaks in their own slot (T056 review).
+  const speaking = new Set(acts.filter(a => a.type === 8).map(a => a.slot));
+  for (const slot of new Set(acts.filter(a => a.type === 5).map(a => a.slot))) assert.ok(speaking.has(slot), `slot ${slot} is shown but never speaks`);
   // [1/30] … [30/30] in order; a line split in two: its second half follows at once, with the silent sound.
   const numbers = lines.map(l => (l.text.match(/\[(\d+)\/30\]/) || [])[1]).filter(Boolean).map(Number);
   assert.deepEqual(numbers, Array.from({ length: 30 }, (_, i) => i + 1));
@@ -114,6 +117,10 @@ test("the prompt carries the story, the meeting's purpose, the characters' trait
   const taunt = samples.find(s => s.meeting === "enemy_taunt" && s.optional.length > 0);
   assert.ok(taunt, "no enemy meeting with an optional ally");
   assert.match(taunt.prompt, /May be left out\./);
+  // Never more people in a meeting than may be present at once (4): the plan keeps it, so a script cannot break it.
+  for (const s of samples) assert.ok(s.cast.length <= 4, `${s.scenario} ${s.meeting}: ${s.cast.length} people`);
+  // In person, the intercepted orders are timed by beacon fires and drums, never by a signal (a call word).
+  assert.doesNotMatch(samples.find(s => s.meeting === "intercepted" && s.medium === "in_person").prompt, /on what signal/);
 });
 
 test("a meeting in person (the Three Kingdoms) has no call words, and the checker refuses them", { skip: !enabled }, () => {
@@ -182,6 +189,9 @@ test("only people active in the campaign year take part (손견 and 주유 never
   assert.notEqual(y184.adjutant, "손건");
   assert.equal(y208.adjutant, "손건");
   assert.ok(y184.dong_zhuo.every(n => /사자$/.test(n)), JSON.stringify(y184.dong_zhuo));
+  // Nobody of the player's side active that year: an unnamed aide, never the adjutant out of the year (T056 review).
+  const late = JSON.parse(data("three_kingdoms", "cast", "wei", "300"));
+  assert.match(late.adjutant, /참모$/, late.adjutant);
 });
 
 test("SCENARIO.md reaches the prompt by importance, without its author line", { skip: !enabled }, () => {

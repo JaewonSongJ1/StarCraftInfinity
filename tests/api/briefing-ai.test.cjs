@@ -182,7 +182,14 @@ for (const [m, source, calls] of cases) {
       assert.match(lastPrompt, /  - Why now: Last battle: /);
       assert.match(lastPrompt, /  - If the player wins: .* takes .*regions held/);
       assert.match(lastPrompt, /  - If the player loses: .* keeps /);
-      assert.match(lastPrompt, /  - Battle facts the characters know: .*the enemy commander .* leads them in person/);   // an assassination
+      assert.match(lastPrompt, /  - Battle facts the characters know: \S/);
+      // Mission 2's type comes from the victory's random turn plan (T056 review): the target only in an assassination.
+      if (/Mission type: ASSASSINATION/.test(lastPrompt))
+        assert.match(lastPrompt, /  - Battle facts the characters know: .*the enemy commander .* leads them in person/);
+      // The scenario lore reaches the AI without compass positions ("북서부 산업 지대" → "산업 지대").
+      const lore = lastPrompt.split("--- SCENARIO LORE REFERENCE ---")[1].split("--- MISSION TYPE")[0];
+      assert.match(lore, /산업 지대/);
+      assert.doesNotMatch(lore, /북서부 산업 지대/);
       assert.doesNotMatch(lastPrompt, /저작자/);
     }
     if (m === "copy-lore") {

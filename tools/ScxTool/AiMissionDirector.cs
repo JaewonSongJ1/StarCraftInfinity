@@ -255,7 +255,8 @@ public static class AiMissionDirector
 
         try
         {
-            string lore = LoadScenarioLore(workspaceRoot, ctx.ScenarioId);
+            // The lore without compass positions, place names kept (T056 review): the script may not say where things are.
+            string lore = ConferenceDirector.WithoutPositions(LoadScenarioLore(workspaceRoot, ctx.ScenarioId), ctx.PlaceNames);
             string systemPrompt = BuildSystemPrompt();
             string userPrompt = BuildUserPrompt(ctx, lore);
 
