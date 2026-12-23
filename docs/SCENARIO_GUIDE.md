@@ -41,6 +41,8 @@ scenarios/<scenario_id>/
 | `order` | 시나리오 목록의 순서. 작을수록 앞이다. 정식(`active`) → 시험판(`draft`) → 개발 중(`in_development`) 순으로 둔다. 지금 타로스 1, 발카리온 2, 지구 침공 3, 삼국지 4. 서버(T067)가 이 값으로 정렬하고, 없으면 맨 뒤다. 화면은 `scenarios.js` 배열 순서로 보여 주므로 배열도 같은 순서로 둔다. | 서버 |
 | `missionCountOptions` | 고를 수 있는 미션 수. ⑩절. | 서버·화면 |
 | `bonuses` | 선택 화면의 특징 목록 (문장 2~3개). | 서버 |
+| `chronicleCalendar` | 전쟁 연대기의 날짜를 서버가 주지 않을 때 화면이 만드는 날짜. 두 가지 형식 중 하나다. 날짜형 `{ "era": "성력", "startDate": "2514-04-08", "stepDays": 14 }`: 첫 턴이 `startDate`, 턴마다 `stepDays`일씩 간다(타로스 14일, 발카리온 21일, 지구 침공 서기 2050-03-14부터 17일). 연도형 `{ "era": "서기", "startYear": 184, "yearStep": 2 }`: 턴마다 `yearStep`년씩 가고 월·일은 화면이 정한다(삼국지). 없으면 성력 2514-04-08, 14일 간격(T080). | 화면 |
+| `eliminationSummary` *(선택)* | `false`면 미션 미리보기에 "○○은 전장에서 완전히 정리되었고, 이제 △△만 남았습니다" 문장을 넣지 않는다. 군웅이 많아 이 문장이 어색한 시나리오용(삼국지 `false`). 없으면 넣는다(T079). | 화면 |
 | `sectorName`, `planetName`, `continents` | SF 시나리오의 항성계·행성·대륙 이름. 엔딩 문구의 `{planet}`, `{continent}`에 들어간다. | 서버·화면 |
 | `sectorNameEn`, `planetNameEn`, `continentsEn` | 같은 이름의 영어. `continentsEn`은 `continents`와 같은 순서·같은 개수다. 영어 엔딩의 `{planet}`, `{continent}`에 들어간다(T076). | 화면 |
 | `sectorPlanets` *(발카리온)* | 행성 목록 `[{ id, name, nameEn, continents: [...], continentsEn: [...] }]`. 서버가 대륙을 하나 정복할 때마다 다음 대륙·행성으로 넘어간다. `nameEn`·`continentsEn`은 영어 이름이고, `continentsEn`은 `continents`와 같은 순서다. 첫 행성은 최상위 `planetName`·`continents`와 같다. | 서버·화면 |
@@ -94,7 +96,7 @@ scenarios/<scenario_id>/
 - 미션에 나오는 야전 영웅의 이름과 직함은 세력의 `fieldHero`(②)에서 옵니다(T067). 이 목록에서는 개수와 처음 값만 쓰입니다.
 - 정사 영웅 이름은 쓰지 않습니다(⑨).
 
-### ⑤ 이야기와 진행 (`raceStorylines`, `historicalEvents`, `historicalBattles`, `timeline`, `history`)
+### ⑤ 이야기와 진행 (`raceStorylines`, `historicalEvents`, `historicalBattles`, `campaignYears`, `timeline`, `history`)
 
 **`raceStorylines`** — 플레이어 종족마다 하나. 플레이어가 고를 수 있는 종족은 모두 있어야 합니다.
 
@@ -105,6 +107,7 @@ scenarios/<scenario_id>/
 | `vsTerranDirective`, `vsZergDirective` *(선택)* | 상대 종족에 따라 바뀌는 작전 방향 (지구 침공 프로토스). | 서버·화면 |
 | `endingTitle`, `endingDesc` | 정복을 끝냈을 때 엔딩 배너의 제목과 설명 (한국어). | 화면 |
 | `endingTitleEn`, `endingDescEn` | 같은 내용의 영어. | 화면 |
+| `previewMotives`, `earlyFoothold`, `eliminationLines` *(선택)* | 미션 미리보기 문장 규칙. 아래 "미션 미리보기 규칙"(T080). 지금 지구 침공에만 있다. | 화면 |
 
 엔딩 문구에는 자리표시자를 쓸 수 있습니다. 화면이 채웁니다(T069).
 - `{planet}`: 지금 행성 이름 (서버 `currentPlanetName`, 없으면 `planetName`)
@@ -119,10 +122,51 @@ scenarios/<scenario_id>/
 |---|---|---|
 | `historicalEvents[]` | 진행도에 맞춰 일어나는 사건. `id`, `minProgress`(0~1), `title`, `year`(선택), `absorptions`(`[{from, to}]`, 세력 흡수), `arrivals`(`[{factionId, preferredNodes, count}]`, 늦게 도착하는 세력). 플레이어 도시는 연표 사건으로 잃지 않는다. | 서버·화면 |
 | `historicalBattles[]` *(삼국지)* | 역사 전투. `id`, `year`, `yearRange`, `title`, `nodeIds`, `factions`, `summary`. 비슷한 상황의 미션에 이름과 배경을 붙인다. | 서버·화면 |
+| `campaignYears` *(삼국지)* | 미션 미리보기와 진행 표시에 쓰는 지금 연도(T080). `anchors`: `[진행도, 연도]` 점 목록, 점 사이는 직선으로 잇고 반올림한다. `infiniteStep`: 무한 모드에서 승리마다 더하는 해, `infiniteCycle`: 무한 모드에서 몇 승마다 첫 연도로 돌아가는지. 예: `{ "anchors": [[0, 184], [0.36, 200], [1, 234]], "infiniteStep": 3, "infiniteCycle": 18 }`. 없으면 연도를 보이지 않는다. 아래 `timeline`과 같은 내용을 두 번 적은 상태다(아래 주의). | 화면 |
 | `timeline`, `timelineInfinite`, `timelineNote` *(삼국지)* | 캠페인 연도. ⑪절. | 아직 없음 |
 | `history` | 처음 전쟁 기록. 보통 빈 목록. | 화면 |
 
 진행도는 끝낸 미션 수 ÷ 미션 수 한도입니다.
+
+- **늦게 도착하는 세력**: `historicalEvents[].arrivals`에 들어 있는 세력은 그 사건이 일어나기 전까지 "아직 도착하지 않은 세력"이다. 화면은 그 세력을 미리보기 적 목록과 지도 범례에서 "도착 전"으로 다루고, "전장에서 정리된 세력"으로 세지 않는다(T079, `isFactionAwaitingArrival`). 그래서 처음에 도시가 없는 세력은 반드시 `arrivals`에 넣는다. 서버의 같은 판단(`MapTopologyAnalyzer`)은 아직 지구 침공 id로 되어 있다.
+- **연도 필드 주의(삼국지)**: 같은 연도 규칙이 여러 곳에 있다. `campaignYears.anchors`(화면)와 `timeline`(데이터만, ⑪절)은 같은 8개 점이고, 서버 `StrategicMapEngine.GetCampaignYear`에도 같은 점이 코드로 있다. 무한 모드는 서로 다르다: `campaignYears`는 18승마다 184년으로 돌아가고, `timelineInfinite`는 234년에 머문다(`afterEnd: "hold"`). 연대기 날짜의 `chronicleCalendar`(184년부터 턴마다 2년)는 서버가 날짜를 주지 않을 때만 쓰는 또 다른 규칙이다. 새 시나리오는 연도를 한 가지 규칙으로만 적고, 삼국지는 다시 열 때 하나로 합친다.
+
+**미션 미리보기 규칙** (`raceStorylines[종족]`, T080)
+
+화면이 적 도시의 미션 미리보기(작전 개요)를 만들 때 플레이어 종족의 줄거리에서 읽습니다. 세 필드 모두 선택이고, 없으면 일반 문장을 씁니다. 지금은 지구 침공에만 있습니다.
+
+| 필드 | 설명 |
+|---|---|
+| `previewMotives[]` | 규칙 목록. 위에서부터 조건이 모두 맞는 **첫 규칙** 하나를 쓴다. 조건(모두 선택): `ownerRace`(그 도시 주인의 종족), `factionAlive`(이 세력 id가 도시를 하나라도 가짐), `progress`(`[시작, 끝)` 진행도), `linkedOrEvenSeed`(`true`면 그 도시에 경로가 있거나 미션 시드가 짝수일 때만). 결과(하나 이상): `motive`(작전 개요 끝에 붙는 동기 문장), `alliance`(이 미션의 동맹 설정: `label`, `enemyAlliedCoalition`, `alliedCpuRace`, `alliedPartnerName`, `enemyRace1`, `enemyRace2`), `casus`(개전 명분 목록 `[{ id, label, overview }]`. 시드로 하나를 골라 작전 종류 이름과 개요를 바꾼다). 조건이 없는 규칙을 마지막에 두면 기본 문장이 된다. |
+| `earlyFoothold` | 초반 교두보 미션. 승리가 `beforeWins`보다 적고 플레이어 도시가 `maxNodes` 이하일 때 쓴다. `archetypeId`·`archetypeLabel`(작전 종류 id와 이름), `tone`(카드 색: 기본 `emerald`, `info`, `warn`, `danger`, `muted`), `overviews[]`(`{ ownerRace?, texts: [...] }`. 도시 주인 종족이 맞는 첫 항목의 `texts` 중 하나를 시드로 고른다. `ownerRace`가 없으면 모든 종족). |
+| `eliminationLines[]` | `{ factionId, text }`. 그 세력이 정리됐을 때 "○○은 정리되었고 △△만 남았습니다" 기본 문장 대신 쓰는 문장. `eliminationSummary: false`면 쓰지 않는다. |
+
+문장의 자리표시자:
+- `{node}`(도시 이름), `{owner}`(도시 주인 세력), `{player}`(플레이어 세력), `{feature}`(지형 특징), `{gone}`(정리된 세력, `eliminationLines`만), `{left}`(남은 적, `eliminationLines`만).
+- 같은 줄거리의 다른 문자열 필드도 쓸 수 있다(예: `{vsZergDirective}`).
+- `{owner:이/가}`처럼 쓰면 받침에 맞는 조사를 붙인다. 쓸 수 있는 것은 `이/가`, `을/를`, `은/는`, `과/와`, `으로/로` 다섯 가지다. 엔딩 문구(위)와 달리 미리보기 문장은 조사를 이렇게 붙일 수 있다.
+
+예 (지구 침공 테란, 줄임):
+
+```json
+"previewMotives": [
+  { "ownerRace": "Zerg", "factionAlive": "protoss_exped", "progress": [0.3, 0.62],
+    "alliance": { "label": "테란·프로토스 임시 연합 vs 저그", "enemyAlliedCoalition": false,
+                  "alliedCpuRace": "Protoss", "alliedPartnerName": "황금 집행 함대", "enemyRace1": "Zerg", "enemyRace2": "" },
+    "motive": "최근 궤도에서 강림한 황금 집행 함대와 임시 연합을 맺고 저그 주력을 합동 타격합니다." },
+  { "motive": "외계 세력 {owner:을/를} 지구에서 완전히 몰아내 인류의 주권을 되찾아야 합니다." }
+],
+"eliminationLines": [
+  { "factionId": "protoss_exped", "text": "{gone:은/는} 지구에서 완전히 축출되었고, 이제 {left}만 남았습니다." }
+]
+```
+
+**새 시나리오에서 채울 것**
+- 꼭: `chronicleCalendar`(없으면 타로스 날짜가 나온다).
+- 연도가 있는 역사 시나리오: `campaignYears`, 군웅이 많으면 `eliminationSummary: false`.
+- 처음에 도시가 없다가 나중에 오는 세력: `historicalEvents[].arrivals`.
+- 선택: `previewMotives`·`earlyFoothold`·`eliminationLines`. 시나리오만의 동맹·명분·초반 문장이 있을 때만.
+- 이 필드는 모두 화면만 읽으므로 `scenario.json`과 `client/data/scenarios.js` 두 곳에 같은 값으로 적는다.
 
 ### ⑥ 외교 (`diplomacyDefaults`, `enemyAlliances`)
 
@@ -169,6 +213,7 @@ scenarios/<scenario_id>/
 - [ ] 새로 지은 이름이 원작 인물 이름과 똑같지 않은가? (비슷한 느낌은 괜찮다)
 - [ ] 플레이어가 고를 수 있는 종족마다 `raceStorylines`, `briefingCast.adjutants`, 세력의 `playerCharacter`·`fieldHero`가 있는가?
 - [ ] 모든 세력에 `briefingCast.factionMembers`가 있고, `diplomacyDefaults`가 모든 세력 쌍을 덮는가?
+- [ ] `chronicleCalendar`가 있고, 처음에 도시가 없는 세력은 `historicalEvents[].arrivals`에 있는가?
 - [ ] `nodes[].regionId`가 `map.geojson`의 지역에 있고, `routes`의 도시 id가 모두 `nodes`에 있는가?
 - [ ] `scenario.json`이 파싱되고 `node tests/run.cjs`가 통과하는가?
 
