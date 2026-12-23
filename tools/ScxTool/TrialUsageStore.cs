@@ -13,8 +13,8 @@ namespace ScxTool;
 /// </summary>
 public interface ITrialStore
 {
-    /// <summary>How many trial missions the key has used (0 when none).</summary>
-    int Used(string key);
+    /// <summary>How many trial missions the key has used (0 when none), or null when the store cannot be reached.</summary>
+    int? Used(string key);
 
     /// <summary>
     /// Takes one trial mission if fewer than total are used, in one step, so two requests at once never take more
@@ -32,14 +32,16 @@ public sealed class MemoryTrialStore : ITrialStore
     private readonly ConcurrentDictionary<string, int> _used = new(StringComparer.OrdinalIgnoreCase);
     private readonly object _lock = new();
 
-    public int Used(string key) => _used.TryGetValue(key, out int v) ? v : 0;
+    public int? Used(string key) => Count(key);
+
+    private int Count(string key) => _used.TryGetValue(key, out int v) ? v : 0;
 
     public int? TryClaim(string key, int total, out bool unavailable)
     {
         unavailable = false;
         lock (_lock)
         {
-            int now = Used(key);
+            int now = Count(key);
             if (now >= total) return null;
             _used[key] = now + 1;
             return now + 1;
@@ -48,7 +50,7 @@ public sealed class MemoryTrialStore : ITrialStore
 
     public void Refund(string key)
     {
-        lock (_lock) _used[key] = Math.Max(0, Used(key) - 1);
+        lock (_lock) _used[key] = Math.Max(0, Count(key) - 1);
     }
 
     public void Clear() => _used.Clear();
@@ -58,7 +60,8 @@ public sealed class MemoryTrialStore : ITrialStore
 /// Counts in the Supabase table public.trial_usage (docs/supabase_schema.sql), through the database functions
 /// get_trial_usage, claim_trial and refund_trial: shared by every Cloud Run instance and kept across restarts.
 /// When the database cannot be reached no trial is given (the mission is made without AI), so an outage never
-/// hands out more trials than the database allows; the count shown then is this instance's memory.
+/// hands out more trials than the database allows, and the count is unknown (null): then the server's AI is not used
+/// at all, for missions, world-situation plans or previews (T106 review 2).
 /// </summary>
 public sealed class SupabaseTrialStore : ITrialStore
 {
@@ -66,7 +69,6 @@ public sealed class SupabaseTrialStore : ITrialStore
 
     private readonly string _url;
     private readonly string _key;
-    private readonly MemoryTrialStore _shown = new();
     private DateTime _lastErrorLogUtc = DateTime.MinValue;
 
     public SupabaseTrialStore(string supabaseUrl, string secretKey)
@@ -89,10 +91,10 @@ public sealed class SupabaseTrialStore : ITrialStore
         return node?.GetValue<int>() ?? 0;
     }
 
-    public int Used(string key)
+    public int? Used(string key)
     {
         try { return Rpc("get_trial_usage", new JsonObject { ["p_key"] = key }); }
-        catch (Exception ex) { LogError(ex); return _shown.Used(key); }
+        catch (Exception ex) { LogError(ex); return null; }
     }
 
     public int? TryClaim(string key, int total, out bool unavailable)

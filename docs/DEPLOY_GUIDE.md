@@ -47,13 +47,15 @@ HTTPS 주소 하나로 배포되므로 Chrome/Edge의 **`Maps 폴더 연결`(Fil
 | :--- | :---: | :--- | :--- |
 | `SCX_ONLINE_MODE` | 자동 (`Dockerfile`) | `true` | 온라인 웹 모드 활성화 (원격 종료 차단 · 웹 UI 최적화) |
 | `SCX_BIND_HOST` | 자동 (`Dockerfile`) | `+` | 컨테이너 외부 요청 수신 바인딩 |
-| `SERVER_AI_PROVIDER` | 권장 | `gemini` | 서버 기본 제공 AI (`gemini` / `openai` / `claude`) |
-| `SERVER_AI_MODEL` | Gemini 외 | (Gemini는 쓰지 않음) | Gemini가 아닌 제공자의 모델. Gemini는 AI 품질 단계 표가 모델을 고르므로 이 값을 쓰지 않습니다(T102) |
+| `SERVER_AI_PROVIDER` | 권장 | `gemini` | 서버 기본 제공 AI (`gemini` / `claude` / `openai` / `deepseek`) |
+| `SERVER_AI_MODEL` | Ollama만 | (쓰지 않음) | Ollama의 모델. Gemini·Claude·OpenAI·DeepSeek는 README 4절의 품질 단계 표가 모델을 고르므로 이 값을 쓰지 않습니다(T102, T107) |
 | `SERVER_AI_QUALITY` | 선택 | `high` (기본) | 서버 기본 AI의 품질 단계 `none` / `low` / `high`. 화면이 `X-AI-Quality`를 보내면 그 값이 우선합니다. 단계별 모델은 README 4절 |
 | `SERVER_AI_KEY` | 권장 | `AIza...` | 서버 기본 AI API 키 (무료 티어 유저용) |
 | `SERVER_AI_TRIAL_MISSIONS` | 선택 | `3` | 계정마다 평생 서버 AI로 만들 수 있는 체험 미션 수 (T106). 다 쓰면 본인 키가 없는 한 기본 대본 |
 | `SERVER_AI_GLOBAL_DAILY_MISSION_LIMIT` | 선택 | `200` | 서버 AI가 하루에 만드는 미션 수 상한, 모든 계정 합계 (T106, 미션당 약 52원이면 하루 약 1만 원). 넘으면 기본 대본, 체험 횟수는 줄지 않음. 옛 `SERVER_AI_GLOBAL_DAILY_LIMIT`(호출 수)는 더 읽지 않음 |
 | `SERVER_AI_USER_DAILY_LIMIT` | 선택 | `25` | 미션 요청 밖의 전황 분석(세계 정세) 서버 AI 호출의 계정별 일일 한도 (T106부터 미션은 체험 횟수로 셈) |
+| `SERVER_AI_GLOBAL_DAILY_TURNPLAN_LIMIT` | 선택 | `1500` | 미션 요청 밖의 전황 분석 서버 AI 호출의 하루 상한, 모든 계정 합계 (T106 검수 수정, 1회 약 6원이면 하루 약 9천 원). 넘으면 기본 전황 |
+| `SERVER_AI_KEY_CHECK_PER_MINUTE` | 선택 | `5` | 본인 키 연결 확인(`POST /api/ai/check-key`)의 계정·IP별 1분 한도 (T107, 남의 키를 시험하는 데 쓰이지 않게) |
 | `SERVER_AI_PREVIEW_USER_DAILY_LIMIT` | 선택 | `300` | 지역 미리보기 AI의 로그인 사용자별 일일 한도 (미션 한도와 따로 셈, 초과 시 기본 문구) |
 | `SERVER_AI_PREVIEW_GUEST_DAILY_LIMIT` | 선택 | `100` | 지역 미리보기 AI의 게스트 접속 IP별 일일 한도 |
 | `SERVER_AI_PREVIEW_GLOBAL_DAILY_LIMIT` | 선택 | `3000` | 지역 미리보기 AI의 전체 일일 상한 |

@@ -528,7 +528,7 @@ public static partial class CampaignServer
             var spec = compiled.Spec;
             var aiResult = compiled.AiCreative;
             // T106: a trial mission counts only when the AI made the mission (its script, not the built-in one)
-            aiResNext.FinishMission(aiResult.UsedAi && aiResult.ScriptOutcome != "fallback");
+            aiResNext.FinishMission(aiResult.UsedAi && aiResult.ScriptOutcome != "fallback", aiResult.ErrorKind);
 
             string genSpecDir = Path.Combine(workspaceRoot, "campaign", "generated_specs");
             string scSpecDir = StrategicMapEngine.GetStore(workspaceRoot).GetGeneratedSpecsDir(userId, scDef.Id);
@@ -609,6 +609,7 @@ public static partial class CampaignServer
             var tn = world.Nodes.FirstOrDefault(n => n.Id.Equals(chosenOffer.NodeId, StringComparison.OrdinalIgnoreCase));
             if (tn != null) tn.File = newFile;
             StrategicMapEngine.SaveWorldState(workspaceRoot, world, userId);
+            aiResNext.CommitMission();   // T106 review 3
 
             var syncedState = isLocalUser ? SyncLegacyStateJson(statePath, world) : new JsonObject();
 
@@ -647,6 +648,7 @@ public static partial class CampaignServer
                 message = nextMsg,
                 aiMode = aiResNext.Mode,
                 aiSource = aiResNext.AiSource,   // T106
+                aiSourceReason = aiResNext.AiSourceReason,   // T107
                 trial = aiResNext.Trial,
                 aiQuotaExceeded = aiResNext.QuotaExceeded,
                 aiNotice = aiResNext.Notice,

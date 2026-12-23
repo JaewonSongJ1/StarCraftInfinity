@@ -10,7 +10,7 @@ function startFakeSupabase({ key = "sb_secret_test" } = {}) {
   const tables = new Map();   // table -> array of rows
   const buckets = new Map();  // bucket id -> { public, objects: Map(path -> Buffer) }
   const rpc = new Map();      // function name -> (args) => result
-  const state = { storageDown: false, dbDown: false, calls: [], aiCalls: 0, aiMissions: false, missionCalls: 0, failRpc: new Set() };
+  const state = { storageDown: false, dbDown: false, calls: [], aiCalls: 0, aiMissions: false, missionCalls: 0, failRpc: new Set(), chatCalls: 0, failSavesAfterScript: false, scripted: false };
 
   const rows = t => { if (!tables.has(t)) tables.set(t, []); return tables.get(t); };
 
@@ -66,11 +66,13 @@ function startFakeSupabase({ key = "sb_secret_test" } = {}) {
       // T106: a player's own Gemini key (SCI_GEMINI_BASE_URL points here) always fails, so no test reaches Google.
       if (p.startsWith("/gemini/")) return send(res, 503, { error: { message: "fake Gemini: unavailable" } });
       if (p === "/ai/api/chat") {
+        state.chatCalls += 1;   // every call to the server's AI, answered or not (T106 review: turn plans)
         const body = json() || {};
         const prompt = JSON.stringify(body);
         // T106: with state.aiMissions the fake writes the mission briefing too (a script that keeps every rule).
         if (state.aiMissions && /VIDEO CONFERENCE/.test(prompt)) {
           state.missionCalls += 1;
+          state.scripted = true;
           const user = (body.messages || []).filter(m => m.role === "user").map(m => m.content).join("\n");
           const s = scriptFor(user);
           return send(res, 200, { message: { role: "assistant", content: JSON.stringify({ title: s.title, scene: s.scene, events: s.events }) } });
@@ -103,6 +105,8 @@ function startFakeSupabase({ key = "sb_secret_test" } = {}) {
           return send(res, 200, out);
         }
         if (req.method === "POST") {
+          // T106 review 3: saving fails once the AI has written a mission script (the mission is never saved).
+          if (state.failSavesAfterScript && state.scripted) return send(res, 503, { message: "table down" });
           const list = rows(name);
           for (const row of [].concat(json())) {
             const i = list.findIndex(r => r.user_id === row.user_id && r.scenario_id === row.scenario_id);

@@ -203,7 +203,7 @@ public static partial class CampaignServer
             ctx.Response.StatusCode = 204;
             ctx.Response.Headers.Append("Access-Control-Allow-Origin", "*");
             ctx.Response.Headers.Append("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
-            ctx.Response.Headers.Append("Access-Control-Allow-Headers", "Content-Type, Authorization, X-User-Id, X-Guest-Id, X-AI-Provider, X-AI-Model, X-AI-Key, X-AI-BaseUrl, X-AI-Quality");
+            ctx.Response.Headers.Append("Access-Control-Allow-Headers", "Content-Type, Authorization, X-User-Id, X-Guest-Id, X-AI-Provider, X-AI-Key, X-AI-Quality");
             return;
         }
 
