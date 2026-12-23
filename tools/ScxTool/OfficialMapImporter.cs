@@ -22,7 +22,8 @@ namespace ScxTool;
 ///   - it is an original StarCraft map (.scm): the missions use Brood War units and settings
 ///   - its file name is not safe on disk
 ///   - the archive or scenario.chk does not open (protected maps that our reader cannot parse)
-///   - it is not a Brood War map (VER 205/206)
+///   - it is not a Brood War map: VER 205/206, or TYPE "RAWB" with an older VER (T098: Circuit Breakers 1.0
+///     says VER 59 but is a Brood War map; a mission is written as VER 206 anyway)
 ///   - a test mission (human, computer and rescue players) does not build on it
 /// Maps that are not in the list never go in. The zips are only read.
 /// </summary>
@@ -242,7 +243,7 @@ public static class OfficialMapImporter
         {
             byte[]? ver = doc.GetSectionData("VER ");
             ushort v = ver != null && ver.Length >= 2 ? BitConverter.ToUInt16(ver, 0) : (ushort)0;
-            if (v != 205 && v != 206) return $"Brood War 맵 정보가 아님 (VER {v})";
+            if (v != 205 && v != 206 && !BroodWarType(doc)) return $"Brood War 맵 정보가 아님 (VER {v})";
             title = ReadTitle(doc);
             string? rich = RichResources(doc);
             if (rich != null) return rich;
@@ -253,6 +254,13 @@ public static class OfficialMapImporter
         {
             TryDelete(tmp);
         }
+    }
+
+    /// <summary>TYPE "RAWB": the map says it is a Brood War map, whatever its VER (T098).</summary>
+    private static bool BroodWarType(ChkDocument doc)
+    {
+        byte[]? type = doc.GetSectionData("TYPE");
+        return type != null && type.Length >= 4 && Encoding.ASCII.GetString(type, 0, 4) == "RAWB";
     }
 
     /// <summary>Mineral fields above this hold more than any official map's (189 of 190 are at most 1,600).</summary>

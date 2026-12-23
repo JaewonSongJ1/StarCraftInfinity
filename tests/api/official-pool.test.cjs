@@ -495,11 +495,17 @@ test("an unreadable pool map gives way to an original map instead of a 500, and 
 test("on the real pool, maps packed with minerals are left out and the first missions get small maps", { skip: !hasRealPool && "no imported official pool on this machine" }, () => {
   const catalog = JSON.parse(fs.readFileSync(path.join(REAL_POOL, "catalog.json"), "utf8"));
   const size = Object.fromEntries(catalog.maps.map(m => [m.file, Math.max(m.width, m.height)]));
+  // A pool imported since T037 leaves the example map out at import (T098 re-import); an older one keeps it
+  // in the catalog, and picking must skip it.
   const sweet = catalog.maps.find(m => m.file.startsWith("shared my version(sweet)"));
-  assert.ok(sweet, "the example map is not in the pool");
+  if (!sweet) {
+    const report = JSON.parse(fs.readFileSync(path.join(REAL_POOL, "import_report.json"), "utf8"));
+    assert.ok(report.Rejected.some(r => r.includes("shared my version(sweet)") && r.includes("자원 과밀 맵")),
+      "the example map is neither in the pool nor left out as packed with minerals");
+  }
   const first = pickCounts(REAL_POOL, 1500, "annihilation", [], "", 1, 10);
   for (const [f, n] of Object.entries(first)) assert.ok(size[f] <= 128, `${f} (${size[f]}) picked ${n} times for mission 1`);
   const any = pickCounts(REAL_POOL, 3000, "resource_quota");
-  assert.equal(any[sweet.file] || 0, 0, "the example map packed with minerals was picked");
+  if (sweet) assert.equal(any[sweet.file] || 0, 0, "the example map packed with minerals was picked");
   assert.ok(Object.keys(any).some(f => size[f] > 192), "big maps are never picked at all");
 });
