@@ -10,14 +10,14 @@ function getServerScenarioBundle(scId) {
 
 // AI availability as reported by the server (/api/state). The client never holds an AI key:
 // the server answers with its own AI (SERVER_AI_* env vars) or the local settings.json.
-// model and thinkingLevel are the local server's saved settings (T071); empty online.
-let serverAiInfo = { available: false, provider: "none", sendMapImage: false, model: "", thinkingLevel: "" };
+// quality is the local server's saved AI quality tier (T103); empty online.
+let serverAiInfo = { available: false, provider: "none", sendMapImage: false, quality: "" };
 
 // Per-user API keys (BYOK) are not offered in the UI for now. The server still accepts
-// X-AI-* headers, so a future BYOK option only needs to return them here; the thinking
-// level goes along with them (X-AI-Thinking, T071).
+// X-AI-* headers, so a future BYOK option only needs to return them here; the AI quality
+// tier goes along with them (X-AI-Quality, T103).
 function getByokRequestHeaders() {
-  return withByokThinkingHeader({});
+  return withByokQualityHeader({});
 }
 
 function getAuthRequestHeaders() {
@@ -391,13 +391,12 @@ async function syncState() {
           available: !!data.ai.available,
           provider: data.ai.provider || "none",
           sendMapImage: !!data.ai.sendMapImage,
-          model: serverAiInfo.model,
-          thinkingLevel: serverAiInfo.thinkingLevel
+          quality: serverAiInfo.quality
         };
       }
       if (data.settings && serverStateMode === "local") {
-        serverAiInfo.model = String(data.settings.aiModel || "");
-        serverAiInfo.thinkingLevel = normalizeAiThinkingLevel(data.settings.aiThinkingLevel);
+        // A server that only knows the old aiThinkingLevel (or nothing) counts as high.
+        serverAiInfo.quality = normalizeAiQuality(data.settings.aiQuality);
       }
       if (data.settings) {
         const merged = {
@@ -405,9 +404,10 @@ async function syncState() {
           mapsDir: data.settings.mapsDir || DEFAULT_SETTINGS.mapsDir,
           replaysDir: data.settings.replaysDir || DEFAULT_SETTINGS.replaysDir
         };
-        // The BYOK thinking level lives only in this browser (T071), so keep it.
-        const keptThinking = loadSettings().aiThinkingLevel;
-        if (keptThinking) merged.aiThinkingLevel = keptThinking;
+        // The BYOK quality tier lives only in this browser (T103), so keep it. The old
+        // aiThinkingLevel is not carried over.
+        const keptQuality = loadSettings().aiQuality;
+        if (keptQuality) merged.aiQuality = normalizeAiQuality(keptQuality);
         try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(merged)); } catch {}
       }
       if (data.state) {

@@ -195,9 +195,13 @@ document.getElementById("btnSettingsReset").addEventListener("click", () => {
   document.getElementById("cfgInstallDir").value = DEFAULT_SETTINGS.installDir;
   document.getElementById("cfgMapsDir").value = DEFAULT_SETTINGS.mapsDir;
   document.getElementById("cfgReplaysDir").value = DEFAULT_SETTINGS.replaysDir;
-  const cfgThinkingEl = document.getElementById("cfgAiThinking");
-  if (cfgThinkingEl) cfgThinkingEl.value = DEFAULT_AI_THINKING;
+  const cfgQualityEl = document.getElementById("cfgAiQuality");
+  if (cfgQualityEl) cfgQualityEl.value = DEFAULT_AI_QUALITY;
+  syncAiQualityField();
 });
+
+// The tier description follows the selection.
+document.getElementById("cfgAiQuality").addEventListener("change", () => syncAiQualityField());
 
 document.getElementById("btnSettingsCancel").addEventListener("click", () => {
   if (currentLang !== settingsInitialLang) applyLanguage(settingsInitialLang);
@@ -211,32 +215,33 @@ document.getElementById("btnSettingsSave").addEventListener("click", async () =>
     mapsDir: document.getElementById("cfgMapsDir").value.trim() || DEFAULT_SETTINGS.mapsDir,
     replaysDir: document.getElementById("cfgReplaysDir").value.trim() || DEFAULT_SETTINGS.replaysDir
   };
-  // T071: the thinking level is saved only to the local server, the one place it takes effect.
+  // T103: the AI quality tier is saved only to the local server, the one place it takes effect.
   // The server keeps every AI setting the request leaves out (T077), so the key is not touched.
-  const thinkingField = document.getElementById("fieldAiThinking");
-  const thinkingEl = document.getElementById("cfgAiThinking");
-  const thinkingLevel = thinkingField && !thinkingField.hidden && thinkingEl
-    ? normalizeAiThinkingLevel(thinkingEl.value) : "";
-  if (thinkingLevel) cfg.aiThinkingLevel = thinkingLevel;
+  // The old aiThinkingLevel is no longer written.
+  const qualityField = document.getElementById("fieldAiQuality");
+  const qualityEl = document.getElementById("cfgAiQuality");
+  const quality = qualityField && !qualityField.hidden && qualityEl
+    ? normalizeAiQuality(qualityEl.value) : "";
+  if (quality) cfg.aiQuality = quality;
   else {
-    const prev = loadSettings().aiThinkingLevel;
-    if (prev) cfg.aiThinkingLevel = prev;
+    const prev = loadSettings().aiQuality;
+    if (prev) cfg.aiQuality = normalizeAiQuality(prev);
   }
   try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(cfg)); } catch {}
   document.getElementById("modalSettings").hidden = true;
   if (location.protocol !== "file:") {
     try {
       const body = { installDir: cfg.installDir, mapsDir: cfg.mapsDir, replaysDir: cfg.replaysDir };
-      if (thinkingLevel) body.aiThinkingLevel = thinkingLevel;
+      if (quality) body.aiQuality = quality;
       const res = await fetch("/api/settings", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(body)
       });
       const data = await res.json();
-      if (thinkingLevel && data.ok && data.settings) {
-        serverAiInfo.thinkingLevel = normalizeAiThinkingLevel(data.settings.aiThinkingLevel);
-        serverAiInfo.model = String(data.settings.aiModel || serverAiInfo.model || "");
+      if (quality && data.ok && data.settings) {
+        // A server that does not echo aiQuality yet keeps the choice just made.
+        serverAiInfo.quality = normalizeAiQuality(data.settings.aiQuality || quality);
       }
       if (typeof data.mapsDirExists === "boolean") {
         serverMapsDirExists = data.mapsDirExists;

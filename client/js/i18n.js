@@ -178,13 +178,14 @@ const I18N = {
     settings_install: "StarCraft 설치 경로",
     settings_maps: "Maps 폴더",
     settings_replays: "Replays 폴더",
-    settings_ai_thinking: "AI 생각 수준",
-    settings_ai_thinking_hint: "높을수록 미션 대본이 좋아지지만 생성이 느려집니다. 보통이면 브리핑에 20초 안팎이 걸립니다. Gemini 모델에만 적용됩니다.",
-    settings_ai_model: "모델: {model}",
-    ai_thinking_none: "끔",
-    ai_thinking_low: "낮음",
-    ai_thinking_medium: "보통 (기본)",
-    ai_thinking_high: "높음",
+    settings_ai_quality: "AI 품질",
+    settings_ai_quality_hint: "세계 정세, 미션 미리보기, 미션 브리핑을 쓰는 AI의 수준입니다. 모델 이름은 Gemini 기준입니다.",
+    ai_quality_none: "없음",
+    ai_quality_low: "낮음",
+    ai_quality_high: "높음 (기본)",
+    ai_quality_none_desc: "AI를 쓰지 않고 내장 대본으로 미션을 만듭니다. 비용이 들지 않습니다.",
+    ai_quality_low_desc: "가벼운 모델({light})만 씁니다. 빠르고 저렴합니다.",
+    ai_quality_high_desc: "세계 정세와 미리보기는 가벼운 모델({light}), 미션 브리핑은 고급 모델({advanced})이 씁니다. 대본이 가장 좋고 비용이 조금 더 듭니다.",
     btn_reset: "기본값",
     btn_cancel: "취소",
     btn_save: "저장",
@@ -403,13 +404,14 @@ const I18N = {
     settings_install: "StarCraft Install Path",
     settings_maps: "Maps Folder",
     settings_replays: "Replays Folder",
-    settings_ai_thinking: "AI Thinking Level",
-    settings_ai_thinking_hint: "Higher levels write better mission scripts but take longer. At Medium the briefing takes about 20 seconds. Applies to Gemini models only.",
-    settings_ai_model: "Model: {model}",
-    ai_thinking_none: "Off",
-    ai_thinking_low: "Low",
-    ai_thinking_medium: "Medium (default)",
-    ai_thinking_high: "High",
+    settings_ai_quality: "AI Quality",
+    settings_ai_quality_hint: "How capable the AI is that writes the world situation, mission previews and mission briefings. Model names are for Gemini.",
+    ai_quality_none: "None",
+    ai_quality_low: "Low",
+    ai_quality_high: "High (default)",
+    ai_quality_none_desc: "No AI: missions use the built-in scripts. No cost.",
+    ai_quality_low_desc: "Light model only ({light}). Fast and cheap.",
+    ai_quality_high_desc: "World situation and previews on the light model ({light}), mission briefings on the advanced model ({advanced}). Best scripts, slightly higher cost.",
     btn_reset: "Reset",
     btn_cancel: "Cancel",
     btn_save: "Save",
@@ -501,7 +503,7 @@ function applyLanguage(lang) {
   if (window.AuthClient) syncAuthUi(window.AuthClient.getState());
   // The Maps folder status line is built in code, so rebuild it in the new language.
   if (typeof syncFolderBridgeUi === "function" && window.LocalFolderBridge) syncFolderBridgeUi();
-  if (typeof syncAiThinkingField === "function") syncAiThinkingField();
+  if (typeof syncAiQualityField === "function") syncAiQualityField();
 
   if (activeScreen === "about") renderAboutPage();
   else if (activeScreen === "select") renderScenarioSelect();
