@@ -257,11 +257,16 @@ public static class AiMissionDirector
             string systemPrompt = BuildSystemPrompt();
             string userPrompt = BuildUserPrompt(ctx, lore);
 
-            string rawText = CallProviderAsync(provider, model, settings.AiApiKey, settings.AiBaseUrl, systemPrompt, userPrompt)
-                .GetAwaiter().GetResult();
-
-            var parsed = ParseCreativeJson(rawText);
-            if (parsed == null || parsed.Events == null || parsed.Events.Count < 3)
+            // An answer that does not read as the script (broken JSON, no events) is asked for once more (T035).
+            AiMissionCreative? parsed = null;
+            for (int attempt = 1; attempt <= 2 && parsed == null; attempt++)
+            {
+                string rawText = CallProviderAsync(provider, model, settings.AiApiKey, settings.AiBaseUrl, systemPrompt, userPrompt)
+                    .GetAwaiter().GetResult();
+                parsed = TryParseCreative(rawText, out string? why);
+                if (parsed == null) Console.WriteLine($"[AI 경고] 미션 브리핑 응답 {attempt}번째를 읽지 못함({why})" + (attempt == 1 ? " → 한 번 더 요청" : ""));
+            }
+            if (parsed == null)
             {
                 return new AiGenerationResult(false, provider, model, null, "AI 응답 형식 불완전 — 내장 템플릿 사용");
             }
@@ -1004,6 +1009,29 @@ public static class AiMissionDirector
         string cleaned = ExtractJsonObject(rawText);
         if (string.IsNullOrWhiteSpace(cleaned)) return null;
         return JsonSerializer.Deserialize<AiMissionCreative>(cleaned, ReadJson);
+    }
+
+    /// <summary>Unquoted property names as models sometimes write them: <c>{type: "enter"</c>.</summary>
+    private static readonly System.Text.RegularExpressions.Regex BareKey =
+        new(@"(?<=[{,]\s*)([A-Za-z_][A-Za-z0-9_]*)\s*:(?=\s*[""\[{0-9tfn-])");
+
+    /// <summary>
+    /// The creative answer as a conference script, or null with the reason (T035). Strict JSON first; when that
+    /// fails, once more with unquoted property names quoted (only then, since the repair could touch text that
+    /// is already valid). An answer without at least three events is no script.
+    /// </summary>
+    public static AiMissionCreative? TryParseCreative(string rawText, out string? why)
+    {
+        AiMissionCreative? parsed = null;
+        why = null;
+        try { parsed = ParseCreativeJson(rawText); }
+        catch (JsonException ex)
+        {
+            try { parsed = ParseCreativeJson(BareKey.Replace(ExtractJsonObject(rawText), "\"$1\":")); }
+            catch (JsonException) { why = ex.Message; return null; }
+        }
+        if (parsed?.Events == null || parsed.Events.Count < 3) { why ??= "사건이 3개 미만"; return null; }
+        return parsed;
     }
 
     private static void SanitizeCreative(AiMissionCreative c, MissionPromptContext ctx)
