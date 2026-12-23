@@ -60,6 +60,196 @@
       : { type: "MultiPolygon", coordinates: cellPolys };
   }
 
+  // --- Natural split line for a region with two cities (T095) -------------------------------
+  // The straight bisector is replaced by a wavy line v = h(u) in a frame centred between the two
+  // cities (u along the bisector, v from city A toward city B). h is a piecewise-linear fractal
+  // noise seeded by the region and the city ids, so the same layout always gives the same line.
+  // Both cells are cut by the same curve (one keeps v <= h(u), the other v >= h(u)) and share the
+  // exact same vertices, so there is no gap or overlap. |h| stays below 42% of half the city
+  // distance, so each city stays on its own side.
+  function hashString(str) {
+    let h = 2166136261;
+    for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); }
+    return h >>> 0;
+  }
+
+  function latticeValue(seed, i) {
+    let h = Math.imul(seed ^ Math.imul(i | 0, 374761393), 668265263);
+    h = Math.imul(h ^ (h >>> 13), 1274126177);
+    h ^= h >>> 16;
+    return ((h >>> 0) / 4294967295) * 2 - 1;
+  }
+
+  function valueNoise(seed, x) {
+    const i = Math.floor(x), f = x - i;
+    const s = f * f * (3 - 2 * f);
+    const a = latticeValue(seed, i), b = latticeValue(seed, i + 1);
+    return a + (b - a) * s;
+  }
+
+  function ringsOf(geometry) {
+    const polys = geometry.type === "MultiPolygon" ? geometry.coordinates : [geometry.coordinates];
+    return polys.map(p => p[0]);
+  }
+
+  // Build the split curve for cities a, b over the given region geometry.
+  function buildSplitCurve(geometry, a, b, seedKey) {
+    const dx = b.lon - a.lon, dy = b.lat - a.lat;
+    const d = Math.hypot(dx, dy);
+    if (!(d > 1e-9)) return null;
+    const ey = [dx / d, dy / d];          // from a toward b
+    const ex = [-ey[1], ey[0]];           // along the bisector
+    const m = [(a.lon + b.lon) / 2, (a.lat + b.lat) / 2];
+    let uMin = Infinity, uMax = -Infinity, edgeLens = [];
+    ringsOf(geometry).forEach(ring => {
+      for (let i = 0; i < ring.length; i++) {
+        const u = (ring[i][0] - m[0]) * ex[0] + (ring[i][1] - m[1]) * ex[1];
+        if (u < uMin) uMin = u;
+        if (u > uMax) uMax = u;
+        if (i > 0) edgeLens.push(Math.hypot(ring[i][0] - ring[i - 1][0], ring[i][1] - ring[i - 1][1]));
+      }
+    });
+    const span = uMax - uMin;
+    if (!(span > 1e-9)) return null;
+    edgeLens.sort((p, q) => p - q);
+    const medianEdge = edgeLens.length ? edgeLens[edgeLens.length >> 1] : span / 40;
+    // Vertex spacing like the region's own outline; wiggle size relative to the cut length.
+    const step = Math.min(span / 16, Math.max(span / 90, medianEdge));
+    // Large bends plus a small per-vertex jitter like the jagged outlines; together they stay
+    // under 42% of half the city distance, so neither city can end up on the wrong side.
+    const limit = (d / 2) * 0.42;
+    const jitter = Math.min(medianEdge * 0.45, limit * 0.2);
+    const amp = Math.min(span * 0.13, limit - jitter);
+    const seed = hashString(seedKey);
+    const octaves = [[span / 2.2, 1], [span / 5, 0.55], [span / 11, 0.3]];
+    const wSum = octaves.reduce((s, o) => s + o[1], 0);
+    const u0 = uMin - step, count = Math.ceil((uMax + step - u0) / step);
+    const us = [], hs = [];
+    for (let k = 0; k <= count; k++) {
+      const u = u0 + k * step;
+      let v = 0;
+      octaves.forEach(([wl, w], oi) => { v += w * valueNoise((seed + oi * 1013904223) >>> 0, u / wl); });
+      us.push(u);
+      hs.push(amp * v / wSum + jitter * latticeValue((seed ^ 0x5bd1e995) >>> 0, k));
+    }
+    return { m, ex, ey, us, hs };
+  }
+
+  function curveToXY(curve, u, v) {
+    return [+(curve.m[0] + curve.ex[0] * u + curve.ey[0] * v).toFixed(4),
+            +(curve.m[1] + curve.ex[1] * u + curve.ey[1] * v).toFixed(4)];
+  }
+
+  function curveH(curve, u) {
+    const { us, hs } = curve;
+    if (u <= us[0]) return hs[0];
+    const last = us.length - 1;
+    if (u >= us[last]) return hs[last];
+    let k = Math.floor((u - us[0]) / (us[1] - us[0]));
+    k = Math.max(0, Math.min(last - 1, k));
+    const t = (u - us[k]) / (us[k + 1] - us[k]);
+    return hs[k] + (hs[k + 1] - hs[k]) * t;
+  }
+
+  // Keep the part of a closed ring where sign * (v - h(u)) <= 0. Like Sutherland-Hodgman, but the
+  // cut follows the curve: between leaving and re-entering, the curve's own vertices are inserted.
+  function clipRingByCurve(ring, curve, sign, stats) {
+    const pts = ring.length > 1 && ring[0][0] === ring[ring.length - 1][0] && ring[0][1] === ring[ring.length - 1][1]
+      ? ring.slice(0, -1) : ring.slice();
+    if (pts.length < 3) return null;
+    const uvOf = p => {
+      const rx = p[0] - curve.m[0], ry = p[1] - curve.m[1];
+      return [rx * curve.ex[0] + ry * curve.ex[1], rx * curve.ey[0] + ry * curve.ey[1]];
+    };
+    const side = (u, v) => sign * (v - curveH(curve, u));
+    const uv = pts.map(uvOf);
+    const s = uv.map(([u, v]) => side(u, v));
+    const start = s.findIndex(x => x <= 1e-9);
+    if (start < 0) return null;
+    if (s.every(x => x <= 1e-9)) return ring;
+
+    const out = [];
+    let exitU = null;
+    const pushCurve = (fromU, toU) => {
+      const { us } = curve;
+      if (fromU < toU) { for (let k = 0; k < us.length; k++) if (us[k] > fromU && us[k] < toU) out.push(curveToXY(curve, us[k], curve.hs[k])); }
+      else { for (let k = us.length - 1; k >= 0; k--) if (us[k] < fromU && us[k] > toU) out.push(curveToXY(curve, us[k], curve.hs[k])); }
+    };
+    const n = pts.length;
+    for (let step = 0; step < n; step++) {
+      const i = (start + step) % n, j = (i + 1) % n;
+      const p = pts[i], q = pts[j];
+      if (s[i] <= 1e-9) out.push(p);
+      // Walk the edge through the curve's breakpoints; the side value is linear between them.
+      const [up, vp] = uv[i], [uq, vq] = uv[j];
+      const ts = [0];
+      if (Math.abs(uq - up) > 1e-12) {
+        const lo = Math.min(up, uq), hi = Math.max(up, uq);
+        const ks = [];
+        curve.us.forEach(u => { if (u > lo && u < hi) ks.push((u - up) / (uq - up)); });
+        ks.sort((x, y) => x - y).forEach(t => ts.push(t));
+      }
+      ts.push(1);
+      let prevT = 0, prevS = s[i];
+      for (let k = 1; k < ts.length; k++) {
+        const t = ts[k];
+        const curS = k === ts.length - 1 ? s[j] : side(up + (uq - up) * t, vp + (vq - vp) * t);
+        const prevIn = prevS <= 1e-9, curIn = curS <= 1e-9;
+        if (prevIn !== curIn) {
+          const f = prevS / (prevS - curS);
+          const tc = prevT + (t - prevT) * f;
+          const uc = up + (uq - up) * tc;
+          const x = [+(p[0] + (q[0] - p[0]) * tc).toFixed(4), +(p[1] + (q[1] - p[1]) * tc).toFixed(4)];
+          if (stats) stats.crossings++;
+          if (prevIn) { out.push(x); exitU = uc; }
+          else { if (exitU !== null) pushCurve(exitU, uc); out.push(x); exitU = null; }
+        }
+        prevT = t; prevS = curS;
+      }
+    }
+    if (out.length < 3) return null;
+    out.push(out[0]);
+    return out;
+  }
+
+  // The two cells of a region holding exactly two cities, split by the natural curve.
+  // A cut that crosses an outline more than twice leaves an extra piece (a bend through a narrow
+  // neck, or even the straight line across a hooked region). Candidates are tried from the full wave
+  // down to the straight line (scale 0), each with a few fixed seed variants. The first one crossing
+  // every outline at most twice wins; otherwise the one with the fewest crossings (larger wave first).
+  const WAVE_SCALES = [1, 0.6, 0.35, 0.15, 0];
+  const WAVE_VARIANTS = 6;
+
+  function naturalSplitCells(geometry, a, b, seedKey) {
+    const polys = geometry.type === "MultiPolygon" ? geometry.coordinates : [geometry.coordinates];
+    const crossingsOf = c => polys.map(poly => { const st = { crossings: 0 }; clipRingByCurve(poly[0], c, 1, st); return st.crossings; });
+    const bases = [];
+    for (let v = 0; v < WAVE_VARIANTS; v++) {
+      const base = buildSplitCurve(geometry, a, b, v ? seedKey + "#" + v : seedKey);
+      if (!base) return null;
+      bases.push(base);
+    }
+    let curve = null, bestTotal = Infinity;
+    search:
+    for (const k of WAVE_SCALES) {
+      for (const base of bases) {
+        const c = { ...base, hs: base.hs.map(h => h * k) };
+        const cr = crossingsOf(c);
+        if (cr.every(n => n <= 2)) { curve = c; break search; }
+        const total = cr.reduce((s, n) => s + n, 0);
+        if (total < bestTotal) { bestTotal = total; curve = c; }
+        if (k === 0) break; // every variant is the same straight line
+      }
+    }
+    const cellOf = sign => {
+      const cellPolys = [];
+      polys.forEach(poly => { const r = clipRingByCurve(poly[0], curve, sign); if (r) cellPolys.push([r]); });
+      if (!cellPolys.length) return null;
+      return cellPolys.length === 1 ? { type: "Polygon", coordinates: cellPolys[0] } : { type: "MultiPolygon", coordinates: cellPolys };
+    };
+    return [cellOf(1), cellOf(-1)];
+  }
+
   // Region features for this scenario with shared regions split per city (cached per node layout).
   function getScenarioGeoFeatures(sc) {
     const geoKey = sc && sc.mapBackdrop && sc.mapBackdrop.geoKey;
@@ -76,7 +266,15 @@
     base.forEach(feat => {
       const cities = byRegion[feat.id];
       if (!cities || cities.length < 2) { feats.push(feat); return; }
-      const cells = cities.map(n => ({ n, geometry: voronoiCellGeometry(feat.geometry, n, cities.filter(o => o !== n)) }));
+      let cells = null;
+      if (cities.length === 2) {
+        // Two cities: a natural wavy line (T095). Order by id so the line does not depend on node order.
+        const [a, b] = cities.slice().sort((p, q) => (p.id < q.id ? -1 : p.id > q.id ? 1 : 0));
+        const pair = naturalSplitCells(feat.geometry, a, b, geoKey + "|" + feat.id + "|" + a.id + "|" + b.id);
+        if (pair && pair[0] && pair[1]) cells = [{ n: a, geometry: pair[0] }, { n: b, geometry: pair[1] }];
+      }
+      // Three or more cities (none on the current maps) keep the straight Voronoi cells.
+      if (!cells) cells = cities.map(n => ({ n, geometry: voronoiCellGeometry(feat.geometry, n, cities.filter(o => o !== n)) }));
       if (cells.some(c => !c.geometry)) { feats.push(feat); return; } // degenerate: keep the region whole
       cells.forEach(({ n, geometry }) => {
         const id = feat.id + SPLIT_SEP + n.id;
