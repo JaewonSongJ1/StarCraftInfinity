@@ -21,35 +21,38 @@ window.SCENARIOS = [
     description: "외곽 변방 행성 타로스-IV의 단일 대륙(황혼 균열 대륙)을 무대로 펼쳐지는 단기 집중 정복 시나리오입니다. 베스핀-케이다린 광맥을 둘러싸고 칼락스 군체(저그), 헬리온 개척단(테란), 오린 수호회(프로토스)가 한 대륙의 패권을 놓고 격돌합니다.",
     playerFactionId: "kalax_brood",
     sectorName: "변방 항성계",
+    sectorNameEn: "Frontier System",
     planetName: "타로스-IV",
+    planetNameEn: "Taros-IV",
     continents: ["황혼 균열 대륙"],
+    continentsEn: ["Twilight Rift Continent"],
     raceStorylines: {
       Zerg: {
         goalShort: "타로스-IV 대륙 침식 및 발카리온 성역 군체 패권 확립",
         endingTitle: "{planet} {continent} 정복 완료",
         endingDesc: "칼락스 군체가 {planet}의 {continent} 전역을 완전히 장악하며 대륙 전쟁을 종결지었습니다.",
         endingTitleEn: "{planet} ({continent}) Conquered!",
-        endingDescEn: "The Kalax Brood has secured total dominance over {continent} on {planet}."
+        endingDescEn: "The Kalax Brood has secured total dominance over the {continent} on {planet}."
       },
       Terran: {
         goalShort: "혼합 광맥 독점 및 타로스-IV 대륙 장악",
         endingTitle: "{planet} {continent} 정복 완료",
         endingDesc: "헬리온 개척단이 {planet}의 {continent} 전역을 완전히 장악하며 대륙 전쟁을 종결지었습니다.",
         endingTitleEn: "{planet} ({continent}) Conquered!",
-        endingDescEn: "The Helion Syndicate has secured total dominance over {continent} on {planet}."
+        endingDescEn: "The Helion Syndicate has secured total dominance over the {continent} on {planet}."
       },
       Protoss: {
         goalShort: "고대 균열 봉인 및 타로스-IV 대륙 정화 완료",
         endingTitle: "{planet} {continent} 정복 완료",
         endingDesc: "오린 수호회가 {planet}의 {continent} 전역을 완전히 장악하며 대륙 전쟁을 종결지었습니다.",
         endingTitleEn: "{planet} ({continent}) Conquered!",
-        endingDescEn: "The Orin Conclave has secured total dominance over {continent} on {planet}."
+        endingDescEn: "The Orin Conclave has secured total dominance over the {continent} on {planet}."
       }
     },
     factions: [
-      { id: "kalax_brood", name: "칼락스 군체", race: "Zerg", color: "#a855f7", power: 30, status: "상륙 완료", leader: "여왕 비라쉬 / 추적자 크라크" },
-      { id: "helion_syndicate", name: "헬리온 개척단", race: "Terran", color: "#3b82f6", power: 50, status: "북서부 장악", leader: "사령관 마르쿠스 반" },
-      { id: "orin_conclave", name: "오린 수호회", race: "Protoss", color: "#f59e0b", power: 50, status: "북동부 장악", leader: "집행관 세라엘" }
+      { id: "kalax_brood", fieldHero: { name: "파쇄자 보라크", title: "칼락스 군체 돌격 개체" }, name: "칼락스 군체", race: "Zerg", color: "#a855f7", power: 30, status: "상륙 완료", leader: "여왕 비라쉬 / 추적자 크라크" },
+      { id: "helion_syndicate", fieldHero: { name: "선임 중사 브래독 헤일", title: "헬리온 광구 방위대 돌격대장" }, name: "헬리온 개척단", race: "Terran", color: "#3b82f6", power: 50, status: "북서부 장악", leader: "사령관 마르쿠스 반" },
+      { id: "orin_conclave", fieldHero: { name: "수호 기사 오렌딜", title: "오린 수호회 선봉 기사" }, name: "오린 수호회", race: "Protoss", color: "#f59e0b", power: 50, status: "북동부 장악", leader: "집행관 세라엘" }
     ],
     territoryMap: {
       // Zerg Kalax Brood (SW/W)
@@ -176,7 +179,11 @@ window.SCENARIOS = [
         "status": "궤도 강하 완료",
         "leader": "제독 이안 크로스",
         "doctrine": "기동 함대·궤도 포격·병참 확장 — 13개 행성의 항로 거점과 자원 대륙을 연쇄 확보하여 섹터 패권을 구축합니다.",
-        "finalGoal": "발카리온 섹터의 모든 저항 세력을 제압하고 13개 거주 행성의 성간 항로를 통합"
+        "finalGoal": "발카리온 섹터의 모든 저항 세력을 제압하고 13개 거주 행성의 성간 항로를 통합",
+        "fieldHero": {
+          "name": "강하 중사 브렌 하로",
+          "title": "발카리온 성간 함대 궤도 강하 돌격대장"
+        }
       },
       {
         "id": "valk_zerg",
@@ -187,7 +194,11 @@ window.SCENARIOS = [
         "status": "포자 강하 완료",
         "leader": "여왕 아라크니스",
         "doctrine": "초고속 증식·대륙 침식·궤도 포자 살포 — 한 대륙의 생체 자원을 흡수한 뒤 즉시 인접 대륙과 행성으로 번식합니다.",
-        "finalGoal": "발카리온 섹터 13개 행성 전체를 심연 포식 군체의 생체권으로 동화"
+        "finalGoal": "발카리온 섹터 13개 행성 전체를 심연 포식 군체의 생체권으로 동화",
+        "fieldHero": {
+          "name": "갈퀴손 비렉",
+          "title": "심연 포식 군체 선봉 사냥 개체"
+        }
       },
       {
         "id": "valk_protoss",
@@ -198,7 +209,11 @@ window.SCENARIOS = [
         "status": "차원 관문 전개",
         "leader": "집행관 제라디스",
         "doctrine": "정예 차원 강습·고대 성단 유적 수호 — 발카리온 섹터 전역에 흩어진 고대 성간 관문을 장악하고 질서를 확립합니다.",
-        "finalGoal": "발카리온 섹터 13개 행성의 차원 관문망을 장악하고 성단 질서를 확립"
+        "finalGoal": "발카리온 섹터 13개 행성의 차원 관문망을 장악하고 성단 질서를 확립",
+        "fieldHero": {
+          "name": "선봉 기사 칼레온",
+          "title": "아스트라 성단 원정대 선봉 기사"
+        }
       }
     ],
     "territoryMap": {
@@ -1077,7 +1092,7 @@ window.SCENARIOS = [
         "endingTitle": "{planet} {continent} 포식 완료",
         "endingDesc": "심연 포식 군체가 {planet}의 {continent}에서 생체 자원을 모두 흡수했습니다. 궤도 포자는 이미 다음 대륙을 향해 퍼지고 있습니다.",
         "endingTitleEn": "{planet} ({continent}) Consumed!",
-        "endingDescEn": "The Abyssal Devourer Swarm has absorbed every living resource of {continent} on {planet}. Its orbital spores are already drifting toward the next continent."
+        "endingDescEn": "The Abyssal Devourer Swarm has absorbed every living resource of the {continent} on {planet}. Its orbital spores are already drifting toward the next continent."
       },
       "Terran": {
         "goalShort": "13개 행성 항로 거점 확보 및 발카리온 섹터 패권 구축",
@@ -1085,7 +1100,7 @@ window.SCENARIOS = [
         "endingTitle": "{planet} {continent} 평정 완료",
         "endingDesc": "발카리온 성간 함대가 {planet}의 {continent}에서 항로 거점과 자원 지대를 모두 확보했습니다. 함대는 보급을 마치는 대로 다음 대륙으로 강하합니다.",
         "endingTitleEn": "{planet} ({continent}) Pacified!",
-        "endingDescEn": "The Valkarion Interstellar Fleet holds every route outpost and resource field of {continent} on {planet}. Once resupplied, the fleet drops onto the next continent."
+        "endingDescEn": "The Valkarion Interstellar Fleet holds every route outpost and resource field of the {continent} on {planet}. Once resupplied, the fleet drops onto the next continent."
       },
       "Protoss": {
         "goalShort": "고대 성간 관문망 장악 및 발카리온 섹터 질서 확립",
@@ -1093,7 +1108,7 @@ window.SCENARIOS = [
         "endingTitle": "{planet} {continent} 관문 수복 완료",
         "endingDesc": "아스트라 성단 원정대가 {planet}의 {continent}에서 고대 관문을 모두 되찾았습니다. 되살아난 관문이 다음 대륙으로 가는 길을 엽니다.",
         "endingTitleEn": "{planet} ({continent}) Gates Restored!",
-        "endingDescEn": "The Astra Cluster Expedition has reclaimed every ancient gate of {continent} on {planet}. The reawakened gates open the way to the next continent."
+        "endingDescEn": "The Astra Cluster Expedition has reclaimed every ancient gate of the {continent} on {planet}. The reawakened gates open the way to the next continent."
       }
     },
     "diplomacyDefaults": [
@@ -1120,7 +1135,9 @@ window.SCENARIOS = [
       }
     ],
     "sectorName": "발카리온 섹터 (Valkarion Sector)",
+    "sectorNameEn": "Valkarion Sector",
     "planetName": "오리온-IX",
+    "planetNameEn": "Orion-IX",
     "continents": [
       "여명 협곡 대륙",
       "백금 고원 대륙",
@@ -1128,30 +1145,52 @@ window.SCENARIOS = [
       "흑암 화구 대륙",
       "북극 수정 대륙"
     ],
+    "continentsEn": [
+      "Dawn Canyon Continent",
+      "Platinum Plateau Continent",
+      "Storm Trench Continent",
+      "Black Crater Continent",
+      "Arctic Crystal Continent"
+    ],
     "sectorPlanets": [
       {
         "id": "orion_ix",
         "name": "오리온-IX",
+        "nameEn": "Orion-IX",
         "continents": [
           "여명 협곡 대륙",
           "백금 고원 대륙",
           "폭풍 해구 대륙",
           "흑암 화구 대륙",
           "북극 수정 대륙"
+        ],
+        "continentsEn": [
+          "Dawn Canyon Continent",
+          "Platinum Plateau Continent",
+          "Storm Trench Continent",
+          "Black Crater Continent",
+          "Arctic Crystal Continent"
         ]
       },
       {
         "id": "caldera_ix",
         "name": "칼데라-IX",
+        "nameEn": "Caldera-IX",
         "continents": [
           "적열 화구 대륙",
           "용암 회랑 대륙",
           "현무암 군도"
+        ],
+        "continentsEn": [
+          "Red-Hot Crater Continent",
+          "Lava Corridor Continent",
+          "Basalt Archipelago"
         ]
       },
       {
         "id": "veloria",
         "name": "벨로리아",
+        "nameEn": "Veloria",
         "continents": [
           "비취 수림 대륙",
           "포자 분지 대륙",
@@ -1159,11 +1198,20 @@ window.SCENARIOS = [
           "운무 고원 대륙",
           "남방 습지 대륙",
           "태고 밀림섬"
+        ],
+        "continentsEn": [
+          "Jade Forest Continent",
+          "Spore Basin Continent",
+          "Vine Coast Continent",
+          "Mist Highland Continent",
+          "Southern Marsh Continent",
+          "Primeval Jungle Isle"
         ]
       },
       {
         "id": "arkon_prime",
         "name": "아르콘 프라임",
+        "nameEn": "Arkon Prime",
         "continents": [
           "중앙 제국 대륙",
           "북방 방벽 대륙",
@@ -1173,38 +1221,67 @@ window.SCENARIOS = [
           "남해 군도",
           "철벽 고지대",
           "서리 변경"
+        ],
+        "continentsEn": [
+          "Central Imperial Continent",
+          "Northern Rampart Continent",
+          "Western Harbor Continent",
+          "Eastern Plains Continent",
+          "Golden Delta",
+          "Southern Sea Archipelago",
+          "Ironwall Highlands",
+          "Frost March"
         ]
       },
       {
         "id": "kryos_iii",
         "name": "크리오스-III",
+        "nameEn": "Kryos-III",
         "continents": [
           "백빙 평원 대륙",
           "동토 요새 대륙",
           "오로라 단애 대륙",
           "심빙 해협"
+        ],
+        "continentsEn": [
+          "White Ice Plains Continent",
+          "Permafrost Fortress Continent",
+          "Aurora Cliffs Continent",
+          "Deep Ice Strait"
         ]
       },
       {
         "id": "solaris",
         "name": "소라리스",
+        "nameEn": "Solaris",
         "continents": [
           "황사 분지 대륙",
           "흑암 오아시스 대륙"
+        ],
+        "continentsEn": [
+          "Yellow Dust Basin Continent",
+          "Dark Oasis Continent"
         ]
       },
       {
         "id": "nyx_vii",
         "name": "닉스-VII",
+        "nameEn": "Nyx-VII",
         "continents": [
           "박명 경계 대륙",
           "암흑 협곡 대륙",
           "여명 고원 대륙"
+        ],
+        "continentsEn": [
+          "Twilight Border Continent",
+          "Dark Canyon Continent",
+          "Dawn Highland Continent"
         ]
       },
       {
         "id": "orbis",
         "name": "오르비스",
+        "nameEn": "Orbis",
         "continents": [
           "제1항만 대륙",
           "진주 환초 대륙",
@@ -1213,39 +1290,68 @@ window.SCENARIOS = [
           "동방 조선 대륙",
           "남부 산호 대륙",
           "외해 요새섬"
+        ],
+        "continentsEn": [
+          "First Harbor Continent",
+          "Pearl Atoll Continent",
+          "Storm Strait Continent",
+          "Lighthouse Plateau",
+          "Eastern Shipyard Continent",
+          "Southern Coral Continent",
+          "Outer Sea Fortress Isle"
         ]
       },
       {
         "id": "drakos",
         "name": "드라코스",
+        "nameEn": "Drakos",
         "continents": [
           "적색 협곡 대륙",
           "풍식 고원 대륙",
           "단층 요새 대륙",
           "모래 폭풍 평원"
+        ],
+        "continentsEn": [
+          "Red Canyon Continent",
+          "Wind-Carved Plateau Continent",
+          "Faultline Fortress Continent",
+          "Sandstorm Plains"
         ]
       },
       {
         "id": "aetheria",
         "name": "에테리아",
+        "nameEn": "Aetheria",
         "continents": [
           "수정 첨탑 대륙",
           "공명 분지 대륙",
           "침묵의 고원",
           "성소 군도",
           "별빛 단애"
+        ],
+        "continentsEn": [
+          "Crystal Spire Continent",
+          "Resonance Basin Continent",
+          "Silent Plateau",
+          "Sanctum Archipelago",
+          "Starlight Cliffs"
         ]
       },
       {
         "id": "volkan_v",
         "name": "볼칸-V",
+        "nameEn": "Volkan-V",
         "continents": [
           "흑철 단일 초대륙"
+        ],
+        "continentsEn": [
+          "Black Iron Supercontinent"
         ]
       },
       {
         "id": "zephyr_ii",
         "name": "제피르-II",
+        "nameEn": "Zephyr-II",
         "continents": [
           "질풍 고원 대륙",
           "구름 협곡 대륙",
@@ -1253,16 +1359,31 @@ window.SCENARIOS = [
           "천공 회랑",
           "서풍 분지",
           "동부 절벽 대륙"
+        ],
+        "continentsEn": [
+          "Gale Plateau Continent",
+          "Cloud Canyon Continent",
+          "Chalk Cliffs Continent",
+          "Sky Corridor",
+          "West Wind Basin",
+          "Eastern Cliffs Continent"
         ]
       },
       {
         "id": "omega_haven",
         "name": "오메가 헤이븐",
+        "nameEn": "Omega Haven",
         "continents": [
           "관문 중추 대륙",
           "유적 평원 대륙",
           "외곽 방어선",
           "최외곽 보루"
+        ],
+        "continentsEn": [
+          "Gate Nexus Continent",
+          "Ruin Plains Continent",
+          "Outer Defense Line",
+          "Outermost Bastion"
         ]
       }
     ]
@@ -1359,9 +1480,9 @@ window.SCENARIOS = [
     },
     playerFactionId: "earth_un",
     factions: [
-      { id: "earth_un", name: "지구 방위 연합", race: "Terran", color: "#3b82f6", power: 45, status: "대륙 방어선", leader: "연합 사령관" },
-      { id: "zerg_swarm", name: "행성 포식 군체", race: "Zerg", color: "#a855f7", power: 45, status: "유라시아·남미 침투", leader: "정신체 카르온" },
-      { id: "protoss_exped", name: "황금 집행 함대", race: "Protoss", color: "#f59e0b", power: 35, status: "아프리카·호주 정화", leader: "집행관 아르타" }
+      { id: "earth_un", fieldHero: { name: "강유진", title: "저항군 야전 지휘관" }, name: "지구 방위 연합", race: "Terran", color: "#3b82f6", power: 45, status: "대륙 방어선", leader: "연합 사령관" },
+      { id: "zerg_swarm", fieldHero: { name: "포식자 볼그", title: "침식 군체 선봉" }, name: "행성 포식 군체", race: "Zerg", color: "#a855f7", power: 45, status: "유라시아·남미 침투", leader: "정신체 카르온" },
+      { id: "protoss_exped", fieldHero: { name: "심판관 바렐", title: "선봉 함대 집행관" }, name: "황금 집행 함대", race: "Protoss", color: "#f59e0b", power: 35, status: "아프리카·호주 정화", leader: "집행관 아르타" }
     ],
     // Vectorized directly from scenarios/earth_invasion/reference/world_map.jpg (166 regions)
     territoryMap: {
@@ -1447,29 +1568,29 @@ window.SCENARIOS = [
       Terran: {
         goalShort: "조조군(위)의 패권으로 중원·천하 통일",
         endingTitle: "천하 통일 완료",
-        endingDesc: "{faction}의 기치 아래 난세가 종식되고 천하가 하나로 통일되었습니다.",
+        endingDesc: "위나라의 기치 아래 난세가 종식되고 천하가 하나로 통일되었습니다.",
         endingTitleEn: "China Unified!",
-        endingDescEn: "Under {faction}, the chaos ends and China is united."
+        endingDescEn: "Under the banner of Wei, the chaos ends and China is united."
       },
       Zerg: {
         goalShort: "유비군(촉)의 대의로 한실 부흥 및 천하 통일",
         endingTitle: "천하 통일 완료",
-        endingDesc: "{faction}의 기치 아래 난세가 종식되고 천하가 하나로 통일되었습니다.",
+        endingDesc: "촉나라의 기치 아래 난세가 종식되고 천하가 하나로 통일되었습니다.",
         endingTitleEn: "China Unified!",
-        endingDescEn: "Under {faction}, the chaos ends and China is united."
+        endingDescEn: "Under the banner of Shu, the chaos ends and China is united."
       },
       Protoss: {
         goalShort: "손견군(오)의 강동 패업으로 천하 통일",
         endingTitle: "천하 통일 완료",
-        endingDesc: "{faction}의 기치 아래 난세가 종식되고 천하가 하나로 통일되었습니다.",
+        endingDesc: "오나라의 기치 아래 난세가 종식되고 천하가 하나로 통일되었습니다.",
         endingTitleEn: "China Unified!",
-        endingDescEn: "Under {faction}, the chaos ends and China is united."
+        endingDescEn: "Under the banner of Wu, the chaos ends and China is united."
       }
     },
     factions: [
-      { id: "wei", name: "조조군 (위)", race: "Terran", color: "#3b82f6", power: 20, status: "연주·예주 거병", leader: "조조", playable: true },
-      { id: "shu", name: "유비군 (촉)", race: "Zerg", color: "#a855f7", power: 15, status: "탁군·평원 의병", leader: "유비", playable: true },
-      { id: "wu", name: "손견군 (오)", race: "Protoss", color: "#f59e0b", power: 18, status: "장사·강동 기병", leader: "손견", playable: true },
+      { id: "wei", fieldHero: { name: "하후돈", title: "위 선봉 대장" }, name: "조조군 (위)", race: "Terran", color: "#3b82f6", power: 20, status: "연주·예주 거병", leader: "조조", playable: true },
+      { id: "shu", fieldHero: { name: "관우", title: "촉 선봉 장수" }, name: "유비군 (촉)", race: "Zerg", color: "#a855f7", power: 15, status: "탁군·평원 의병", leader: "유비", playable: true },
+      { id: "wu", fieldHero: { name: "손책", title: "강동 소패왕" }, name: "손견군 (오)", race: "Protoss", color: "#f59e0b", power: 18, status: "장사·강동 기병", leader: "손견", playable: true },
       { id: "yellow_turbans", name: "황건적", race: "Zerg", color: "#eab308", power: 15, status: "중원 봉기", leader: "장각", minor: true },
       { id: "dong_zhuo", name: "동탁군", race: "Terran", color: "#dc2626", power: 25, status: "사례·낙양 장악", leader: "동탁", minor: true },
       { id: "yuan_shao", name: "원소군", race: "Terran", color: "#14b8a6", power: 28, status: "하북·기주 맹주", leader: "원소", minor: true },
