@@ -137,17 +137,34 @@ public static partial class MissionSpecBuilder
     public static bool IsMapMakersPlayerUnit(ChkUnit u) =>
         u.Owner < 8 && u.UnitId is not (UNIT_START_LOCATION or UNIT_MINERAL_1 or UNIT_MINERAL_2 or UNIT_MINERAL_3 or UNIT_GEYSER);
 
-    /// <summary>Half width, half height (pixels) and whether it is a building, as unit placement sees it.</summary>
-    public static (int HalfW, int HalfH, bool IsBuilding) Footprint(ushort uid) => uid switch
+    /// <summary>
+    /// A building's size in tiles, as the game places it: the one table of building sizes (T058; the T052 review
+    /// found the engineering bay and science facility listed as 3x2, the forge as 4x3). Null for a unit.
+    /// </summary>
+    public static (int W, int H)? BuildingTiles(ushort uid) => uid switch
     {
-        106 or 131 or 132 or 133 or 154 => (72, 56, true),            // CC / Hatchery / Lair / Hive / Nexus
-        111 or 113 or 114 or 116 or 122 or 160 or 167 or 166 => (60, 44, true),   // Barracks / Factory / Starport / Science Facility / Engineering Bay / Gateway / etc. (4x3)
-        109 or 125 or 135 or 138 or 140 or 142 or 146 or 156 or 162 or 164 => (48, 36, true), // Depot / Bunker / Pool / Pylon / Cannon / Core
-        176 or 177 or 178 => (48, 32, true),                          // Mineral fields
-        188 => (72, 48, true),                                        // Vespene geyser
-        >= 106 and <= 201 => (48, 36, true),                          // other buildings and neutral structures
-        _ => (20, 20, false)                                          // Ground/air units
+        // 4x3: command center, barracks, factory, starport, science facility, engineering bay, infested CC,
+        // hatchery, lair, hive, nexus, gateway, stargate
+        106 or 111 or 113 or 114 or 116 or 122 or 130 or 131 or 132 or 133 or 154 or 160 or 167 => (4, 3),
+        // 3x2: supply depot, academy, armory, bunker, hydralisk den, queen's nest, evolution chamber, ultralisk cavern,
+        // spawning pool, robotics facility, observatory, citadel, cybernetics core, templar archives, forge,
+        // fleet beacon, arbiter tribunal, robotics support bay
+        109 or 112 or 123 or 125 or 135 or 138 or 139 or 140 or 142 or 155 or 159 or 163 or 164 or 165 or 166 or 169 or 170 or 171 => (3, 2),
+        // 2x2: comsat, nuclear silo, control tower, covert ops, physics lab, machine shop, missile turret, nydus canal,
+        // greater spire, spire, creep colony, spore colony, sunken colony, pylon, photon cannon, shield battery
+        107 or 108 or 115 or 117 or 118 or 120 or 124 or 134 or 137 or 141 or 143 or 144 or 146 or 156 or 162 or 172 => (2, 2),
+        // 4x2: refinery, defiler mound, extractor, assimilator, vespene geyser
+        110 or 136 or 149 or 157 or 188 => (4, 2),
+        // 2x1: mineral fields
+        176 or 177 or 178 => (2, 1),
+        // other buildings and neutral structures
+        >= 106 and <= 201 => (3, 2),
+        _ => null
     };
+
+    /// <summary>Half width, half height (pixels) and whether it is a building, as unit placement sees it: a building by its tiles (<see cref="BuildingTiles"/>), a unit 40 by 40.</summary>
+    public static (int HalfW, int HalfH, bool IsBuilding) Footprint(ushort uid) =>
+        BuildingTiles(uid) is { } t ? (t.W * 16, t.H * 16, true) : (20, 20, false);
 
     /// <summary>
     /// Whether the terrain under a unit (walkable) or building (buildable) allows it. Units are checked on the

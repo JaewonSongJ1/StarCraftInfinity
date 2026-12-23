@@ -153,7 +153,7 @@ test("the import writes <map>.layers and a catalog summary; without the tileset 
   const file = path.join(gap.dir, "(4)Original_Jungle.layers");
   const entry = JSON.parse(fs.readFileSync(path.join(gap.dir, "catalog.json"), "utf8").replace(/^\uFEFF/, "")).maps[0];
   assert.ok(fs.existsSync(file));
-  assert.equal(entry.layers.version, 2);
+  assert.equal(entry.layers.version, 3);
   assert.equal(entry.layers.file, "(4)Original_Jungle.layers");
   assert.equal(entry.layers.bytes, fs.statSync(file).size);
   assert.ok(entry.layers.chokes >= 1 && entry.layers.rampChokes >= 1 && entry.layers.plateaus >= 2);
@@ -169,6 +169,18 @@ test("the import writes <map>.layers and a catalog summary; without the tileset 
   const plain = JSON.parse(fs.readFileSync(path.join(closed.dir, "catalog.json"), "utf8").replace(/^\uFEFF/, "")).maps[0];
   assert.equal(plain.layers, undefined);
   assert.equal(fs.existsSync(path.join(closed.dir, "(4)Original_Jungle.layers")), false);
+  // T057 review: one byte changed anywhere in a layer is refused too (the file ends with its SHA-256, version 3).
+  fs.writeFileSync(file, fs.readFileSync(path.join(gap.dir, "..", "gap", "layers", "(4)Original_Jungle.layers")));
+  assert.equal(scxTool(NO_TILES, "layers-check", gap.map).out.trim(), "1");
+  const good = fs.readFileSync(file);
+  for (const at of [60, Math.floor(good.length / 3), Math.floor(good.length / 2), good.length - 40, good.length - 1]) {
+    const bad = Buffer.from(good);
+    bad[at] ^= 0x01;
+    fs.writeFileSync(file, bad);
+    assert.equal(scxTool(NO_TILES, "layers-check", gap.map).out.trim(), "0", `byte ${at} changed`);
+  }
+  fs.writeFileSync(file, good);
+  assert.equal(scxTool(NO_TILES, "layers-check", gap.map).out.trim(), "1");
   // A layers file that is not one is refused.
   fs.writeFileSync(path.join(DIR, "bad.layers"), "SCIL junk");
   assert.notEqual(scxTool(TILES, "layers-info", path.join(DIR, "bad.layers")).status, 0);

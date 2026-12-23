@@ -322,6 +322,11 @@ public static partial class MissionSpecBuilder
         var occupiedRects = new List<(int Left, int Top, int Right, int Bottom)>();
         // Terrain: units only where they can walk, buildings only where they can be built (T029).
         var placement = PlacementFor(doc, baseMapsDir, spec.BaseMap);
+        // T058: with the base map's terrain layers v2, placing is layer lookups (MissionLayers); without, as before
+        var layers = MissionLayers.For(Path.Combine(baseMapsDir, spec.BaseMap), mapPxW / 32, mapPxH / 32, placing: true);
+        ushort placingUid = 0;   // what is being placed while IsAreaClear runs (a town hall, an add-on's spot, an air unit)
+        int regionNeed = 0;      // the ground piece a ground unit or building has to stand on, while set
+        int humanStartK = -1;    // the player's start among the layers' start distances (ground path lengths)
         var GetFootprint = Footprint;
         // T052: while an enemy deployment is placed, nothing of it within the safe radius of the player's start,
         // and no building between a base and its minerals.
@@ -337,10 +342,25 @@ public static partial class MissionSpecBuilder
             if (l < 96 || t < 96 || r > mapPxW - 96 || b > mapPxH - 96) return false;
             if (enemySafe is { } es && (long)(cx - es.X) * (cx - es.X) + (long)(cy - es.Y) * (cy - es.Y) < (long)(es.R + safeExtra) * (es.R + safeExtra)) return false;
             if (farFloor is { } ff && (long)(cx - ff.X) * (cx - ff.X) + (long)(cy - ff.Y) * (cy - ff.Y) < (long)ff.R * ff.R) return false;
+            // the same radii by the ground path from the player's start too (T058): the stricter of the two holds
+            if (layers != null && humanStartK >= 0 && (enemySafe != null || farFloor != null))
+            {
+                double path = layers.PathTiles(humanStartK, cx, cy) * 32;
+                if (enemySafe is { } ps && path < ps.R + safeExtra) return false;
+                if (farFloor is { } pf && path < pf.R) return false;
+            }
             if (spotOk != null && !spotOk(cx, cy)) return false;
             if (isBuilding)
                 foreach (var o in buildBlocks)
                     if (l < o.Right && r > o.Left && t < o.Bottom && b > o.Top) return false;
+            if (layers != null)
+            {
+                // a building: on the tile grid, its tiles buildable, off resources and mining paths, free with a gap,
+                // its add-on's spot too; a unit: its middle on ground, its box free; both on the ground piece wanted
+                if (isBuilding ? !layers.BuildingFits(placingUid, cx, cy, hw, hh)
+                               : !layers.UnitStands(cx, cy, hw, hh) || !layers.Free(cx - hw, cy - hh, cx + hw, cy + hh)) return false;
+                return regionNeed == 0 || MissionLayers.IsAir(placingUid) || layers.RegionAt(cx, cy) == regionNeed;
+            }
             if (placement != null && !TerrainAllows(placement, cx, cy, hw, hh, isBuilding)) return false;
             foreach (var o in occupiedRects)
             {
@@ -361,6 +381,7 @@ public static partial class MissionSpecBuilder
         }
         (int X, int Y)? SearchAround(int sx, int sy, int hw, int hh, bool isB, int rings)
         {
+            if (layers != null && isB) (sx, sy) = MissionLayers.Align(sx, sy, hw, hh);   // buildings on the tile grid (the step keeps them there)
             if (IsAreaClear(sx, sy, hw, hh, isB)) return (sx, sy);
             int step = isB ? 32 : 24;
             for (int ring = 1; ring <= rings; ring++)
@@ -384,8 +405,10 @@ public static partial class MissionSpecBuilder
         foreach (var existing in units)
         {
             if (existing.UnitId == UNIT_START_LOCATION) continue;
-            var (hw, hh, _) = GetFootprint(existing.UnitId);
+            var (hw, hh, isB) = GetFootprint(existing.UnitId);
             occupiedRects.Add((existing.X - hw, existing.Y - hh, existing.X + hw, existing.Y + hh));
+            // the layers: resources and neutral buildings stand in the way, critters and the like do not
+            if (isB) layers?.Occupy(existing.X - hw, existing.Y - hh, existing.X + hw, existing.Y + hh);
         }
 
         uint nextSerial = (units.Count > 0 ? units.Max(u => u.Serial) : 1000u) + 1u;
@@ -395,9 +418,53 @@ public static partial class MissionSpecBuilder
             int py = Math.Clamp(y, 96, mapPxH - 96);
             if (checkOverlap && uid != UNIT_START_LOCATION)
             {
-                (px, py) = FindClearSpot(px, py, uid, home);
-                var (hw, hh, _) = GetFootprint(uid);
+                // on the ground its home stands on (T058)
+                (ushort su, int sr) = (placingUid, regionNeed);
+                placingUid = uid;
+                regionNeed = RegionFor(owner, home);
+                var savedOk = spotOk;
+                try
+                {
+                    // a protoss building in its owner's power, a zerg colony on its owner's creep, when the owner has some
+                    // (T058); with no such spot, where it can stand as before
+                    if (layers != null && NeedsPower(uid) && layers.HasField(MissionLayers.FieldPower, owner))
+                        spotOk = (cx, cy) => layers.InField(MissionLayers.FieldPower, owner, cx, cy);
+                    else if (layers != null && MissionLayers.NeedsCreep(uid) && layers.HasField(MissionLayers.FieldCreep, owner))
+                        spotOk = (cx, cy) => layers.InField(MissionLayers.FieldCreep, owner, cx, cy);
+                    var (fw, fh, fb) = GetFootprint(uid);
+                    var spot = FindClearSpot(px, py, uid, home);
+                    if (spotOk != savedOk && !IsAreaClear(spot.X, spot.Y, fw, fh, fb))
+                    {
+                        spotOk = savedOk;
+                        spot = FindClearSpot(px, py, uid, home);
+                        // a protoss building with no powered spot: the nearest spot with room for a pylon of its own beside it
+                        if (layers != null && NeedsPower(uid) && PylonFor(spot, fw, fh) == null)
+                        {
+                            var w0 = MissionLayers.Align(Math.Clamp(px, 160, mapPxW - 160), Math.Clamp(py, 160, mapPxH - 160), fw, fh);
+                            int tried = 0;
+                            for (int ring = 0; ring <= 24 && tried < 300; ring++)
+                            {
+                                (int X, int Y)? found = null;
+                                for (int dy = -ring; dy <= ring && found == null && tried < 300; dy++)
+                                    for (int dx = -ring; dx <= ring && found == null && tried < 300; dx++)
+                                    {
+                                        if (Math.Max(Math.Abs(dx), Math.Abs(dy)) != ring) continue;
+                                        (int X, int Y) c = (w0.X + dx * 32, w0.Y + dy * 32);
+                                        if (!IsAreaClear(c.X, c.Y, fw, fh, true)) continue;
+                                        tried++;
+                                        if (PylonFor(c, fw, fh) != null) found = c;
+                                    }
+                                if (found is { } f) { spot = f; break; }
+                            }
+                        }
+                    }
+                    (px, py) = spot;
+                }
+                finally { (placingUid, regionNeed) = (su, sr); spotOk = savedOk; }
+                var (hw, hh, isB) = GetFootprint(uid);
                 occupiedRects.Add((px - hw, py - hh, px + hw, py + hh));
+                layers?.Occupy(px - hw, py - hh, px + hw, py + hh);
+                if (isB) layers?.Placed(uid, owner, px, py, hw, hh);
             }
             units.Add(new ChkUnit
             {
@@ -410,9 +477,50 @@ public static partial class MissionSpecBuilder
                 ShieldPercent = 100,
                 EnergyPercent = 100
             });
+            // a protoss building the spec put where no pylon of its owner powers it: a pylon of its own beside it (T058)
+            if (checkOverlap && layers != null && NeedsPower(uid) && !layers.InField(MissionLayers.FieldPower, owner, px, py)
+                && PylonFor((px, py), 0, 0) is { } pp)
+                AddUnit(EnemyForces.Pylon, owner, pp.X, pp.Y, home);
             return (px, py);
+
+            // a pylon spot powering a building at b, with the building's footprint (hw by hh, 0 when it is down already) kept free meanwhile
+            (int X, int Y)? PylonFor((int X, int Y) b, int bhw, int bhh)
+            {
+                var (so, su, sr) = (spotOk, placingUid, regionNeed);
+                if (bhw > 0) layers!.Occupy(b.X - bhw, b.Y - bhh, b.X + bhw, b.Y + bhh);
+                try
+                {
+                    regionNeed = RegionFor(owner, home);   // as AddUnit will search for it
+                    // (inside the 160px a spot search keeps from the map edge, so the spot found is the one it gets)
+                    spotOk = (cx, cy) => InPowerField(b.X, b.Y, cx, cy, PowerBuildRx, PowerBuildRy) && cx >= 160 && cy >= 160 && cx <= mapPxW - 160 && cy <= mapPxH - 160;
+                    placingUid = EnemyForces.Pylon;
+                    var (pw, ph, _) = GetFootprint(EnemyForces.Pylon);
+                    return SearchAround(b.X, b.Y, pw, ph, true, 8);
+                }
+                finally
+                {
+                    (spotOk, placingUid, regionNeed) = (so, su, sr);
+                    if (bhw > 0) layers!.Occupy(b.X - bhw, b.Y - bhh, b.X + bhw, b.Y + bhh, -1);
+                }
+            }
         }
 
+        // The ground pieces (T058): a player's ground units and buildings stand on the ground its start stands on, when
+        // that start is the human's own or joined to it on the ground; on an island map (a start the player cannot
+        // walk to) there is no such rule, air and drops being the way there.
+        var humanEarly = spec.Players.FirstOrDefault(p => p.Type == "Human");
+        int humanRegion = 0;
+        if (layers != null && humanEarly != null)
+        {
+            var hc = corners.GetValueOrDefault(assignedCorners.GetValueOrDefault(humanEarly.Slot, "SW"), corners["SW"]);
+            humanRegion = layers.RegionAt(hc.X, hc.Y);
+        }
+        int RegionFor(int owner, (int X, int Y) start)
+        {
+            if (layers == null || humanRegion == 0) return 0;
+            int r = layers.RegionAt(start.X, start.Y);
+            return r != 0 && (r == humanRegion || (humanEarly != null && owner == humanEarly.Slot)) ? r : 0;
+        }
         foreach (var p in spec.Players)
         {
             string actualCorner = assignedCorners.GetValueOrDefault(p.Slot, "SW");
@@ -421,7 +529,8 @@ public static partial class MissionSpecBuilder
             bool flipFromOrig = randomizedSlots.Contains(p.Slot) && actualCorner != "Center";
             AddUnit(UNIT_START_LOCATION, (byte)p.Slot, bx, by, (bx, by), checkOverlap: false);
             if (p.Deployment != null) continue; // placed below, once every start and the player's base are down (T052)
-            foreach (var ug in p.Units)
+            // pylons first, so the buildings they power have their field (T058)
+            foreach (var ug in p.Units.OrderBy(u => u.UnitId == EnemyForces.Pylon ? 0 : 1))
             {
                 int dx = ug.Dx;
                 int dy = ug.Dy;
@@ -453,6 +562,7 @@ public static partial class MissionSpecBuilder
         var humanStart = humanP != null ? units.LastOrDefault(u => u.UnitId == UNIT_START_LOCATION && u.Owner == humanP.Slot) : null;
         (int X, int Y) humanPos = humanStart != null ? (humanStart.X, humanStart.Y)
             : humanP != null ? corners.GetValueOrDefault(assignedCorners.GetValueOrDefault(humanP.Slot, "SW"), corners["SW"]) : (midX, midY);
+        humanStartK = layers?.StartIndexAt(humanPos.X, humanPos.Y) ?? -1;
         double Dist((int X, int Y) a, (int X, int Y) b) => Math.Sqrt((double)(a.X - b.X) * (a.X - b.X) + (double)(a.Y - b.Y) * (a.Y - b.Y));
         (int X, int Y) Toward((int X, int Y) from, (int X, int Y) to, double px)
         {
@@ -509,6 +619,9 @@ public static partial class MissionSpecBuilder
             var basePos = corners.GetValueOrDefault(assignedCorners.GetValueOrDefault(p.Slot, "SW"), corners["SW"]);
             int safeTiles = DifficultyRules.SafeTiles(dep.SafeRadiusTiles, shortSide);
             enemySafe = humanP != null ? (humanPos.X, humanPos.Y, safeTiles * 32) : null;
+            // its ground units and buildings on the ground its start stands on (T058): the player's ground too, when the
+            // two are joined; an island map keeps each on its own (air and drops are the rule there)
+            regionNeed = RegionFor(owner, basePos);
             int far = DifficultyRules.FarTilesFor(dep.FarRadiusTiles, dep.SafeRadiusTiles, shortSide, Dist(basePos, humanPos) / 32.0) * 32;
             var centre = (midX, midY);
             var bases = new List<(int X, int Y)>();
@@ -520,10 +633,15 @@ public static partial class MissionSpecBuilder
                 bool power = NeedsPower(uid);
                 bool army = !isB && uid != dep.Worker && dep.SquadMax > 0;
                 var saved = spotOk;
-                if (power) spotOk = (cx, cy) => Powered(own, cx, cy);
+                var savedUid = placingUid;
+                placingUid = uid;
+                // power and creep from the layers when there are some (T058): zerg colonies on their owner's creep
+                if (power) spotOk = layers != null ? (cx, cy) => layers.InField(MissionLayers.FieldPower, own, cx, cy) : (cx, cy) => Powered(own, cx, cy);
+                else if (layers != null && MissionLayers.NeedsCreep(uid) && layers.HasField(MissionLayers.FieldCreep, own))
+                    spotOk = (cx, cy) => layers.InField(MissionLayers.FieldCreep, own, cx, cy);
                 else if (army) spotOk = (cx, cy) => JoinedSize(own, cx, cy) <= dep.SquadMax;
                 try { return PutWhere(uid, own, x, y, home, hw, hh, isB, power, army); }
-                finally { spotOk = saved; }
+                finally { spotOk = saved; placingUid = savedUid; }
             }
             (int X, int Y) Clamp((int X, int Y) q) => (Math.Clamp(q.X, 160, mapPxW - 160), Math.Clamp(q.Y, 160, mapPxH - 160));
             // near the wanted spot, else near one of its bases; beyond the far radius first when its home is
@@ -553,8 +671,11 @@ public static partial class MissionSpecBuilder
                 for (int cy = 160; cy < mapPxH - 160; cy += 32)
                     for (int cx = 160; cx < mapPxW - 160; cx += 32)
                         cands.Add((cx, cy));
-                foreach (var q in cands.OrderBy(q => Dist(q, humanPos) >= far ? 0 : 1).ThenBy(q => Dist(q, home)))
+                foreach (var c in cands.OrderBy(q => Dist(q, humanPos) >= far ? 0 : 1).ThenBy(q => Dist(q, home)))
+                {
+                    var q = layers != null && isB ? MissionLayers.Align(c.X, c.Y, hw, hh) : c;
                     if (IsAreaClear(q.X, q.Y, hw, hh, isB)) return q;
+                }
                 return null;
             }
             int placedBuildings = 0;
@@ -563,6 +684,8 @@ public static partial class MissionSpecBuilder
             {
                 if (GetFootprint(uid).IsBuilding && !EnemyForces.IsDefense(uid)) placedBuildings++;
                 occupiedRects.Add((s.X - hw, s.Y - hh, s.X + hw, s.Y + hh));
+                layers?.Occupy(s.X - hw, s.Y - hh, s.X + hw, s.Y + hh);
+                if (GetFootprint(uid).IsBuilding) layers?.Placed(uid, own, s.X, s.Y, hw, hh);
                 units.Add(new ChkUnit { Serial = nextSerial++, X = (ushort)s.X, Y = (ushort)s.Y, UnitId = uid, Owner = own, HpPercent = 100, ShieldPercent = 100, EnergyPercent = 100 });
                 if (uid == EnemyForces.Pylon)
                 {
@@ -581,10 +704,15 @@ public static partial class MissionSpecBuilder
                 (int X, int Y)? PylonBeside((int X, int Y) b)
                 {
                     occupiedRects.Add((b.X - hw, b.Y - hh, b.X + hw, b.Y + hh));
+                    layers?.Occupy(b.X - hw, b.Y - hh, b.X + hw, b.Y + hh);
                     spotOk = (cx, cy) => InPowerField(b.X, b.Y, cx, cy, PowerBuildRx, PowerBuildRy);
+                    var bu = placingUid;
+                    placingUid = EnemyForces.Pylon;
                     var ps = SearchAround(b.X, b.Y, pw, ph, true, 8);
+                    placingUid = bu;
                     spotOk = null;
                     occupiedRects.RemoveAt(occupiedRects.Count - 1);
+                    layers?.Occupy(b.X - hw, b.Y - hh, b.X + hw, b.Y + hh, -1);
                     return ps;
                 }
                 try
@@ -601,8 +729,9 @@ public static partial class MissionSpecBuilder
                         tries = tries.OrderBy(q => Dist(q, humanPos) >= far ? 0 : 1).ThenBy(q => Dist(q, home)).ToList();
                     }
                     int checkedSpots = 0;
-                    foreach (var b in tries)
+                    foreach (var t in tries)
                     {
+                        var b = anywhere && layers != null ? MissionLayers.Align(t.X, t.Y, hw, hh) : t;
                         if (anywhere && !IsAreaClear(b.X, b.Y, hw, hh, true)) continue;
                         if (++checkedSpots > 400) break;
                         if (PylonBeside(b) is not { } pp) continue;
@@ -766,6 +895,7 @@ public static partial class MissionSpecBuilder
                 }
                 bool keepFar = Dist(home, humanPos) >= far;
                 int minFromPlayer = safeTiles * 32 + 64;
+                placingUid = 0;   // a ground squad
                 // passes, the far share first: 0 all; 1 beyond the far radius, fitting; 5 the same a little closer
                 // together (SquadNearTiles); 2 in the guard radius, fitting; 3 fitting; 4 apart only
                 foreach (int pass in new[] { 0, 1, 5, 2, 3, 4 })
@@ -785,7 +915,8 @@ public static partial class MissionSpecBuilder
                             // apart on both axes: units link by x and y each within 6 tiles
                             int apart = (pass == 5 ? SquadNearTiles : SquadApartTiles) * 32;
                             if (squadAnchors.Any(o => Math.Max(Math.Abs(o.X - q.X), Math.Abs(o.Y - q.Y)) < apart)) continue;
-                            if (placement != null && !TerrainAllows(placement, q.X, q.Y, 16, 16, false)) continue;
+                            if (layers != null ? !layers.UnitStands(q.X, q.Y, 16, 16) || (regionNeed != 0 && layers.RegionAt(q.X, q.Y) != regionNeed)
+                                               : placement != null && !TerrainAllows(placement, q.X, q.Y, 16, 16, false)) continue;
                             if (pass != 4 && !Fits(q)) continue;
                             if (pass == 4) dep.Crowded++;
                             if (keepFar && Dist(q, humanPos) < far) dep.FarLost++;
@@ -841,6 +972,7 @@ public static partial class MissionSpecBuilder
                         Put(g.UnitId, owner, at.X + (n % 3 - 1) * sp, at.Y + (n / 3) * sp, at);
             }
             enemySafe = null;
+            regionNeed = 0;
             buildBlocks.Clear();
         }
 
@@ -871,6 +1003,10 @@ public static partial class MissionSpecBuilder
                     var pushed = InMap(Toward(humanPos, g, waveMin + 32));
                     g = Dist(pushed, humanPos) >= waveMin ? pushed : InMap(gates[0]);
                 }
+                // a ground path from there to the player's start (T058): else the nearest spot on the player's ground
+                if (layers != null && layers.RegionAt(humanPos.X, humanPos.Y) is int hr && hr != 0 && layers.RegionAt(g.X, g.Y) != hr
+                    && layers.NearestIn(hr, g.X, g.Y, Math.Max(mapPxW, mapPxH) / 32, (x, y) => Dist((x, y), humanPos) >= waveMin && x >= 160 && y >= 160 && x <= mapPxW - 160 && y <= mapPxH - 160) is { } onGround)
+                    g = onGround;
                 uint loc = WaveFirstLoc + (uint)j;
                 SetLoc((int)loc, (uint)Math.Clamp(g.X - 96, 0, mapPxW), (uint)Math.Clamp(g.Y - 96, 0, mapPxH),
                     (uint)Math.Clamp(g.X + 96, 0, mapPxW), (uint)Math.Clamp(g.Y + 96, 0, mapPxH), $"Wave_{j + 1}");
