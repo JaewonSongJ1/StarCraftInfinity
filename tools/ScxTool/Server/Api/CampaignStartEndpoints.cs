@@ -103,6 +103,7 @@ public static partial class CampaignServer
             {
                 chosenOffer.MissionType = "annihilation";
                 chosenOffer.MissionTypeLabel = "전면 섬멸전";
+                MissionComposition.Refit(scDef, world, chosenOffer, DifficultyRules.Load(workspaceRoot));   // T121
             }
             world.SelectedNodeId = chosenOffer.NodeId;
             foreach (var n in world.Nodes) n.Flashpoint = n.Id.Equals(chosenOffer.NodeId, StringComparison.OrdinalIgnoreCase);

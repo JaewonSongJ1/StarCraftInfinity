@@ -21,7 +21,9 @@ public static class MissionSpecCompiler
         string PrimaryObjectiveSummary,
         string OptionalObjectiveSummary,
         int DifficultyTier,
-        string DifficultyLabel);
+        string DifficultyLabel,
+        // T121: the enemy sides the briefing talks about (debug server answer and tests: the same count as the map's)
+        IReadOnlyList<string>? BriefingEnemySides = null);
 
     public sealed record DifficultyProfile(
         int Tier,
@@ -527,7 +529,8 @@ public static class MissionSpecCompiler
         // Enemy forces, waves and the player's start by the rule table (T052); without the table, the fixed bases above.
         EnemyForces.ApplyToSpec(spec, forcesRules, diff.Tier, offer.MissionRole, mapTiles > 0 ? mapTiles : 16384, heroUid, new Random(forcesSeed));
 
-        return new CompiledMissionResult(spec, slotFactionIds, aiResult, primarySummary, optionalSummary, diff.Tier, diff.Label);
+        return new CompiledMissionResult(spec, slotFactionIds, aiResult, primarySummary, optionalSummary, diff.Tier, diff.Label,
+            twoEnemySides ? new[] { bE1Fac.Name, bE2Fac.Name } : new[] { bE1Fac.Name });
     }
 
     /// <summary>Names a briefing line may say as they are (T056): the scenario's places, regions and factions.</summary>

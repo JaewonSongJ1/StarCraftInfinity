@@ -260,8 +260,10 @@ class Program
                         int firstTurn = world.TurnNumber;
                         for (int t = 0; t < count; t++)
                         {
+                            // each turn from the world as saved (an offer decided last turn would look like a historical alliance)
+                            world = System.Text.Json.JsonSerializer.Deserialize<CampaignWorldState>(File.ReadAllText(args[4], Encoding.UTF8), readOpts)!;
+                            plan = world.CurrentTurnPlan!;
                             world.TurnNumber = firstTurn + t;
-                            foreach (var o in plan.MissionOffers) { o.Composition = ""; o.EnemySlots = new(); }
                             if (args.Length >= 8)
                             {
                                 var offer = plan.MissionOffers.First(o => o.NodeId == args[6]);
@@ -274,6 +276,10 @@ class Program
                                 ["missionType"] = o.MissionType,
                                 ["phase"] = MissionComposition.PhaseOf(world, o.MissionRole).ToString(),
                                 ["composition"] = o.Composition,
+                                ["enemyRace1"] = o.EnemyRace1,
+                                ["enemyRace2"] = o.EnemyRace2,
+                                ["enemyAlliedCoalition"] = o.EnemyAlliedCoalition,
+                                ["overview"] = o.Overview,
                                 ["slots"] = System.Text.Json.JsonSerializer.SerializeToNode(o.EnemySlots, Json),
                                 ["sentence"] = MissionComposition.Sentence(o, MissionComposition.OwnerName(sc, world, o)),
                                 ["lineup"] = MissionComposition.LineupForPrompt(sc, o, world.PlayerRace)

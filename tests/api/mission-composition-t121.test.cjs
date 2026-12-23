@@ -235,16 +235,48 @@ test("the conference check wants the turncoats named and the relation kept", () 
   assert.equal(check("ffa", "", "칼락스 군체|개문 교단", "우리 동맹군이 온다. 칼락스 군체를 쳐라."), "");
 });
 
-test("until the map builds turncoat sides no turncoat is picked, and a rebel city is fought against its owner", async () => {
+test("until the map builds the sides of a composition, every offer keeps its old form", async () => {
   const world = await startWorld("Terran");
   for (const [completed, opts] of [[4, {}], [5, {}], [8, {}], [8, { eliminate: ["kalax_brood"] }]]) {
     const w = at(world, completed, opts);
     w.nodes.find(n => n.id === w.currentTurnPlan.missionOffers[0].nodeId).rebelTraitorId = scenario.traitorFactions.find(t => t.race === "Terran").id;
-    for (const o of flat(compose(w, 60, null, false))) {
-      assert.ok(["vs_other", "ffa"].includes(o.composition), JSON.stringify(o));
-      for (const s of o.slots) assert.equal(s.isTraitor, false, JSON.stringify(o));
-      const owner = w.nodes.find(n => n.id === o.nodeId).owner;
-      if (o.slots.length) assert.equal(o.slots[0].factionId, owner, JSON.stringify(o));
+    const before = Object.fromEntries(w.currentTurnPlan.missionOffers.map(o => [o.nodeId, o]));
+    for (const o of flat(compose(w, 30, null, false))) {
+      const b = before[o.nodeId];
+      assert.equal(o.composition, "", JSON.stringify(o));
+      assert.deepEqual(o.slots, []);
+      assert.deepEqual([o.missionType, o.enemyRace1, o.enemyRace2, o.enemyAlliedCoalition, o.overview],
+        [b.missionType, b.enemyRace1, b.enemyRace2, b.enemyAlliedCoalition, b.overview]);
+    }
+  }
+});
+
+test("a historical enemy alliance is left as the turn director made it", async () => {
+  const world = await startWorld("Terran");
+  const w = at(world, 8);
+  const o0 = w.currentTurnPlan.missionOffers[0];
+  Object.assign(o0, { missionType: "annihilation", allianceLabel: "헬리온 vs 칼락스·오린 연합", enemyAlliedCoalition: true, enemyRace1: "Zerg", enemyRace2: "Protoss", overview: "칼락스·오린 연합군이 맞선다." });
+  const o = compose(w, 1)[0].find(x => x.nodeId === o0.nodeId);
+  assert.equal(o.composition, "");
+  assert.deepEqual([o.enemyAlliedCoalition, o.enemyRace1, o.enemyRace2, o.overview], [true, "Zerg", "Protoss", "칼락스·오린 연합군이 맞선다."]);
+});
+
+test("over a campaign the briefing talks about as many enemy sides as the map has computer enemies", async () => {
+  for (const race of ["Terran", "Protoss"]) {
+    await startWorld(race);
+    for (let n = 2; n <= 10; n++) {
+      const qs = new URLSearchParams({ scenarioId: SC, debugWin: "true", missionLimit: "10" });
+      const w = await call(B, "POST", `/api/complete-mission?${qs}`, { headers: USER, body: { scenarioId: SC, outcome: "victory", mode: "analyze", missionLimit: 10 } });
+      assert.equal(w.status, 200, w.text);
+      const ws = (await call(B, "GET", `/api/scenario-state?scenarioId=${SC}`, { headers: USER })).json.worldState;
+      if (ws.endingReached) break;
+      const r = await call(B, "POST", "/api/generate-next-mission", { headers: USER, body: { scenarioId: SC, nodeId: ws.selectedNodeId, missionLimit: 10, enableVoice: false } });
+      assert.equal(r.status, 200, r.text);
+      const spec = JSON.parse(fs.readFileSync(path.join(LOCAL_WS, "campaign", "users", USER_ID, "scenarios", SC, "generated_specs", `${r.json.missionId}_${race}.json`), "utf8"));
+      const enemies = spec.players.filter(p => p.type === "Computer" && p.force !== 0);
+      assert.ok(Array.isArray(r.json.briefingEnemySides), r.text);
+      assert.equal(r.json.briefingEnemySides.length, enemies.length,
+        `${race} ${r.json.missionId} ${r.json.missionType}: briefing ${r.json.briefingEnemySides} / map ${enemies.map(p => p.race + ":f" + p.force)}`);
     }
   }
 });

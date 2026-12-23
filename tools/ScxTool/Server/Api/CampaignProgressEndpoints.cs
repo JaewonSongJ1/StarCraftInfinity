@@ -637,6 +637,7 @@ public static partial class CampaignServer
                 missionTitle = spec.Title,
                 missionType = spec.MissionType,
                 difficultyTier = compiled.DifficultyTier,   // T052: the rule table tier the enemy was built for
+                briefingEnemySides = _debugMode ? compiled.BriefingEnemySides : null,   // T121 tests: debug server only
                 missionRole = chosenOffer.MissionRole,
                 missionTypeLabel = chosenOffer.MissionTypeLabel,
                 fileName = newFile,

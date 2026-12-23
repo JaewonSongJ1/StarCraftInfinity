@@ -175,6 +175,16 @@ public static class MissionComposition
     }
 
     /// <summary>
+    /// The offer's composition decided again when its mission type was changed after the plan was made (the first
+    /// mission's rule) and the composition no longer fits that type. Nothing changes while offers keep their old form.
+    /// </summary>
+    public static void Refit(ScenarioDefinition sc, CampaignWorldState world, MissionOffer offer, JsonObject? rules = null)
+    {
+        if (string.IsNullOrWhiteSpace(offer.Composition) || Mix.From(rules).Allowed(offer.MissionType).Contains(offer.Composition)) return;
+        Redecide(sc, world, offer, rules);
+    }
+
+    /// <summary>
     /// Debug server only (tests): the offer's composition decided again after its mission type was changed
     /// (debugMissionType), keeping that type even late.
     /// </summary>
@@ -200,6 +210,12 @@ public static class MissionComposition
     private static void Decide(ScenarioDefinition sc, CampaignWorldState world, MissionOffer offer, List<ScenarioFactionDef> alive,
         Mix mix, Random rng, string? forced, bool keepType = false)
     {
+        // A historical enemy alliance (Three Kingdoms' Red Cliffs: Shu and Wu against Wei) keeps the offer as the turn
+        // director made it: its label, overview and coalition stay as they are.
+        bool historical = !string.IsNullOrWhiteSpace(offer.AllianceLabel) || (offer.EnemyAlliedCoalition && string.IsNullOrWhiteSpace(offer.Composition));
+        // Until the map builds the sides of a composition (T122), offers keep their old form, so the briefing and the
+        // map count the same enemies (the compiler's old path). Only the debug server's force goes ahead.
+        if (forced == null && (!KinScxReady || historical)) return;
         // A composition decided before (the turn plan, then a debug force) leaves no sentence behind.
         if (Sentence(offer, OwnerName(sc, world, offer)) is { } old)
             offer.Overview = offer.Overview.Replace(" " + old, "").Replace(old, "").Trim();
