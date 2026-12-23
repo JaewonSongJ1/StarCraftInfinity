@@ -80,7 +80,6 @@ public static partial class CampaignServer
             byte[] contBytes = File.ReadAllBytes(StrategicMapEngine.ContinentFilePath(workspaceRoot, contScenario, contIndex));
             ctx.Response.StatusCode = 200;
             ctx.Response.ContentType = "application/json; charset=utf-8";
-            ctx.Response.Headers.Append("Access-Control-Allow-Origin", "*");
             ctx.Response.ContentLength = contBytes.Length;
             ctx.Response.Body.Write(contBytes, 0, contBytes.Length);
             return true;

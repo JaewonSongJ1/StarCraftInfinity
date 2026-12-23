@@ -198,12 +198,19 @@ public static partial class CampaignServer
         string path = ctx.Request.Path.Value ?? "/";
         string method = ctx.Request.Method.ToUpperInvariant();
 
+        // T111: no other site may show the page in a frame (a meta CSP cannot say this), on every answer.
+        ctx.Response.Headers["Content-Security-Policy"] = "frame-ancestors 'none'";
+        ctx.Response.Headers["X-Frame-Options"] = "DENY";
+        bool corsAllowed = AllowCors(ctx);
+
         if (method == "OPTIONS")
         {
             ctx.Response.StatusCode = 204;
-            ctx.Response.Headers.Append("Access-Control-Allow-Origin", "*");
-            ctx.Response.Headers.Append("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
-            ctx.Response.Headers.Append("Access-Control-Allow-Headers", "Content-Type, Authorization, X-User-Id, X-Guest-Id, X-AI-Provider, X-AI-Key, X-AI-Quality");
+            if (corsAllowed)
+            {
+                ctx.Response.Headers.Append("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
+                ctx.Response.Headers.Append("Access-Control-Allow-Headers", "Content-Type, Authorization, X-User-Id, X-Guest-Id, X-AI-Provider, X-AI-Key, X-AI-Quality");
+            }
             return;
         }
 
@@ -272,11 +279,28 @@ public static partial class CampaignServer
         ctx.Response.Body.Write(bytes, 0, bytes.Length);
     }
 
+    /// <summary>
+    /// CORS (T111). The page always calls its own server (the same origin), which needs no CORS at all. Online no
+    /// other site is allowed: the API carries login tokens and the player's own AI key. Locally only pages on this
+    /// PC (localhost, 127.0.0.1) are, so a website open in the browser cannot read or drive the local server.
+    /// Adds the allow-origin header (the caller's origin, never "*") when allowed; true then.
+    /// </summary>
+    internal static bool AllowCors(HttpContext ctx)
+    {
+        string origin = ctx.Request.Headers.Origin.ToString();
+        if (IsOnlineCloudMode || string.IsNullOrEmpty(origin)) return false;
+        if (!Uri.TryCreate(origin, UriKind.Absolute, out var u) || u.Scheme is not ("http" or "https")
+            || !(u.Host == "localhost" || u.Host == "127.0.0.1" || u.Host == "[::1]"))
+            return false;
+        ctx.Response.Headers["Access-Control-Allow-Origin"] = origin;
+        ctx.Response.Headers.Append("Vary", "Origin");
+        return true;
+    }
+
     private static void WriteJson(HttpResponse res, int statusCode, object payload)
     {
         res.StatusCode = statusCode;
         res.ContentType = "application/json; charset=utf-8";
-        res.Headers.Append("Access-Control-Allow-Origin", "*");
         byte[] bytes = Encoding.UTF8.GetBytes(JsonSerializer.Serialize(payload, PrettyJson));
         res.ContentLength = bytes.Length;
         res.Body.Write(bytes, 0, bytes.Length);

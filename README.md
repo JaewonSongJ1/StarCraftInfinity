@@ -150,7 +150,8 @@ node tests/run.cjs --unit   # 지도·점령 규칙만 (수 초)
   - 이 네 제공자는 설정의 `aiModel`을 쓰지 않고 이 표를 따릅니다. Ollama만 `aiModel` 하나를 모든 호출에 씁니다.
   - 예전 설정의 `aiThinkingLevel`(T062 생각 수준)만 있으면 높음으로 봅니다. 이 필드는 읽기만 하고 다시 저장하지 않습니다.
 - **본인 키(T107)**: 화면은 요청마다 `X-AI-Provider`(`gemini`|`claude`|`openai`|`deepseek`), `X-AI-Key`, `X-AI-Quality` 헤더로 보냅니다. 서버는 키를 저장·기록하지 않고 각 제공자의 공식 주소로만 보냅니다(주소·모델을 바꾸는 헤더는 받지 않고, Ollama는 본인 키로 받지 않음). 키가 틀리거나 크레딧이 없으면 그 미션은 기본 대본으로 만들고 응답의 `aiSource`(`builtin_byok_invalid_key` 등)와 `aiSourceReason`으로 이유를 알립니다. 이때 체험 횟수는 쓰지 않습니다.
-  - 연결 확인: `POST /api/ai/check-key`(같은 헤더) → `{ok, result, provider, model, ms, message}`. result는 `ok` / `invalid_key` / `quota` / `model_missing` / `network` / `error`, 헤더가 없으면 400 `missing_key`, 1분에 5번(`SERVER_AI_KEY_CHECK_PER_MINUTE`)을 넘으면 429 `too_many`.
+  - 연결 확인: `POST /api/ai/check-key`(같은 헤더) → `{ok, result, provider, model, ms, message}`. result는 `ok` / `invalid_key` / `quota` / `model_missing` / `network` / `error`, 헤더가 없으면 400 `missing_key`, 1분에 5번(`SERVER_AI_KEY_CHECK_PER_MINUTE`)을 넘으면 429 `too_many`. 온라인에서는 로그인한 계정만 쓸 수 있습니다(손님은 401 `login_required`, T111).
+- **보안 헤더(T111)**: 모든 응답에 `Content-Security-Policy: frame-ancestors 'none'`와 `X-Frame-Options: DENY`를 붙여 다른 사이트가 화면을 프레임에 넣지 못하게 합니다. CORS는 온라인에서는 허용하지 않고(화면은 같은 출처에서만 부름), 로컬에서는 이 PC의 페이지(`localhost`, `127.0.0.1`)만 그 출처 그대로 허용합니다.
 - 서버 키는 브라우저로 전달되지 않으며(`/api/state` 응답에서 제외), AI가 설정되지 않았거나 오프라인이면 내장 템플릿으로 자동 폴백됩니다.
 
 ### 5. 브리핑 음성 생성 환경 (선택 사항)

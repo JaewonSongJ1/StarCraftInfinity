@@ -70,6 +70,12 @@ public static partial class CampaignServer
         // server is no tool for trying keys.
         if (method == "POST" && path == "/api/ai/check-key")
         {
+            // T111: online only accounts may check a key, so the server is no free key tester for anyone.
+            if (IsOnlineCloudMode && !AiRuntimePolicy.IsAccount(userId))
+            {
+                WriteJson(ctx.Response, 401, new { ok = false, error = "login_required", result = "login_required", message = "로그인하면 키를 확인할 수 있습니다." });
+                return true;
+            }
             var byok = AiRuntimePolicy.ByokFrom(ctx.Request);
             if (byok == null)
             {
