@@ -365,7 +365,7 @@ public static partial class CampaignServer
 
             var syncedState = isLocalUser ? SyncLegacyStateJson(statePath, world) : new JsonObject();
 
-            DebugLog($"미션 완료: {curId} | 시나리오={scDef.Id} | 턴={world.TurnNumber} | 점령=[{string.Join(", ", resolution.CapturedNodeNames)}] | 세력 간 교전={resolution.AiWarEvents.Count}건 | 다음 미션 후보={turnPlan?.MissionOffers.Count ?? 0}곳 | 전황 분석 AI={AiLogLabel(turnPlan?.UsedAi ?? false, turnPlan?.Model)}");
+            DebugLog($"미션 완료: {curId} | 시나리오={scDef.Id} | 턴={world.TurnNumber} | 점령=[{string.Join(", ", resolution.CapturedNodeNames)}] | 세력 간 교전={resolution.AiWarEvents.Count}건 | 다음 미션 후보={turnPlan?.MissionOffers.Count ?? 0}곳 | {AiQualityLabel(aiResComp.Settings)} | {AiCallLabel("전황 분석", turnPlan?.UsedAi ?? false, turnPlan?.Model, aiResComp.Settings, AiQuality.Use.TurnPlan)}");
 
             WriteJson(ctx.Response, 200, new
             {
@@ -571,7 +571,7 @@ public static partial class CampaignServer
                 nextScxBuildMs = swNextStep.ElapsedMilliseconds;
             }
             long nextTotalMs = swNextTotal.ElapsedMilliseconds;
-            Console.WriteLine($"[성능] 다음 미션 생성 ({scDef.Id}/{nextId}) | 총 {nextTotalMs}ms | 미션 브리핑 AI {nextAiCompileMs}ms | 음성 {nextVoiceMs}ms | 맵 빌드 {nextScxBuildMs}ms | AI={AiLogLabel(aiResult.UsedAi, aiResult.Model)}");
+            Console.WriteLine($"[성능] 다음 미션 생성 ({scDef.Id}/{nextId}) | 총 {nextTotalMs}ms | 미션 브리핑 AI {nextAiCompileMs}ms | 음성 {nextVoiceMs}ms | 맵 빌드 {nextScxBuildMs}ms | {AiQualityLabel(effNextSettings)} | {AiCallLabel("미션 브리핑", aiResult.UsedAi, aiResult.Model, effNextSettings, AiQuality.Use.Mission)}");
 
             string p1Clock = MissionSpecBuilder.CornerToClockLabel(assignedCorners.GetValueOrDefault(0, "SW"));
             world.CampaignPhase = "ready_to_play";
@@ -609,7 +609,7 @@ public static partial class CampaignServer
 
             var syncedState = isLocalUser ? SyncLegacyStateJson(statePath, world) : new JsonObject();
 
-            DebugLog($"다음 미션 생성: {nextId} | 시나리오={scDef.Id} | 미션 유형={spec.MissionType} | 파일={newFile} | 대상 도시={chosenOffer.NodeName} | 시작 위치={p1Clock} | 난이도=Tier{compiled.DifficultyTier} | 미션 브리핑 AI={AiLogLabel(aiResult.UsedAi, aiResult.Model)} | 맵={MapLogLabel(simulateMapBuild)}{voiceNote}");
+            DebugLog($"다음 미션 생성: {nextId} | 시나리오={scDef.Id} | 미션 유형={spec.MissionType} | 파일={newFile} | 대상 도시={chosenOffer.NodeName} | 시작 위치={p1Clock} | 난이도=Tier{compiled.DifficultyTier} | {AiQualityLabel(effNextSettings)} | {AiCallLabel("미션 브리핑", aiResult.UsedAi, aiResult.Model, effNextSettings, AiQuality.Use.Mission)} | 맵={MapLogLabel(simulateMapBuild)}{voiceNote}");
             string nextMsg = simulateMapBuild
                 ? (aiResult.UsedAi ? $"미션이 생성되었습니다. ({chosenOffer.MissionTypeLabel} · AI: {aiResult.Model} · 디버그)" : $"미션이 생성되었습니다. ({chosenOffer.MissionTypeLabel} · 디버그 시뮬레이션)")
                 : (aiResult.UsedAi ? $"미션이 생성되었습니다. ({chosenOffer.MissionTypeLabel} · AI: {aiResult.Model})" : $"미션이 생성되었습니다. ({chosenOffer.MissionTypeLabel})");

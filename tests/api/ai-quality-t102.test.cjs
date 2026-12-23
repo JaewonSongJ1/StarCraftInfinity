@@ -110,3 +110,27 @@ test("the page's X-AI-Quality wins over the saved tier; the preview goes to flas
     assert.equal(requests[0].key, KEY);
   }
 });
+
+// T104: the [성능] and [DEBUG] lines name the tier and each call apart ("내장" when the built-in logic answered).
+test("the log lines show the tier and each call apart (T104)", { skip: !enabled }, async () => {
+  const LOGF = path.join(WS, "..", "ws-quality.log");
+  const before = fs.readFileSync(LOGF, "utf8").length;
+  // quality none: nothing is called
+  const off = await call(B, "POST", "/api/start-campaign", { headers: USER, body: { scenarioId: "taros_iv", race: "Terran", missionLimit: 10, enableVoice: false } });
+  assert.equal(off.status, 200, off.text);
+  await new Promise(r => setTimeout(r, 300));
+  let log = fs.readFileSync(LOGF, "utf8").slice(before);
+  assert.match(log, /\[성능\] 캠페인 시작 .*\| AI 품질=없음 \| 전황 분석=내장 \| 미션 브리핑=내장/);
+  assert.match(log, /\[DEBUG [^\]]*\] 미션 시작: .*\| AI 품질=없음 \| 전황 분석=내장 \| 미션 브리핑=내장 \| 맵=/);
+  assert.doesNotMatch(log, /AI=사용|AI=미사용|전황 분석 AI=/);
+  assert.ok(!log.includes(KEY));
+  // quality high from the page: both calls go out; the fake's answers do not read, so both fall back to the built-in logic
+  const mid = fs.readFileSync(LOGF, "utf8").length;
+  const on = await call(B, "POST", "/api/start-campaign", { headers: { ...USER, "X-AI-Quality": "high" }, body: { scenarioId: "taros_iv", race: "Terran", missionLimit: 10, enableVoice: false } });
+  assert.equal(on.status, 200, on.text);
+  await new Promise(r => setTimeout(r, 300));
+  log = fs.readFileSync(LOGF, "utf8").slice(mid);
+  assert.match(log, /\[AI 호출\] turn plan gemini\/gemini-3\.5-flash-lite 생각=none/);
+  assert.match(log, /\[AI 호출\] mission gemini\/gemini-4-helium 생각=low/);
+  assert.match(log, /\[성능\] 캠페인 시작 .*\| AI 품질=높음 \| 전황 분석=내장 \| 미션 브리핑=내장/);
+});
