@@ -33,7 +33,7 @@
 - **로컬 모드**: 사용자 한 명, 저장은 `campaign/` 폴더, 사용자 ID는 `local`, AI 설정은 `campaign/settings.json`(Git 밖)
 - **온라인 모드** (`CampaignServer.IsOnlineCloudMode`): 여러 사용자, 저장은 Supabase, AI는 Cloud Run 환경 변수(SERVER_AI_*), 디스크와 메모리는 인스턴스가 재시작되면 사라짐
 
-브리핑 대본의 기준(사용자 평가)은 계획 파일 `handoff/P015-briefing-story-character.md`에 쌓여 있습니다. 브리핑 일을 시작하기 전에 끝부분의 평가 요지를 읽습니다. 샘플은 `work/briefing-samples/samples.md` 한 파일만 두고 매번 덮어씁니다.
+브리핑 대본의 기준(사용자 평가)은 계획 파일 `handoff/P015-briefing-story-character.md`에 쌓여 있습니다. 브리핑 일을 시작하기 전에 끝부분의 평가 요지를 읽습니다. 글 샘플(samples.md)은 더 만들지 않고, 확인은 게임 안 확인용 맵(`Maps\T###_test\`)으로 분량과 호흡을 봅니다(사용자 2026-12-23).
 
 ## 작업 규칙
 
