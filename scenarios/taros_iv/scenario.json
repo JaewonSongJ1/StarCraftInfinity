@@ -110,6 +110,7 @@
       "avatar": "H"
     }
   ],
+  "briefingMedium": "video",
   "briefingCast": {
     "note": "브리핑 화상 회의 등장 인물. adjutants는 플레이어 종족별 부관, factionMembers는 세력별 회의 인물(플레이어 세력이면 아군, 아니면 적). 설명은 SCENARIO.md와 docs/SCENARIO_GUIDE.md ⑪절.",
     "adjutants": {
@@ -122,6 +123,10 @@
         "playerTitle": "정신체",
         "playerAddress": "정신체님",
         "speechStyle": "충성스럽고 과장된 말투. 승전을 부풀려 칭송하고 적을 깔본다",
+        "traits": [
+          "fanatic_loyalist",
+          "arrogant_blunderer"
+        ],
         "portraitUnitId": 42,
         "portraitUnit": "Overlord",
         "hqScene": "칼락스 군체의 메인 하이브"
@@ -135,6 +140,10 @@
         "playerTitle": "사령관",
         "playerAddress": "사령관",
         "speechStyle": "돈과 광맥 이야기만 하는 거만한 재벌 3세. 명령조로 짧게 말한다",
+        "traits": [
+          "overconfident_heir",
+          "greedy_profiteer"
+        ],
         "portraitUnitId": 12,
         "portraitUnit": "Battlecruiser",
         "hqScene": "헬리온 개척단 궤도 채굴선 사령실"
@@ -148,6 +157,10 @@
         "playerTitle": "집정관",
         "playerAddress": "집정관님",
         "speechStyle": "침착하고 절제된 존댓말. 균열의 위험을 늘 먼저 짚는다",
+        "traits": [
+          "cold_strategist",
+          "sharp_analyst"
+        ],
         "portraitUnitId": 71,
         "portraitUnit": "Arbiter",
         "hqScene": "오린 수호회 봉인 성소"
@@ -163,7 +176,11 @@
           "portraitUnitId": 45,
           "portraitUnit": "Queen",
           "speechStyle": "냉철하고 교활한 군체 전략가",
-          "personality": "교활함, 먹잇감을 비웃음"
+          "personality": "교활함, 먹잇감을 비웃음",
+          "traits": [
+            "cold_strategist",
+            "mocking_trickster"
+          ]
         },
         {
           "id": "krakk",
@@ -173,7 +190,11 @@
           "portraitUnitId": 38,
           "portraitUnit": "Hydralisk",
           "speechStyle": "날카롭고 짧은 사냥꾼의 말",
-          "personality": "사냥 본능, 피에 굶주림"
+          "personality": "사냥 본능, 피에 굶주림",
+          "traits": [
+            "hungry_predator",
+            "glory_seeker"
+          ]
         },
         {
           "id": "vorak",
@@ -183,7 +204,10 @@
           "portraitUnitId": 39,
           "portraitUnit": "Ultralisk",
           "speechStyle": "낮고 짧은 위협",
-          "personality": "저돌적, 압도적 위압감"
+          "personality": "저돌적, 압도적 위압감",
+          "traits": [
+            "reckless_hothead"
+          ]
         }
       ],
       "helion_syndicate": [
@@ -195,7 +219,11 @@
           "portraitUnitId": 12,
           "portraitUnit": "Battlecruiser",
           "speechStyle": "거만한 재벌 3세, 손해를 못 참는다",
-          "personality": "오만함, 상대를 벌레·광신도로 깔봄"
+          "personality": "오만함, 상대를 벌레·광신도로 깔봄",
+          "traits": [
+            "overconfident_heir",
+            "greedy_profiteer"
+          ]
         },
         {
           "id": "marcus_van",
@@ -204,8 +232,12 @@
           "isLeader": true,
           "portraitUnitId": 0,
           "portraitUnit": "Marine",
-          "speechStyle": "현실적이고 거친 야전 사령관",
-          "personality": "거친 협박, 실리 우선"
+          "speechStyle": "현실적이고 거친 야전 사령관. 냉소적인 농담을 던진다",
+          "personality": "거친 협박, 실리 우선",
+          "traits": [
+            "cynical_joker",
+            "grizzled_mentor"
+          ]
         },
         {
           "id": "elsa_bron",
@@ -215,7 +247,11 @@
           "portraitUnitId": 9,
           "portraitUnit": "Science Vessel",
           "speechStyle": "숫자와 일정으로 말하는 사무적 말투",
-          "personality": "냉소적, 손익 계산"
+          "personality": "냉소적, 손익 계산",
+          "traits": [
+            "pragmatic_merchant",
+            "sharp_analyst"
+          ]
         }
       ],
       "orin_conclave": [
@@ -227,7 +263,11 @@
           "portraitUnitId": 65,
           "portraitUnit": "Zealot",
           "speechStyle": "단호하고 명예로운 전사",
-          "personality": "엄격함, 명예를 내세운 최후 경고"
+          "personality": "엄격함, 명예를 내세운 최후 경고",
+          "traits": [
+            "honor_bound",
+            "decisive_leader"
+          ]
         },
         {
           "id": "theoran",
@@ -237,7 +277,11 @@
           "portraitUnitId": 67,
           "portraitUnit": "High Templar",
           "speechStyle": "고풍스럽고 근엄한 말투",
-          "personality": "고결함을 내세운 경고, 이 땅의 원래 주인이라는 자부심"
+          "personality": "고결함을 내세운 경고, 이 땅의 원래 주인이라는 자부심",
+          "traits": [
+            "ancient_sage",
+            "proud_aristocrat"
+          ]
         },
         {
           "id": "eiren",
@@ -247,7 +291,11 @@
           "portraitUnitId": 71,
           "portraitUnit": "Arbiter",
           "speechStyle": "침착하고 절제된 권위",
-          "personality": "냉정한 계산, 상대의 무지를 지적"
+          "personality": "냉정한 계산, 상대의 무지를 지적",
+          "traits": [
+            "cold_strategist",
+            "sharp_analyst"
+          ]
         }
       ]
     }

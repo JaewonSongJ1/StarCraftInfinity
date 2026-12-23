@@ -1249,8 +1249,8 @@ window.SCENARIOS = [
     playerFactionId: "wei",
     factions: [
       { id: "wei", name: "조조군 (위)", race: "Terran", color: "#3b82f6", power: 20, status: "연주·예주 거병", leader: "조조", playable: true },
-      { id: "shu", name: "유비군 (촉)", race: "Zerg", color: "#a855f7", power: 15, status: "탁군·평원 의병", leader: "유비 / 관우 / 장비", playable: true },
-      { id: "wu", name: "손견군 (오)", race: "Protoss", color: "#f59e0b", power: 18, status: "장사·강동 기병", leader: "손견 / 손권 / 주유", playable: true },
+      { id: "shu", name: "유비군 (촉)", race: "Zerg", color: "#a855f7", power: 15, status: "탁군·평원 의병", leader: "유비", playable: true },
+      { id: "wu", name: "손견군 (오)", race: "Protoss", color: "#f59e0b", power: 18, status: "장사·강동 기병", leader: "손견 / 손책 / 손권", playable: true },
       { id: "yellow_turbans", name: "황건적", race: "Zerg", color: "#eab308", power: 15, status: "중원 봉기", leader: "장각", minor: true },
       { id: "dong_zhuo", name: "동탁군", race: "Terran", color: "#dc2626", power: 25, status: "사례·낙양 장악", leader: "동탁", minor: true },
       { id: "yuan_shao", name: "원소군", race: "Terran", color: "#14b8a6", power: 28, status: "하북·기주 맹주", leader: "원소", minor: true },

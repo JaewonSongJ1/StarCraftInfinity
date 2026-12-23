@@ -277,6 +277,7 @@
       "avatar": "A"
     }
   ],
+  "briefingMedium": "video",
   "briefingCast": {
     "note": "브리핑 화상 회의 등장 인물. adjutants는 플레이어 종족별 부관, factionMembers는 세력별 회의 인물(플레이어 세력이면 아군, 아니면 적). 설명은 SCENARIO.md와 docs/SCENARIO_GUIDE.md ⑪절.",
     "adjutants": {
@@ -289,6 +290,9 @@
         "playerTitle": "사령관",
         "playerAddress": "사령관님",
         "speechStyle": "감정 없는 정밀한 기계 음성. 보고와 연결 안내만 한다",
+        "traits": [
+          "cold_machine"
+        ],
         "portraitUnitId": 106,
         "portraitUnit": "Command Center (Adjutant)",
         "hqScene": "지구 방위 연합 종합 상황실"
@@ -302,6 +306,10 @@
         "playerTitle": "정신체",
         "playerAddress": "정신체",
         "speechStyle": "울리는 듯한 거대한 의지의 목소리. 짧은 명령과 굶주림",
+        "traits": [
+          "hungry_predator",
+          "decisive_leader"
+        ],
         "portraitUnitId": 148,
         "portraitUnit": "Overmind",
         "hqScene": "지구 궤도의 군체 모선 둥지"
@@ -315,6 +323,10 @@
         "playerTitle": "집정관",
         "playerAddress": "집정관님",
         "speechStyle": "이성적인 존댓말. 사명을 마치면 지구를 인류에게 돌려준다는 점을 강조한다",
+        "traits": [
+          "silver_tongued_diplomat",
+          "cold_strategist"
+        ],
         "portraitUnitId": 67,
         "portraitUnit": "High Templar",
         "hqScene": "황금 집행 함대 기함 함교"
@@ -330,7 +342,11 @@
           "portraitUnitId": 0,
           "portraitUnit": "Marine",
           "speechStyle": "예의 바르고 단단한 군인 말투. 반격 작전을 직접 제안한다",
-          "personality": "끈질김, 물러서지 않는 고집"
+          "personality": "끈질김, 물러서지 않는 고집",
+          "traits": [
+            "defiant_underdog",
+            "gambler_bold"
+          ]
         },
         {
           "id": "james_walker",
@@ -340,7 +356,11 @@
           "portraitUnitId": 12,
           "portraitUnit": "Battlecruiser",
           "speechStyle": "무게 있는 상관의 말투, 하게체",
-          "personality": "현실주의, 냉정한 경고"
+          "personality": "현실주의, 냉정한 경고",
+          "traits": [
+            "veteran_cautious",
+            "battle_weary"
+          ]
         },
         {
           "id": "kang_yujin",
@@ -350,7 +370,11 @@
           "portraitUnitId": 1,
           "portraitUnit": "Ghost",
           "speechStyle": "단호함, 인류 주권과 지구 해방 최우선",
-          "personality": "외계인 불신, 날 선 반박"
+          "personality": "외계인 불신, 날 선 반박",
+          "traits": [
+            "decisive_leader",
+            "paranoid_watcher"
+          ]
         }
       ],
       "zerg_swarm": [
@@ -362,7 +386,11 @@
           "portraitUnitId": 46,
           "portraitUnit": "Defiler",
           "speechStyle": "느리고 탐욕스러운 포식자의 말",
-          "personality": "광기 어린 굶주림, 협상 거부"
+          "personality": "광기 어린 굶주림, 협상 거부",
+          "traits": [
+            "hungry_predator",
+            "zealous_believer"
+          ]
         },
         {
           "id": "karna",
@@ -372,7 +400,11 @@
           "portraitUnitId": 45,
           "portraitUnit": "Queen",
           "speechStyle": "잔혹하고 교활한 말투",
-          "personality": "조롱, 전 대륙 포식 선언"
+          "personality": "조롱, 전 대륙 포식 선언",
+          "traits": [
+            "sadistic_tormentor",
+            "mocking_trickster"
+          ]
         },
         {
           "id": "volg",
@@ -382,7 +414,11 @@
           "portraitUnitId": 38,
           "portraitUnit": "Hydralisk",
           "speechStyle": "짧고 거친 위협",
-          "personality": "저돌적 파괴욕"
+          "personality": "저돌적 파괴욕",
+          "traits": [
+            "reckless_hothead",
+            "brash_showoff"
+          ]
         }
       ],
       "protoss_exped": [
@@ -394,7 +430,11 @@
           "portraitUnitId": 65,
           "portraitUnit": "Zealot",
           "speechStyle": "엄숙한 사명의 말투",
-          "personality": "우월감 섞인 훈계, 인류를 어린아이 취급"
+          "personality": "우월감 섞인 훈계, 인류를 어린아이 취급",
+          "traits": [
+            "proud_aristocrat",
+            "iron_disciplinarian"
+          ]
         },
         {
           "id": "arden",
@@ -404,7 +444,11 @@
           "portraitUnitId": 67,
           "portraitUnit": "High Templar",
           "speechStyle": "이성적이고 차분한 설명",
-          "personality": "냉정한 논리, 정화의 대의"
+          "personality": "냉정한 논리, 정화의 대의",
+          "traits": [
+            "silver_tongued_diplomat",
+            "cold_strategist"
+          ]
         },
         {
           "id": "varel",
@@ -414,7 +458,11 @@
           "portraitUnitId": 66,
           "portraitUnit": "Dragoon",
           "speechStyle": "단호하고 짧은 선고",
-          "personality": "광신에 가까운 저그 박멸 의지, 반항하는 테란 경고"
+          "personality": "광신에 가까운 저그 박멸 의지, 반항하는 테란 경고",
+          "traits": [
+            "zealous_believer",
+            "ruthless_pragmatist"
+          ]
         }
       ]
     }

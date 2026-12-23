@@ -121,6 +121,7 @@
       "avatar": "A"
     }
   ],
+  "briefingMedium": "video",
   "briefingCast": {
     "note": "브리핑 화상 회의 등장 인물. adjutants는 플레이어 종족별 부관, factionMembers는 세력별 회의 인물(플레이어 세력이면 아군, 아니면 적). 설명은 SCENARIO.md와 docs/SCENARIO_GUIDE.md ⑪절.",
     "adjutants": {
@@ -133,6 +134,10 @@
         "playerTitle": "사령관",
         "playerAddress": "사령관님",
         "speechStyle": "빠르고 또렷한 군대식 보고. 새 행성 정보에 들떠 있다",
+        "traits": [
+          "eager_rookie",
+          "sharp_analyst"
+        ],
         "portraitUnitId": 34,
         "portraitUnit": "Medic",
         "hqScene": "발카리온 성간 함대 기함 함교"
@@ -146,6 +151,10 @@
         "playerTitle": "정신체",
         "playerAddress": "정신체",
         "speechStyle": "오만하고 느린 명령조. 다음 대륙과 다음 행성을 탐낸다",
+        "traits": [
+          "arrogant_conqueror",
+          "hungry_predator"
+        ],
         "portraitUnitId": 46,
         "portraitUnit": "Defiler",
         "hqScene": "궤도 포자 둥지"
@@ -159,6 +168,10 @@
         "playerTitle": "집정관",
         "playerAddress": "집정관",
         "speechStyle": "근엄하고 오래된 말투. 고대 관문의 의미를 일깨운다",
+        "traits": [
+          "ancient_sage",
+          "proud_aristocrat"
+        ],
         "portraitUnitId": 67,
         "portraitUnit": "High Templar",
         "hqScene": "아스트라 원정대 차원 관문 성소"
@@ -173,8 +186,11 @@
           "isLeader": true,
           "portraitUnitId": 12,
           "portraitUnit": "Battlecruiser",
-          "speechStyle": "여유 있고 노련한 함대 지휘관",
-          "personality": "자신만만함, 함포로 협박"
+          "speechStyle": "노련하고 신중한 함대 지휘관. 늘 진지하고 냉정하게, 근거를 들어 말한다",
+          "personality": "냉정한 경고, 함대 화력을 담담히 상기시킴",
+          "traits": [
+            "veteran_cautious"
+          ]
         },
         {
           "id": "ria_morel",
@@ -184,7 +200,11 @@
           "portraitUnitId": 34,
           "portraitUnit": "Medic",
           "speechStyle": "빠르고 또렷한 보고",
-          "personality": "당돌함, 맞받아치기"
+          "personality": "당돌함, 맞받아치기",
+          "traits": [
+            "eager_rookie",
+            "sharp_analyst"
+          ]
         },
         {
           "id": "dan_cooper",
@@ -193,8 +213,12 @@
           "isLeader": false,
           "portraitUnitId": 5,
           "portraitUnit": "Siege Tank",
-          "speechStyle": "투박하고 직설적인 포병 말투",
-          "personality": "호전적, 포격 위협"
+          "speechStyle": "투박하고 직설적인 포병 말투. 농담과 비꼼을 섞는다",
+          "personality": "호전적, 포격 위협",
+          "traits": [
+            "cynical_joker",
+            "reckless_hothead"
+          ]
         }
       ],
       "valk_zerg": [
@@ -206,7 +230,11 @@
           "portraitUnitId": 45,
           "portraitUnit": "Queen",
           "speechStyle": "속삭이듯 탐욕스러운 말투",
-          "personality": "조롱, 모든 생명을 먹이로 봄"
+          "personality": "조롱, 모든 생명을 먹이로 봄",
+          "traits": [
+            "hungry_predator",
+            "mocking_trickster"
+          ]
         },
         {
           "id": "orcus",
@@ -216,7 +244,11 @@
           "portraitUnitId": 46,
           "portraitUnit": "Defiler",
           "speechStyle": "오만하고 느린 명령조",
-          "personality": "오만함, 섹터 전체를 삼키겠다는 선언"
+          "personality": "오만함, 섹터 전체를 삼키겠다는 선언",
+          "traits": [
+            "arrogant_conqueror",
+            "hungry_predator"
+          ]
         },
         {
           "id": "gruz",
@@ -226,7 +258,11 @@
           "portraitUnitId": 62,
           "portraitUnit": "Devourer",
           "speechStyle": "짧고 끈적한 위협",
-          "personality": "본능적 적의"
+          "personality": "본능적 적의",
+          "traits": [
+            "hungry_predator",
+            "brash_showoff"
+          ]
         }
       ],
       "valk_protoss": [
@@ -238,7 +274,11 @@
           "portraitUnitId": 68,
           "portraitUnit": "Archon",
           "speechStyle": "웅장하고 단호한 선언",
-          "personality": "질서를 내세운 위압"
+          "personality": "질서를 내세운 위압",
+          "traits": [
+            "iron_disciplinarian",
+            "arrogant_conqueror"
+          ]
         },
         {
           "id": "asterion",
@@ -248,7 +288,11 @@
           "portraitUnitId": 67,
           "portraitUnit": "High Templar",
           "speechStyle": "근엄하고 오래된 말투",
-          "personality": "고대 유산의 주인이라는 오만"
+          "personality": "고대 유산의 주인이라는 오만",
+          "traits": [
+            "ancient_sage",
+            "proud_aristocrat"
+          ]
         },
         {
           "id": "elion",
@@ -258,7 +302,11 @@
           "portraitUnitId": 71,
           "portraitUnit": "Arbiter",
           "speechStyle": "차분하고 경계하는 말투",
-          "personality": "냉정한 경고, 침입자 취급"
+          "personality": "냉정한 경고, 침입자 취급",
+          "traits": [
+            "paranoid_watcher",
+            "stoic_silent"
+          ]
         }
       ]
     }
