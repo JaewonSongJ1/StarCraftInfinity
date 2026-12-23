@@ -7,6 +7,9 @@
 //    use; a used-up trial asks before the next mission ([내 API 키 연결] / [AI 없이 계속]);
 //  - online, a guest is asked to sign in, also when the server answers 401 login_required;
 //  - "연결 확인" posts to the check path with the key in headers only and names each outcome.
+// T110: the key and the "continue without AI" answer belong to the signed-in account and go when
+// another account (or none) is seen; nothing is shown or sent while the mode is unknown; T107's
+// failure codes are named; the page carries a CSP that allows only its own scripts.
 // Loads the real client scripts (app code included) into a sandbox with a catch-all fake DOM.
 "use strict";
 
@@ -78,6 +81,7 @@ function loadApp({ online = true, signedIn = true, routes = {} } = {}) {
   const local = memoryStorage();
   const session = memoryStorage();
   const calls = [];
+  const winListeners = {};
   const logs = [];
   const logger = {};
   for (const m of ["log", "info", "warn", "error", "debug"]) logger[m] = (...a) => logs.push(a.map(String).join(" "));
@@ -98,7 +102,7 @@ function loadApp({ online = true, signedIn = true, routes = {} } = {}) {
     },
     requestAnimationFrame: () => 0, cancelAnimationFrame: () => {},
     matchMedia: () => ({ matches: false, addEventListener() {} }),
-    addEventListener() {}, removeEventListener() {}, getComputedStyle: () => stub(), Image: function () { return stub(); }, Audio: function () { return stub(); }
+    addEventListener(type, fn) { (winListeners[type] = winListeners[type] || []).push(fn); }, removeEventListener() {}, getComputedStyle: () => stub(), Image: function () { return stub(); }, Audio: function () { return stub(); }
   };
   sandbox.window = sandbox;
   vm.createContext(sandbox);
@@ -107,7 +111,7 @@ function loadApp({ online = true, signedIn = true, routes = {} } = {}) {
     vm.runInContext(fs.readFileSync(file, "utf8"), sandbox, { filename: file });
   }
   const auth = sandbox.AuthClient;
-  const authState = { onlineMode: online, modeSource: "config", authenticated: signedIn, user: signedIn ? { authenticated: true, displayName: "T" } : null };
+  const authState = { initialized: true, onlineMode: online, modeSource: "config", authenticated: signedIn, user: signedIn ? { authenticated: true, userId: "user-1", displayName: "T" } : null };
   sandbox.AuthClient = new Proxy(auth, {
     get(t, k) {
       if (k === "getState") return () => ({ ...t.getState(), ...authState });
@@ -117,7 +121,7 @@ function loadApp({ online = true, signedIn = true, routes = {} } = {}) {
   });
   const run = code => vm.runInContext(code, sandbox);
   const json = code => JSON.parse(run(`JSON.stringify(${code})`));
-  return { run, json, el: id => sandbox.document.getElementById(id), local, session, calls, logs, authState };
+  return { run, json, el: id => sandbox.document.getElementById(id), local, session, calls, logs, authState, winListeners };
 }
 
 // Startup (auth init, the sign-in refresh) runs its own requests; tests begin once they are done.
@@ -242,8 +246,8 @@ test("trial numbers are checked before use", async () => {
   const app = await loadReady();
   assert.equal(app.run("parseTrialInfo(null)"), null);
   assert.equal(app.run(`parseTrialInfo({ total: "x" })`), null);
-  assert.deepEqual(app.json(`parseTrialInfo({ total: 3, used: 1 })`), { total: 3, used: 1, remaining: 2 });
-  assert.deepEqual(app.json(`parseTrialInfo({ total: 3, used: 9, remaining: -6 })`), { total: 3, used: 9, remaining: 0 });
+  assert.deepEqual(app.json(`parseTrialInfo({ total: 3, used: 1 })`), { total: 3, used: 1, remaining: 2, unknown: false });
+  assert.deepEqual(app.json(`parseTrialInfo({ total: 3, used: 9, remaining: -6 })`), { total: 3, used: 9, remaining: 0, unknown: false });
 });
 
 test("with the trial used up the next mission asks first; continue goes on and is not asked again this tab", async () => {
@@ -296,7 +300,7 @@ test("the mission's aiSource is labelled, and a built-in mission after the trial
   assert.equal(app.run(`noteMissionAiResult("s1", { aiSource: "builtin_trial_used" })`), "trial_used");
   assert.equal(app.el("missionAiSource").textContent, "기본 대본");
   assert.equal(app.run(`noteMissionAiResult("s1", { aiSource: "builtin_byok_error", aiSourceReason: "quota" })`), "key_failed");
-  assert.match(app.run(`describeKeyFailure({ aiSourceReason: "quota" })`), /크레딧이나 사용 한도/);
+  assert.match(app.run(`describeKeyFailure({ aiSource: "builtin_byok_quota", aiSourceReason: "quota" })`), /크레딧이나 사용 한도/);
   app.run(`announceMissionAiResult("s1", { aiSource: "builtin_trial_used" })`);
   assert.equal(app.el("modalTrialUsed").hidden, false);
   assert.equal(app.el("btnTrialUsedCancel").hidden, true, "after the fact there is nothing to cancel");
@@ -451,4 +455,174 @@ test("page: hidden key field, official key pages, both languages complete", asyn
     const dict = app.json(`I18N[${JSON.stringify(lang)}]`);
     for (const k of used) assert.ok(dict[k], `${lang}: ${k} missing`);
   }
+});
+
+// --- T110 ---
+
+test("T107 failure codes: builtin_byok_* and builtin_ai_failed with aiSourceReason name the reason", async () => {
+  const app = await loadReady();
+  const outcome = d => app.run(`noteMissionAiResult("s1", ${JSON.stringify(d)})`);
+  const text = d => app.run(`describeKeyFailure(${JSON.stringify(d)})`);
+  const cases = [
+    [{ aiSource: "builtin_byok_invalid_key", aiSourceReason: "invalid_key" }, /키가 맞지 않습니다/],
+    [{ aiSource: "builtin_byok_invalid_key" }, /키가 맞지 않습니다/],
+    [{ aiSource: "builtin_byok_quota", aiSourceReason: "quota" }, /크레딧/],
+    [{ aiSource: "builtin_byok_model_missing", aiSourceReason: "model_missing" }, /모델/],
+    [{ aiSource: "builtin_ai_failed", aiSourceReason: "network" }, /AI 회사에 연결하지/],
+    [{ aiSource: "builtin_ai_failed", aiSourceReason: "error" }, /오류를 돌려줬습니다/]
+  ];
+  for (const [d, re] of cases) {
+    assert.equal(outcome(d), "key_failed", JSON.stringify(d));
+    assert.match(text(d), re, JSON.stringify(d));
+  }
+  // Not an own-key failure: no reason (server AI failed, trial used, a success with a stray reason).
+  assert.equal(outcome({ aiSource: "builtin_ai_failed", aiSourceReason: null }), "");
+  assert.equal(outcome({ aiSource: "builtin_daily_limit" }), "");
+  assert.equal(outcome({ aiSource: "byok", aiSourceReason: "quota" }), "");
+});
+
+test("connection check: T107's error, missing_key (400) and too_many (429) are named", async () => {
+  let reply;
+  const app = await loadReady({ routes: { "/api/ai/check-key": () => reply } });
+  app.run("openSettingsModal()");
+  app.el("cfgByokKey").value = KEY;
+  for (const [r, re] of [
+    [{ status: 200, body: { ok: false, result: "error" } }, /오류를 돌려줬습니다/],
+    [{ status: 400, body: { ok: false, result: "missing_key" } }, /키를 먼저 입력/],
+    [{ status: 429, body: { ok: false, result: "too_many" } }, /너무 자주/]
+  ]) {
+    reply = r;
+    await app.el("btnByokCheck")._fire("click");
+    assert.match(app.el("byokCheckResult").textContent, re);
+  }
+});
+
+test("while the mode is unknown, no key is shown or sent", async () => {
+  const app = await loadReady();
+  app.run(`saveAiKey("gemini", ${JSON.stringify(KEY)}, false)`);
+  app.authState.modeSource = "";
+  assert.equal(app.run("getServerModeNow()"), "unknown");
+  assert.deepEqual(app.json("getByokRequestHeaders()"), {});
+  app.run("openSettingsModal()");
+  assert.equal(app.el("fieldByok").hidden, true);
+  assert.equal(app.el("fieldAiQuality").hidden, true);
+  // The key is not deleted for that; once online is known it is used again.
+  app.authState.modeSource = "config";
+  assert.equal(app.json("getByokRequestHeaders()")["X-AI-Key"], KEY);
+});
+
+test("a guest sees no key section and cannot keep a key", async () => {
+  const app = await loadReady({ signedIn: false });
+  app.run("openSettingsModal()");
+  assert.equal(app.el("fieldByok").hidden, true);
+  assert.equal(app.run(`saveAiKey("gemini", ${JSON.stringify(KEY)}, true)`), false);
+});
+
+test("the key belongs to the account that saved it: another account or none deletes it", async () => {
+  const app = await loadReady();
+  app.run(`saveAiKey("gemini", ${JSON.stringify(KEY)}, true)`);
+  assert.equal(JSON.parse(app.local.getItem("sc_infinity_ai_key_v1")).owner, "acct:user-1");
+  // Not known yet (start-up): not sent, not deleted.
+  app.authState.initialized = false;
+  assert.equal(app.run("loadAiKey()"), null);
+  assert.ok(app.local.getItem("sc_infinity_ai_key_v1"));
+  app.authState.initialized = true;
+  assert.equal(app.json("loadAiKey()").key, KEY);
+  // Another account signs in: the key is gone from storage, not just hidden.
+  app.authState.user = { authenticated: true, userId: "user-2" };
+  assert.equal(app.run("loadAiKey()"), null);
+  assert.equal(app.local.getItem("sc_infinity_ai_key_v1"), null);
+});
+
+test("signed out elsewhere or expired (the auth state says no account): key and continue-answer go", async () => {
+  const app = await loadReady();
+  app.run(`saveAiKey("openai", "sk-proj-0123456789", false)`);
+  app.run("dismissTrialPrompt()");
+  assert.equal(app.run("isTrialPromptDismissed()"), true);
+  app.authState.authenticated = false;
+  app.authState.user = null;
+  // refreshMe() notifies every listener, as it does after an expired sign-in.
+  await app.run("AuthClient.refreshMe()");
+  assert.equal(app.session.getItem("sc_infinity_ai_key_v1"), null);
+  assert.equal(app.session.getItem("sc_infinity_trial_used_dismissed"), null);
+  app.authState.authenticated = true;
+  app.authState.user = { authenticated: true, userId: "user-1" };
+  assert.equal(app.run("isTrialPromptDismissed()"), false);
+});
+
+test("the continue-answer is per account too", async () => {
+  const app = await loadReady();
+  app.run("dismissTrialPrompt()");
+  app.authState.user = { authenticated: true, userId: "user-2" };
+  assert.equal(app.run("isTrialPromptDismissed()"), false);
+  assert.equal(app.session.getItem("sc_infinity_trial_used_dismissed"), null);
+});
+
+test("a key kept before T110 (no owner) is dropped", async () => {
+  const app = await loadReady();
+  app.local.setItem("sc_infinity_ai_key_v1", JSON.stringify({ provider: "gemini", key: KEY }));
+  assert.equal(app.run("loadAiKey()"), null);
+  assert.equal(app.local.getItem("sc_infinity_ai_key_v1"), null);
+});
+
+test("a sign-in change in another tab makes this tab ask again and reload the account", async () => {
+  const app = await loadReady();
+  const handlers = app.winListeners.storage || [];
+  assert.ok(handlers.length >= 1, "a storage listener is installed");
+  const before = app.calls.length;
+  app.local.setItem("sc_infinity_auth_token_v1", "token-from-other-tab");
+  for (const fn of handlers) fn({ key: "sc_infinity_auth_token_v1" });
+  await new Promise(r => setTimeout(r, 30));
+  const after = app.calls.slice(before).map(c => c.url);
+  assert.ok(after.includes("/api/auth/me"), after.join());
+  assert.ok(after.some(u => u.startsWith("/api/scenarios")), "campaigns reloaded for the new account");
+  const me = app.calls.slice(before).find(c => c.url === "/api/auth/me");
+  assert.equal(me.opts.headers.Authorization, "Bearer token-from-other-tab");
+  // Other keys do not trigger it.
+  const n = app.calls.length;
+  for (const fn of handlers) fn({ key: "something_else" });
+  await new Promise(r => setTimeout(r, 10));
+  assert.equal(app.calls.length, n);
+});
+
+test("a 401 login_required asks the server again who is signed in", async () => {
+  const app = await loadReady();
+  const before = app.calls.length;
+  app.run("openLoginRequiredModal()");
+  await new Promise(r => setTimeout(r, 10));
+  assert.ok(app.calls.slice(before).some(c => c.url === "/api/auth/me"));
+});
+
+test("page CSP: only this site's scripts and connections, set before anything loads", () => {
+  const html = fs.readFileSync(path.join(CLIENT_DIR, "index.html"), "utf8");
+  const m = html.match(/<meta http-equiv="Content-Security-Policy" content="([^"]+)"/);
+  assert.ok(m, "CSP meta present");
+  const policy = Object.fromEntries(m[1].split(";").map(p => p.trim()).filter(Boolean).map(p => { const [k, ...v] = p.split(/\s+/); return [k, v]; }));
+  assert.deepEqual(policy["script-src"], ["'self'"]);
+  assert.deepEqual(policy["connect-src"], ["'self'"]);
+  assert.deepEqual(policy["object-src"], ["'none'"]);
+  assert.deepEqual(policy["base-uri"], ["'self'"]);
+  assert.ok(!m[1].includes("unsafe-eval"));
+  const cspAt = html.indexOf("Content-Security-Policy");
+  for (const tag of ["<link", "<script", "<style"]) {
+    const at = html.indexOf(tag);
+    assert.ok(at === -1 || at > cspAt, `${tag} comes after the CSP`);
+  }
+  // Nothing inline that script-src 'self' would block.
+  assert.equal([...html.matchAll(/<script(?![^>]*\bsrc=)[^>]*>/g)].length, 0, "no inline <script>");
+  assert.doesNotMatch(html, /\son[a-z]+\s*=\s*"/i, "no inline event handlers");
+  const js = fs.readdirSync(path.join(CLIENT_DIR, "js")).map(f => fs.readFileSync(path.join(CLIENT_DIR, "js", f), "utf8")).join("\n");
+  assert.doesNotMatch(js, /\beval\(|new Function\(|javascript:/);
+});
+
+test("trial.unknown (count unreadable, T106 review) shows as unavailable, not used up, and asks nothing", async () => {
+  const app = await loadReady({ routes: { "/api/state": () => STATE_ONLINE({ total: 3, used: 0, remaining: 0, unknown: true }), "/api/scenarios": () => ({ status: 500, body: {} }) } });
+  await app.run("syncState()");
+  assert.equal(app.el("wrAiTrial").textContent, "AI 체험 횟수를 지금 확인할 수 없음");
+  assert.equal(app.el("wrAiTrial").hidden, false);
+  assert.equal(await app.run("confirmAiForNextMission()"), true);
+  assert.notEqual(app.el("modalTrialUsed").hidden, false);
+  assert.equal(app.run(`aiSourceLabel("builtin_unavailable")`), "기본 대본");
+  app.run(`applyLanguage("en")`);
+  assert.equal(app.el("wrAiTrial").textContent, "AI trial count unavailable right now");
 });

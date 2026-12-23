@@ -89,9 +89,9 @@ function loadApp(stateReply, serverEcho = "echo") {
     const file = path.join(CLIENT_DIR, rel);
     vm.runInContext(fs.readFileSync(file, "utf8"), sandbox, { filename: file });
   }
-  // The mode comes from /api/state alone here, not from the auth config.
+  // The mode comes from /api/state alone here, not from the auth config; an account is signed in.
   const auth = sandbox.AuthClient;
-  sandbox.AuthClient = new Proxy(auth, { get(t, k) { return k === "getState" ? () => ({ ...t.getState(), modeSource: "" }) : t[k]; } });
+  sandbox.AuthClient = new Proxy(auth, { get(t, k) { return k === "getState" ? () => ({ ...t.getState(), modeSource: "", initialized: true, authenticated: true, user: { authenticated: true, userId: "user-1" } }) : t[k]; } });
   const run = code => vm.runInContext(code, sandbox);
   return { run, el: id => sandbox.document.getElementById(id), posts, store };
 }

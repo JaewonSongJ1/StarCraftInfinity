@@ -4224,6 +4224,12 @@ body {
   color: #93c5fd;
 }
 
+.sb-ai-trial.unknown {
+  border-color: rgba(164, 152, 148, 0.45);
+  background: rgba(24, 20, 20, 0.7);
+  color: var(--muted);
+}
+
 .sb-ai-trial[hidden],
 .mission-ai-source[hidden],
 .byok-status[hidden],

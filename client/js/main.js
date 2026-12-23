@@ -645,6 +645,10 @@ if (btnLoginDevEl) btnLoginDevEl.addEventListener("click", async () => {
 
 if (window.AuthClient) {
   window.AuthClient.onChange(syncAuthUi);
+  // A sign-in change made in another tab: reload this account's campaigns and trial (T110).
+  if (typeof window.AuthClient.onExternalChange === "function") {
+    window.AuthClient.onExternalChange(() => refreshAfterAuthChange());
+  }
   window.AuthClient.init().then(() => {
     let enterMenu = false;
     try {
