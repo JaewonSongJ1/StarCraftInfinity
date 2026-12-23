@@ -51,7 +51,10 @@
         "guardedShare": 0.3,
         "workersPerBase": [4, 5],
         "techMix": { "t1": 1.0, "t2": 0.0, "t3": 0.0 },
-        "upgradeLevel": 0
+        "upgradeLevel": 0,
+        "airShareMax": 0,
+        "airSquadMax": 0,
+        "strongAirMax": 0
       },
       "player": { "start": "base", "workers": [6, 6], "army": [4, 6], "defense": [0, 0] },
       "waves": { "enabled": false, "firstAtSec": 0, "intervalSec": [0, 0], "size": [0, 0], "directions": [0, 0] },
@@ -71,7 +74,10 @@
         "guardedShare": 0.45,
         "workersPerBase": [5, 6],
         "techMix": { "t1": 0.85, "t2": 0.15, "t3": 0.0 },
-        "upgradeLevel": 0
+        "upgradeLevel": 0,
+        "airShareMax": 0.1,
+        "airSquadMax": 2,
+        "strongAirMax": 0
       },
       "player": { "start": "base", "workers": [6, 8], "army": [5, 8], "defense": [0, 1] },
       "waves": { "enabled": true, "firstAtSec": 480, "intervalSec": [210, 270], "size": [4, 6], "directions": [1, 1] },
@@ -91,7 +97,10 @@
         "guardedShare": 0.6,
         "workersPerBase": [6, 8],
         "techMix": { "t1": 0.7, "t2": 0.27, "t3": 0.03 },
-        "upgradeLevel": 0
+        "upgradeLevel": 0,
+        "airShareMax": 0.2,
+        "airSquadMax": 3,
+        "strongAirMax": 2
       },
       "player": { "start": "base", "workers": [8, 8], "army": [6, 10], "defense": [1, 2] },
       "waves": { "enabled": true, "firstAtSec": 360, "intervalSec": [170, 210], "size": [6, 10], "directions": [1, 2] },
@@ -111,7 +120,10 @@
         "guardedShare": 0.8,
         "workersPerBase": [6, 8],
         "techMix": { "t1": 0.6, "t2": 0.32, "t3": 0.08 },
-        "upgradeLevel": 1
+        "upgradeLevel": 1,
+        "airShareMax": 0.3,
+        "airSquadMax": 4,
+        "strongAirMax": 4
       },
       "player": { "start": "base", "workers": [8, 10], "army": [8, 12], "defense": [1, 2] },
       "waves": { "enabled": true, "firstAtSec": 300, "intervalSec": [140, 180], "size": [8, 14], "directions": [2, 2] },
