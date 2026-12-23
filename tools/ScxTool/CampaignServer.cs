@@ -1223,6 +1223,33 @@ public static class CampaignServer
             return;
         }
 
+        // A continent's map file for the screen (T048, P013): /api/scenarios/{scenarioId}/continents/{index}.
+        // Only letters, digits, _ and - in the id and digits in the index (no path tricks); a file the server would
+        // not use itself (missing, unreadable, broken map) is a 404, so the screen draws the same map the server uses.
+        if (method == "GET" && path.StartsWith("/api/scenarios/", StringComparison.Ordinal) && path.Contains("/continents/", StringComparison.Ordinal))
+        {
+            var m = System.Text.RegularExpressions.Regex.Match(path, @"^/api/scenarios/([A-Za-z0-9_-]{1,64})/continents/([0-9]{1,3})$");
+            if (!m.Success)
+            {
+                WriteJson(ctx.Response, 400, new { ok = false, error = "대륙 지도 주소가 올바르지 않습니다." });
+                return;
+            }
+            string contScenario = StrategicMapEngine.SanitizeId(m.Groups[1].Value);
+            int contIndex = int.Parse(m.Groups[2].Value, System.Globalization.CultureInfo.InvariantCulture);
+            if (StrategicMapEngine.LoadScenario(workspaceRoot, contScenario) == null || StrategicMapEngine.LoadContinentMap(workspaceRoot, contScenario, contIndex) == null)
+            {
+                WriteJson(ctx.Response, 404, new { ok = false, error = $"대륙 지도가 없습니다: {contScenario} {contIndex}" });
+                return;
+            }
+            byte[] contBytes = File.ReadAllBytes(StrategicMapEngine.ContinentFilePath(workspaceRoot, contScenario, contIndex));
+            ctx.Response.StatusCode = 200;
+            ctx.Response.ContentType = "application/json; charset=utf-8";
+            ctx.Response.Headers.Append("Access-Control-Allow-Origin", "*");
+            ctx.Response.ContentLength = contBytes.Length;
+            ctx.Response.Body.Write(contBytes, 0, contBytes.Length);
+            return;
+        }
+
         if (method == "GET" && path == "/api/scenario-state")
         {
             string scenarioId = StrategicMapEngine.SanitizeId(QueryValue(ctx, "scenarioId") ?? "taros_iv");
@@ -1233,6 +1260,7 @@ public static class CampaignServer
                 return;
             }
             var world = StrategicMapEngine.LoadWorldState(workspaceRoot, scenarioId, userId);
+            sc = StrategicMapEngine.ForWorld(workspaceRoot, sc, world); // the campaign's continent map (T048)
             var choices = StrategicMapEngine.LoadChoices(workspaceRoot, scenarioId, userId);
             var chronicle = StrategicMapEngine.LoadChronicle(workspaceRoot, scenarioId, userId);
             MapSituationReport? mapReport = null;
@@ -1279,6 +1307,7 @@ public static class CampaignServer
                 WriteJson(ctx.Response, 404, new { ok = false, error = "진행 중인 시나리오 상태를 찾을 수 없습니다." });
                 return;
             }
+            sc = StrategicMapEngine.ForWorld(workspaceRoot, sc, world); // T048
             var choices = StrategicMapEngine.LoadChoices(workspaceRoot, scenarioId, userId);
             var chronicle = StrategicMapEngine.LoadChronicle(workspaceRoot, scenarioId, userId);
             var aiResTp = AiRuntimePolicy.Resolve(ctx.Request, settings, userId, consumeQuota: true);
@@ -1488,6 +1517,7 @@ public static class CampaignServer
             var effStartSettings = aiResStart.Settings;
             // Initialize per-scenario Single Source of Truth + generate Turn 1 Holistic TurnPlan
             var (world, choices, chronicle) = StrategicMapEngine.InitializeCampaign(workspaceRoot, scDef, playerRace, missionLimitRaw, enableVoice, userId);
+            scDef = StrategicMapEngine.ForWorld(workspaceRoot, scDef, world); // T048
             var swStep = Stopwatch.StartNew();
             var turnPlan = TurnDirector.GenerateTurnPlan(workspaceRoot, effStartSettings, scDef, world, choices, chronicle, mapImageBase64);
             long turnDirectorMs = swStep.ElapsedMilliseconds;
@@ -1712,7 +1742,7 @@ public static class CampaignServer
 
             if (existingWorld != null)
             {
-                (world, choices, chronicle, contextNote) = StrategicMapEngine.SwitchRace(workspaceRoot, scDef, existingWorld, newRace, missionLimitRaw, enableVoice, userId);
+                (world, choices, chronicle, contextNote) = StrategicMapEngine.SwitchRace(workspaceRoot, StrategicMapEngine.ForWorld(workspaceRoot, scDef, existingWorld), existingWorld, newRace, missionLimitRaw, enableVoice, userId);
             }
             else
             {
@@ -1720,6 +1750,7 @@ public static class CampaignServer
                 contextNote = $"{StrategicMapEngine.GetFactionForRace(scDef, newRace).Name}의 새 작전을 개시합니다.";
             }
 
+            scDef = StrategicMapEngine.ForWorld(workspaceRoot, scDef, world); // T048
             var turnPlan = TurnDirector.GenerateTurnPlan(workspaceRoot, effSwSettings, scDef, world, choices, chronicle, mapImageBase64, contextNote);
             world.CurrentTurnPlan = turnPlan;
 
@@ -1956,6 +1987,8 @@ public static class CampaignServer
                 (world, _, _) = StrategicMapEngine.InitializeCampaign(workspaceRoot, scDef, fallbackRace, missionLimitRaw, legacyState["enableVoice"]?.GetValue<bool>() ?? false, userId);
             }
 
+            var scBaseDef = scDef;
+            if (scDef != null) scDef = StrategicMapEngine.ForWorld(workspaceRoot, scDef, world); // T048
             string scReplaysDir = StrategicMapEngine.GetStore(workspaceRoot).GetReplaysDir(userId, scenarioId);
             Directory.CreateDirectory(scReplaysDir);
             var existingReps = Directory.GetFiles(scReplaysDir, "*.rep").Length;
@@ -2188,6 +2221,8 @@ public static class CampaignServer
                 durationFormatted, apm, enemyOrders,
                 replayPrioritizedEnemyFactionId: replayFocusFacId,
                 userId: userId);
+            // A cleared continent moves the campaign to the next continent's map (T048).
+            scDef = StrategicMapEngine.ForWorld(workspaceRoot, scBaseDef!, world);
 
             // Generate next Turn's Holistic TurnPlan (1 LLM call per turn!)
             var choices = StrategicMapEngine.LoadChoices(workspaceRoot, scDef.Id, userId);
@@ -2277,6 +2312,7 @@ public static class CampaignServer
                 string fallbackRace = NormalizeRace(legacyState["playerRace"]?.GetValue<string>() ?? "Terran");
                 (world, _, _) = StrategicMapEngine.InitializeCampaign(workspaceRoot, scDef, fallbackRace, missionLimitRaw, legacyState["enableVoice"]?.GetValue<bool>() ?? false, userId);
             }
+            scDef = StrategicMapEngine.ForWorld(workspaceRoot, scDef, world); // T048
 
             if (enableVoiceQs != null)
                 world.EnableVoice = string.Equals(enableVoiceQs, "true", StringComparison.OrdinalIgnoreCase);

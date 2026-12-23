@@ -39,6 +39,28 @@ public sealed class ScenarioDefinition
     public List<string> Bonuses { get; set; } = new();
     /// <summary>Who takes part in the briefing conference (T038): an adjutant per race and members per faction.</summary>
     public BriefingCastDef? BriefingCast { get; set; }
+
+    /// <summary>A copy with another continent's cities, routes and regions (T048); everything else is shared.</summary>
+    public ScenarioDefinition WithMap(List<ScenarioNodeDef> nodes, List<List<string>> routes, Dictionary<string, string> territoryMap)
+    {
+        var copy = (ScenarioDefinition)MemberwiseClone();
+        copy.Nodes = nodes;
+        copy.Routes = routes;
+        copy.TerritoryMap = territoryMap;
+        return copy;
+    }
+}
+
+/// <summary>scenarios/{id}/continents/NN.json: one continent's map (P013, T047 makes them, T048 reads them).</summary>
+public sealed class ContinentMapDef
+{
+    public int Index { get; set; }
+    public string PlanetId { get; set; } = "";
+    public string PlanetName { get; set; } = "";
+    public string ContinentName { get; set; } = "";
+    public List<ScenarioNodeDef> Nodes { get; set; } = new();
+    public List<List<string>> Routes { get; set; } = new();
+    public Dictionary<string, string> TerritoryMap { get; set; } = new(StringComparer.OrdinalIgnoreCase);
 }
 
 /// <summary>Briefing conference cast from scenario.json (T038, read by T039).</summary>
