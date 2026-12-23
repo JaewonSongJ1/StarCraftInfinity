@@ -78,6 +78,103 @@ public static class StrategicMapEngine
         return def;
     }
 
+    // ---- Continent maps (T048, P013) ----
+    // Each continent of a scenario may have its own map file: scenarios/{id}/continents/NN.json, NN being the
+    // continent's place in ResolvePlanetContinentByIndex's order. Continent 00 is the scenario.json map itself.
+    // A missing or broken file keeps the scenario.json map, so a campaign never stops for it.
+
+    private static readonly ConcurrentDictionary<string, (DateTime Time, long Length, ContinentMapDef? Map)> ContinentCache = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>The continent count of the scenario's sector (0 when it has no list), the same order as ResolvePlanetContinentByIndex.</summary>
+    public static int ContinentCount(ScenarioDefinition sc) =>
+        sc.SectorPlanets.Count > 0 ? sc.SectorPlanets.Sum(p => Math.Max(1, p.Continents.Count)) : sc.Continents.Count;
+
+    /// <summary>The file number of a campaign's continent number: endless campaigns go round the sector again.</summary>
+    public static int ContinentFileIndex(ScenarioDefinition sc, int globalContinentIndex)
+    {
+        int count = ContinentCount(sc);
+        return count > 0 ? Math.Abs(globalContinentIndex) % count : Math.Abs(globalContinentIndex);
+    }
+
+    public static string ContinentFilePath(string workspaceRoot, string scenarioId, int fileIndex) =>
+        Path.Combine(workspaceRoot, "scenarios", SanitizeId(scenarioId), "continents", $"{fileIndex:00}.json");
+
+    /// <summary>A continent's map file, or null when it is missing or does not hold a usable map.</summary>
+    public static ContinentMapDef? LoadContinentMap(string workspaceRoot, string scenarioId, int fileIndex)
+    {
+        if (fileIndex < 0) return null;
+        string path = ContinentFilePath(workspaceRoot, scenarioId, fileIndex);
+        var info = new FileInfo(path);
+        if (!info.Exists) return null;
+        string key = Path.GetFullPath(path);
+        if (ContinentCache.TryGetValue(key, out var hit) && hit.Time == info.LastWriteTimeUtc && hit.Length == info.Length)
+            return hit.Map;
+
+        ContinentMapDef? map = null;
+        try
+        {
+            map = JsonSerializer.Deserialize<ContinentMapDef>(File.ReadAllText(path, Encoding.UTF8), ReadJson);
+            string? why = map == null ? "빈 파일" : ContinentMapProblem(map);
+            if (why != null)
+            {
+                Console.WriteLine($"[대륙 지도] {path}을(를) 쓰지 않고 기본 지도로 계속합니다: {why}");
+                map = null;
+            }
+            else
+            {
+                map!.TerritoryMap = new Dictionary<string, string>(map.TerritoryMap, StringComparer.OrdinalIgnoreCase);
+            }
+        }
+        catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException)
+        {
+            Console.WriteLine($"[대륙 지도] {path}을(를) 읽지 못해 기본 지도로 계속합니다: {ex.Message}");
+            map = null;
+        }
+        ContinentCache[key] = (info.LastWriteTimeUtc, info.Length, map);
+        return map;
+    }
+
+    /// <summary>What makes a continent file unusable: no cities, a repeated or empty id, a route to no city, an owner-less city.</summary>
+    internal static string? ContinentMapProblem(ContinentMapDef map)
+    {
+        if (map.Nodes == null || map.Nodes.Count == 0) return "도시 없음";
+        var ids = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var n in map.Nodes)
+        {
+            if (string.IsNullOrWhiteSpace(n.Id)) return "id 없는 도시";
+            if (!ids.Add(n.Id)) return $"도시 id {n.Id}이(가) 두 번";
+            if (string.IsNullOrWhiteSpace(n.Owner)) return $"도시 {n.Id}의 주인 없음";
+        }
+        foreach (var r in map.Routes ?? new())
+            if (r == null || r.Count != 2 || !ids.Contains(r[0]) || !ids.Contains(r[1])) return $"보급로 {string.Join("-", r ?? new())}이(가) 없는 도시로 이어짐";
+        if (map.TerritoryMap == null) return "영역 없음";
+        return null;
+    }
+
+    /// <summary>The scenario with that continent's cities, routes and regions, or the scenario itself without a usable file.</summary>
+    public static ScenarioDefinition ScenarioForContinent(string workspaceRoot, ScenarioDefinition sc, int globalContinentIndex)
+    {
+        var map = LoadContinentMap(workspaceRoot, sc.Id, ContinentFileIndex(sc, globalContinentIndex));
+        return map == null ? sc : sc.WithMap(map.Nodes, map.Routes, map.TerritoryMap);
+    }
+
+    /// <summary>
+    /// The scenario as a campaign sees it now: its continent's map. A campaign saved before T048 that has moved on
+    /// still holds the first continent's cities; it keeps that map until its next continent (the cities decide).
+    /// </summary>
+    public static ScenarioDefinition ForWorld(string workspaceRoot, ScenarioDefinition sc, CampaignWorldState? world)
+    {
+        if (world == null) return sc;
+        var map = ScenarioForContinent(workspaceRoot, sc, world.CurrentContinentIndex);
+        if (ReferenceEquals(map, sc)) return sc;
+        var ids = new HashSet<string>(map.Nodes.Select(n => n.Id), StringComparer.OrdinalIgnoreCase);
+        return world.Nodes.Count > 0 && world.Nodes.All(n => ids.Contains(n.Id)) ? map : sc;
+    }
+
+    /// <summary>The cities of a map at their starting owners, for a campaign that starts on it or moves to it.</summary>
+    private static List<NodeRuntimeState> StartingNodes(ScenarioDefinition map) =>
+        map.Nodes.Select(n => new NodeRuntimeState { Id = n.Id, Owner = n.Owner, Flashpoint = n.Flashpoint }).ToList();
+
     public static List<ScenarioDefinition> ListScenarioDefinitions(string workspaceRoot, bool bypassCache = false)
     {
         var result = new List<ScenarioDefinition>();
@@ -204,12 +301,10 @@ public static class StrategicMapEngine
             Kills = 0
         };
 
-        var nodes = sc.Nodes.Select(n => new NodeRuntimeState
-        {
-            Id = n.Id,
-            Owner = n.Owner,
-            Flashpoint = n.Flashpoint
-        }).ToList();
+        // The first continent's map, read the same way as the next ones (T048): continent 00 is scenario.json's map.
+        var startSc = sc;
+        sc = ScenarioForContinent(workspaceRoot, sc, 0);
+        var nodes = StartingNodes(sc);
 
         // Apply race-specific initial layout if configured (e.g. Earth Invasion)
         string? initialFlashpoint = null;
@@ -249,7 +344,7 @@ public static class StrategicMapEngine
             },
             Nodes = nodes,
             TerritoryMap = new Dictionary<string, string>(sc.TerritoryMap, StringComparer.OrdinalIgnoreCase),
-            Diplomacy = BuildInitialDiplomacy(sc)
+            Diplomacy = BuildInitialDiplomacy(startSc)
         };
 
         RebuildTerritoryMapBasic(sc, world);
@@ -832,9 +927,10 @@ public static class StrategicMapEngine
             world.SelectedNodeId = null;
             res.Message = "전 지역을 통일했습니다!";
             AppendChronicleTurn(sc, world, chronicle, fp, durationFormatted, apm, enemyOrders, res);
-            SaveWorldState(workspaceRoot, world);
-            SaveChoices(workspaceRoot, choices);
-            SaveChronicle(workspaceRoot, chronicle);
+            // The account's own files (before T048 these went to the default local user's).
+            SaveWorldState(workspaceRoot, world, userId);
+            SaveChoices(workspaceRoot, choices, userId);
+            SaveChronicle(workspaceRoot, chronicle, userId);
             return res;
         }
 
@@ -852,23 +948,17 @@ public static class StrategicMapEngine
                 ? $"{nextPlanet} — {nextCont}"
                 : $"전장 #{clearedSector + 1}";
 
-            // Reset map for next continent/sector while retaining hero, diplomacy, choices, chronicle!
-            foreach (var defN in sc.Nodes)
-            {
-                var rt = world.Nodes.FirstOrDefault(x => x.Id == defN.Id);
-                if (rt != null)
-                {
-                    rt.Owner = defN.Owner;
-                    rt.Flashpoint = defN.Flashpoint;
-                    rt.LossReason = null;
-                    rt.IsDeepStrike = false;
-                    rt.DeepStrikeKind = null;
-                }
-            }
+            // The next continent's own map (T048): its cities, routes and regions at their starting owners, while the
+            // hero, diplomacy, choices and chronicle go on. Without a usable file, the scenario.json map again.
+            var baseSc = LoadScenario(workspaceRoot, sc.Id) ?? sc;
+            var nextSc = ScenarioForContinent(workspaceRoot, baseSc, world.CurrentContinentIndex);
+            world.Nodes = StartingNodes(nextSc);
+            world.TerritoryMap = new Dictionary<string, string>(nextSc.TerritoryMap, StringComparer.OrdinalIgnoreCase);
             world.TriggeredEvents.Clear();
             world.ArrivalGrace.Clear();
-            RebuildTerritoryMapBasic(sc, world);
-            var nextBorder = GetBorderEnemies(sc, world);
+            RebuildTerritoryMapBasic(nextSc, world);
+            // The first battle: an enemy city on the player's border (continents 1~57 name no flashpoint).
+            var nextBorder = GetBorderEnemies(nextSc, world);
             var nextFirst = nextBorder.FirstOrDefault();
             if (nextFirst != null)
             {
@@ -880,9 +970,9 @@ public static class StrategicMapEngine
             res.WorldEvents.Add($"{prevContLabel} 정복 완료 — 다음 원정지 [{nextContLabel}] 상륙 개시!");
             res.Message = $"{prevContLabel}을(를) 완전히 정복했습니다! 이제 다음 대륙 [{nextContLabel}] 정복 원정을 개시합니다.".Replace("을(를)", "을");
             AppendChronicleTurn(sc, world, chronicle, fp, durationFormatted, apm, enemyOrders, res);
-            SaveWorldState(workspaceRoot, world);
-            SaveChoices(workspaceRoot, choices);
-            SaveChronicle(workspaceRoot, chronicle);
+            SaveWorldState(workspaceRoot, world, userId);
+            SaveChoices(workspaceRoot, choices, userId);
+            SaveChronicle(workspaceRoot, chronicle, userId);
             return res;
         }
 
