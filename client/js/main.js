@@ -1,4 +1,5 @@
 // StarCraft Infinity — Complete User Flow Client
+// Wires the buttons and keys, then starts the page. Load it last: the other js/ files only declare.
 // Splash -> Main Menu -> Scenario Select (+ Save Detection Modal) -> Intro -> War Room (Left Sidebar: Map / Heroes)
 
 // --- EVENTS ---
