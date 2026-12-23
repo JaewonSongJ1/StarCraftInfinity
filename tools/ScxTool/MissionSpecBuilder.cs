@@ -366,6 +366,15 @@ public static partial class MissionSpecBuilder
             {
                 if (l < o.Right && r > o.Left && t < o.Bottom && b > o.Top) return false;
             }
+            // a terran building's add-on spot free and buildable too (T085), as BuildingFits checks on the layers
+            if (isBuilding && MissionLayers.HasAddon(placingUid))
+            {
+                var (ax, ay) = MissionLayers.AddonTile(cx, cy, hw, hh);
+                int al = ax * 32, at = ay * 32;
+                if (placement != null && !TerrainAllows(placement, al + 32, at + 32, 32, 32, true)) return false;
+                foreach (var o in occupiedRects)
+                    if (al < o.Right && al + 64 > o.Left && at < o.Bottom && at + 64 > o.Top) return false;
+            }
             return true;
         }
         // Nearest clear spot to the wanted one; failing that, nearest to the player's start location; failing
@@ -377,11 +386,14 @@ public static partial class MissionSpecBuilder
             int sy = Math.Clamp(desiredY, 160, mapPxH - 160);
             return SearchAround(sx, sy, hw, hh, isB, 18)
                 ?? SearchAround(Math.Clamp(fallback.X, 160, mapPxW - 160), Math.Clamp(fallback.Y, 160, mapPxH - 160), hw, hh, isB, 40)
-                ?? (sx, sy);
+                ?? (isB ? MissionLayers.Align(sx, sy, hw, hh) : (sx, sy));
         }
         (int X, int Y)? SearchAround(int sx, int sy, int hw, int hh, bool isB, int rings)
         {
-            if (layers != null && isB) (sx, sy) = MissionLayers.Align(sx, sy, hw, hh);   // buildings on the tile grid (the step keeps them there)
+            // buildings on the tile grid (the step keeps them there), with or without layers (T085: a pre-placed terran
+            // building off the grid took no add-on until it was lifted and landed; the maps without layers had 91% of
+            // their buildings off it)
+            if (isB) (sx, sy) = MissionLayers.Align(sx, sy, hw, hh);
             if (IsAreaClear(sx, sy, hw, hh, isB)) return (sx, sy);
             int step = isB ? 32 : 24;
             for (int ring = 1; ring <= rings; ring++)
@@ -401,14 +413,25 @@ public static partial class MissionSpecBuilder
             return null;
         }
 
+        // T085: a terran building's add-on spot (2x2 tiles right of it, along its bottom edge) is kept free of every
+        // unit placed after it, units too: a unit standing there kept the add-on from being built
+        void KeepAddonFree(ushort uid, int cx, int cy, int hw, int hh)
+        {
+            if (!MissionLayers.HasAddon(uid)) return;
+            var (ax, ay) = MissionLayers.AddonTile(cx, cy, hw, hh);
+            occupiedRects.Add((ax * 32, ay * 32, ax * 32 + 64, ay * 32 + 64));
+            layers?.Occupy(ax * 32, ay * 32, ax * 32 + 64, ay * 32 + 64);
+        }
+
         // Seed occupied rects with existing map minerals, geysers, and neutral structures
         foreach (var existing in units)
         {
             if (existing.UnitId == UNIT_START_LOCATION) continue;
             var (hw, hh, isB) = GetFootprint(existing.UnitId);
             occupiedRects.Add((existing.X - hw, existing.Y - hh, existing.X + hw, existing.Y + hh));
-            // the layers: resources and neutral buildings stand in the way, critters and the like do not
-            if (isB) layers?.Occupy(existing.X - hw, existing.Y - hh, existing.X + hw, existing.Y + hh);
+            // the layers: every unit of the map stands in the way, critters too (a building over a critter hides it),
+            // as the rects without layers do; map revealers do not
+            if (existing.UnitId != UNIT_MAP_REVEALER) layers?.Occupy(existing.X - hw, existing.Y - hh, existing.X + hw, existing.Y + hh);
         }
 
         uint nextSerial = (units.Count > 0 ? units.Max(u => u.Serial) : 1000u) + 1u;
@@ -416,6 +439,8 @@ public static partial class MissionSpecBuilder
         {
             int px = Math.Clamp(x, 96, mapPxW - 96);
             int py = Math.Clamp(y, 96, mapPxH - 96);
+            // a building on the tile grid even where it is put as asked (T085)
+            if (uid != UNIT_START_LOCATION && GetFootprint(uid) is { IsBuilding: true } gf) (px, py) = MissionLayers.Align(px, py, gf.HalfW, gf.HalfH);
             if (checkOverlap && uid != UNIT_START_LOCATION)
             {
                 // on the ground its home stands on (T058)
@@ -465,6 +490,7 @@ public static partial class MissionSpecBuilder
                 occupiedRects.Add((px - hw, py - hh, px + hw, py + hh));
                 layers?.Occupy(px - hw, py - hh, px + hw, py + hh);
                 if (isB) layers?.Placed(uid, owner, px, py, hw, hh);
+                KeepAddonFree(uid, px, py, hw, hh);
             }
             units.Add(new ChkUnit
             {
@@ -673,7 +699,7 @@ public static partial class MissionSpecBuilder
                         cands.Add((cx, cy));
                 foreach (var c in cands.OrderBy(q => Dist(q, humanPos) >= far ? 0 : 1).ThenBy(q => Dist(q, home)))
                 {
-                    var q = layers != null && isB ? MissionLayers.Align(c.X, c.Y, hw, hh) : c;
+                    var q = isB ? MissionLayers.Align(c.X, c.Y, hw, hh) : c;
                     if (IsAreaClear(q.X, q.Y, hw, hh, isB)) return q;
                 }
                 return null;
@@ -686,6 +712,7 @@ public static partial class MissionSpecBuilder
                 occupiedRects.Add((s.X - hw, s.Y - hh, s.X + hw, s.Y + hh));
                 layers?.Occupy(s.X - hw, s.Y - hh, s.X + hw, s.Y + hh);
                 if (GetFootprint(uid).IsBuilding) layers?.Placed(uid, own, s.X, s.Y, hw, hh);
+                KeepAddonFree(uid, s.X, s.Y, hw, hh);
                 units.Add(new ChkUnit { Serial = nextSerial++, X = (ushort)s.X, Y = (ushort)s.Y, UnitId = uid, Owner = own, HpPercent = 100, ShieldPercent = 100, EnergyPercent = 100 });
                 if (uid == EnemyForces.Pylon)
                 {
@@ -731,7 +758,7 @@ public static partial class MissionSpecBuilder
                     int checkedSpots = 0;
                     foreach (var t in tries)
                     {
-                        var b = anywhere && layers != null ? MissionLayers.Align(t.X, t.Y, hw, hh) : t;
+                        var b = MissionLayers.Align(t.X, t.Y, hw, hh);
                         if (anywhere && !IsAreaClear(b.X, b.Y, hw, hh, true)) continue;
                         if (++checkedSpots > 400) break;
                         if (PylonBeside(b) is not { } pp) continue;
