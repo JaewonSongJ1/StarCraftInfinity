@@ -38,6 +38,7 @@ scenarios/<scenario_id>/
 | `originalWork` *(선택)* | 원작이 있으면 원작명과 원저작자 (예: `나관중 《삼국지연의》 / 진수 《삼국지》`). | 화면 |
 | `name`, `subtitle`, `badge`, `arc`, `description` | 선택 화면에 보이는 이름과 소개 글. | 서버·화면 |
 | `status` | `"active"`(정식), `"draft"`(시험판), `"in_development"`(개발 중). 아래 설명. | 화면 |
+| `order` | 시나리오 목록의 순서. 작을수록 앞이다. 정식(`active`) → 시험판(`draft`) → 개발 중(`in_development`) 순으로 둔다. 지금 타로스 1, 발카리온 2, 지구 침공 3, 삼국지 4. 서버(T067)가 이 값으로 정렬하고, 없으면 맨 뒤다. 화면은 `scenarios.js` 배열 순서로 보여 주므로 배열도 같은 순서로 둔다. | 서버 |
 | `missionCountOptions` | 고를 수 있는 미션 수. ⑩절. | 서버·화면 |
 | `bonuses` | 선택 화면의 특징 목록 (문장 2~3개). | 서버 |
 | `sectorName`, `planetName`, `continents` | SF 시나리오의 항성계·행성·대륙 이름. 엔딩 문구의 `{planet}`, `{continent}`에 들어간다. | 서버·화면 |
@@ -60,6 +61,7 @@ scenarios/<scenario_id>/
 | `playable`, `minor` *(삼국지)* | 플레이어가 고를 수 있는 세력 / 작은 군웅. 종족에 세력이 여럿이면 `playable: true`가 플레이어 세력이다. | 서버·화면 |
 | `noDiplomacy` *(선택)* | `true`면 어떤 세력과도 외교하지 않는다 (지구 침공 저그). [GLOBAL_CAMPAIGN_RULES.md](GLOBAL_CAMPAIGN_RULES.md) 1-4. | 서버 |
 | `playerCharacter` | 플레이어가 이 세력을 고를 때 되는 인물. ⑪절. | 아직 없음 |
+| `fieldHero` | 미션에 데리고 가는 야전 영웅의 이름과 직함. `{ "name": "선임 중사 브래독 헤일", "title": "헬리온 광구 방위대 돌격대장" }`. 플레이어가 고를 수 있는 세력마다 둔다. 없으면 "헬리온 개척단 영웅"처럼 나온다. 영웅 유닛과 능력치는 종족으로 정해진다(테란 마린, 프로토스 드라군, 저그 히드라리스크 영웅). 플레이어 본인(`playerCharacter`)과 다른 인물이고 플레이어 휘하다. 그래서 세력 지도자(`leader`)를 쓰지 않고, 직함이 플레이어 직함(사령관, 정신체, 집정관)과 겹치지 않게 한다. 원작 인물과 같은 이름은 쓰지 않는다. | 서버 |
 | `eras` *(선택)* | 연도에 따라 바뀌는 세력 이름·주군·부관. ⑪절. | 아직 없음 |
 
 `playerFactionId`는 기본 플레이어 세력입니다(종족을 고르기 전 값).
@@ -88,7 +90,7 @@ scenarios/<scenario_id>/
 |---|---|---|
 | `heroes[]` | 처음 영웅 목록. 화면이 개수를 센다. `id`, `name`, `title`, `race`, `status`(`Alive`), `level`, `xp`, `nextXp`, `hp`, `armor`, `damage`, `avatar`(한 글자), `kills`(선택). | 화면 |
 
-- 지금 미션에 나오는 영웅의 이름과 초상화는 서버 코드(`AiMissionDirector.GetScenarioHeroDefaults`)가 정합니다. 이 목록에서는 개수와 처음 값만 쓰입니다. 데이터로 옮기는 일은 T065 조사 표 4번 #3에 있습니다.
+- 미션에 나오는 야전 영웅의 이름과 직함은 세력의 `fieldHero`(②)에서 옵니다(T067). 이 목록에서는 개수와 처음 값만 쓰입니다.
 - 정사 영웅 이름은 쓰지 않습니다(⑨).
 
 ### ⑤ 이야기와 진행 (`raceStorylines`, `historicalEvents`, `historicalBattles`, `timeline`, `history`)
@@ -163,7 +165,7 @@ scenarios/<scenario_id>/
 - [ ] "읽는 곳"이 `화면`이나 `서버·화면`인 필드(`status`, `missionCountOptions`, `raceStorylines`의 엔딩 문구 등)를 `client/data/scenarios.js`에도 같은 값으로 적었는가?
 - [ ] 공식 정사 유명 인물 이름과 초상화(`16`, `20`, `75`, `77`, `79`, `87`, `151` 등)를 쓰지 않았는가? ([GLOBAL_CAMPAIGN_RULES.md](GLOBAL_CAMPAIGN_RULES.md) 1-1)
 - [ ] 새로 지은 이름이 원작 인물 이름과 똑같지 않은가? (비슷한 느낌은 괜찮다)
-- [ ] 플레이어가 고를 수 있는 종족마다 `raceStorylines`, `briefingCast.adjutants`, 세력의 `playerCharacter`가 있는가?
+- [ ] 플레이어가 고를 수 있는 종족마다 `raceStorylines`, `briefingCast.adjutants`, 세력의 `playerCharacter`·`fieldHero`가 있는가?
 - [ ] 모든 세력에 `briefingCast.factionMembers`가 있고, `diplomacyDefaults`가 모든 세력 쌍을 덮는가?
 - [ ] `nodes[].regionId`가 `map.geojson`의 지역에 있고, `routes`의 도시 id가 모두 `nodes`에 있는가?
 - [ ] `scenario.json`이 파싱되고 `node tests/run.cjs`가 통과하는가?
@@ -259,6 +261,7 @@ scenarios/<scenario_id>/
   "subtitle": "",
   "badge": "",
   "status": "active",
+  "order": 1,
   "arc": "단일 대륙 미니 시나리오 · 황혼 균열 대륙",
   "missionCountOptions": [5, 10, 15, 20],
   "description": "외곽 변방 행성 타로스-IV의 단일 대륙을 무대로 …",
@@ -275,7 +278,8 @@ scenarios/<scenario_id>/
         "portraitUnitId": 1, "portraitUnit": "Ghost",
         "addressForms": ["하딘 사령관", "사령관", "하딘"],
         "addressNote": "존댓말을 쓰는 인물은 직책이나 이름 뒤에 \"님\"을 붙인다. …"
-      }
+      },
+      "fieldHero": { "name": "선임 중사 브래독 헤일", "title": "헬리온 광구 방위대 돌격대장" }
     }
   ],
   "territoryMap": { "north_basin": "helion_syndicate" },
