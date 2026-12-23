@@ -108,6 +108,104 @@ window.SCENARIOS = [
         }
       }
     ],
+    "traitorFactions": [
+      {
+        "id": "taros_rift_miners",
+        "race": "Terran",
+        "splitFrom": "helion_syndicate",
+        "kind": "rebel",
+        "name": "균열 광부 해방전선",
+        "nameEn": "Rift Miners' Liberation Front",
+        "color": "#ef4444",
+        "emblem": "부러진 곡괭이 위의 붉은 별",
+        "summary": "헬리온 개척단에 고용된 광부들이 위험 수당을 떼이고 동료들이 균열 붕괴로 묻히자 채굴 장비를 무기로 바꿔 들고 일어난 반란군이다.",
+        "summaryEn": "Miners hired by the Helion Syndicate, cheated of hazard pay and buried by rift collapses, turned their mining gear into weapons and rose up.",
+        "motive": "개척단의 광구와 궤도 보급선을 끊어 타로스-IV의 광맥을 광부들 손에 넣으려 한다.",
+        "alliesWith": [
+          "orin_conclave"
+        ],
+        "allianceNote": "오린 수호회는 채굴을 멈추게 하려고 해방전선에 무기와 길을 몰래 내준다.",
+        "earliestPhase": "mid",
+        "leader": {
+          "id": "dorvan_craig",
+          "name": "해방전선 대장 도르반 크레이그",
+          "title": "균열 광부 해방전선 대장",
+          "isLeader": true,
+          "portraitUnitId": 32,
+          "portraitUnit": "Firebat",
+          "speechStyle": "거칠고 짧은 현장 말투. 돈과 목숨 이야기를 섞어 상대를 몰아붙인다",
+          "traits": [
+            "vengeful_survivor",
+            "defiant_underdog"
+          ],
+          "speechRegister": "informal"
+        }
+      },
+      {
+        "id": "taros_severed_brood",
+        "race": "Zerg",
+        "splitFrom": "kalax_brood",
+        "kind": "brainwashed",
+        "name": "끊긴 신호 무리",
+        "nameEn": "Severed Signal Brood",
+        "color": "#84cc16",
+        "emblem": "점막 위에 박힌 금속 신호탑",
+        "summary": "헬리온 개척단의 사이오닉 교란기에 정신체와의 연결이 끊긴 칼락스 군체의 한 갈래다. 교란기 신호에 길들어 옛 군체를 공격한다.",
+        "summaryEn": "A strand of the Kalax Brood cut off from its cerebrate by Helion psionic jammers. Tamed by the jammer signal, it now hunts its old swarm.",
+        "motive": "교란기가 보내는 신호를 따라 칼락스 군체의 번식지와 포자 지대를 먹어 치운다.",
+        "alliesWith": [
+          "helion_syndicate"
+        ],
+        "allianceNote": "헬리온 개척단이 교란기로 이 무리를 조종해 함께 공격한다.",
+        "earliestPhase": "mid",
+        "leader": {
+          "id": "selax",
+          "name": "변이 여왕 셀락스",
+          "title": "끊긴 신호 무리 우두머리",
+          "isLeader": true,
+          "portraitUnitId": 45,
+          "portraitUnit": "Queen",
+          "speechStyle": "말이 자꾸 끊기고 같은 말을 되풀이한다. 옛 정신체를 원망한다",
+          "traits": [
+            "paranoid_watcher",
+            "hungry_predator"
+          ],
+          "speechRegister": "informal"
+        }
+      },
+      {
+        "id": "taros_open_rift_order",
+        "race": "Protoss",
+        "splitFrom": "orin_conclave",
+        "kind": "cult",
+        "name": "개문 교단",
+        "nameEn": "Order of the Open Rift",
+        "color": "#06b6d4",
+        "emblem": "갈라진 원 안의 빛줄기",
+        "summary": "고대 균열을 봉인할 것이 아니라 열어야 한다고 믿는 오린 수호회의 광신도 집단이다. 균열 너머의 힘이 종족을 다시 일으킨다고 설교한다.",
+        "summaryEn": "Zealots of the Orin Conclave who believe the ancient rift must be opened, not sealed, and preach that its power will raise their people again.",
+        "motive": "수호회의 봉인 성소를 부수고 균열을 열어젖히려 한다.",
+        "alliesWith": [
+          "kalax_brood"
+        ],
+        "allianceNote": "교단은 칼락스 군체를 균열의 뜻이 보낸 심판으로 여겨 봉인 성소로 가는 길을 열어 준다.",
+        "earliestPhase": "mid",
+        "leader": {
+          "id": "mairen",
+          "name": "예언자 마이렌",
+          "title": "개문 교단 예언자",
+          "isLeader": true,
+          "portraitUnitId": 67,
+          "portraitUnit": "High Templar",
+          "speechStyle": "예언하듯 느리고 장엄한 존댓말. 상대를 눈먼 자라고 부른다",
+          "traits": [
+            "zealous_believer",
+            "ancient_sage"
+          ],
+          "speechRegister": "formal"
+        }
+      }
+    ],
     "territoryMap": {
       "kalax_core": "kalax_brood",
       "spore_marsh": "kalax_brood",
@@ -1383,6 +1481,104 @@ window.SCENARIOS = [
         "fieldHero": {
           "name": "선봉 기사 칼레온",
           "title": "아스트라 성단 원정대 선봉 기사"
+        }
+      }
+    ],
+    "traitorFactions": [
+      {
+        "id": "valk_black_pennant",
+        "race": "Terran",
+        "splitFrom": "valk_terran",
+        "kind": "rebel",
+        "name": "흑기 이탈 함대",
+        "nameEn": "Black Pennant Fleet",
+        "color": "#ef4444",
+        "emblem": "검은 삼각기",
+        "summary": "성간 함대의 보급이 끊긴 틈에 함선 여러 척을 끌고 달아난 이탈 함대다. 항로를 막고 통행세를 걷는 해적 군벌이 되었다.",
+        "summaryEn": "A fleet that fled with several warships when the Interstellar Fleet lost its supply lines, now a pirate warlord taxing the space lanes.",
+        "motive": "함대의 항로 거점을 빼앗아 섹터의 길목을 자기 것으로 만들려 한다.",
+        "alliesWith": [
+          "valk_protoss"
+        ],
+        "allianceNote": "아스트라 원정대가 고대 관문 좌표를 대가로 흑기 함대를 고용했다.",
+        "earliestPhase": "mid",
+        "leader": {
+          "id": "seva_rowan",
+          "name": "이탈 함장 세바 로운",
+          "title": "흑기 이탈 함대 함장",
+          "isLeader": true,
+          "portraitUnitId": 58,
+          "portraitUnit": "Valkyrie",
+          "speechStyle": "능글맞고 가벼운 말투. 옛 동료를 비웃으며 거래를 건다",
+          "traits": [
+            "cunning_opportunist",
+            "gambler_bold"
+          ],
+          "speechRegister": "informal"
+        }
+      },
+      {
+        "id": "valk_chained_brood",
+        "race": "Zerg",
+        "splitFrom": "valk_zerg",
+        "kind": "brainwashed",
+        "name": "사슬 군체",
+        "nameEn": "Chained Brood",
+        "color": "#84cc16",
+        "emblem": "신경 제어관이 박힌 갑각",
+        "summary": "성간 함대의 생체 병기 연구소가 신경 제어 장치로 길들인 심연 포식 군체의 한 무리다. 연구소의 명령대로 옛 군체를 사냥한다.",
+        "summaryEn": "A brood of the Abyssal Devourer Swarm tamed by the Fleet bioweapons lab with neural control implants. It hunts its old swarm on command.",
+        "motive": "제어 장치가 정한 목표, 곧 심연 포식 군체의 번식지를 먼저 친다.",
+        "alliesWith": [
+          "valk_terran"
+        ],
+        "allianceNote": "성간 함대가 사슬 군체를 앞세워 함께 공격한다.",
+        "earliestPhase": "mid",
+        "leader": {
+          "id": "varna",
+          "name": "통제 여왕 바르나",
+          "title": "사슬 군체 통제 개체",
+          "isLeader": true,
+          "portraitUnitId": 45,
+          "portraitUnit": "Queen",
+          "speechStyle": "감정 없는 보고서 말투의 존댓말. 가끔 제어 장치의 경고음이 섞인다",
+          "traits": [
+            "cold_machine",
+            "stoic_silent"
+          ],
+          "speechRegister": "formal"
+        }
+      },
+      {
+        "id": "valk_gate_purists",
+        "race": "Protoss",
+        "splitFrom": "valk_protoss",
+        "kind": "cult",
+        "name": "관문 순혈회",
+        "nameEn": "Gate Purists",
+        "color": "#06b6d4",
+        "emblem": "닫힌 관문 위의 흰 눈",
+        "summary": "고대 관문은 옛 선조만의 것이며 누구도 손대선 안 된다고 믿는 원정대 안의 광신도 집단이다. 관문을 쓰는 자는 같은 종족이라도 처단한다.",
+        "summaryEn": "Zealots within the Astra Expedition who hold that the ancient gates belong to the ancestors alone, and punish anyone who uses them, even their own.",
+        "motive": "원정대가 연 관문을 다시 닫고 관문을 쓴 자들을 벌하려 한다.",
+        "alliesWith": [
+          "valk_zerg"
+        ],
+        "allianceNote": "순혈회는 군체를 관문을 더럽힌 자들에게 내린 벌로 여겨 원정대의 방어선을 열어 준다.",
+        "earliestPhase": "mid",
+        "leader": {
+          "id": "teresian",
+          "name": "순혈 예언자 테레시안",
+          "title": "관문 순혈회 예언자",
+          "isLeader": true,
+          "portraitUnitId": 63,
+          "portraitUnit": "Dark Archon",
+          "speechStyle": "차갑고 단호한 존댓말. 선조의 이름으로 판결하듯 말한다",
+          "traits": [
+            "zealous_believer",
+            "proud_aristocrat"
+          ],
+          "speechRegister": "formal"
         }
       }
     ],
@@ -3149,6 +3345,164 @@ window.SCENARIOS = [
         "fieldHero": {
           "name": "심판관 바렐",
           "title": "선봉 함대 집행관"
+        }
+      }
+    ],
+    "traitorFactions": [
+      {
+        "id": "earth_iron_crown",
+        "race": "Terran",
+        "splitFrom": "earth_un",
+        "kind": "rebel",
+        "name": "강철 왕관 군벌",
+        "nameEn": "Iron Crown Warlords",
+        "color": "#ef4444",
+        "emblem": "총열로 엮은 왕관",
+        "summary": "침공의 혼란을 틈타 지구 방위 연합에 반기를 든 군벌이다. 무너진 도시의 물자와 피난민을 약탈해 세력을 키운다.",
+        "summaryEn": "Warlords who turned on the Earth Defense Alliance in the chaos of the invasion, growing strong by looting ruined cities and refugees.",
+        "motive": "연합의 보급 창고와 피난 도시를 빼앗아 자기 왕국을 세우려 한다.",
+        "alliesWith": [],
+        "allianceNote": "누구와도 손잡지 않는다. 동족 1:1이나 1:1:1에만 나온다.",
+        "earliestPhase": "mid",
+        "leader": {
+          "id": "basil_gromov",
+          "name": "군벌 총수 바실 그로모프",
+          "title": "강철 왕관 군벌 총수",
+          "isLeader": true,
+          "portraitUnitId": 3,
+          "portraitUnit": "Goliath",
+          "speechStyle": "거만하고 위협적인 말투. 연합을 무능한 늙은이들이라 부른다",
+          "traits": [
+            "arrogant_conqueror",
+            "greedy_profiteer"
+          ],
+          "speechRegister": "informal"
+        }
+      },
+      {
+        "id": "earth_spore_militia",
+        "race": "Terran",
+        "splitFrom": "earth_un",
+        "kind": "brainwashed",
+        "name": "포자 감염 민병대",
+        "nameEn": "Spore-Bound Militia",
+        "color": "#78716c",
+        "emblem": "점막에 덮인 연합 휘장",
+        "summary": "포자에 오래 노출돼 군체의 신호에 정신이 묶인 연합 민병대다. 사람의 말을 하지만 군체의 뜻대로 움직인다.",
+        "summaryEn": "Alliance militia whose minds were bound to the swarm after long spore exposure. They still speak like people, but move as the swarm wills.",
+        "motive": "군체가 가리키는 연합 방어선과 피난 도시를 안에서부터 무너뜨린다.",
+        "alliesWith": [
+          "zerg_swarm"
+        ],
+        "allianceNote": "동맹이 아니라 조종이다. 행성 포식 군체가 민병대를 앞세워 함께 공격한다(군체의 무외교 원칙과 어긋나지 않는다).",
+        "earliestPhase": "mid",
+        "leader": {
+          "id": "lee_seonwoo",
+          "name": "감염 대위 이선우",
+          "title": "포자 감염 민병대 지휘관",
+          "isLeader": true,
+          "portraitUnitId": 34,
+          "portraitUnit": "Medic",
+          "speechStyle": "예전 말투와 군체의 속삭임이 뒤섞인다. 옛 동료의 이름을 부르며 항복을 권한다",
+          "traits": [
+            "cold_machine",
+            "sadistic_tormentor"
+          ],
+          "speechRegister": "informal"
+        }
+      },
+      {
+        "id": "earth_bound_brood",
+        "race": "Zerg",
+        "splitFrom": "zerg_swarm",
+        "kind": "brainwashed",
+        "name": "속박된 무리",
+        "nameEn": "Bound Brood",
+        "color": "#84cc16",
+        "emblem": "황금 족쇄를 찬 갑각",
+        "summary": "황금 집행 함대가 사이오닉 족쇄로 붙잡아 길들인 군체의 한 갈래다. 함대의 명령대로 옛 군체를 공격한다.",
+        "summaryEn": "A strand of the swarm captured and tamed by the Golden Enforcer Fleet with psionic shackles. It attacks its old swarm on the fleet's orders.",
+        "motive": "족쇄가 명령하는 대로 행성 포식 군체의 번식지를 정화 함대보다 먼저 친다.",
+        "alliesWith": [
+          "protoss_exped"
+        ],
+        "allianceNote": "황금 집행 함대가 속박된 무리를 앞세워 함께 공격한다.",
+        "earliestPhase": "mid",
+        "leader": {
+          "id": "ikar",
+          "name": "속박 여왕 이카르",
+          "title": "속박된 무리 우두머리",
+          "isLeader": true,
+          "portraitUnitId": 45,
+          "portraitUnit": "Queen",
+          "speechStyle": "억눌린 목소리의 짧은 존댓말. 족쇄를 원망하면서도 명령을 되풀이한다",
+          "traits": [
+            "cold_machine",
+            "battle_weary"
+          ],
+          "speechRegister": "formal"
+        }
+      },
+      {
+        "id": "earth_covenant_defectors",
+        "race": "Protoss",
+        "splitFrom": "protoss_exped",
+        "kind": "rebel",
+        "name": "맹약 이탈단",
+        "nameEn": "Covenant Defectors",
+        "color": "#06b6d4",
+        "emblem": "푸른 손바닥 문양",
+        "summary": "함대의 정화 작전이 인류까지 해친다며 집행관의 명령을 거부하고 떠난 기사들이다. 인류를 지키겠다는 맹약을 내세운다.",
+        "summaryEn": "Knights who refused the Executor's orders, saying the purge harms humanity too, and left the fleet under an oath to protect humans.",
+        "motive": "정화 함대의 작전 거점을 끊어 인류 도시를 정화로부터 지키려 한다.",
+        "alliesWith": [
+          "earth_un"
+        ],
+        "allianceNote": "지구 방위 연합과 손잡고 정화 함대에 맞선다.",
+        "earliestPhase": "mid",
+        "leader": {
+          "id": "asel",
+          "name": "이탈 기사 아셀",
+          "title": "맹약 이탈단 기사",
+          "isLeader": true,
+          "portraitUnitId": 65,
+          "portraitUnit": "Zealot",
+          "speechStyle": "곧고 단정한 존댓말. 옛 형제들에게 명예를 묻는다",
+          "traits": [
+            "idealist_righteous",
+            "honor_bound"
+          ],
+          "speechRegister": "formal"
+        }
+      },
+      {
+        "id": "earth_white_flame",
+        "race": "Protoss",
+        "splitFrom": "protoss_exped",
+        "kind": "cult",
+        "name": "백열 정화단",
+        "nameEn": "White Flame Purgers",
+        "color": "#ec4899",
+        "emblem": "흰 불꽃 속의 눈",
+        "summary": "지구는 인류째 불태워야 정화된다고 믿는 함대 안의 광신도 집단이다. 지구를 돌려주겠다는 함대의 약속을 배신이라 부른다.",
+        "summaryEn": "Zealots in the fleet who believe Earth can only be cleansed by burning it, humans and all, and call the promise to return Earth a betrayal.",
+        "motive": "함대의 지휘부를 무너뜨리고 지구 전역을 불태우려 한다.",
+        "alliesWith": [],
+        "allianceNote": "누구와도 손잡지 않는다. 동족 1:1이나 1:1:1에만 나온다.",
+        "earliestPhase": "mid",
+        "leader": {
+          "id": "korben",
+          "name": "정화 사제 코르벤",
+          "title": "백열 정화단 사제",
+          "isLeader": true,
+          "portraitUnitId": 67,
+          "portraitUnit": "High Templar",
+          "speechStyle": "불길한 설교조의 존댓말. 모든 것을 불태워야 한다고 되풀이한다",
+          "traits": [
+            "zealous_believer",
+            "sadistic_tormentor"
+          ],
+          "speechRegister": "formal"
         }
       }
     ],

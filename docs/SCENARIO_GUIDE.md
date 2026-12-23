@@ -75,6 +75,8 @@ scenarios/<scenario_id>/
 
 관계는 세력 안이 아니라 `diplomacyDefaults`에 둡니다(⑥).
 
+플레이어와 같은 종족의 적(배신 세력)은 `factions`에 넣지 않고 `traitorFactions`에 둡니다(⑫).
+
 ### ③ 지도 (`nodes`, `routes`, `territoryMap`, `mapBackdrop`)
 
 | 필드 | 설명 | 읽는 곳 |
@@ -217,6 +219,7 @@ scenarios/<scenario_id>/
 - [ ] 새로 지은 이름이 원작 인물 이름과 똑같지 않은가? (비슷한 느낌은 괜찮다)
 - [ ] 플레이어가 고를 수 있는 종족마다 `raceStorylines`, `briefingCast.adjutants`, 세력의 `playerCharacter`·`fieldHero`가 있는가?
 - [ ] 모든 세력에 `briefingCast.factionMembers`가 있고, `diplomacyDefaults`가 모든 세력 쌍을 덮는가?
+- [ ] 종족 시나리오라면 종족마다 `traitorFactions`가 하나 이상 있고, `splitFrom`·`alliesWith`가 `factions`의 id인가? (⑫)
 - [ ] `chronicleCalendar`가 있고, 처음에 도시가 없는 세력은 `historicalEvents[].arrivals`에 있는가?
 - [ ] `nodes[].regionId`가 `map.geojson`의 지역에 있고, `routes`의 도시 id가 모두 `nodes`에 있는가?
 - [ ] `scenario.json`이 파싱되고 `node tests/run.cjs`가 통과하는가?
@@ -296,6 +299,44 @@ scenarios/<scenario_id>/
 대사 음성은 인물마다 정하지 않고 서버가 종족과 역할로 고릅니다(`CampaignServer.cs`의 음성 생성). 프리셋은 `tools/voice/generate_voice.py`에 있습니다: `terran_adjutant`, `terran_radio`, `zerg_queen`, `zerg_brute`, `zerg_hunter`, `zerg_cerebrate`, `protoss_hero`, `protoss_psi`.
 
 종족별 부관은 시나리오마다 섞어서 정합니다. 테란은 AI·인간 부하·상관, 저그는 부하·상관 정신체(`46` Defiler 초상화)·최상위 의지(`148` Overmind 초상화), 프로토스는 부하·고위 기사.
+
+### ⑫ 배신 세력 (`traitorFactions`, P019·T120)
+
+플레이어와 같은 종족의 적입니다. 세뇌된 무리, 광신도 집단, 반란군·이탈 함대처럼 원래 세력에서 갈라져 나온 무리로 둡니다. **지도 세력이 아니라 미션에만 나오는 세력**이라 도시를 갖지 않고, 지도 주인·외교·전멸 처리에 들어가지 않습니다. 서버는 T121(상대 구성 고르기)부터 읽습니다. 언제 어떤 구성으로 나오는지는 규칙표 `opponentMix`와 [MISSION_TYPES.md](MISSION_TYPES.md) 5절에 있습니다.
+
+종족마다 1~2개를 둡니다. 플레이어가 고를 수 있는 세 종족 모두에 둬야 동족 1:1(플레이어 종족)과 후반 "남은 종족 본대 + 배신 분파"(상대 종족)를 둘 다 만들 수 있습니다. 삼국지는 보류 중이라 없습니다.
+
+| 필드 | 설명 | 읽는 곳 |
+|---|---|---|
+| `id` | 배신 세력 id. 시나리오 안에서 `factions`와 겹치지 않게. | 서버 |
+| `race` | `Terran` / `Zerg` / `Protoss`. `splitFrom` 세력의 종족과 같다. | 서버 |
+| `splitFrom` | 갈라져 나온 지도 세력 id. 이 세력이 지도에 등장한 뒤에만 나온다. | 서버 |
+| `kind` | `brainwashed`(세뇌·조종), `cult`(광신도 집단), `rebel`(반란군·이탈 함대). | 서버 |
+| `name`, `nameEn` | 표시 이름. 원작 세력·집단 이름과 똑같이 짓지 않는다. | 서버 |
+| `color` | 화면 색. 같은 시나리오의 세력 색과 겹치지 않게. 게임 안 플레이어 색은 서버가 플레이어 색과 겹치지 않게 고른다. | 서버 |
+| `emblem` | 문장 한 줄. 브리핑 묘사용. | 서버 |
+| `summary`, `summaryEn` | 설정 1~2문장: 누구에게서 왜 갈라졌나. | 서버 |
+| `motive` | 이번 전쟁에서 무엇을 노리나(한 문장). 미션 개요·브리핑용. | 서버 |
+| `alliesWith` | 2:1 연합에서 손잡을 수 있는 타 종족 지도 세력 id 목록. 비면 연합에 나오지 않는다(동족 1:1·1:1:1에만). | 서버 |
+| `allianceNote` | 왜 손잡는지 한 문장(조종이면 "동맹이 아니라 조종"이라고). | 서버 |
+| `earliestPhase` | 처음 나올 수 있는 구간 `early` / `mid` / `late`. 지금은 모두 `mid`. | 서버 |
+| `leader` | 브리핑에 나오는 지도자. `briefingCast.factionMembers`의 항목과 같은 형식(`id`, `name`, `title`, `isLeader`, `portraitUnitId`, `portraitUnit`, `speechStyle`, `traits`, `speechRegister`). 금지 초상화는 쓰지 않는다. | 서버 |
+
+```json
+"traitorFactions": [
+  {
+    "id": "taros_rift_miners", "race": "Terran", "splitFrom": "helion_syndicate", "kind": "rebel",
+    "name": "균열 광부 해방전선", "nameEn": "Rift Miners' Liberation Front", "color": "#ef4444",
+    "emblem": "부러진 곡괭이 위의 붉은 별",
+    "summary": "헬리온 개척단에 고용된 광부들이 … 일어난 반란군이다.", "summaryEn": "…",
+    "motive": "개척단의 광구와 궤도 보급선을 끊어 …",
+    "alliesWith": ["orin_conclave"], "allianceNote": "오린 수호회는 채굴을 멈추게 하려고 …",
+    "earliestPhase": "mid",
+    "leader": { "id": "dorvan_craig", "name": "해방전선 대장 도르반 크레이그", "title": "균열 광부 해방전선 대장", "isLeader": true,
+                "portraitUnitId": 32, "portraitUnit": "Firebat", "speechStyle": "…", "traits": ["vengeful_survivor", "defiant_underdog"], "speechRegister": "informal" }
+  }
+]
+```
 
 ---
 

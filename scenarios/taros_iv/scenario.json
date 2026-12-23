@@ -104,6 +104,104 @@
       }
     }
   ],
+  "traitorFactions": [
+    {
+      "id": "taros_rift_miners",
+      "race": "Terran",
+      "splitFrom": "helion_syndicate",
+      "kind": "rebel",
+      "name": "균열 광부 해방전선",
+      "nameEn": "Rift Miners' Liberation Front",
+      "color": "#ef4444",
+      "emblem": "부러진 곡괭이 위의 붉은 별",
+      "summary": "헬리온 개척단에 고용된 광부들이 위험 수당을 떼이고 동료들이 균열 붕괴로 묻히자 채굴 장비를 무기로 바꿔 들고 일어난 반란군이다.",
+      "summaryEn": "Miners hired by the Helion Syndicate, cheated of hazard pay and buried by rift collapses, turned their mining gear into weapons and rose up.",
+      "motive": "개척단의 광구와 궤도 보급선을 끊어 타로스-IV의 광맥을 광부들 손에 넣으려 한다.",
+      "alliesWith": [
+        "orin_conclave"
+      ],
+      "allianceNote": "오린 수호회는 채굴을 멈추게 하려고 해방전선에 무기와 길을 몰래 내준다.",
+      "earliestPhase": "mid",
+      "leader": {
+        "id": "dorvan_craig",
+        "name": "해방전선 대장 도르반 크레이그",
+        "title": "균열 광부 해방전선 대장",
+        "isLeader": true,
+        "portraitUnitId": 32,
+        "portraitUnit": "Firebat",
+        "speechStyle": "거칠고 짧은 현장 말투. 돈과 목숨 이야기를 섞어 상대를 몰아붙인다",
+        "traits": [
+          "vengeful_survivor",
+          "defiant_underdog"
+        ],
+        "speechRegister": "informal"
+      }
+    },
+    {
+      "id": "taros_severed_brood",
+      "race": "Zerg",
+      "splitFrom": "kalax_brood",
+      "kind": "brainwashed",
+      "name": "끊긴 신호 무리",
+      "nameEn": "Severed Signal Brood",
+      "color": "#84cc16",
+      "emblem": "점막 위에 박힌 금속 신호탑",
+      "summary": "헬리온 개척단의 사이오닉 교란기에 정신체와의 연결이 끊긴 칼락스 군체의 한 갈래다. 교란기 신호에 길들어 옛 군체를 공격한다.",
+      "summaryEn": "A strand of the Kalax Brood cut off from its cerebrate by Helion psionic jammers. Tamed by the jammer signal, it now hunts its old swarm.",
+      "motive": "교란기가 보내는 신호를 따라 칼락스 군체의 번식지와 포자 지대를 먹어 치운다.",
+      "alliesWith": [
+        "helion_syndicate"
+      ],
+      "allianceNote": "헬리온 개척단이 교란기로 이 무리를 조종해 함께 공격한다.",
+      "earliestPhase": "mid",
+      "leader": {
+        "id": "selax",
+        "name": "변이 여왕 셀락스",
+        "title": "끊긴 신호 무리 우두머리",
+        "isLeader": true,
+        "portraitUnitId": 45,
+        "portraitUnit": "Queen",
+        "speechStyle": "말이 자꾸 끊기고 같은 말을 되풀이한다. 옛 정신체를 원망한다",
+        "traits": [
+          "paranoid_watcher",
+          "hungry_predator"
+        ],
+        "speechRegister": "informal"
+      }
+    },
+    {
+      "id": "taros_open_rift_order",
+      "race": "Protoss",
+      "splitFrom": "orin_conclave",
+      "kind": "cult",
+      "name": "개문 교단",
+      "nameEn": "Order of the Open Rift",
+      "color": "#06b6d4",
+      "emblem": "갈라진 원 안의 빛줄기",
+      "summary": "고대 균열을 봉인할 것이 아니라 열어야 한다고 믿는 오린 수호회의 광신도 집단이다. 균열 너머의 힘이 종족을 다시 일으킨다고 설교한다.",
+      "summaryEn": "Zealots of the Orin Conclave who believe the ancient rift must be opened, not sealed, and preach that its power will raise their people again.",
+      "motive": "수호회의 봉인 성소를 부수고 균열을 열어젖히려 한다.",
+      "alliesWith": [
+        "kalax_brood"
+      ],
+      "allianceNote": "교단은 칼락스 군체를 균열의 뜻이 보낸 심판으로 여겨 봉인 성소로 가는 길을 열어 준다.",
+      "earliestPhase": "mid",
+      "leader": {
+        "id": "mairen",
+        "name": "예언자 마이렌",
+        "title": "개문 교단 예언자",
+        "isLeader": true,
+        "portraitUnitId": 67,
+        "portraitUnit": "High Templar",
+        "speechStyle": "예언하듯 느리고 장엄한 존댓말. 상대를 눈먼 자라고 부른다",
+        "traits": [
+          "zealous_believer",
+          "ancient_sage"
+        ],
+        "speechRegister": "formal"
+      }
+    }
+  ],
   "territoryMap": {
     "kalax_core": "kalax_brood",
     "spore_marsh": "kalax_brood",
