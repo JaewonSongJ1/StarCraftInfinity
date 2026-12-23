@@ -50,6 +50,9 @@ const I18N = {
     badge_in_progress: "진행 중",
     badge_completed: "진행 완료",
     badge_new: "신규",
+    badge_in_development: "(개발중)",
+    scenario_in_dev_tip: "아직 개발 중인 시나리오라 새로 시작할 수 없습니다.",
+    scenario_in_dev_tip_continue: "개발 중인 시나리오입니다. 진행 중인 저장은 이어서 할 수 있지만 새로 시작할 수는 없습니다.",
     kind_generative: "생성형",
     kind_fixed: "고정형",
     kind_generative_full: "생성형 시나리오",
@@ -288,6 +291,9 @@ const I18N = {
     badge_in_progress: "In Progress",
     badge_completed: "Completed",
     badge_new: "New",
+    badge_in_development: "(In development)",
+    scenario_in_dev_tip: "This scenario is still in development and cannot be started yet.",
+    scenario_in_dev_tip_continue: "This scenario is in development. You can continue your save, but you cannot start it over.",
     kind_generative: "Generative",
     kind_fixed: "Fixed",
     kind_generative_full: "Generative Scenario",
@@ -1954,18 +1960,46 @@ function buildScenarioMapThumbSvg(sc) {
 }
 
 // --- SCENARIO SELECT ---
+// A scenario marked in its data with status "in_development" (T064) is shown but cannot be started.
+// A save that already exists for it can still be continued.
+function isScenarioInDevelopment(sc) {
+  return !!sc && sc.status === "in_development";
+}
+
+function hasScenarioSave(sc) {
+  return !!sc && (!!progressMap[sc.id] || isScenarioCompleted(sc));
+}
+
+function canStartNewScenario(sc) {
+  return !!sc && !isScenarioInDevelopment(sc);
+}
+
+// The first scenario that can be opened, for when the selected one is locked.
+function pickOpenableScenarioId(currentId) {
+  const list = window.SCENARIOS || [];
+  const cur = list.find(s => s.id === currentId);
+  if (cur && (canStartNewScenario(cur) || hasScenarioSave(cur))) return currentId;
+  const open = list.find(s => canStartNewScenario(s) || hasScenarioSave(s));
+  return open ? open.id : currentId;
+}
+
 function renderScenarioSelect() {
+  activeScenarioId = pickOpenableScenarioId(activeScenarioId);
   const list = document.getElementById("scenarioList");
   list.innerHTML = window.SCENARIOS.map(sc => {
     const completed = isScenarioCompleted(sc);
     const hasProgress = !!progressMap[sc.id];
+    const inDev = isScenarioInDevelopment(sc);
+    const locked = inDev && !hasScenarioSave(sc);
     const badgeClass = completed ? "completed" : (hasProgress ? "" : "draft");
     const badgeText = completed ? t("badge_completed") : (hasProgress ? t("badge_in_progress") : t("badge_new"));
+    const devTag = inDev ? ` <span class="si-dev">${t("badge_in_development")}</span>` : "";
+    const tip = inDev ? ` title="${String(locked ? t("scenario_in_dev_tip") : t("scenario_in_dev_tip_continue")).replace(/"/g, "&quot;")}"` : "";
     return `
-      <button class="scenario-item ${sc.id === activeScenarioId ? "active" : ""}" data-id="${sc.id}">
+      <button class="scenario-item ${sc.id === activeScenarioId ? "active" : ""}${locked ? " in-dev" : ""}" data-id="${sc.id}"${locked ? ' aria-disabled="true"' : ""}${tip}>
         <div class="si-top">
-          <span>${sc.name}</span>
-          <span class="si-badge ${badgeClass}">${badgeText}</span>
+          <span>${sc.name}${devTag}</span>
+          ${locked ? "" : `<span class="si-badge ${badgeClass}">${badgeText}</span>`}
         </div>
       </button>
     `;
@@ -1973,6 +2007,11 @@ function renderScenarioSelect() {
 
   list.querySelectorAll(".scenario-item").forEach(btn => {
     btn.addEventListener("click", () => {
+      const picked = window.SCENARIOS.find(s => s.id === btn.dataset.id);
+      if (picked && !canStartNewScenario(picked) && !hasScenarioSave(picked)) {
+        toast(t("scenario_in_dev_tip"));
+        return;
+      }
       activeScenarioId = btn.dataset.id;
       renderScenarioSelect();
     });
@@ -1981,6 +2020,8 @@ function renderScenarioSelect() {
   const sc = getScenario();
   const completed = isScenarioCompleted(sc);
   const hasProgress = !!progressMap[sc.id];
+  const playBtn = document.getElementById("btnSelectPlay");
+  if (playBtn) playBtn.disabled = !canStartNewScenario(sc) && !hasScenarioSave(sc);
   const isFixed = sc.kind === "fixed";
   // A scenario's own preview picture (e.g. Valkarion's planets) wins over the drawn territory map.
   const thumbSvg = sc.previewImage
@@ -2029,13 +2070,22 @@ function onSelectPlay() {
     const textEl = document.getElementById("continueModalText");
     if (titleEl) titleEl.textContent = completed ? t("completed_title") : t("continue_title");
     if (textEl) textEl.textContent = completed ? t("completed_text") : t("continue_text");
+    // Starting over is a new start, so it is not offered for a scenario in development.
+    const restartBtn = document.getElementById("btnContinueRestart");
+    if (restartBtn) restartBtn.hidden = !canStartNewScenario(sc);
     document.getElementById("modalContinue").hidden = false;
+  } else if (!canStartNewScenario(sc)) {
+    toast(t("scenario_in_dev_tip"));
   } else {
     openScenarioIntro(sc);
   }
 }
 
 function openScenarioIntro(sc) {
+  if (!canStartNewScenario(sc)) {
+    toast(t("scenario_in_dev_tip"));
+    return;
+  }
   document.getElementById("introArc").textContent = sc.arc;
   document.getElementById("introTitle").textContent = sc.name;
   document.getElementById("introDesc").textContent = sc.description;
@@ -5526,6 +5576,10 @@ document.getElementById("btnContinueNo").addEventListener("click", () => {
 });
 document.getElementById("btnContinueRestart").addEventListener("click", () => {
   document.getElementById("modalContinue").hidden = true;
+  if (!canStartNewScenario(getScenario())) {
+    toast(t("scenario_in_dev_tip"));
+    return;
+  }
   document.getElementById("modalOverwriteConfirm").hidden = false;
 });
 document.getElementById("btnOverwriteNo").addEventListener("click", () => {
@@ -5533,6 +5587,11 @@ document.getElementById("btnOverwriteNo").addEventListener("click", () => {
 });
 document.getElementById("btnOverwriteYes").addEventListener("click", async () => {
   document.getElementById("modalOverwriteConfirm").hidden = true;
+  // Never wipe a save of a scenario that could not be started again afterwards.
+  if (!canStartNewScenario(getScenario())) {
+    toast(t("scenario_in_dev_tip"));
+    return;
+  }
   await resetScenarioCompletely(getScenario(), true);
 });
 
@@ -5584,6 +5643,10 @@ document.getElementById("btnIntroStart").addEventListener("click", async () => {
   const btn = document.getElementById("btnIntroStart");
   const sel = document.getElementById("missionCountSelect");
   const isFixed = sc.kind === "fixed";
+  if (!canStartNewScenario(sc)) {
+    toast(t("scenario_in_dev_tip"));
+    return;
+  }
 
   if (isFixed) {
     const missions = sc.missions || [];
