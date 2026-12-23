@@ -22,7 +22,21 @@
       "status": "궤도 강하 완료",
       "leader": "제독 이안 크로스",
       "doctrine": "기동 함대·궤도 포격·병참 확장 — 13개 행성의 항로 거점과 자원 대륙을 연쇄 확보하여 섹터 패권을 구축합니다.",
-      "finalGoal": "발카리온 섹터의 모든 저항 세력을 제압하고 13개 거주 행성의 성간 항로를 통합"
+      "finalGoal": "발카리온 섹터의 모든 저항 세력을 제압하고 13개 거주 행성의 성간 항로를 통합",
+      "playerCharacter": {
+        "id": "player_vask",
+        "name": "엘런 바스크",
+        "title": "사령관",
+        "identity": "크로스 제독 휘하에서 행성 강하 작전을 맡은 지상군 사령관",
+        "portraitUnitId": 0,
+        "portraitUnit": "Marine",
+        "addressForms": [
+          "바스크 사령관",
+          "사령관",
+          "바스크"
+        ],
+        "addressNote": "존댓말을 쓰는 인물은 직책이나 이름 뒤에 \"님\"을 붙인다(예: 정신체님). 반말을 쓰는 상관·적은 붙이지 않는다."
+      }
     },
     {
       "id": "valk_zerg",
@@ -33,7 +47,21 @@
       "status": "포자 강하 완료",
       "leader": "여왕 아라크니스",
       "doctrine": "초고속 증식·대륙 침식·궤도 포자 살포 — 한 대륙의 생체 자원을 흡수한 뒤 즉시 인접 대륙과 행성으로 번식합니다.",
-      "finalGoal": "발카리온 섹터 13개 행성 전체를 심연 포식 군체의 생체권으로 동화"
+      "finalGoal": "발카리온 섹터 13개 행성 전체를 심연 포식 군체의 생체권으로 동화",
+      "playerCharacter": {
+        "id": "player_nexar",
+        "name": "넥사르",
+        "title": "정신체",
+        "identity": "오르쿠스가 새 대륙을 삼키라고 내려보낸 어린 정신체",
+        "portraitUnitId": 46,
+        "portraitUnit": "Defiler",
+        "addressForms": [
+          "정신체 넥사르",
+          "정신체",
+          "넥사르"
+        ],
+        "addressNote": "존댓말을 쓰는 인물은 직책이나 이름 뒤에 \"님\"을 붙인다(예: 정신체님). 반말을 쓰는 상관·적은 붙이지 않는다."
+      }
     },
     {
       "id": "valk_protoss",
@@ -44,7 +72,21 @@
       "status": "차원 관문 전개",
       "leader": "집행관 제라디스",
       "doctrine": "정예 차원 강습·고대 성단 유적 수호 — 발카리온 섹터 전역에 흩어진 고대 성간 관문을 장악하고 질서를 확립합니다.",
-      "finalGoal": "발카리온 섹터 13개 행성의 차원 관문망을 장악하고 성단 질서를 확립"
+      "finalGoal": "발카리온 섹터 13개 행성의 차원 관문망을 장악하고 성단 질서를 확립",
+      "playerCharacter": {
+        "id": "player_isanther",
+        "name": "이산테르",
+        "title": "집정관",
+        "identity": "제라디스 휘하에서 고대 관문을 되찾는 원정 선봉을 맡은 젊은 집정관",
+        "portraitUnitId": 65,
+        "portraitUnit": "Zealot",
+        "addressForms": [
+          "집정관 이산테르",
+          "집정관",
+          "이산테르"
+        ],
+        "addressNote": "존댓말을 쓰는 인물은 직책이나 이름 뒤에 \"님\"을 붙인다(예: 정신체님). 반말을 쓰는 상관·적은 붙이지 않는다."
+      }
     }
   ],
   "territoryMap": {
@@ -122,6 +164,51 @@
     }
   ],
   "briefingMedium": "video",
+  "vocabulary": {
+    "note": "브리핑 대사에 쓰는 세계관 어휘. use는 이 세계에 어울리는 말, avoid는 쓰지 않을 말(역사물·판타지 느낌).",
+    "use": [
+      "강하",
+      "강하선",
+      "궤도 지원",
+      "궤도 포격",
+      "함대",
+      "기함",
+      "함교",
+      "교전 수칙",
+      "구역",
+      "항로",
+      "보급선",
+      "착륙장",
+      "지상군",
+      "센서",
+      "스캔",
+      "통신망",
+      "섹터",
+      "대륙",
+      "행성",
+      "포자 살포",
+      "번식",
+      "고대 관문",
+      "원정대"
+    ],
+    "avoid": [
+      "목을 베다",
+      "군막",
+      "장수",
+      "성채",
+      "봉화",
+      "군량",
+      "주공",
+      "전하",
+      "대왕",
+      "병졸",
+      "창칼",
+      "화살",
+      "말을 달리다",
+      "진을 치다",
+      "성문"
+    ]
+  },
   "briefingCast": {
     "note": "브리핑 화상 회의 등장 인물. adjutants는 플레이어 종족별 부관, factionMembers는 세력별 회의 인물(플레이어 세력이면 아군, 아니면 적). 설명은 SCENARIO.md와 docs/SCENARIO_GUIDE.md ⑪절.",
     "adjutants": {
@@ -138,6 +225,7 @@
           "eager_rookie",
           "sharp_analyst"
         ],
+        "speechRegister": "formal",
         "portraitUnitId": 34,
         "portraitUnit": "Medic",
         "hqScene": "발카리온 성간 함대 기함 함교"
@@ -155,6 +243,7 @@
           "arrogant_conqueror",
           "hungry_predator"
         ],
+        "speechRegister": "informal",
         "portraitUnitId": 46,
         "portraitUnit": "Defiler",
         "hqScene": "궤도 포자 둥지"
@@ -172,6 +261,8 @@
           "ancient_sage",
           "proud_aristocrat"
         ],
+        "speechRegister": "informal",
+        "registerNote": "예스러운 하라체",
         "portraitUnitId": 67,
         "portraitUnit": "High Templar",
         "hqScene": "아스트라 원정대 차원 관문 성소"
@@ -190,7 +281,9 @@
           "personality": "냉정한 경고, 함대 화력을 담담히 상기시킴",
           "traits": [
             "veteran_cautious"
-          ]
+          ],
+          "speechRegister": "informal",
+          "registerNote": "부하 사령관에게 낮고 차분한 반말. 적에게도 같은 말투"
         },
         {
           "id": "ria_morel",
@@ -204,7 +297,8 @@
           "traits": [
             "eager_rookie",
             "sharp_analyst"
-          ]
+          ],
+          "speechRegister": "formal"
         },
         {
           "id": "dan_cooper",
@@ -218,7 +312,9 @@
           "traits": [
             "cynical_joker",
             "reckless_hothead"
-          ]
+          ],
+          "speechRegister": "informal",
+          "registerNote": "제독에게만 존댓말"
         }
       ],
       "valk_zerg": [
@@ -234,7 +330,8 @@
           "traits": [
             "hungry_predator",
             "mocking_trickster"
-          ]
+          ],
+          "speechRegister": "informal"
         },
         {
           "id": "orcus",
@@ -248,7 +345,8 @@
           "traits": [
             "arrogant_conqueror",
             "hungry_predator"
-          ]
+          ],
+          "speechRegister": "informal"
         },
         {
           "id": "gruz",
@@ -262,7 +360,8 @@
           "traits": [
             "hungry_predator",
             "brash_showoff"
-          ]
+          ],
+          "speechRegister": "informal"
         }
       ],
       "valk_protoss": [
@@ -278,7 +377,9 @@
           "traits": [
             "iron_disciplinarian",
             "arrogant_conqueror"
-          ]
+          ],
+          "speechRegister": "informal",
+          "registerNote": "예스러운 하라체"
         },
         {
           "id": "asterion",
@@ -292,7 +393,9 @@
           "traits": [
             "ancient_sage",
             "proud_aristocrat"
-          ]
+          ],
+          "speechRegister": "informal",
+          "registerNote": "예스러운 하라체"
         },
         {
           "id": "elion",
@@ -306,7 +409,9 @@
           "traits": [
             "paranoid_watcher",
             "stoic_silent"
-          ]
+          ],
+          "speechRegister": "formal",
+          "registerNote": "적으로 나와도 차가운 존댓말을 지킨다"
         }
       ]
     }

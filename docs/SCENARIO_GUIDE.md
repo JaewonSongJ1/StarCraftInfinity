@@ -157,6 +157,8 @@ scenarios/<scenario_id>/
 | `speechStyle` | 말투 한 줄 (부관, 아군일 때). |
 | `personality` | 적으로 나올 때 성격 (오만, 냉소, 광신 등). 말싸움 대사에 씀. |
 | `traits` | 캐릭터성 id 1~2개. [scenarios/character_traits.json](../scenarios/character_traits.json)의 목록에서 고른다. 성격, 말투, 대화에서 맡는 일(결정한다, 반대한다, 틀린 의견을 내고 반박당한다, 분위기를 푼다 등)이 들어 있다. 같은 회의에 자주 나오는 인물끼리는 `conflictsWith`로 부딪히는 캐릭터성을 골라야 주고받는 대화가 생긴다. `speechStyle`·`personality`는 traits와 어긋나지 않게 쓴다. 부관도 같은 필드를 쓴다. |
+| `speechRegister` | `"formal"`(존댓말) 또는 `"informal"`(반말). 그 인물의 기본 말투이고 대본 끝까지 지킨다. 상관 부관은 `informal`, 부하·AI 부관은 `formal`. 캐릭터성 목록에도 같은 이름의 기본값이 있지만 인물에 적은 값이 우선한다. |
+| `registerNote` | 선택. 상대에 따라 말투를 바꾸는 인물만 한 줄(예: "아군일 때 정신체에게는 존댓말", "하게체"). |
 | `activeYears` | 선택. 역사 시나리오에서 그 인물이 그 세력에서 활동한 해 `[시작, 끝]`(서기). 삼국지에 있다. |
 | `portraitUnitId`, `portraitUnit` | 브리핑 초상화로 쓸 유닛 번호와 이름. 일반 유닛만 쓴다. 정사 영웅 초상화(`16`, `20`, `75`, `77`, `79`, `87` 등)는 쓰지 않는다. `151`(Cerebrate)도 원작 정신체 한 명의 얼굴이라 쓰지 않는다. 정신체 역할은 `46`(Defiler) 같은 일반 저그 유닛을 쓴다. `106`(Command Center)은 테란 AI 부관 얼굴이다. |
 
@@ -166,6 +168,8 @@ scenarios/<scenario_id>/
 |---|---|
 | `briefingMedium` | `"video"`(SF: 화상 통신) 또는 `"in_person"`(역사물: 직접 찾아와 대면). 삼국지는 `in_person`이다. 없으면 `video`. |
 | `enemyAlliances` | 선택. `{ "allowed": [["세력A", "세력B"], ...] }`. 삼파전에서 두 적 세력을 동맹으로 둘 수 있는 조합. 이 필드가 있으면 목록에 없는 조합은 동맹으로 두지 않는다. 역사 시나리오는 실제로 손잡은 적이 있는 조합만 넣는다(삼국지 근거는 [THREE_KINGDOMS_ACCURACY.md](THREE_KINGDOMS_ACCURACY.md)). |
+| `factions[].playerCharacter` | 플레이어가 그 세력을 고를 때 플레이어가 되는 인물. `{ "id", "name", "title", "identity", "portraitUnitId", "portraitUnit", "addressForms", "addressNote" }`. `title`은 부관의 `playerTitle`과 같고, `addressForms`는 브리핑 인물이 부르는 말(이름+직책, 직책, 이름). 존댓말을 쓰는 인물은 뒤에 "님"을 붙인다(`addressNote`). 이름은 새로 짓고 원작 인물과 같은 이름은 쓰지 않는다. 부관이 있는 종족의 세력(`adjutants.*.factionId`)마다 하나씩 둔다. |
+| `vocabulary` | 시나리오의 세계관 어휘. `{ "use": [...], "avoid": [...] }`. 브리핑 대사가 이 세계에 맞는 말을 쓰고, 다른 장르의 말(SF에서 "목을 베다", "군막" 등)을 쓰지 않게 한다. |
 | `factions[].eras` | 선택. 연도에 따라 바뀌는 세력의 시대 목록. 항목: `fromYear`(이 해부터), `name`(세력 이름), `leader`·`leaderId`(주군 이름과 회의 인물 id), `playerTitle`·`playerAddress`(플레이어 직함과 부관·아군이 부르는 말, 플레이어가 고를 수 있는 세력만), `adjutantId`(선택, 그 시대 부관의 회의 인물 id, 없으면 `adjutants`의 부관), `successionNote`(바뀐 일 한 문장, 브리핑에서 한 번 말함). 첫 항목의 이름·주군은 세력의 `name`·`leader`와 같게 둔다. 플레이어는 자기 세력의 그 시대 주군이다. |
 | `timeline` | 선택. 캠페인의 현재 연도. `[{ "minProgress": 0, "year": 184 }, ...]`. 진행도는 끝낸 미션 수 ÷ 미션 수 한도(`historicalEvents`의 `minProgress`와 같은 축)이고, 점 사이는 직선으로 잇는다. `timelineInfinite`(`startYear`, `yearsPerMission`, `endYear`, `afterEnd: "hold"`)는 무한 모드의 규칙이다. 인물의 `activeYears`와 세력의 `eras`가 이 연도를 쓴다. |
 
