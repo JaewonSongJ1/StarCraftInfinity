@@ -114,8 +114,8 @@
     "note": "브리핑 화상 회의 등장 인물. adjutants는 플레이어 종족별 부관, factionMembers는 세력별 회의 인물(플레이어 세력이면 아군, 아니면 적). 설명은 SCENARIO.md와 docs/SCENARIO_GUIDE.md ⑪절.",
     "adjutants": {
       "Zerg": {
-        "id": "zas",
-        "name": "자스",
+        "id": "vezruk",
+        "name": "베즈룩",
         "title": "칼락스 군체 부관",
         "factionId": "kalax_brood",
         "relation": "subordinate",
@@ -230,8 +230,8 @@
           "personality": "엄격함, 명예를 내세운 최후 경고"
         },
         {
-          "id": "karax",
-          "name": "고위 기사 카락스",
+          "id": "theoran",
+          "name": "고위 기사 테오란",
           "title": "오린 수호회 고위 기사",
           "isLeader": false,
           "portraitUnitId": 67,

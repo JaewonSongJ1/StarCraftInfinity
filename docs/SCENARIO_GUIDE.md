@@ -127,7 +127,7 @@ scenarios/<scenario_id>/
   "note": "설명 한 줄 (서버는 읽지 않음)",
   "adjutants": {
     "Zerg": {
-      "id": "zas", "name": "자스", "title": "칼락스 군체 부관", "factionId": "kalax_brood",
+      "id": "vezruk", "name": "베즈룩", "title": "칼락스 군체 부관", "factionId": "kalax_brood",
       "relation": "subordinate", "playerTitle": "정신체", "playerAddress": "정신체님",
       "speechStyle": "충성스럽고 과장된 말투", "portraitUnitId": 42, "portraitUnit": "Overlord",
       "hqScene": "칼락스 군체의 메인 하이브"
