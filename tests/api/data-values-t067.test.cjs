@@ -36,9 +36,16 @@ test.before(() => {
     fn(s);
     fs.writeFileSync(f, JSON.stringify(s, null, 2));
   };
-  edit("taros_iv", s => { s.factions.find(f => f.id === "helion_syndicate").fieldHero = { name: "시험 영웅 하나", title: "시험 직함" }; });
-  edit("valkarion_sector", s => { delete s.briefingCast.adjutants.Zerg; });
-  edit("earth_invasion", s => { s.order = 1; });
+  // Whatever the data holds (T072 adds fieldHero and order), the fixture sets what each test needs: a field hero for
+  // one faction and none for another, an order for one scenario and none for the rest (to see the rule without one).
+  edit("taros_iv", s => {
+    s.factions.find(f => f.id === "helion_syndicate").fieldHero = { name: "시험 영웅 하나", title: "시험 직함" };
+    delete s.factions.find(f => f.id === "orin_conclave").fieldHero;
+    delete s.order;
+  });
+  edit("valkarion_sector", s => { delete s.briefingCast.adjutants.Zerg; delete s.order; });
+  edit("three_kingdoms", s => { delete s.order; });
+  edit("earth_invasion", s => { s.order = 0; });
 });
 
 test("the field hero comes from factions[].fieldHero, else \"{faction} 영웅\"; unit and stats stay by race", { skip: !enabled }, () => {
@@ -82,6 +89,8 @@ test("a preview's storyline rule is the player's vs-race directive against the c
 test("the scenario list follows \"order\", else the default scenario, then playable, draft, in development", { skip: !enabled }, () => {
   assert.deepEqual(scxTool("data-values", WS, "taros_iv", "helion_syndicate").order,
     ["earth_invasion", "taros_iv", "valkarion_sector", "three_kingdoms"]);
+  // The real data: by its order where it has one (T072: taros 1, valkarion 2, earth 3, three kingdoms 4), the same
+  // list as the rule without one gives.
   assert.deepEqual(scxTool("data-values", LOCAL_WS, "taros_iv", "helion_syndicate").order,
     ["taros_iv", "valkarion_sector", "earth_invasion", "three_kingdoms"]);
 });
