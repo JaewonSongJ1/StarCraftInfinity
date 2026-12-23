@@ -425,12 +425,10 @@ public static partial class MissionSpecBuilder
                 var savedOk = spotOk;
                 try
                 {
-                    // a protoss building in its owner's power, a zerg colony on its owner's creep, when the owner has some
-                    // (T058); with no such spot, where it can stand as before
+                    // a protoss building in its owner's power, when the owner has some (T058); with no such spot, where it
+                    // can stand as before. Zerg buildings need no creep: the game spreads creep under pre-placed ones (T084)
                     if (layers != null && NeedsPower(uid) && layers.HasField(MissionLayers.FieldPower, owner))
                         spotOk = (cx, cy) => layers.InField(MissionLayers.FieldPower, owner, cx, cy);
-                    else if (layers != null && MissionLayers.NeedsCreep(uid) && layers.HasField(MissionLayers.FieldCreep, owner))
-                        spotOk = (cx, cy) => layers.InField(MissionLayers.FieldCreep, owner, cx, cy);
                     var (fw, fh, fb) = GetFootprint(uid);
                     var spot = FindClearSpot(px, py, uid, home);
                     if (spotOk != savedOk && !IsAreaClear(spot.X, spot.Y, fw, fh, fb))
@@ -635,10 +633,9 @@ public static partial class MissionSpecBuilder
                 var saved = spotOk;
                 var savedUid = placingUid;
                 placingUid = uid;
-                // power and creep from the layers when there are some (T058): zerg colonies on their owner's creep
+                // power from the layers when there are some (T058); no creep rule for zerg buildings (T084: the game
+                // spreads creep under pre-placed zerg buildings, far from any hatchery too, and they do not decay)
                 if (power) spotOk = layers != null ? (cx, cy) => layers.InField(MissionLayers.FieldPower, own, cx, cy) : (cx, cy) => Powered(own, cx, cy);
-                else if (layers != null && MissionLayers.NeedsCreep(uid) && layers.HasField(MissionLayers.FieldCreep, own))
-                    spotOk = (cx, cy) => layers.InField(MissionLayers.FieldCreep, own, cx, cy);
                 else if (army) spotOk = (cx, cy) => JoinedSize(own, cx, cy) <= dep.SquadMax;
                 try { return PutWhere(uid, own, x, y, home, hw, hh, isB, power, army); }
                 finally { spotOk = saved; placingUid = savedUid; }

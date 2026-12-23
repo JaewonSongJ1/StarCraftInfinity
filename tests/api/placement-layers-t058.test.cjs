@@ -11,10 +11,11 @@
 //            buildable ground the starts cannot walk to, where a placer without the region rule puts things
 // What is checked:
 //   - the pool check of both maps (five mission types, zerg, terran and protoss enemies in turn) finds nothing on the
-//     layers: no overlaps, every protoss building powered, zerg colonies on creep, nothing on the wall, every ground
+//     layers: no overlaps, every protoss building powered, nothing on the wall, every ground
 //     unit on its start's ground, waves with a ground path (the placer keeps to the layers)
 //   - the check finds what is wrong, put into a built mission: an unpowered gateway, two depots on one spot, a depot
-//     on the wall, a sunken colony far from creep, a marine of the player beyond the wall of the closed map
+//     on the wall, a marine of the player beyond the wall of the closed map; sunken colonies far from any hatchery
+//     are fine (T084: the game spreads creep under pre-placed zerg buildings)
 //   - without the layers file the pool check works as before (the tile check)
 "use strict";
 
@@ -114,7 +115,7 @@ function checkWith(p, type, units) {
   return scxTool(TILES, {}, "check-mission", out, p.map).out;
 }
 
-test("the check finds overlaps, power, creep, unbuildable ground and ground the start cannot reach (T058)", { skip: !enabled }, () => {
+test("the check finds overlaps, power, unbuildable ground and ground the start cannot reach, not creep (T058, T084)", { skip: !enabled }, () => {
   // the missions as built have none of it
   for (const p of [gap, closed]) for (const type of ["annihilation", "survival"]) {
     const out = scxTool(TILES, {}, "check-mission", path.join(p.keep, fs.readdirSync(p.keep).find(f => f.startsWith(`CHECK_${type}_`))), p.map).out;
@@ -130,7 +131,7 @@ test("the check finds overlaps, power, creep, unbuildable ground and ground the 
   assert.match(out, /건물 160이 \(1024,1040\)에서 파일런 전원 밖/, out);
   assert.match(out, /겹침: P2 유닛 109\(3008,1040\)과 P2 유닛 109\(3008,1040\)/, out);
   assert.match(out, /유닛 109이 \(2048,976\)에서 지을 수 없는 곳/, out);
-  assert.match(out, /건물 146이 \(\d+,\d+\)에서 크립 밖/, out);
+  assert.doesNotMatch(out, /크립/, out);
   // the closed map: a marine of the player on each side of the wall, one of them on ground its start cannot reach
   const human = checkWith(closed, "annihilation", [[0, 0, 1024, 2048], [0, 0, 3072, 2048]]);
   const beyond = human.match(/P1 유닛 0이 \((\d+),2048\)에서 시작점과 지상으로 이어지지 않은 곳/g) || [];
