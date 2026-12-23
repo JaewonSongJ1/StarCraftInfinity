@@ -117,6 +117,15 @@ test("every call of a campaign goes to gemini-4-helium thinking at medium, with 
   assert.ok(!log.includes(KEY), "the key is in the server log");
 });
 
+test("the mission prompt carries the race's storyline directive from the data (T067: not an Earth-only rule)", { skip: !enabled }, async () => {
+  requests.length = 0;
+  const r = await call(B, "POST", "/api/start-campaign", { headers: USER, body: { scenarioId: "valkarion_sector", race: "Terran", missionLimit: 10, enableVoice: false } });
+  assert.equal(r.status, 200, r.text);
+  const directive = readJson(path.join(WS, "scenarios", "valkarion_sector", "scenario.json")).raceStorylines.Terran.missionDirective;
+  const texts = requests.map(q => JSON.stringify(q.body.contents || []));
+  assert.ok(texts.some(t => t.includes(`Terran Storyline Goal: ${directive}`)), "no storyline goal in any prompt");
+});
+
 test("the thinking level: none turns it off; a model that refuses it is called once more without it", { skip: !enabled }, async () => {
   requests.length = 0;
   assert.equal((await testAi({ aiThinkingLevel: "none" })).status, 200);
