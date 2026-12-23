@@ -419,6 +419,14 @@ public static class MissionCheck
         public int PlayerWorkers { get; set; }
         public int PlayerDefense { get; set; }
         public int Waves { get; set; }
+        /// <summary>Enemy HQ buildings, every one (Bases counts the places: HQs within 12 tiles of each other are one base).</summary>
+        public int Hqs { get; set; }
+        /// <summary>Enemy protoss buildings outside every power field of their owner's pylons (8 by 5 tiles).</summary>
+        public int Unpowered { get; set; }
+        /// <summary>The nearest wave starting point (its location's centre) to the player's start, in tiles (999 without waves).</summary>
+        public double NearestWaveTiles { get; set; } = 999;
+        /// <summary>Wave orders that are not attack (order 2).</summary>
+        public int WaveOrdersNotAttack { get; set; }
         public override string ToString() =>
             $"건물 {Buildings} · 방어 {Defense} · 병력 {Army} (무리 {Squads}, 최대 {LargestSquad}) · 본부 {Bases} · {FarTiles}타일 밖 {FarShare:P0} · 가장 가까운 적 {NearestTiles:F0}타일";
     }
@@ -471,10 +479,28 @@ public static class MissionCheck
             if (MissionSpecBuilder.Footprint(u.UnitId).IsBuilding)
             {
                 if (EnemyForces.IsDefense(u.UnitId)) c.Defense++; else c.Buildings++;
-                if (HqIds.Contains(u.UnitId)) c.Bases++;
+                if (HqIds.Contains(u.UnitId)) c.Hqs++;
+                if (MissionSpecBuilder.NeedsPower(u.UnitId) && !mine.Any(q => q.Owner == u.Owner && q.UnitId == EnemyForces.Pylon
+                        && MissionSpecBuilder.InPowerField(u.X, u.Y, q.X, q.Y, MissionSpecBuilder.PowerCheckRx, MissionSpecBuilder.PowerCheckRy)))
+                    c.Unpowered++;
             }
             else if (u.UnitId is 7 or 41 or 64) c.Workers++;
             else if (armyIds[u.Owner].Contains(u.UnitId)) { c.Army++; army.Add(u); }
+        }
+        // bases: the places with an HQ (a zerg base has more hatcheries than one)
+        var hqs = mine.Where(u => HqIds.Contains(u.UnitId)).ToList();
+        var hqSeen = new HashSet<ChkUnit>();
+        foreach (var h in hqs)
+        {
+            if (!hqSeen.Add(h)) continue;
+            c.Bases++;
+            var q = new Queue<ChkUnit>(new[] { h });
+            while (q.Count > 0)
+            {
+                var x = q.Dequeue();
+                foreach (var y in hqs.Where(y => y.Owner == x.Owner && !hqSeen.Contains(y) && Math.Abs(y.X - x.X) <= 12 * 32 && Math.Abs(y.Y - x.Y) <= 12 * 32))
+                { hqSeen.Add(y); q.Enqueue(y); }
+            }
         }
         var placed = mine.Where(u => u.UnitId is not (7 or 41 or 64)).ToList();
         c.FarShare = placed.Count == 0 ? 1 : placed.Count(u => Tiles(u) > farTiles) / (double)placed.Count;
@@ -505,9 +531,28 @@ public static class MissionCheck
                 else if (armyIds[human].Contains(u.UnitId)) c.PlayerArmy++;
             }
         byte[] trig = doc.GetSectionData("TRIG") ?? Array.Empty<byte>();
+        byte[] mrgn = doc.GetSectionData("MRGN") ?? Array.Empty<byte>();
         for (int t = 0; t + 2400 <= trig.Length; t += 2400)
+        {
+            bool wave = false;
             for (int k = 0; k < 64; k++)
-                if (trig[t + 320 + k * 32 + 26] == 46) { c.Waves++; break; }
+            {
+                int a = t + 320 + k * 32;
+                if (trig[a + 26] != 46) continue;
+                wave = true;
+                if (trig[a + 27] != 2) c.WaveOrdersNotAttack++;
+                // its starting point: the order's source location (1-based)
+                int loc = (int)BitConverter.ToUInt32(trig, a);
+                int o = (loc - 1) * 20;
+                if (loc >= 1 && o + 16 <= mrgn.Length && start != null)
+                {
+                    double cx = (BitConverter.ToUInt32(mrgn, o) + BitConverter.ToUInt32(mrgn, o + 8)) / 2.0;
+                    double cy = (BitConverter.ToUInt32(mrgn, o + 4) + BitConverter.ToUInt32(mrgn, o + 12)) / 2.0;
+                    c.NearestWaveTiles = Math.Min(c.NearestWaveTiles, Math.Sqrt(Math.Pow(cx - hp.X, 2) + Math.Pow(cy - hp.Y, 2)) / 32.0);
+                }
+            }
+            if (wave) c.Waves++;
+        }
         return c;
     }
 
@@ -541,9 +586,14 @@ public static class MissionCheck
         if (c.NearestDefenseTiles < safe + MissionSpecBuilder.DefenseExtraSafeTiles) p.Add($"배치: 플레이어 본진 곁 {c.NearestDefenseTiles:F0}타일에 적 방어 건물");
         // a squad is the combat units linked within 6 tiles (placement.squadLinkTiles)
         if (plan.SquadLargestMax > 0 && c.LargestSquad > plan.SquadLargestMax) p.Add($"배치: 한데 뭉친 적 병력 {c.LargestSquad}기 (최대 {plan.SquadLargestMax})");
+        if (c.Unpowered > 0) p.Add($"배치: 파일런 전원 밖 프로토스 건물 {c.Unpowered}개");
+        if (c.NearestWaveTiles < safe) p.Add($"배치: 웨이브 출발점이 플레이어 시작점 {c.NearestWaveTiles:F0}타일 안 (안전 반경 {safe})");
+        if (c.WaveOrdersNotAttack > 0) p.Add($"배치: 공격이 아닌 웨이브 명령 {c.WaveOrdersNotAttack}개");
         if (c.FarShare < plan.FarShareMin) p.Add($"배치: {c.FarTiles}타일 밖 적 {c.FarShare:P0} (최소 {plan.FarShareMin:P0})");
         return p;
     }
+
+    private static readonly (string Race, string Ai)[] PoolEnemyRaces = { ("Zerg", "ZMCx"), ("Terran", "TMCx"), ("Protoss", "PMCx") };
 
     /// <summary>More "no room" notes than this share of the missions fail check-pool-missions all the same (T052).</summary>
     public const double NoteShareMax = 0.01;
@@ -636,7 +686,7 @@ public static class MissionCheck
         // SCI_POOL_COUNTS=file.csv: every mission's enemy and player counts, for the rule table's tuning (T052)
         string? countsPath = Environment.GetEnvironmentVariable("SCI_POOL_COUNTS");
         using var counts = string.IsNullOrEmpty(countsPath) ? null : new StreamWriter(countsPath, false, new System.Text.UTF8Encoding(true));
-        counts?.WriteLine("tier,type,map,buildings,defense,army,bases,workers,squads,largestSquad,waves,playerArmy,playerWorkers,playerDefense,ruleBuildings,ruleDefense,ruleArmy");
+        counts?.WriteLine("tier,race,type,map,buildings,defense,army,bases,workers,squads,largestSquad,waves,playerArmy,playerWorkers,playerDefense,ruleBuildings,ruleDefense,ruleArmy");
         var savedOut = Console.Out;
         try
         {
@@ -654,6 +704,9 @@ public static class MissionCheck
                     {
                         // Enemy forces by the rule table (T052), the tiers in turn over the maps and types.
                         var spec = SampleSpec(map, type, outName);
+                        // the enemy's race in turn, so the protoss (power) and terran paths are checked too
+                        var (eRace, eAi) = PoolEnemyRaces[built % PoolEnemyRaces.Length];
+                        foreach (var ep in spec.Players.Where(p => p.Slot == 1)) { ep.Race = eRace; ep.AiScript = eAi; }
                         var entry = catalog?.Maps.FirstOrDefault(m => string.Equals(m.File, map, StringComparison.OrdinalIgnoreCase));
                         int tiles = entry != null && entry.Width > 0 ? entry.Width * entry.Height : CampaignServer.BaseMapTiles(poolDir, map);
                         // tiers 3-4 come from the middle of the campaign on, when narrow maps are not picked (T052)
@@ -670,7 +723,7 @@ public static class MissionCheck
                             {
                                 var c = CountForces(path, rules);
                                 static string R(DifficultyRules.Range r) => $"{r.Min:0}-{r.Max:0}";
-                                counts.WriteLine(string.Join(",", tier, type, "\"" + map.Replace("\"", "") + "\"", c.Buildings, c.Defense, c.Army, c.Bases, c.Workers, c.Squads, c.LargestSquad, c.Waves,
+                                counts.WriteLine(string.Join(",", tier, eRace, type, "\"" + map.Replace("\"", "") + "\"", c.Buildings, c.Defense, c.Army, c.Bases, c.Workers, c.Squads, c.LargestSquad, c.Waves,
                                     c.PlayerArmy, c.PlayerWorkers, c.PlayerDefense, R(plan.Buildings), R(plan.Defense), R(plan.Army)));
                             }
                             // The map has no room left (the builder searched all of it): units it could not place, or
@@ -680,8 +733,8 @@ public static class MissionCheck
                             int crowded = spec.Players.Sum(p => p.Deployment?.Crowded ?? 0);
                             int farLost = spec.Players.Sum(p => p.Deployment?.FarLost ?? 0);
                             bool roomOnly = deployProblems.Count > 0 && deployProblems.All(d =>
-                                (leftOut > 0 && d.StartsWith("배치 규모:") && ShortOfRange(d)) || (crowded > 0 && d.StartsWith("배치: 한데 뭉친"))
-                                || (farLost > 0 && d.Contains("타일 밖 적")));
+                                (leftOut > 0 && d.StartsWith("배치 규모:") && ShortOfRange(d)) || (farLost > 0 && d.Contains("타일 밖 적")));
+                            // (a squad above placement.squadLargestMax is always a problem: the builder leaves out what does not fit)
                             if (roomOnly)
                             {
                                 double share = BuildableShare(Path.Combine(poolDir, map));

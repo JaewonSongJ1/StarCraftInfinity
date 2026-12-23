@@ -75,9 +75,15 @@ public static class EnemyForces
         /// <summary>Squads of a base beyond the far radius that found no room there and stand nearer the player.</summary>
         public int FarLost { get; set; }
         public int GuardRadiusTiles { get; set; } = 8;
+        /// <summary>No squad above this many (placement.squadLargestMax): the builder leaves out what would make one bigger.</summary>
+        public int SquadMax { get; set; }
+        /// <summary>Commando, protoss, with no cannon cluster's pylon to share: a pylon first, so its target buildings have power.</summary>
+        public bool TargetPylon { get; set; }
+        /// <summary>Pylons the builder put down for buildings that had no powered spot (each takes a main building's place).</summary>
+        public int ExtraPylons { get; set; }
 
         public int BuildingCount => (MainBase ? 1 : 0) + MainBuildings.Count + Outposts.Sum(o => 1 + o.Buildings.Count)
-                                    + DefenseClusters.Count(c => c.Seed != 0) + TargetBuildings;
+                                    + DefenseClusters.Count(c => c.Seed != 0) + TargetBuildings + (TargetPylon ? 1 : 0);
         public int DefenseCount => DefenseClusters.Sum(c => c.Units.Sum(u => u.Count));
         public int ArmyCount => Squads.Sum(s => s.Size);
     }
@@ -204,7 +210,8 @@ public static class EnemyForces
                 Worker = WorkerOf(race),
                 SafeRadiusTiles = plan.SafeRadiusTiles,
                 FarRadiusTiles = plan.FarRadiusTiles,
-                GuardRadiusTiles = plan.GuardRadiusTiles
+                GuardRadiusTiles = plan.GuardRadiusTiles,
+                SquadMax = plan.SquadLargestMax
             };
             if (!commando) d.Workers = plan.WorkersPerBase.Pick(rng);
 
@@ -238,7 +245,9 @@ public static class EnemyForces
             {
                 d.TargetUnit = CommandoTarget(race);
                 // the pylons under its cannons are buildings of the budget too (at least the one target building)
-                d.TargetBuildings = Math.Max(1, buildingsBy[f] - d.DefenseClusters.Count(c => c.Seed != 0));
+                // a pylon to power the target buildings: a cannon cluster's pylon when it has one (placed beside them)
+                d.TargetPylon = MissionSpecBuilder.NeedsPower(d.TargetUnit) && !d.DefenseClusters.Any(c => c.Seed != 0);
+                d.TargetBuildings = Math.Max(1, buildingsBy[f] - d.DefenseClusters.Count(c => c.Seed != 0) - (d.TargetPylon ? 1 : 0));
             }
             else
             {
@@ -250,7 +259,8 @@ public static class EnemyForces
                     int want = op.Major ? 2 : rng.Next(0, 2);
                     for (int k = 0; k < want && spare > 0; k++)
                     {
-                        if (race == "Protoss" && op.Buildings.Count == 0 && spare >= 2) { op.Buildings.Add(Pylon); spare--; }
+                        // protoss: the pylon first, the production building only with one more to spare (power)
+                        if (race == "Protoss" && op.Buildings.Count == 0) { op.Buildings.Add(Pylon); spare--; if (spare == 0) break; }
                         op.Buildings.Add(OutpostProduction(race)); spare--;
                     }
                 }

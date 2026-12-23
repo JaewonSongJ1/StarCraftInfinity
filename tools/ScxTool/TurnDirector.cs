@@ -93,18 +93,28 @@ public static class TurnDirector
             if (TitleBrackets.TryGetValue(cut[i], out char close)) open.Push((close, i));
             else if (open.Count > 0 && cut[i] == open.Peek().Close) open.Pop();
         }
-        if (open.Count > 0)
-        {
-            int at = open.Min(o => o.At);
-            if (at > 0) cut = cut[..at];
-        }
+        string tail = "";
+        var outer = open.Count > 0 ? open.MinBy(o => o.At) : default;
+        if (open.Count > 0 && outer.At > 0) cut = cut[..outer.At];
         else
         {
-            int space = cut.LastIndexOf(' ');
-            if (space >= maxLen / 2) cut = cut[..space];
+            if (open.Count > 0)
+            {
+                // the whole title is in brackets: it keeps its closing bracket after the ellipsis, and a bracket
+                // opened inside it is cut before
+                tail = outer.Close.ToString();
+                cut = cut[..^1];
+                var inner = open.Where(o => o.At > 0 && o.At < cut.Length).Select(o => o.At).ToList();
+                if (inner.Count > 0) cut = cut[..inner.Min()];
+            }
+            if (tail.Length == 0 || !open.Any(o => o.At > 0))
+            {
+                int space = cut.LastIndexOf(' ');
+                if (space >= maxLen / 2) cut = cut[..space];
+            }
         }
         cut = cut.TrimEnd(' ', ',', '·', ':', '-', '—', '/');
-        return cut + "…";
+        return cut + "…" + tail;
     }
 
     public static TurnPlan GenerateTurnPlan(

@@ -1,6 +1,7 @@
 // T052 item 8 (from T053): a world-situation title longer than its limit (34 characters for an event, 38 for an
 // AI title) was cut in the middle, often inside a bracket. Now it is cut before a bracket that would be left open,
-// else at a space in its second half, and ends with "…"; a title that fits is left as it is.
+// else at a space in its second half, and ends with "…"; a title that fits is left as it is. A title wholly in
+// brackets keeps its closing bracket after the ellipsis.
 "use strict";
 
 const test = require("node:test");
@@ -31,7 +32,11 @@ test("a long world-situation title is cut before an open bracket or at a space, 
   // no space in the second half: a hard cut, still with the ellipsis
   assert.equal(clip("가".repeat(50), 34), "가".repeat(33) + "…");
 
-  for (const [t, max] of [["세계 정세: 북부 전선 붕괴 (테란 자치령과 프로토스 연합군)", 25], ["[긴급] 칼디르 방어선 돌파, 저그 무리가 남하 중", 20], ["가".repeat(50), 34]]) {
+  // the whole title in brackets: it keeps its closing bracket after the ellipsis
+  const whole = clip("[칼디르 함락: 저그 무리의 대공세가 북부 전선 전역에서 시작되다]", 20);
+  assert.ok(whole.startsWith("[") && whole.endsWith("…]"), whole);
+
+  for (const [t, max] of [["세계 정세: 북부 전선 붕괴 (테란 자치령과 프로토스 연합군)", 25], ["[긴급] 칼디르 방어선 돌파, 저그 무리가 남하 중", 20], ["가".repeat(50), 34], ["[칼디르 함락: 저그 무리의 대공세가 북부 전선 전역에서 시작되다]", 20], ["「북부 (전선) 붕괴와 저그 무리의 (대공세가 이어지다」", 18]]) {
     const c = clip(t, max);
     assert.ok(c.length <= max, `${c} is ${c.length} characters`);
     const opens = (c.match(/[(\[「]/g) || []).length, closes = (c.match(/[)\]」]/g) || []).length;

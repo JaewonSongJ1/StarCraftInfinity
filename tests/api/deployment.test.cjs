@@ -7,6 +7,8 @@
 //   - survival at tier 4 has scripted waves (created at a wave point, ordered to attack); commando has no enemy
 //     base but its target building; three_way_choice has two enemy factions, each with a base
 //   - the timed raid's victory location holds the enemy's main base only (check-mission passes)
+//   - the pool check of the repo's own maps with zerg, terran and protoss enemies: protoss buildings powered, wave
+//     starting points outside the safe radius and ordered to attack, no squad above 14 (review of T052)
 "use strict";
 
 const test = require("node:test");
@@ -94,4 +96,28 @@ test("the enemy starts with the rule table's forces for each tier and mission ty
   assert.ok(byType.commando.Buildings >= 1, "commando: no target building");
   assert.equal(byType.three_way_choice.EnemyFactions, 2, "three_way_choice: not two enemy factions");
   assert.ok(byType.three_way_choice.Bases >= 2, "three_way_choice: a faction without a base");
+});
+
+// T052 review: the pool check on the repo's own maps (no official pool needed), the enemy race in turn: protoss
+// buildings in their pylons' power, nothing of the enemy in the safe radius, wave starting points outside it and
+// ordered to attack, and no squad above placement.squadLargestMax (14), as check-pool-missions counts them.
+test("the pool check of the repo's maps passes with zerg, terran and protoss enemies (T052)", () => {
+  const pool = path.join(LOCAL_WS, "base_maps", "original");
+  const csv = path.join(DIR, "pool-counts.csv");
+  const r = spawnSync("dotnet", [SCXTOOL, "check-pool-missions", pool], {
+    encoding: "utf8", env: { ...process.env, SCI_POOL_COUNTS: csv, SCI_POOL_ONLY: "" }, maxBuffer: 1 << 26 });
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.doesNotMatch(r.stdout, /전원 밖|안전 반경|웨이브|한데 뭉친/, r.stdout);
+  const rows = fs.readFileSync(csv, "utf8").replace(/^\uFEFF/, "").trim().split(/\r?\n/);
+  const head = rows.shift().split(",");
+  const at = k => head.indexOf(k);
+  const races = new Set();
+  for (const line of rows) {
+    const m = line.match(/^(\d+),(\w+),(\w+),"[^"]*",(.*)$/);
+    assert.ok(m, line);
+    races.add(m[2]);
+    const v = m[4].split(",").map(Number);
+    assert.ok(v[at("largestSquad") - 4] <= 14, `${line}: a squad above 14`);
+  }
+  assert.deepEqual([...races].sort(), ["Protoss", "Terran", "Zerg"]);
 });
