@@ -10,7 +10,10 @@ function startFakeSupabase({ key = "sb_secret_test" } = {}) {
   const tables = new Map();   // table -> array of rows
   const buckets = new Map();  // bucket id -> { public, objects: Map(path -> Buffer) }
   const rpc = new Map();      // function name -> (args) => result
-  const state = { storageDown: false, dbDown: false, calls: [], aiCalls: 0, aiMissions: false, missionCalls: 0, failRpc: new Set(), chatCalls: 0, failSavesAfterScript: false, scripted: false };
+  const state = { storageDown: false, dbDown: false, calls: [], aiCalls: 0, aiMissions: false, missionCalls: 0, failRpc: new Set(), chatCalls: 0, failSavesAfterScript: false, scripted: false, usageReadBarrier: 0 };
+  // T113: with usageReadBarrier = n, answers to get_ai_usage wait until n of them are asked (or 5 s), so n requests
+  // all read the counts before any adds its +1: the overlap a check-then-add cap must survive.
+  let waitingReads = [];
 
   const rows = t => { if (!tables.has(t)) tables.set(t, []); return tables.get(t); };
 
@@ -93,6 +96,14 @@ function startFakeSupabase({ key = "sb_secret_test" } = {}) {
           const fn = rpc.get(name.slice(4));
           if (state.failRpc.has(name.slice(4))) return send(res, 503, { message: "function down" });
           if (!fn) return send(res, 404, { message: "no function" });
+          if (name === "rpc/get_ai_usage" && state.usageReadBarrier > 0) {
+            const answer = fn(json() || {});
+            waitingReads.push(() => send(res, 200, answer));
+            const release = () => { const all = waitingReads; waitingReads = []; state.usageReadBarrier = 0; all.forEach(f => f()); };
+            if (waitingReads.length >= state.usageReadBarrier) release();
+            else setTimeout(() => { if (waitingReads.length) release(); }, 5000);
+            return;
+          }
           return send(res, 200, fn(json() || {}));
         }
         const f = filtersFrom(url);

@@ -202,6 +202,14 @@ public static partial class CampaignServer
         ctx.Response.Headers["Content-Security-Policy"] = "frame-ancestors 'none'";
         ctx.Response.Headers["X-Frame-Options"] = "DENY";
         bool corsAllowed = AllowCors(ctx);
+        // T113: refuse other websites before anything runs (DNS rebinding, cross-site POST, form bodies)
+        string? refused = RefuseForeignRequest(ctx, path, method);
+        if (refused != null)
+        {
+            Console.WriteLine($"[보안] 다른 사이트의 요청을 막음: {method} {path} ({refused})");
+            WriteJson(ctx.Response, refused == "content_type" ? 415 : 403, new { ok = false, error = refused == "content_type" ? "JSON(application/json) 요청만 받습니다." : "다른 사이트에서 온 요청은 받지 않습니다.", reason = refused });
+            return;
+        }
 
         if (method == "OPTIONS")
         {
@@ -295,6 +303,54 @@ public static partial class CampaignServer
         ctx.Response.Headers["Access-Control-Allow-Origin"] = origin;
         ctx.Response.Headers.Append("Vary", "Origin");
         return true;
+    }
+
+    private static bool IsThisPcHost(string host) => host is "localhost" or "127.0.0.1" or "[::1]" or "::1";
+
+    /// <summary>
+    /// Why a request from another website is refused (T113), or null to go on.
+    /// - "host": locally, a Host that is not this PC (DNS rebinding: an attacker's name pointing at 127.0.0.1).
+    ///   SCX_ALLOWED_HOSTS (comma list) adds names, and a specific SCX_BIND_HOST is allowed. Online: no Host limit.
+    /// - "origin": a request that changes something (not GET/HEAD/OPTIONS) whose Origin is not this PC (locally)
+    ///   or not this server's own host (online). Browsers send Origin on every such request.
+    /// - "cross_site": no Origin but Sec-Fetch-Site: cross-site.
+    /// - "content_type": a body on such a request to the API that is not application/json, so a plain HTML form
+    ///   or text/plain post never runs even from a browser that sends neither header. /api/analyze-replay keeps
+    ///   its raw upload (it only reads the file).
+    /// </summary>
+    internal static string? RefuseForeignRequest(HttpContext ctx, string path, string method)
+    {
+        var req = ctx.Request;
+        if (!IsOnlineCloudMode)
+        {
+            string host = req.Host.Host ?? "";
+            string bind = (Environment.GetEnvironmentVariable("SCX_BIND_HOST") ?? "").Trim();
+            var extra = (Environment.GetEnvironmentVariable("SCX_ALLOWED_HOSTS") ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+            bool hostOk = IsThisPcHost(host) || (bind.Length > 0 && string.Equals(host, bind, StringComparison.OrdinalIgnoreCase))
+                || extra.Any(h => string.Equals(h, host, StringComparison.OrdinalIgnoreCase));
+            if (!hostOk) return "host";
+        }
+        if (method is "GET" or "HEAD" or "OPTIONS") return null;
+
+        string origin = req.Headers.Origin.ToString();
+        if (origin.Length > 0)
+        {
+            if (!Uri.TryCreate(origin, UriKind.Absolute, out var o) || o.Scheme is not ("http" or "https")) return "origin";
+            bool ok = IsOnlineCloudMode
+                ? string.Equals(o.Authority, req.Host.Value, StringComparison.OrdinalIgnoreCase)   // the server's own address
+                : IsThisPcHost(o.Host);
+            if (!ok) return "origin";
+        }
+        else if (string.Equals(req.Headers["Sec-Fetch-Site"].ToString(), "cross-site", StringComparison.OrdinalIgnoreCase))
+            return "cross_site";
+
+        bool hasBody = (req.ContentLength ?? 0) > 0 || req.Headers.ContainsKey("Transfer-Encoding");
+        if (hasBody && path.StartsWith("/api/", StringComparison.Ordinal) && path != "/api/analyze-replay")
+        {
+            string ct = (req.ContentType ?? "").Split(';')[0].Trim();
+            if (!string.Equals(ct, "application/json", StringComparison.OrdinalIgnoreCase)) return "content_type";
+        }
+        return null;
     }
 
     private static void WriteJson(HttpResponse res, int statusCode, object payload)

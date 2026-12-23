@@ -349,6 +349,9 @@ test("many world-situation plans at once with one left under the day's cap: only
   const restore = setUsage("turnplan:__global__", 1499);
   try {
     const before = fake.state.chatCalls;
+    // T113: all six read 1499 before any adds its +1 (the fake holds the reads), so only the re-check on the
+    // counts after the +1 keeps the other five from the AI.
+    fake.state.usageReadBarrier = 6;
     const all = await Promise.all(Array.from({ length: 6 }, () => call(B, "POST", "/api/generate-turn-plan", { headers: h, body: { scenarioId: SCENARIO } })));
     for (const r of all) assert.equal(r.status, 200, r.text);
     assert.equal(fake.state.chatCalls - before, 1, "more plans than the cap allows asked the AI");
