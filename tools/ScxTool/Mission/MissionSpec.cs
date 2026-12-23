@@ -1,0 +1,135 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Text.Json;
+
+namespace ScxTool;
+
+// The MissionSpec.json classes the builder reads (T067: split from MissionSpecBuilder.cs).
+public static partial class MissionSpecBuilder
+{
+    public class MissionSpec
+    {
+        public string MissionId { get; set; } = "";
+        public string Title { get; set; } = "";
+        public string Description { get; set; } = "";
+        public string OutputFile { get; set; } = "";
+        public string MissionType { get; set; } = "annihilation"; // annihilation | ally_rescue_defense | timed_raid | resource_quota | commando | assassination | survival | three_way_choice
+        public string BaseMap { get; set; } = "";
+        public bool StripResources { get; set; }
+        public List<string> Objectives { get; set; } = new();
+        public List<ForceSpec> Forces { get; set; } = new();
+        public List<PlayerSpec> Players { get; set; } = new();
+        public List<HeroStatSpec> Heroes { get; set; } = new();
+        public BriefingSpec Briefing { get; set; } = new();
+        public TypeConfigSpec TypeConfig { get; set; } = new();
+    }
+
+    public class ForceSpec
+    {
+        public string Name { get; set; } = "";
+        public bool Allied { get; set; }
+    }
+
+    public class PlayerSpec
+    {
+        public int Slot { get; set; }          // 0..7
+        public string Type { get; set; } = "Computer"; // Human | Computer | RescuePassive
+        public string Race { get; set; } = "Terran";   // Zerg | Terran | Protoss
+        public int Color { get; set; }         // 0=Red,1=Blue,2=Teal,3=Purple,4=Orange,5=Brown,6=White,7=Yellow
+        public int Force { get; set; }         // 0..3
+        public string Corner { get; set; } = "SW";     // SW | NW | NE | SE | Center
+        public string? AiScript { get; set; }          // TMCx | PMCx | ZMCx | TLOf | PLOf | ZLOf | PMED ...
+        public uint StartOre { get; set; }
+        public uint StartGas { get; set; }
+        public List<UnitGroupSpec> Units { get; set; } = new();
+        /// <summary>An enemy computer's forces by the rule table (T052), placed on the map by the builder; null: Units only.</summary>
+        public EnemyForces.Deployment? Deployment { get; set; }
+    }
+
+    public class UnitGroupSpec
+    {
+        public ushort UnitId { get; set; }
+        public int Count { get; set; } = 1;
+        public int Dx { get; set; }
+        public int Dy { get; set; }
+        public int SpacingX { get; set; } = 32;
+        public int SpacingY { get; set; } = 32;
+        public int PerRow { get; set; } = 3;
+    }
+
+    public class HeroStatSpec
+    {
+        public int UnitId { get; set; }
+        public string DisplayName { get; set; } = "";
+        public uint Hp { get; set; }
+        public byte Armor { get; set; }
+        public int WeaponId { get; set; } = -1;
+        public ushort WeaponDamage { get; set; }
+        public ushort WeaponUpgradeBonus { get; set; }
+    }
+
+    public class BriefingSpec
+    {
+        /// <summary>The conference's meeting type (T039; T033 patterns in specs saved before).</summary>
+        public string OpeningPattern { get; set; } = "player_first";
+        /// <summary>The conference script the steps were made from (T039), for checks and later reading.</summary>
+        public ConferenceDirector.Script? Script { get; set; }
+        public List<BriefingStep> Steps { get; set; } = new();
+        /// <summary>Why the AI's script was not used (T062 record), empty when it was.</summary>
+        public List<string> RejectedFor { get; set; } = new();
+        /// <summary>Line endings and register slips of the script played (T062 record, never a reason to drop it).</summary>
+        public List<string> StyleNotes { get; set; } = new();
+    }
+
+    public class BriefingStep
+    {
+        public string Action { get; set; } = "speak"; // show | hide | speak | wait | narrate
+        public uint Slot { get; set; }
+        public ushort UnitId { get; set; }
+        public uint DurationMs { get; set; } = 4500;
+        public string? Subtitle { get; set; }
+        public string? WavFile { get; set; }
+        /// <summary>Who speaks (T033): hq | hero | enemy1 | enemy2, and that speaker's race, for the voice.</summary>
+        public string? Speaker { get; set; }
+        public string? Race { get; set; }
+        /// <summary>English line for the voice (TTS); not written into the map.</summary>
+        public string? VoiceText { get; set; }
+        /// <summary>The second half of a line split in two (T039): no voice and no sound of its own.</summary>
+        public bool Continued { get; set; }
+        /// <summary>The line tells the mission goal (T039).</summary>
+        public bool Objective { get; set; }
+    }
+
+    public class TypeConfigSpec
+    {
+        public uint TargetOre { get; set; } = 10000;
+        public uint TargetGas { get; set; } = 5000;
+        /// <summary>resource_quota: "minerals" (10,000), "gas" (5,000) or "both" (T032), for the briefing to explain.</summary>
+        public string? ResourceFocus { get; set; }
+        public uint SurvivalSeconds { get; set; } = 600;
+        public int TargetHeroOwner { get; set; } = 1;
+        public ushort TargetHeroUnitId { get; set; } = 12;
+        public string? TargetLabel { get; set; }
+        public int RescuePlayerSlot { get; set; } = -1;
+        public int AllyProtectSlot { get; set; } = -1;
+        public string? AllyProtectLabel { get; set; }
+        public List<KillMilestoneSpec> KillMilestones { get; set; } = new();
+        public List<int> VictoryDestroyOwners { get; set; } = new();
+        public List<int> NonFatalHeroUnitIds { get; set; } = new();
+        /// <summary>Scripted enemy waves by the rule table (T052).</summary>
+        public List<EnemyForces.Wave> Waves { get; set; } = new();
+        /// <summary>The difficulty tier and mission role the forces were made for (T052), for the checks.</summary>
+        public int Tier { get; set; }
+        public string? MissionRole { get; set; }
+    }
+
+    public class KillMilestoneSpec
+    {
+        public uint Kills { get; set; }
+        public uint BonusOre { get; set; }
+        public uint BonusGas { get; set; }
+        public string Message { get; set; } = "";
+    }
+}
