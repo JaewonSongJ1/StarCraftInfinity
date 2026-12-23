@@ -43,7 +43,7 @@ public static class EnemyForces
 
     public sealed class Squad
     {
-        /// <summary>guard (beside defense cluster Index) | field (a choke or free expansion) | outpost (Index) | escort | route (commando, RouteAt 0..1 toward the target)</summary>
+        /// <summary>guard (beside defense cluster Index) | field (a choke, a free expansion or the front of its base) | outpost (Index) | escort | route (commando, RouteAt 0..1 toward the target) | patrol (1-2 units between its base and an expansion, T119)</summary>
         public string Site { get; set; } = "guard";
         public int Index { get; set; } = -1;
         public double RouteAt { get; set; }
@@ -152,10 +152,62 @@ public static class EnemyForces
         return race switch { "Terran" => 0, "Protoss" => 65, _ => 37 };
     }
 
-    private static Squad MakeSquad(JsonObject? rules, string race, DifficultyRules.Plan plan, Random rng, int size, string site, int index = -1, int shift = 0)
+    /// <summary>Air combat units of the tech tiers (T119).</summary>
+    public static readonly HashSet<ushort> AirUnits = new() { 8, 9, 12, 58, 43, 44, 47, 62, 70, 71, 72 };
+    /// <summary>Air units that hit the ground hard: battlecruiser, guardian, carrier (T119).</summary>
+    public static readonly HashSet<ushort> StrongAirUnits = new() { 12, 44, 72 };
+
+    /// <summary>What is left of a deployment's air allowance while its squads are made (T119).</summary>
+    public sealed class AirBudget
+    {
+        public int Left;
+        public int StrongLeft;
+        public int SquadMax;
+        public static AirBudget For(DifficultyRules.Plan plan, int army) => new()
+        {
+            Left = (int)Math.Floor(army * Math.Max(0, plan.AirShareMax) + 1e-9),
+            StrongLeft = Math.Max(0, plan.StrongAirMax),
+            SquadMax = Math.Max(0, plan.AirSquadMax)
+        };
+        /// <summary>How many of this unit may go in one squad now (0: none).</summary>
+        public int Allows(ushort uid) => !AirUnits.Contains(uid) ? int.MaxValue
+            : Math.Min(SquadMax, StrongAirUnits.Contains(uid) ? Math.Min(Left, StrongLeft) : Left);
+        public void Take(ushort uid, int n)
+        {
+            if (!AirUnits.Contains(uid)) return;
+            Left -= n;
+            if (StrongAirUnits.Contains(uid)) StrongLeft -= n;
+        }
+    }
+
+    /// <summary>A ground unit of the tech mix (the same tier first, then lower ones).</summary>
+    private static ushort PickGround(JsonObject? rules, string race, DifficultyRules.Plan plan, Random rng, int shift = 0)
+    {
+        double r = rng.NextDouble();
+        int tier = Math.Clamp((r < plan.T1 ? 1 : r < plan.T1 + plan.T2 ? 2 : 3) + shift, 1, 3);
+        for (int t = tier; t >= 1; t--)
+        {
+            var list = DifficultyRules.TechUnits(rules, race, $"t{t}").Where(u => !AirUnits.Contains((ushort)u)).ToArray();
+            if (list.Length > 0) return (ushort)list[rng.Next(list.Length)];
+        }
+        return race switch { "Terran" => 0, "Protoss" => 65, _ => 37 };
+    }
+
+    private static Squad MakeSquad(JsonObject? rules, string race, DifficultyRules.Plan plan, Random rng, AirBudget air, int size, string site, int index = -1, int shift = 0)
     {
         var sq = new Squad { Site = site, Index = index };
         ushort main = PickUnit(rules, race, plan, rng, shift);
+        // T119: air units only within the tier's allowance, a few to a squad; the rest of the squad on the ground
+        int airN = Math.Min(size, air.Allows(main));
+        if (airN <= 0) main = PickGround(rules, race, plan, rng, shift);
+        else if (airN < size)
+        {
+            air.Take(main, airN);
+            sq.Units.Add(new Group { UnitId = PickGround(rules, race, plan, rng, shift), Count = size - airN });
+            sq.Units.Add(new Group { UnitId = main, Count = airN });
+            return sq;
+        }
+        air.Take(main, size);
         // Marines and firebats go with a medic once the squad has four or more.
         if (race == "Terran" && main is 0 or 32 && size >= 4)
         {
@@ -164,6 +216,37 @@ public static class EnemyForces
         }
         else sq.Units.Add(new Group { UnitId = main, Count = size });
         return sq;
+    }
+
+    /// <summary>An army of this many or more spares one or two units to patrol (T119).</summary>
+    public const int MinArmyForPatrol = 10;
+
+    /// <summary>A quick ground unit for a patrol (T119).</summary>
+    private static ushort ScoutUnit(string race, int tier) => race switch
+    {
+        "Terran" => tier >= 2 ? (ushort)2 : (ushort)0,   // vulture, marine
+        "Protoss" => 65,                                  // zealot
+        _ => 37                                           // zergling
+    };
+
+    /// <summary>Squad sizes that add up to the army, unlike each other (weights 0.6-1.6), none above the largest allowed (T119).</summary>
+    private static List<int> VariedSizes(int army, int squads, int largestMax, Random rng)
+    {
+        squads = Math.Max(1, Math.Min(squads, army));
+        var weights = Enumerable.Range(0, squads).Select(_ => 0.6 + rng.NextDouble()).ToArray();
+        double sum = weights.Sum();
+        var sizes = weights.Select(w => Math.Max(1, (int)Math.Floor(army * w / sum))).ToList();
+        for (int i = 0; sizes.Sum() < army; i = (i + 1) % sizes.Count) sizes[i]++;
+        for (int i = 0; sizes.Sum() > army; i = (i + 1) % sizes.Count) if (sizes[i] > 1) sizes[i]--;
+        if (largestMax > 0)
+            for (int i = 0; i < sizes.Count; i++)
+                while (sizes[i] > largestMax)
+                {
+                    int j = sizes.IndexOf(sizes.Min());
+                    if (sizes[j] >= largestMax) break;
+                    sizes[i]--; sizes[j]++;
+                }
+        return sizes;
     }
 
     /// <summary>Squad sizes that add up to the army: as even as can be, or growing toward the target (commando).</summary>
@@ -280,30 +363,50 @@ public static class EnemyForces
 
             // army: squads beside clusters (guarded share), the rest in the field; escort and route for their types
             int armyLeft = armyBy[f];
+            var airBudget = AirBudget.For(plan, armyLeft);
             if (f == 0 && targetUnit != 0)
             {
                 d.TargetUnit = targetUnit;
                 int escort = Math.Min(armyLeft, plan.EscortSquad.Pick(rng));
-                if (escort > 0) { d.Squads.Add(MakeSquad(rules, race, plan, rng, escort, "escort", shift: 1)); armyLeft -= escort; }
+                if (escort > 0) { d.Squads.Add(MakeSquad(rules, race, plan, rng, airBudget, escort, "escort", shift: 1)); armyLeft -= escort; }
+            }
+            // T119: a scout or two that patrol between the base and an expansion, out of the army (not in commando)
+            if (!commando && armyLeft >= MinArmyForPatrol)
+            {
+                int scouts = plan.Tier >= 3 ? 2 : 1;
+                for (int k = 0; k < scouts; k++)
+                {
+                    int n = rng.Next(1, 3);
+                    var sq = new Squad { Site = "patrol" };
+                    sq.Units.Add(new Group { UnitId = ScoutUnit(race, plan.Tier), Count = n });
+                    d.Squads.Add(sq);
+                    armyLeft -= n;
+                }
             }
             int nSquads = Math.Max(1, squadsBy[f] - d.Squads.Count);
             // no squad above the largest the table allows (placement.squadLargestMax)
             if (plan.SquadLargestMax > 0) nSquads = Math.Max(nSquads, (armyLeft + plan.SquadLargestMax - 1) / plan.SquadLargestMax);
             if (armyLeft > 0)
             {
-                var sizes = SquadSizes(armyLeft, nSquads, commando ? plan.DensityTowardTarget.Max : 1.0);
+                // T119: squads of different sizes (the field's largest go to the chokes first, below), commando growing toward its target
+                var sizes = commando ? SquadSizes(armyLeft, nSquads, plan.DensityTowardTarget.Max) : VariedSizes(armyLeft, nSquads, plan.SquadLargestMax, rng);
                 int guarded = d.DefenseClusters.Count == 0 ? 0 : (int)Math.Round(sizes.Count * plan.GuardedShare);
                 for (int s = 0; s < sizes.Count; s++)
                 {
                     if (commando)
-                        d.Squads.Add(Route(MakeSquad(rules, race, plan, rng, sizes[s], "route"), sizes.Count == 1 ? 0.9 : 0.3 + 0.65 * s / (sizes.Count - 1)));
+                        d.Squads.Add(Route(MakeSquad(rules, race, plan, rng, airBudget, sizes[s], "route"), sizes.Count == 1 ? 0.9 : 0.3 + 0.65 * s / (sizes.Count - 1)));
                     else if (s < guarded)
-                        d.Squads.Add(MakeSquad(rules, race, plan, rng, sizes[s], "guard", s % d.DefenseClusters.Count));
+                        d.Squads.Add(MakeSquad(rules, race, plan, rng, airBudget, sizes[s], "guard", s % d.DefenseClusters.Count));
                     else if (d.Outposts.Count > 0 && s % 3 == 0)
-                        d.Squads.Add(MakeSquad(rules, race, plan, rng, sizes[s], "outpost", s % d.Outposts.Count));
+                        d.Squads.Add(MakeSquad(rules, race, plan, rng, airBudget, sizes[s], "outpost", s % d.Outposts.Count));
                     else
-                        d.Squads.Add(MakeSquad(rules, race, plan, rng, sizes[s], "field"));
+                        d.Squads.Add(MakeSquad(rules, race, plan, rng, airBudget, sizes[s], "field"));
                 }
+                // the field's largest squads first: the builder gives the chokes on the way out first (T119)
+                var field = d.Squads.Where(q => q.Site == "field").OrderByDescending(q => q.Size).ToList();
+                int fi = 0;
+                for (int i = 0; i < d.Squads.Count; i++)
+                    if (d.Squads[i].Site == "field") d.Squads[i] = field[fi++];
             }
             result.Add(d);
         }
@@ -350,10 +453,20 @@ public static class EnemyForces
             var (slot, race) = enemies[n % enemies.Count];
             int size = (int)Math.Round(plan.Waves.Size * (at >= surgeFrom ? plan.Waves.FinalSurge : 1.0));
             var w = new Wave { AtSec = at, Owner = slot, Direction = n % plan.Waves.Directions, Directions = plan.Waves.Directions, Target = plan.Waves.Target };
+            // T119: a wave keeps to the tier's air allowance too (none early)
+            var air = AirBudget.For(plan, size);
             ushort first = PickUnit(rules, race, plan, rng);
             int rest = size >= 6 ? size / 3 : 0;
+            if (air.Allows(first) < size - rest) first = PickGround(rules, race, plan, rng);
+            air.Take(first, size - rest);
             w.Units.Add(new Group { UnitId = first, Count = size - rest });
-            if (rest > 0) w.Units.Add(new Group { UnitId = PickUnit(rules, race, plan, rng, 1), Count = rest });
+            if (rest > 0)
+            {
+                ushort second = PickUnit(rules, race, plan, rng, 1);
+                if (air.Allows(second) < rest) second = PickGround(rules, race, plan, rng, 1);
+                air.Take(second, rest);
+                w.Units.Add(new Group { UnitId = second, Count = rest });
+            }
             waves.Add(w);
         }
         return waves;

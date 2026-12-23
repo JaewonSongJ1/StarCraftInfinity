@@ -496,6 +496,8 @@ public static class MissionCheck
         public int Squads { get; set; }
         public int LargestSquad { get; set; }
         public double FarShare { get; set; }
+        /// <summary>Patrol orders (T119).</summary>
+        public int Patrols { get; set; }
         public int FarTiles { get; set; }
         public double NearestTiles { get; set; }
         public double NearestDefenseTiles { get; set; }
@@ -636,6 +638,7 @@ public static class MissionCheck
             {
                 int a = t + 320 + k * 32;
                 if (trig[a + 26] != 46) continue;
+                if (trig[a + 27] == 1) { c.Patrols++; continue; }   // a patrol order (T119), not a wave
                 wave = true;
                 if (trig[a + 27] != 2) c.WaveOrdersNotAttack++;
                 // its starting point: the order's source location (1-based)
