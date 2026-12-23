@@ -199,7 +199,7 @@ public static partial class CampaignServer
         string method = ctx.Request.Method.ToUpperInvariant();
 
         // T111: no other site may show the page in a frame (a meta CSP cannot say this), on every answer.
-        ctx.Response.Headers["Content-Security-Policy"] = "frame-ancestors 'none'";
+        ctx.Response.Headers["Content-Security-Policy"] = SecurityPolicyHeader();
         ctx.Response.Headers["X-Frame-Options"] = "DENY";
         bool corsAllowed = AllowCors(ctx);
         // T113: refuse other websites before anything runs (DNS rebinding, cross-site POST, form bodies)
@@ -223,6 +223,13 @@ public static partial class CampaignServer
         }
 
         string userId = ResolveRequestUserId(ctx.Request);
+        // T114: a login token that could not be checked (Supabase not reached) is not a guest. The API says so with
+        // 503, so the page keeps the session and the key and tries again; /api/auth/config needs no login.
+        if (AuthSessionService.IsAuthUnavailable(ctx.Request) && path.StartsWith("/api/", StringComparison.Ordinal) && path != "/api/auth/config")
+        {
+            WriteJson(ctx.Response, 503, new { ok = false, error = "auth_unavailable", message = "로그인 서버에 잠시 닿지 못했습니다. 잠시 뒤 다시 시도해 주세요." });
+            return;
+        }
         // Online there is no shared single-player save: every account and guest browser is separate.
         bool isLocalUser = !IsOnlineCloudMode && userId == LocalFileCampaignStore.DefaultLocalUserId;
         if (!isLocalUser)
@@ -305,6 +312,19 @@ public static partial class CampaignServer
         return true;
     }
 
+    /// <summary>
+    /// The Content-Security-Policy header of every answer (T111, T114): no framing, and the page may connect only to
+    /// this server and our own Supabase project (SUPABASE_URL), not to any *.supabase.co. A browser applies this
+    /// header and the page's meta policy both, so the narrower one wins. Without SUPABASE_URL (local): only this server.
+    /// </summary>
+    internal static string SecurityPolicyHeader()
+    {
+        string connect = "'self'";
+        if (Uri.TryCreate(AuthSessionService.SupabaseUrl, UriKind.Absolute, out var su) && su.Scheme is "https" or "http" && su.Host.Length > 0)
+            connect += " " + su.GetLeftPart(UriPartial.Authority);
+        return $"frame-ancestors 'none'; connect-src {connect}";
+    }
+
     private static bool IsThisPcHost(string host) => host is "localhost" or "127.0.0.1" or "[::1]" or "::1";
 
     /// <summary>
@@ -330,6 +350,11 @@ public static partial class CampaignServer
                 || extra.Any(h => string.Equals(h, host, StringComparison.OrdinalIgnoreCase));
             if (!hostOk) return "host";
         }
+        // T114: some local GETs save or call the AI with the local key (GET /api/scenario-state), so another site's
+        // <img> or link must not reach them either: the browser marks those Sec-Fetch-Site: cross-site.
+        if (!IsOnlineCloudMode && path.StartsWith("/api/", StringComparison.Ordinal)
+            && string.Equals(req.Headers["Sec-Fetch-Site"].ToString(), "cross-site", StringComparison.OrdinalIgnoreCase))
+            return "cross_site";
         if (method is "GET" or "HEAD" or "OPTIONS") return null;
 
         string origin = req.Headers.Origin.ToString();

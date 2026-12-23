@@ -43,7 +43,7 @@ for (const [name, base] of [["online", ONLINE], ["local", LOCAL]]) {
   test(`${name}: the page, its files and API answers forbid framing`, async () => {
     for (const p of ["/", "/index.html", "/health", "/api/state", "/no-such-file.js"]) {
       const res = await head(base, p);
-      assert.equal(res.headers.get("content-security-policy"), "frame-ancestors 'none'", p);
+      assert.match(res.headers.get("content-security-policy") || "", /^frame-ancestors 'none'(;|$)/, p);
       assert.equal(res.headers.get("x-frame-options"), "DENY", p);
     }
   });

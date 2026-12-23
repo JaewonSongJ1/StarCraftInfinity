@@ -97,7 +97,25 @@ public static class AuthSessionService
         return true;
     }
 
+    /// <summary>HttpContext.Items key: the login could not be checked (Supabase not reached) on this request (T114).</summary>
+    public const string AuthUnavailableItem = "sci.authUnavailable";
+
+    /// <summary>True when this request carried a login token that could not be checked: Supabase did not answer,
+    /// answered 5xx or 429, or took too long (T114). Such a request is not a guest: the API answers 503.</summary>
+    public static bool IsAuthUnavailable(HttpRequest req) => req.HttpContext.Items.ContainsKey(AuthUnavailableItem);
+
+    private const string ResolvedUserItem = "sci.authUser";
+
+    /// <summary>The request's user, worked out once per request (T114: an outage then costs one Supabase call, not two).</summary>
     public static AuthUser ResolveRequestUser(HttpRequest req)
+    {
+        if (req.HttpContext.Items.TryGetValue(ResolvedUserItem, out var known) && known is AuthUser k) return k;
+        var user = ResolveRequestUserUncached(req);
+        req.HttpContext.Items[ResolvedUserItem] = user;
+        return user;
+    }
+
+    private static AuthUser ResolveRequestUserUncached(HttpRequest req)
     {
         string? authHeader = req.Headers.Authorization.ToString();
         if (!string.IsNullOrWhiteSpace(authHeader) && authHeader.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase))
@@ -105,8 +123,9 @@ public static class AuthSessionService
             string token = authHeader["Bearer ".Length..].Trim();
             if (!string.IsNullOrEmpty(token))
             {
-                var verified = VerifyBearerToken(token);
+                var verified = VerifyBearerToken(token, out bool unavailable);
                 if (verified != null) return verified;
+                if (unavailable) req.HttpContext.Items[AuthUnavailableItem] = true;
             }
         }
 
@@ -162,8 +181,17 @@ public static class AuthSessionService
         };
     }
 
-    public static AuthUser? VerifyBearerToken(string token)
+    public static AuthUser? VerifyBearerToken(string token) => VerifyBearerToken(token, out _);
+
+    /// <summary>
+    /// The account a token belongs to, or null. unavailable says why null (T114): true when Supabase could not
+    /// be asked or did not decide (no answer, 5xx, 429, time-out): then the player is not logged out, only told
+    /// to try again. False when the token is refused (4xx, or an answer without a user).
+    /// During an outage a token checked in the last <see cref="OutageGrace"/> still counts as its account.
+    /// </summary>
+    public static AuthUser? VerifyBearerToken(string token, out bool unavailable)
     {
+        unavailable = false;
         // 1) Local dev session token (only when Supabase Auth is not configured)
         if (IsDevAuthEnabled && token.StartsWith("devtok_", StringComparison.Ordinal))
         {
@@ -194,6 +222,8 @@ public static class AuthSessionService
         string cacheKey = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(token)));
         if (TokenCache.TryGetValue(cacheKey, out var cached) && cached.ExpiresUtc > DateTime.UtcNow)
             return cached.User;
+        // A token Supabase accepted shortly before stays its account through a short outage.
+        AuthUser? grace = cached != null && cached.ExpiresUtc > DateTime.UtcNow - OutageGrace ? cached.User : null;
 
         try
         {
@@ -202,7 +232,19 @@ public static class AuthSessionService
             req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
 
             using var res = Http.Send(req);
-            if (!res.IsSuccessStatusCode) return null;
+            int status = (int)res.StatusCode;
+            if (status >= 500 || status == 429)
+            {
+                if (grace != null) return grace;
+                unavailable = true;
+                LogUnavailable();
+                return null;
+            }
+            if (!res.IsSuccessStatusCode)
+            {
+                TokenCache.TryRemove(cacheKey, out _);   // refused: no grace for it any more
+                return null;
+            }
 
             string json = res.Content.ReadAsStringAsync().GetAwaiter().GetResult();
             var obj = JsonNode.Parse(json)?.AsObject();
@@ -227,12 +269,33 @@ public static class AuthSessionService
                 AvatarUrl = avatar,
                 Provider = "google"
             };
-            TokenCache[cacheKey] = new CachedToken(user, DateTime.UtcNow.AddMinutes(5));
+            TokenCache[cacheKey] = new CachedToken(user, DateTime.UtcNow.AddSeconds(TokenCacheSeconds));
             return user;
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or OperationCanceledException or System.Net.Sockets.SocketException or IOException)
+        {
+            if (grace != null) return grace;
+            unavailable = true;
+            LogUnavailable();
+            return null;
         }
         catch
         {
-            return null;
+            return null;   // an answer that is not a user: refused
         }
+    }
+
+    /// <summary>How long after its last check a token still counts during a Supabase outage (T114).</summary>
+    private static readonly TimeSpan OutageGrace = TimeSpan.FromMinutes(30);
+
+    /// <summary>How long a checked token is trusted without asking again: 5 minutes; SCX_AUTH_CACHE_SECONDS for tests.</summary>
+    private static int TokenCacheSeconds => int.TryParse(Environment.GetEnvironmentVariable("SCX_AUTH_CACHE_SECONDS"), out int v) && v > 0 ? v : 300;
+    private static DateTime _lastUnavailableLogUtc = DateTime.MinValue;
+
+    private static void LogUnavailable()
+    {
+        if (DateTime.UtcNow - _lastUnavailableLogUtc < TimeSpan.FromMinutes(1)) return;
+        _lastUnavailableLogUtc = DateTime.UtcNow;
+        Console.WriteLine("[로그인] Supabase Auth에 닿지 못해 로그인을 확인하지 못했습니다. 손님으로 바꾸지 않고 503으로 답합니다.");
     }
 }
