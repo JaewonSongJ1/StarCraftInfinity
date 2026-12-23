@@ -2102,6 +2102,14 @@ body {
   color: #93c5fd;
 }
 
+/* Short notes under a settings field (T071). */
+.settings-hint {
+  font-size: 11.5px;
+  line-height: 1.5;
+  font-weight: 400;
+  color: var(--muted);
+}
+
 .maps-manual-row {
   display: flex;
   flex-wrap: wrap;

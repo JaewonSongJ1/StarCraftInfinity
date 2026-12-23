@@ -178,6 +178,13 @@ const I18N = {
     settings_install: "StarCraft 설치 경로",
     settings_maps: "Maps 폴더",
     settings_replays: "Replays 폴더",
+    settings_ai_thinking: "AI 생각 수준",
+    settings_ai_thinking_hint: "높을수록 미션 대본이 좋아지지만 생성이 느려집니다. 보통이면 브리핑에 20~30초 걸립니다. Gemini 모델에만 적용됩니다.",
+    settings_ai_model: "모델: {model}",
+    ai_thinking_none: "끔",
+    ai_thinking_low: "낮음",
+    ai_thinking_medium: "보통 (기본)",
+    ai_thinking_high: "높음",
     btn_reset: "기본값",
     btn_cancel: "취소",
     btn_save: "저장",
@@ -396,6 +403,13 @@ const I18N = {
     settings_install: "StarCraft Install Path",
     settings_maps: "Maps Folder",
     settings_replays: "Replays Folder",
+    settings_ai_thinking: "AI Thinking Level",
+    settings_ai_thinking_hint: "Higher levels write better mission scripts but take longer. At Medium the briefing takes 20-30 seconds. Applies to Gemini models only.",
+    settings_ai_model: "Model: {model}",
+    ai_thinking_none: "Off",
+    ai_thinking_low: "Low",
+    ai_thinking_medium: "Medium (default)",
+    ai_thinking_high: "High",
     btn_reset: "Reset",
     btn_cancel: "Cancel",
     btn_save: "Save",
@@ -487,6 +501,7 @@ function applyLanguage(lang) {
   if (window.AuthClient) syncAuthUi(window.AuthClient.getState());
   // The Maps folder status line is built in code, so rebuild it in the new language.
   if (typeof syncFolderBridgeUi === "function" && window.LocalFolderBridge) syncFolderBridgeUi();
+  if (typeof syncAiThinkingField === "function") syncAiThinkingField();
 
   if (activeScreen === "about") renderAboutPage();
   else if (activeScreen === "select") renderScenarioSelect();

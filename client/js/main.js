@@ -195,6 +195,8 @@ document.getElementById("btnSettingsReset").addEventListener("click", () => {
   document.getElementById("cfgInstallDir").value = DEFAULT_SETTINGS.installDir;
   document.getElementById("cfgMapsDir").value = DEFAULT_SETTINGS.mapsDir;
   document.getElementById("cfgReplaysDir").value = DEFAULT_SETTINGS.replaysDir;
+  const cfgThinkingEl = document.getElementById("cfgAiThinking");
+  if (cfgThinkingEl) cfgThinkingEl.value = DEFAULT_AI_THINKING;
 });
 
 document.getElementById("btnSettingsCancel").addEventListener("click", () => {
@@ -209,16 +211,33 @@ document.getElementById("btnSettingsSave").addEventListener("click", async () =>
     mapsDir: document.getElementById("cfgMapsDir").value.trim() || DEFAULT_SETTINGS.mapsDir,
     replaysDir: document.getElementById("cfgReplaysDir").value.trim() || DEFAULT_SETTINGS.replaysDir
   };
+  // T071: the thinking level is saved only to the local server, the one place it takes effect.
+  // The server keeps every AI setting the request leaves out (T077), so the key is not touched.
+  const thinkingField = document.getElementById("fieldAiThinking");
+  const thinkingEl = document.getElementById("cfgAiThinking");
+  const thinkingLevel = thinkingField && !thinkingField.hidden && thinkingEl
+    ? normalizeAiThinkingLevel(thinkingEl.value) : "";
+  if (thinkingLevel) cfg.aiThinkingLevel = thinkingLevel;
+  else {
+    const prev = loadSettings().aiThinkingLevel;
+    if (prev) cfg.aiThinkingLevel = prev;
+  }
   try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(cfg)); } catch {}
   document.getElementById("modalSettings").hidden = true;
   if (location.protocol !== "file:") {
     try {
+      const body = { installDir: cfg.installDir, mapsDir: cfg.mapsDir, replaysDir: cfg.replaysDir };
+      if (thinkingLevel) body.aiThinkingLevel = thinkingLevel;
       const res = await fetch("/api/settings", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(cfg)
+        body: JSON.stringify(body)
       });
       const data = await res.json();
+      if (thinkingLevel && data.ok && data.settings) {
+        serverAiInfo.thinkingLevel = normalizeAiThinkingLevel(data.settings.aiThinkingLevel);
+        serverAiInfo.model = String(data.settings.aiModel || serverAiInfo.model || "");
+      }
       if (typeof data.mapsDirExists === "boolean") {
         serverMapsDirExists = data.mapsDirExists;
         syncMapsSettingsExtras();
