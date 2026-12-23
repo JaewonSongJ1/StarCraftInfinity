@@ -28,7 +28,8 @@ async function state() {
 }
 
 async function complete(outcome) {
-  const qs = new URLSearchParams({ scenarioId: SC, missionLimit: "10", ...(outcome === "victory" ? { debugWin: "true" } : {}) });
+  // debugWin stands in for the replay; with outcome "defeat" the mission is lost (retry)
+  const qs = new URLSearchParams({ scenarioId: SC, missionLimit: "10", debugWin: "true" });
   const r = await call(B, "POST", `/api/complete-mission?${qs}`, { headers: USER, body: { scenarioId: SC, outcome, mode: "analyze", missionLimit: 10 } });
   assert.equal(r.status, 200, r.text);
   return r.json;
