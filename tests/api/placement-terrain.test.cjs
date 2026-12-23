@@ -70,13 +70,13 @@ function pool(name, steps, tilesForCatalog) {
   return { dir, map };
 }
 
-// The four mission types the pool check builds, kept, then each read with the tileset files.
+// The five mission types the pool check builds, kept, then each read with the tileset files.
 function buildAndCheck(p, tilesWhileBuilding) {
   const keep = path.join(p.dir, "built");
   fs.rmSync(keep, { recursive: true, force: true });
   scxTool(tilesWhileBuilding, "check-pool-missions", p.dir, keep);
   const files = fs.readdirSync(keep).filter(f => f.endsWith(".scx"));
-  assert.equal(files.length, 4, `missions built: ${files}`);
+  assert.equal(files.length, 5, `missions built: ${files}`);
   let problems = 0;
   for (const f of files) {
     const r = scxTool(TILES, "check-mission", path.join(keep, f), p.map);

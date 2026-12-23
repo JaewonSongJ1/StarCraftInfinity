@@ -140,14 +140,14 @@ public static class BaseMapCatalog
     /// <summary>
     /// The size step of a mission: the first three tenths of the campaign small maps, the next three tenths up to
     /// medium, the rest any size. In a 10-mission campaign: missions 1-3 up to 128, 4-6 up to 192, 7 on any.
-    /// An endless campaign counts in rounds of <see cref="StrategicMapEngine.InfiniteSectorSize"/>.
+    /// An endless campaign grows like one of <see cref="StrategicMapEngine.InfiniteSectorSize"/> missions and then
+    /// stays on any size: a player 21 missions in is not sent back to small maps (T035).
     /// </summary>
     public static int SizeStep(int missionNumber, int? missionLimit)
     {
         if (missionNumber <= 0) return SizeSteps.Length - 1;
         int limit = missionLimit is > 0 ? missionLimit.Value : StrategicMapEngine.InfiniteSectorSize;
-        int num = missionLimit is > 0 ? missionNumber : (missionNumber - 1) % limit + 1;
-        double progress = (num - 1) / (double)limit;
+        double progress = (missionNumber - 1) / (double)limit;
         return progress < 0.3 ? 0 : progress < 0.6 ? 1 : 2;
     }
 

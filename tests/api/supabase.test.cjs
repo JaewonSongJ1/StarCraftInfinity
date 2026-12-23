@@ -315,3 +315,15 @@ test("a guest cannot dodge the IP limits by writing its own X-Forwarded-For entr
   assert.ok(keys.includes("preview:ip:203.0.113.7"), JSON.stringify(keys));
   assert.ok(!keys.some(k => k.includes("198.51.100.")), `caller-written entries became quota keys: ${keys}`);
 });
+
+// T035: the per-minute preview limit is a window that slides with each request. It used to count per calendar
+// minute, so requests that crossed a minute boundary started over (twice the limit in a moment), and the two
+// limit tests above failed about one run in ten when their requests happened to cross one.
+test("the per-minute preview limit does not start over at a minute boundary", { skip: !enabled }, () => {
+  const { spawnSync } = require("node:child_process");
+  const times = [59.5, 59.6, 59.7, 59.8, 59.9, 60.0, 60.1, 119.6, 120.0, 200];
+  const r = spawnSync("dotnet", [SCXTOOL, "preview-window", times.join(",")], { encoding: "utf8" });
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  // Seven within a second across the boundary are seven in the last minute; a minute later the oldest drop out.
+  assert.equal(r.stdout.trim().split(/\r?\n/).pop(), "1,2,3,4,5,6,7,6,3,1");
+});

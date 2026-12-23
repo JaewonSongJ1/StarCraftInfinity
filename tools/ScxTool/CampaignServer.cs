@@ -406,11 +406,22 @@ public static class CampaignServer
     private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, string> UnreadableMaps = new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>True when the map's archive and scenario.chk can be read; otherwise false and why.</summary>
+    /// <summary>Base maps already read whole in this process, by path with the file's time and size (T035).</summary>
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, (DateTime, long)> ReadableMaps = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// Whether the base map opens. The builder reads the map again anyway, so a map read once is not read whole
+    /// again for every mission (T035): only a changed file (other time or size) is read again.
+    /// </summary>
     private static bool CanReadBaseMap(string path, out string? error)
     {
         try
         {
+            var info = new FileInfo(path);
+            var stamp = (info.LastWriteTimeUtc, info.Length);
+            if (ReadableMaps.TryGetValue(path, out var known) && known == stamp) { error = null; return true; }
             ChkDocument.Parse(MpqArchive.Open(path).ReadFile(@"staredit\scenario.chk"));
+            ReadableMaps[path] = stamp;
             error = null;
             return true;
         }
