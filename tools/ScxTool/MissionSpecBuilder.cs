@@ -278,6 +278,11 @@ public static partial class MissionSpecBuilder
                 if (best.Ally != null) assignedCorners[best.Ally.Slot] = cur;
                 assignedCorners[p.Slot] = best.Corner;
             }
+            // T122: of two enemy sides the larger (the first slot: factionSplit 0.55-0.6) takes the farther start, so
+            // the far share holds; the second side, the smaller, stands nearer
+            var twoSides = spec.Players.Where(p => p.Deployment is { MainBase: true } && p.Force != humanForCorners.Force).OrderBy(p => p.Slot).ToList();
+            if (twoSides.Count == 2 && assignedCorners.TryGetValue(twoSides[0].Slot, out var c0) && assignedCorners.TryGetValue(twoSides[1].Slot, out var c1) && D(c0) < D(c1))
+                (assignedCorners[twoSides[0].Slot], assignedCorners[twoSides[1].Slot]) = (c1, c0);
         }
 
         // Objectives no longer say where each force starts: finding the enemy is part of the game (T027).
@@ -443,6 +448,7 @@ public static partial class MissionSpecBuilder
             int py = Math.Clamp(y, 96, mapPxH - 96);
             // a building on the tile grid even where it is put as asked (T085)
             if (uid != UNIT_START_LOCATION && GetFootprint(uid) is { IsBuilding: true } gf) (px, py) = MissionLayers.Align(px, py, gf.HalfW, gf.HalfH);
+            bool noRoom = false;
             if (checkOverlap && uid != UNIT_START_LOCATION)
             {
                 // on the ground its home stands on (T058)
@@ -484,8 +490,13 @@ public static partial class MissionSpecBuilder
                         }
                     }
                     (px, py) = spot;
+                    // T122: a defense building (bunker, cannon, sunken, spore, turret) with no spot it can stand on
+                    // anywhere near is left out, not put where nothing can be built (a small main base whose ground
+                    // is taken by the base and the ways kept open, with three players on the map)
+                    noRoom = EnemyForces.IsDefense(uid) && !IsAreaClear(px, py, fw, fh, fb);
                 }
                 finally { (placingUid, regionNeed) = (su, sr); spotOk = savedOk; }
+                if (noRoom) return (px, py);
                 var (hw, hh, isB) = GetFootprint(uid);
                 occupiedRects.Add((px - hw, py - hh, px + hw, py + hh));
                 layers?.Occupy(px - hw, py - hh, px + hw, py + hh);
@@ -1169,6 +1180,13 @@ public static partial class MissionSpecBuilder
                 gates = spec.Players.Where(p => humanP != null && p.Force != humanP.Force).Select(p => corners.GetValueOrDefault(assignedCorners.GetValueOrDefault(p.Slot, ""), (-1, -1)))
                     .Where(c => c.Item1 >= 0).OrderByDescending(c => Dist(c, humanPos)).ToList();
             if (gates.Count == 0) gates.Add(InMap(Toward(humanPos, (midX, midY), Math.Max(mapPxW, mapPxH))));
+            // T122: two enemy sides: direction j is the j-th enemy's own corner (by slot), so each side attacks from its base
+            if (spec.TypeConfig.WavesFromOwners && humanP != null)
+            {
+                var own = spec.Players.Where(p => p.Type == "Computer" && p.Force != humanP.Force).OrderBy(p => p.Slot)
+                    .Select(p => corners.GetValueOrDefault(assignedCorners.GetValueOrDefault(p.Slot, ""), (-1, -1))).Where(c => c.Item1 >= 0).ToList();
+                if (own.Count > 0) gates = own.Concat(gates.Where(g => !own.Contains(g))).ToList();
+            }
             int dirs = Math.Clamp(spec.TypeConfig.Waves.Max(w => w.Directions), 1, 4);
             for (int j = 0; j < dirs; j++)
             {

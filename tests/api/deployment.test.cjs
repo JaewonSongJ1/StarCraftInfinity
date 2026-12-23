@@ -41,8 +41,14 @@ async function download(json, name) {
   return scx;
 }
 
-function forces(scx, tier, type, role) {
-  const r = spawnSync("dotnet", [SCXTOOL, "count-forces", scx, String(tier), type, role || "normal"], { encoding: "utf8" });
+// T122: the ranges with the mission's opponent composition (ffa, coalition scale the enemy), from its saved spec
+function compositionOf(missionId) {
+  const f = path.join(LOCAL_WS, "campaign", "users", USER["X-User-Id"], "scenarios", SC, "generated_specs", `${missionId}_Terran.json`);
+  return fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, "utf8")).composition || "" : "";
+}
+
+function forces(scx, tier, type, role, composition = "") {
+  const r = spawnSync("dotnet", [SCXTOOL, "count-forces", scx, String(tier), type, role || "normal", ...(composition ? [composition] : [])], { encoding: "utf8" });
   assert.equal(r.status, 0, r.stdout + r.stderr);
   return JSON.parse(r.stdout.trim().split(/\r?\n/).pop());
 }
@@ -68,9 +74,10 @@ test("the enemy starts with the rule table's forces for each tier and mission ty
   for (const [i, m] of missions.entries()) {
     assert.ok(m.difficultyTier >= 1 && m.difficultyTier <= 4, JSON.stringify({ tier: m.difficultyTier }));
     const scx = await download(m, `m${i + 1}_${m.missionType}.scx`);
-    const f = forces(scx, m.difficultyTier, m.missionType, m.missionRole);
-    rows.push({ n: i + 1, type: m.missionType, tier: m.difficultyTier, role: m.missionRole, ...f });
-    const label = `mission ${i + 1} ${m.missionType} tier ${m.difficultyTier} (${m.missionRole})`;
+    const comp = compositionOf(m.missionId);
+    const f = forces(scx, m.difficultyTier, m.missionType, m.missionRole, comp);
+    rows.push({ n: i + 1, type: m.missionType, tier: m.difficultyTier, role: m.missionRole, comp, ...f });
+    const label = `mission ${i + 1} ${m.missionType} tier ${m.difficultyTier} (${m.missionRole}${comp ? ", " + comp : ""})`;
     assert.ok(f.Ranges, `${label}: no ranges`);
     assert.deepEqual(f.Problems, [], `${label}: ${JSON.stringify(f)}`);
     for (const k of ["Buildings", "Defense", "Army"]) {

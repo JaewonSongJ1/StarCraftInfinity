@@ -24,6 +24,11 @@ public static partial class MissionSpecBuilder
         public List<HeroStatSpec> Heroes { get; set; } = new();
         public BriefingSpec Briefing { get; set; } = new();
         public TypeConfigSpec TypeConfig { get; set; } = new();
+        /// <summary>
+        /// T122: who the player fights (T121 MissionOffer.Composition): vs_other | mirror | ffa | coalition, or empty
+        /// (missions made the old way). The rule table's opponentMix.strength for it scales the enemy and the waves.
+        /// </summary>
+        public string? Composition { get; set; }
     }
 
     public class ForceSpec
@@ -123,6 +128,8 @@ public static partial class MissionSpecBuilder
         /// <summary>The difficulty tier and mission role the forces were made for (T052), for the checks.</summary>
         public int Tier { get; set; }
         public string? MissionRole { get; set; }
+        /// <summary>T122: each enemy computer's waves come from its own side of the map (two enemy sides).</summary>
+        public bool WavesFromOwners { get; set; }
     }
 
     public class KillMilestoneSpec

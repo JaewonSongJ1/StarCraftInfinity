@@ -251,6 +251,8 @@ class Program
                         // or with nodeId and composition the one offer forced (the debug server's debugComposition).
                         // "kin" last: as after T122 (turncoat sides on the map, MissionComposition.KinScxReady).
                         if (args[^1] == "kin") { MissionComposition.KinScxReady = true; args = args[..^1]; }
+                        // "nokin" last (T122): as before T122, the switch off (the default is on since T122)
+                        else if (args[^1] == "nokin") { MissionComposition.KinScxReady = false; args = args[..^1]; }
                         var readOpts = new System.Text.Json.JsonSerializerOptions { PropertyNameCaseInsensitive = true };
                         var world = System.Text.Json.JsonSerializer.Deserialize<CampaignWorldState>(File.ReadAllText(args[4], Encoding.UTF8), readOpts)
                             ?? throw new ArgumentException("world " + args[4]);
@@ -395,8 +397,9 @@ class Program
                 return 0;
             case "count-forces":
             {
-                // ScxTool count-forces <mission.scx> [tier missionType [role]] (T052): the enemy's starting forces as JSON;
-                // with a tier and type, also the rule table's ranges for them and what falls outside
+                // ScxTool count-forces <mission.scx> [tier missionType [role [composition]]] (T052): the enemy's starting
+                // forces as JSON; with a tier and type, also the rule table's ranges for them and what falls outside
+                // (T122: with the opponent composition's strength, when given)
                 Console.OutputEncoding = System.Text.Encoding.UTF8;
                 var rules = DifficultyRules.Load();
                 var counts = MissionCheck.CountForces(args[1], rules);
@@ -407,6 +410,7 @@ class Program
                 if (args.Length >= 4 && int.TryParse(args[2], out int tier))
                 {
                     var plan = DifficultyRules.Resolve(rules, tier, args.Length >= 5 ? args[4] : null, args[3], w * h, new Random(0));
+                    if (plan != null && args.Length >= 6) DifficultyRules.ApplyComposition(rules, plan, args[5]);
                     if (plan != null)
                     {
                         o["Ranges"] = new System.Text.Json.Nodes.JsonObject
@@ -592,6 +596,17 @@ class Program
             case "resource-sheet":
                 // ScxTool resource-sheet <dir> <names.txt> <out.html> (T118): resource minimaps of the listed maps on one page
                 return MapResourceStats.Sheet(args[1], args[2], args[3]);
+            case "difficulty-plan":
+            {
+                // ScxTool difficulty-plan <tier> <missionType> [role] [composition] (T122): the rule table's plan as JSON,
+                // with the opponent composition's strength applied (seed 0, a 128x128 map)
+                var rules = DifficultyRules.Load();
+                var plan = DifficultyRules.Resolve(rules, int.Parse(args[1]), args.Length >= 4 && args[3] != "-" ? args[3] : null, args[2], 16384, new Random(0));
+                if (plan == null) { Console.WriteLine("null"); return 1; }
+                DifficultyRules.ApplyComposition(rules, plan, args.Length >= 5 ? args[4] : null);
+                Console.WriteLine(System.Text.Json.JsonSerializer.Serialize(plan));
+                return 0;
+            }
             default:
                 Console.WriteLine($"Unknown command: {args[0]}");
                 return 1;

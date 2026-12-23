@@ -68,9 +68,10 @@ public static class MissionSpecCompiler
         if (missionNum <= 1)
             return new DifficultyProfile(1, "입문 (손풀기)", 0.0, 1, 1, 1, 300, 150, 500, 200);
 
+        // T122: the last mission (final_cleanup) has two enemy sides at least (T120 opponentMix: late phase, minCamps 2)
         if (missionRole is "faction_elimination" or "final_cleanup" ||
             (missionLimit.HasValue && missionNum >= missionLimit.Value))
-            return new DifficultyProfile(2, "보통 (잔당 소탕)", 1.0, 1, 2, 3, 520, 260, 800, 400);
+            return new DifficultyProfile(2, "보통 (잔당 소탕)", 1.0, missionRole == "faction_elimination" ? 1 : 2, 2, 3, 520, 260, 800, 400);
 
         if (missionRole == "climax" || (missionLimit.HasValue && missionNum == missionLimit.Value - 1))
             return new DifficultyProfile(4, "극한 (최종 결전)", 0.9, 2, 3, 3, 1150, 580, 750, 350);
@@ -137,18 +138,31 @@ public static class MissionSpecCompiler
             e1Race = rivalRaces.FirstOrDefault(r => !r.Equals(alliedRace, StringComparison.OrdinalIgnoreCase)) ?? rivalRaces[0];
         }
 
-        var e1Fac = StrategicMapEngine.GetFactionForRace(sc, e1Race);
-        var e2Fac = StrategicMapEngine.GetFactionForRace(sc, e2Race);
+        // T122: an offer with an opponent composition (T121) has its enemy sides in EnemySlots: a race like the
+        // player's (mirror), a turncoat faction, and allied (same Team) or not. Missions with an allied computer
+        // keep the old way (T121 gives them no composition).
+        var compSlots = offer.EnemySlots ?? new List<EnemySlotDef>();
+        bool hasComposition = !string.IsNullOrWhiteSpace(offer.Composition) && compSlots.Count > 0 && !hasAlliedPartner;
+        if (hasComposition)
+        {
+            e1Race = NormalizeRace(compSlots[0].Race);
+            if (compSlots.Count > 1) e2Race = NormalizeRace(compSlots[1].Race);
+        }
+        var e1Fac = hasComposition ? MissionComposition.FactionOf(sc, compSlots[0]) : StrategicMapEngine.GetFactionForRace(sc, e1Race);
+        var e2Fac = hasComposition && compSlots.Count > 1 ? MissionComposition.FactionOf(sc, compSlots[1]) : StrategicMapEngine.GetFactionForRace(sc, e2Race);
         var allyFac = hasAlliedPartner ? StrategicMapEngine.GetFactionForRace(sc, alliedRace) : null;
         // Enemies fight as one side only when the scenario lets those two ally (T056: in the Three Kingdoms only the
-        // pairs history knows); a pair not listed meets as enemies of each other as well.
-        bool enemyCoalition = offer.EnemyAlliedCoalition && (sc.EnemyAlliances == null || sc.EnemyAlliances.Allows(e1Fac.Id, e2Fac.Id));
-        if (offer.EnemyAlliedCoalition && !enemyCoalition)
+        // pairs history knows); a pair not listed meets as enemies of each other as well. With a composition the
+        // slots' Team says it (T121 checked the pair when it picked them).
+        bool enemyCoalition = hasComposition
+            ? compSlots.Count > 1 && compSlots[1].Team == compSlots[0].Team
+            : offer.EnemyAlliedCoalition && (sc.EnemyAlliances == null || sc.EnemyAlliances.Allows(e1Fac.Id, e2Fac.Id));
+        if (!hasComposition && offer.EnemyAlliedCoalition && !enemyCoalition)
             Console.WriteLine($"[동맹] {e1Fac.Name}·{e2Fac.Name}은(는) 이 시나리오에서 동맹이 될 수 없어 서로 적으로 둡니다.");
         string allyDisplayName = !string.IsNullOrWhiteSpace(offer.AlliedPartnerName) ? offer.AlliedPartnerName : (allyFac?.Name ?? "동맹군");
 
         bool isThreeWay = mType == "three_way_choice";
-        bool useTwoEnemies = !hasAlliedPartner && (isThreeWay || offer.EnemyAlliedCoalition || offer.BattleType == "three_way_junction" || (offer.BattleType != "interior_cleanup" && mType != "assassination" && mType != "timed_raid" && diff.EnemyCount >= 2));
+        bool useTwoEnemies = hasComposition ? compSlots.Count > 1 : !hasAlliedPartner && (isThreeWay || offer.EnemyAlliedCoalition || offer.BattleType == "three_way_junction" || (offer.BattleType != "interior_cleanup" && mType != "assassination" && mType != "timed_raid" && diff.EnemyCount >= 2));
 
         int enemyBaseTier = offer.BattleType == "interior_cleanup"
             ? 1
@@ -178,6 +192,13 @@ public static class MissionSpecCompiler
             StartGas = mType == "commando" ? 0u : (diff.PlayerStartGas + bonusGas),
             Units = playerUnits
         });
+
+        // Colors (T122): a turncoat faction in the in-game color nearest its scenario color; none the same as the
+        // player's (purple), the support squad's (teal), the ally's (orange) or the other enemy's.
+        var takenColors = new HashSet<int> { 3, 2, 4 };
+        int e1Color = SlotColor(e1Fac, hasComposition && compSlots[0].IsTraitor, 0, takenColors);
+        takenColors.Add(e1Color);
+        int e2Color = SlotColor(e2Fac, hasComposition && compSlots.Count > 1 && compSlots[1].IsTraitor, 7, takenColors);
 
         // Slot 1: Primary Enemy AI
         var e1Units = BuildBaseUnits(e1Race, isPlayer: false, 0, missionNum: enemyBaseTier);
@@ -219,7 +240,7 @@ public static class MissionSpecCompiler
             Slot = 1,
             Type = "Computer",
             Race = e1Race,
-            Color = 0,
+            Color = e1Color,
             Force = 1,
             Corner = "Random",
             AiScript = GetAiScript(e1Race),
@@ -258,7 +279,7 @@ public static class MissionSpecCompiler
                 Slot = 2,
                 Type = "Computer",
                 Race = e2Race,
-                Color = 7,
+                Color = e2Color,
                 Force = enemyCoalition ? 1 : 2,
                 Corner = "Random",
                 AiScript = GetAiScript(e2Race),
@@ -304,8 +325,10 @@ public static class MissionSpecCompiler
                 primarySummary = $"{allyDisplayName} 방어 또는 {e1Fac.Name} 격파";
                 break;
             case "timed_raid":
-                objectives.Add($"- {timerSec / 60}분 안에 {e1Fac.Name} 본진 건물 모두 파괴");
-                primarySummary = $"{timerSec / 60}분 내 {e1Fac.Name} 기습 파괴";
+                // (T122: a 2:1 coalition's raid is on both main bases: every enemy computer is a raid target)
+                string raided = useTwoEnemies ? $"{e1Fac.Name} · {e2Fac.Name}" : e1Fac.Name;
+                objectives.Add($"- {timerSec / 60}분 안에 {raided} 본진 건물 모두 파괴");
+                primarySummary = $"{timerSec / 60}분 내 {raided} 기습 파괴";
                 break;
             case "survival":
                 objectives.Add($"- {timerSec / 60}분 동안 아군 거점 사수");
@@ -351,16 +374,16 @@ public static class MissionSpecCompiler
         int forcesSeed = Random.Shared.Next();
         var forcesRules = DifficultyRules.Load(workspaceRoot);
         var forcesPlan = DifficultyRules.Resolve(forcesRules, diff.Tier, offer.MissionRole, mType, mapTiles > 0 ? mapTiles : 16384, new Random(forcesSeed));
+        string? composition = hasComposition ? offer.Composition.Trim().ToLowerInvariant() : null;
+        if (forcesPlan != null) DifficultyRules.ApplyComposition(forcesRules, forcesPlan, composition);
         var defNode = sc.Nodes.FirstOrDefault(n => n.Id.Equals(offer.NodeId, StringComparison.OrdinalIgnoreCase));
-        // T121 (서버-AI, 브리핑 입력만): with a composition the briefing names the enemy sides of EnemySlots (a turncoat
-        // faction too) and their relation by Team. The .scx sides above are still built from e1Fac/e2Fac (T122).
-        var compSlots = offer.EnemySlots ?? new List<EnemySlotDef>();
-        bool hasComposition = !string.IsNullOrWhiteSpace(offer.Composition) && compSlots.Count > 0;
-        var bE1Fac = hasComposition ? MissionComposition.FactionOf(sc, compSlots[0]) : e1Fac;
-        var bE2Fac = hasComposition && compSlots.Count > 1 ? MissionComposition.FactionOf(sc, compSlots[1]) : e2Fac;
-        string bE1Race = hasComposition ? compSlots[0].Race : e1Race;
-        string bE2Race = hasComposition ? (compSlots.Count > 1 ? compSlots[1].Race : "") : e2Race;
-        bool bCoalition = hasComposition ? compSlots.Count > 1 && compSlots[1].Team == compSlots[0].Team : enemyCoalition;
+        // T121/T122: with a composition the briefing names the enemy sides of EnemySlots (a turncoat faction too) and
+        // their relation by Team; the .scx sides above are built from the same slots (e1Fac/e2Fac, enemyCoalition).
+        var bE1Fac = e1Fac;
+        var bE2Fac = e2Fac;
+        string bE1Race = e1Race;
+        string bE2Race = hasComposition && compSlots.Count < 2 ? "" : e2Race;
+        bool bCoalition = enemyCoalition;
         bool bTwoSides = hasComposition ? compSlots.Count > 1 : useTwoEnemies && !e2Fac.Id.Equals(e1Fac.Id, StringComparison.OrdinalIgnoreCase);
         var briefingStory = BuildStory(sc, world, offer, defNode, pRace, pFac, bE1Fac, bTwoSides ? bE2Fac : null,
             bE1Race, mType, previousBattleSummary, forcesPlan, timerSec, supportSquad, hasAlliedPartner ? allyDisplayName : null,
@@ -508,6 +531,7 @@ public static class MissionSpecCompiler
                 RejectedFor = ai == null ? new List<string>() : scriptProblems,
                 StyleNotes = ConferenceDirector.StyleNotes(briefingScript, briefingPlan)
             },
+            Composition = composition,
             TypeConfig = new MissionSpecBuilder.TypeConfigSpec
             {
                 RescuePlayerSlot = supportSquad ? 3 : -1,
@@ -624,6 +648,27 @@ public static class MissionSpecCompiler
             }
         }
         return bestScore > 0 ? bestFactionId : null;
+    }
+
+    /// <summary>StarCraft's eight player colors (red, blue, teal, purple, orange, brown, white, yellow) as RGB.</summary>
+    private static readonly (int R, int G, int B)[] GameColors =
+        { (244, 4, 4), (12, 72, 204), (44, 180, 148), (136, 64, 156), (248, 140, 20), (112, 48, 20), (204, 224, 208), (252, 252, 56) };
+
+    /// <summary>
+    /// An enemy slot's in-game color (T122): a turncoat faction's the one nearest its scenario color (#rrggbb), a
+    /// map faction the slot's old color; either way not one already taken (then the nearest free one).
+    /// </summary>
+    public static int SlotColor(ScenarioFactionDef fac, bool byFactionColor, int fallback, ISet<int> taken)
+    {
+        (int R, int G, int B)? want = null;
+        string hex = (fac.Color ?? "").Trim().TrimStart('#');
+        if (byFactionColor && hex.Length == 6 && int.TryParse(hex, System.Globalization.NumberStyles.HexNumber, null, out int rgb))
+            want = ((rgb >> 16) & 255, (rgb >> 8) & 255, rgb & 255);
+        if (want == null && !taken.Contains(fallback)) return fallback;
+        var w = want ?? GameColors[Math.Clamp(fallback, 0, 7)];
+        return Enumerable.Range(0, 8).Where(c => !taken.Contains(c))
+            .OrderBy(c => Math.Pow(GameColors[c].R - w.R, 2) + Math.Pow(GameColors[c].G - w.G, 2) + Math.Pow(GameColors[c].B - w.B, 2))
+            .ThenBy(c => c).DefaultIfEmpty(fallback).First();
     }
 
     private static (ushort BossUid, int WeaponId, uint Hp, byte Armor, ushort Damage) GetEnemyBossDefaults(string race, int tier) => race switch

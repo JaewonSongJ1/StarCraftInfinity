@@ -288,6 +288,32 @@ public static class DifficultyRules
     }
 
     /// <summary>
+    /// T122: the mission's opponent composition (T121) on a resolved plan, by opponentMix.strength (T120): the enemy's
+    /// buildings, defense, army and squads times enemyScale, its factionSplit between the enemy sides, the player's
+    /// army times playerArmyScale and the first wave later by firstWaveDelayMinutes (2:1 coalition). Uses no random
+    /// draws, so the briefing's plan and the battle's stay the same. Nothing for an empty or unknown composition.
+    /// </summary>
+    public static void ApplyComposition(JsonObject? root, Plan plan, string? composition)
+    {
+        if (string.IsNullOrWhiteSpace(composition)) return;
+        if (root?["opponentMix"]?["strength"]?[composition.Trim()] is not JsonObject st) return;
+        double s = D(st["enemyScale"], 1.0);
+        if (Math.Abs(s - 1.0) > 1e-9)
+        {
+            plan.Buildings = plan.Buildings.Times(s); plan.Defense = plan.Defense.Times(s);
+            plan.Army = plan.Army.Times(s); plan.Squads = plan.Squads.Times(s);
+        }
+        if (st["factionSplit"] is JsonArray fs && fs.Count == 2) plan.FactionSplit = new[] { fs[0]!.GetValue<double>(), fs[1]!.GetValue<double>() };
+        double ps = D(st["playerArmyScale"], 1.0);
+        if (Math.Abs(ps - 1.0) > 1e-9)
+        {
+            plan.Player.ArmyRange = plan.Player.ArmyRange.Times(ps);
+            plan.Player.Army = (int)Math.Round(plan.Player.Army * ps, MidpointRounding.AwayFromZero);
+        }
+        plan.Waves.FirstAtSec += (int)Math.Round(D(st["firstWaveDelayMinutes"], 0) * 60);
+    }
+
+    /// <summary>
     /// The safe radius on a map (tiles): the rule's, or a fifth of the map's short side when that is smaller, at least 16
     /// (placement.safeRadiusNote).
     /// </summary>

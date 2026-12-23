@@ -32,11 +32,12 @@ const scenario = JSON.parse(fs.readFileSync(path.join(LOCAL_WS, "scenarios", SC,
 const traitor = id => scenario.traitorFactions.find(t => t.id === id);
 const factionRace = id => (scenario.factions.find(f => f.id === id) || {}).race;
 
-// kin: as after T122, when the .scx builds turncoat sides (MissionComposition.KinScxReady); the server runs without it.
+// kin: as after T122, when the .scx builds turncoat sides (MissionComposition.KinScxReady, on since T122);
+// kin=false passes "nokin": the switch off, as before T122.
 function compose(world, turns, force, kin = true) {
   const f = path.join(DIR, `world-${process.hrtime.bigint()}.json`);
   fs.writeFileSync(f, JSON.stringify(world));
-  const r = spawnSync("dotnet", [SCXTOOL, "briefing-data", LOCAL_WS, SC, "composition", f, String(turns), ...(force || []), ...(kin ? ["kin"] : [])], { encoding: "utf8" });
+  const r = spawnSync("dotnet", [SCXTOOL, "briefing-data", LOCAL_WS, SC, "composition", f, String(turns), ...(force || []), ...(kin ? ["kin"] : ["nokin"])], { encoding: "utf8" });
   assert.equal(r.status, 0, r.stdout + r.stderr);
   return JSON.parse(r.stdout);
 }
@@ -240,6 +241,8 @@ test("until the map builds the sides of a composition, every offer keeps its old
   for (const [completed, opts] of [[4, {}], [5, {}], [8, {}], [8, { eliminate: ["kalax_brood"] }]]) {
     const w = at(world, completed, opts);
     w.nodes.find(n => n.id === w.currentTurnPlan.missionOffers[0].nodeId).rebelTraitorId = scenario.traitorFactions.find(t => t.race === "Terran").id;
+    // as the turn director makes them (since T122 the server's own plan has compositions already)
+    for (const o of w.currentTurnPlan.missionOffers) Object.assign(o, { composition: "", enemySlots: [] });
     const before = Object.fromEntries(w.currentTurnPlan.missionOffers.map(o => [o.nodeId, o]));
     for (const o of flat(compose(w, 30, null, false))) {
       const b = before[o.nodeId];
@@ -255,7 +258,7 @@ test("a historical enemy alliance is left as the turn director made it", async (
   const world = await startWorld("Terran");
   const w = at(world, 8);
   const o0 = w.currentTurnPlan.missionOffers[0];
-  Object.assign(o0, { missionType: "annihilation", allianceLabel: "헬리온 vs 칼락스·오린 연합", enemyAlliedCoalition: true, enemyRace1: "Zerg", enemyRace2: "Protoss", overview: "칼락스·오린 연합군이 맞선다." });
+  Object.assign(o0, { composition: "", enemySlots: [], missionType: "annihilation", allianceLabel: "헬리온 vs 칼락스·오린 연합", enemyAlliedCoalition: true, enemyRace1: "Zerg", enemyRace2: "Protoss", overview: "칼락스·오린 연합군이 맞선다." });
   const o = compose(w, 1)[0].find(x => x.nodeId === o0.nodeId);
   assert.equal(o.composition, "");
   assert.deepEqual([o.enemyAlliedCoalition, o.enemyRace1, o.enemyRace2, o.overview], [true, "Zerg", "Protoss", "칼락스·오린 연합군이 맞선다."]);

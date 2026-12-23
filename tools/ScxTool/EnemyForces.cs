@@ -288,6 +288,21 @@ public static class EnemyForces
         var clustersBy = Split(Math.Max(clusters, defense > 0 ? factions : 0), shares);
         var armyBy = Split(army, shares);
         var squadsBy = Split(Math.Max(squads, factions), shares);
+        // T122: the buildings every side must have (its HQ, major bases, outposts and the pylons of its cannon
+        // clusters) first, then what is left of the budget split between the sides: a side's own share could not
+        // even hold its fixed buildings, and two sides went over the plan's range (one side: the same as before)
+        int ClustersOf(int f) => defenseBy[f] == 0 ? 0 : Math.Clamp(clustersBy[f], (int)Math.Ceiling(defenseBy[f] / plan.ClusterSize.Max), Math.Max(1, defenseBy[f] / Math.Max(1, (int)plan.ClusterSize.Min)));
+        int FixedOf(int f) => basesBy[f] + outpostsBy[f] + (enemyRaces[f] == "Protoss" ? ClustersOf(f) : 0);
+        // (two sides whose fixed buildings are more than the budget give up outposts, the side with most first: the
+        // second side's HQ takes an outpost's place)
+        if (factions > 1 && !commando)
+            while (Enumerable.Range(0, factions).Sum(FixedOf) > buildings && outpostsBy.Any(o => o > 0))
+            {
+                int most = Enumerable.Range(0, factions).OrderByDescending(f => outpostsBy[f]).ThenByDescending(f => f).First();
+                outpostsBy[most]--;
+            }
+        var fixedBy = Enumerable.Range(0, factions).Select(FixedOf).ToArray();
+        var spareBy = Split(Math.Max(0, buildings - fixedBy.Sum()), shares);
 
         var result = new List<Deployment>();
         for (int f = 0; f < factions; f++)
@@ -316,7 +331,7 @@ public static class EnemyForces
 
             // defense clusters of 2-4 at the layout's places
             int def = defenseBy[f];
-            int nClusters = def == 0 ? 0 : Math.Clamp(clustersBy[f], (int)Math.Ceiling(def / plan.ClusterSize.Max), Math.Max(1, def / Math.Max(1, (int)plan.ClusterSize.Min)));
+            int nClusters = ClustersOf(f);
             var sites = ClusterSites(plan, d.Outposts.Count, nClusters);
             var per = Split(def, Enumerable.Repeat(1.0 / Math.Max(1, nClusters), nClusters).ToArray());
             var defenseUnits = DifficultyRules.DefenseUnits(rules, race);
@@ -344,16 +359,18 @@ public static class EnemyForces
             }
             else
             {
-                int fixedCount = 1 + d.Outposts.Count + d.DefenseClusters.Count(c => c.Seed != 0);
-                int spare = Math.Max(0, buildingsBy[f] - fixedCount);
+                int spare = spareBy[f];
+                // T122: of two sides' smaller budgets a protoss side keeps one main building, which a pylon the builder
+                // must add for a building without power takes the place of (ExtraPylons); else it goes over the plan
+                int keep = factions > 1 && race == "Protoss" ? 1 : 0;
                 // outposts: one production building each while it lasts (protoss: a pylon to power it, too); major bases two more
                 foreach (var op in d.Outposts)
                 {
                     int want = op.Major ? 2 : rng.Next(0, 2);
-                    for (int k = 0; k < want && spare > 0; k++)
+                    for (int k = 0; k < want && spare > keep; k++)
                     {
                         // protoss: the pylon first, the production building only with one more to spare (power)
-                        if (race == "Protoss" && op.Buildings.Count == 0) { op.Buildings.Add(Pylon); spare--; if (spare == 0) break; }
+                        if (race == "Protoss" && op.Buildings.Count == 0) { op.Buildings.Add(Pylon); spare--; if (spare <= keep) break; }
                         op.Buildings.Add(OutpostProduction(race)); spare--;
                     }
                 }
@@ -441,7 +458,7 @@ public static class EnemyForces
     }
 
     /// <summary>The scripted waves (rule "waves"): from the first time, at the interval, until the end or 30 minutes.</summary>
-    public static List<Wave> Waves(JsonObject? rules, DifficultyRules.Plan plan, IReadOnlyList<(int Slot, string Race)> enemies, uint missionSeconds, Random rng)
+    public static List<Wave> Waves(JsonObject? rules, DifficultyRules.Plan plan, IReadOnlyList<(int Slot, string Race)> enemies, uint missionSeconds, Random rng, bool fromOwners = false)
     {
         var waves = new List<Wave>();
         if (!plan.Waves.Enabled || enemies.Count == 0) return waves;
@@ -452,7 +469,9 @@ public static class EnemyForces
         {
             var (slot, race) = enemies[n % enemies.Count];
             int size = (int)Math.Round(plan.Waves.Size * (at >= surgeFrom ? plan.Waves.FinalSurge : 1.0));
-            var w = new Wave { AtSec = at, Owner = slot, Direction = n % plan.Waves.Directions, Directions = plan.Waves.Directions, Target = plan.Waves.Target };
+            // T122: with two enemy sides each one's waves come from its own direction, in turn (fromOwners)
+            int dirs = fromOwners ? Math.Max(plan.Waves.Directions, enemies.Count) : plan.Waves.Directions;
+            var w = new Wave { AtSec = at, Owner = slot, Direction = fromOwners ? n % enemies.Count : n % dirs, Directions = dirs, Target = plan.Waves.Target };
             // T119: a wave keeps to the tier's air allowance too (none early)
             var air = AirBudget.For(plan, size);
             ushort first = PickUnit(rules, race, plan, rng);
@@ -482,6 +501,7 @@ public static class EnemyForces
     {
         var plan = DifficultyRules.Resolve(rules, tier, role, spec.MissionType, mapTiles, rng);
         if (plan == null) return null;
+        DifficultyRules.ApplyComposition(rules, plan, spec.Composition);
         var human = spec.Players.FirstOrDefault(p => p.Type == "Human");
         if (human == null) return null;
         var enemies = spec.Players.Where(p => p.Type == "Computer" && p.Force != human.Force).OrderBy(p => p.Slot).ToList();
@@ -498,7 +518,10 @@ public static class EnemyForces
             enemies[i].Deployment = deployments[i];
         }
         if (target != 0) spec.TypeConfig.TargetHeroOwner = enemies[0].Slot;
-        spec.TypeConfig.Waves = Waves(rules, plan, enemies.Select(e => (e.Slot, e.Race)).ToList(), spec.TypeConfig.SurvivalSeconds, rng);
+        // T122: a mission with an opponent composition and two enemy sides sends each side's waves from its own base
+        bool fromOwners = enemies.Count >= 2 && !string.IsNullOrWhiteSpace(spec.Composition);
+        spec.TypeConfig.WavesFromOwners = fromOwners;
+        spec.TypeConfig.Waves = Waves(rules, plan, enemies.Select(e => (e.Slot, e.Race)).ToList(), spec.TypeConfig.SurvivalSeconds, rng, fromOwners);
         if (plan.Waves.Target == "ally" && spec.TypeConfig.AllyProtectSlot < 0)
             foreach (var w in spec.TypeConfig.Waves) w.Target = "player";
         spec.TypeConfig.Tier = plan.Tier;

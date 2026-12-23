@@ -42,7 +42,7 @@ public static class MissionComposition
     /// rebellion by turncoats, and late missions keep the old rules. Server-map sets it to true with T122. Only the
     /// test tool changes it at run time; the debug server's debugComposition shows turncoats either way.
     /// </summary>
-    public static bool KinScxReady { get; set; } = false;
+    public static bool KinScxReady { get; set; } = true;   // T122: the .scx builds the composition's sides
 
     /// <summary>The rule table's opponentMix, with the T120 values as defaults.</summary>
     public sealed class Mix
