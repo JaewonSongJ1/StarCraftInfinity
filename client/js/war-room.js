@@ -396,17 +396,33 @@ let liveActiveHero = null;
 let liveFallenHeroes = [];
 let liveCampaignPhase = "ready_to_play"; // ready_to_play | needs_next_mission | ending
 
-function getDefaultRaceHero(race) {
-  if (race === "Terran") return { id: "terran_hero", name: "사령관 마르쿠스 반", title: "마린 영웅", race: "Terran", status: "Alive", level: 1, xp: 0, nextXp: 60, hp: 200, armor: 2, damage: 18, kills: 0 };
-  if (race === "Protoss") return { id: "protoss_hero", name: "집행관 세라엘", title: "드라군 영웅", race: "Protoss", status: "Alive", level: 1, xp: 0, nextXp: 60, hp: 260, armor: 3, damage: 28, kills: 0 };
-  return { id: "zerg_hero", name: "파쇄자 보라크", title: "히드라리스크 영웅", race: "Zerg", status: "Alive", level: 1, xp: 0, nextXp: 60, hp: 220, armor: 2, damage: 22, kills: 0 };
+// The hero unit and its stats are game rules, the same in every scenario (the server's HeroDefaults).
+const HERO_UNIT_BY_RACE = {
+  Terran: { title: "마린 영웅", hp: 200, armor: 2, damage: 18 },
+  Protoss: { title: "드라군 영웅", hp: 260, armor: 3, damage: 28 },
+  Zerg: { title: "히드라리스크 영웅", hp: 220, armor: 2, damage: 22 }
+};
+
+// The player's field hero before the server has sent one (T069): name and title from the player
+// faction's fieldHero in the scenario data, else "{faction} 영웅" with the unit's title, as the
+// server's HeroDefaults.For does. Before, every scenario showed the Taros IV heroes.
+function getDefaultRaceHero(race, sc) {
+  const key = race === "Terran" || race === "Protoss" ? race : "Zerg";
+  const unit = HERO_UNIT_BY_RACE[key];
+  const facId = sc ? getPlayerFactionId(sc) : "";
+  const fac = sc ? (sc.factions || []).find(f => f.id === facId) : null;
+  const fh = fac && fac.fieldHero;
+  const shortName = String((fac && fac.name) || "").replace(/\s*[([（].*?[)\]）]\s*/g, " ").trim();
+  const name = String((fh && fh.name) || "").trim() || (shortName ? `${shortName} 영웅` : unit.title);
+  const title = String((fh && fh.title) || "").trim() || unit.title;
+  return { id: `${key.toLowerCase()}_hero`, name, title, race: key, status: "Alive", level: 1, xp: 0, nextXp: 60, hp: unit.hp, armor: unit.armor, damage: unit.damage, kills: 0 };
 }
 
 function renderHeroes(sc) {
   const playerRace = getScenarioRace(sc);
   let active = liveActiveHero && String(liveActiveHero.race).toLowerCase() === playerRace.toLowerCase()
     ? liveActiveHero
-    : getDefaultRaceHero(playerRace);
+    : getDefaultRaceHero(playerRace, sc);
 
   // Hero death system removed: always display the single active hero for the player's race.
   const cards = [active];

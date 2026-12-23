@@ -545,7 +545,7 @@ public static class AiMissionDirector
         8. NEVER say where any force's base or start location is on the battle map — not in the title, description or briefing lines: no clock directions ('7시', '11시 방향', "7 o'clock"), no compass directions for bases ('북서쪽 적 기지', 'northwest base'), no coordinates. The player finds the enemy by scouting.
         9. The user prompt gives the mission type, the story of the mission, the conference participants (with the ids and personalities to use), the purpose of the meeting and the rules that hold. Follow every rule; how the conversation goes is yours to write. The game adds the speakers' names, never write them inside a line. Every line must fit the mission type's victory condition — a survival, resource or rescue briefing never orders the player to annihilate the enemy.
         10. Write a real conversation, not a list of announcements: the characters answer each other in their own voices, and the story (why here, why now, what is at stake) comes out in what they say. Enemies speak in their own voice (warnings, mockery, sarcasm, threats) and always leave before the plan and the mission goal are told.
-        11. The briefing is a long conversation, not a few lines: 20 to 28 spoken lines (say and notice events together).
+        11. The briefing is a tight conversation, neither a few lines nor a long one: 14 to 18 spoken lines (say and notice events together).
         12. JSON schema:
         {
           "title": "Mission title in Korean (max 34 chars)",
@@ -694,7 +694,7 @@ public static class AiMissionDirector
     private static string GeminiRoot() =>
         (Environment.GetEnvironmentVariable("SCI_GEMINI_BASE_URL") is { Length: > 0 } u ? u : "https://generativelanguage.googleapis.com").TrimEnd('/');
 
-    /// <summary>Room for the briefing answer (T056): 20 to 30 lines in two languages do not fit the old 1,200 tokens.</summary>
+    /// <summary>Room for the briefing answer (T056): up to 30 lines (20 since T075) in two languages do not fit the old 1,200 tokens.</summary>
     public const int BriefingMaxOutputTokens = 8192;
 
     private static async Task<string> CallGeminiAsync(
