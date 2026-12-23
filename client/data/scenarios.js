@@ -1242,7 +1242,7 @@ window.SCENARIOS = [
     name: "삼국지: 중원쟁패",
     subtitle: "",
     badge: "",
-    status: "draft",
+    status: "in_development",
     arc: "제1장: 황건적의 난 & 군웅할거 (184년)",
     missionCountOptions: [5, 10, 15, 20, "infinite"],
     description: "후한 13주·군 지도 위에서 황건적의 난과 군웅할거로 시작해, 관도·적벽·입촉 등 역사 연표와 병행하며 조조(테란)·유비(저그)·손견(프로토스) 3국으로 압축되어 천하통일까지 격돌한다.",
