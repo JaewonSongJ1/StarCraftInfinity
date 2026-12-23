@@ -105,3 +105,64 @@ grant execute on function public.increment_ai_usage(date, text[]) to service_rol
 grant execute on function public.get_ai_usage(date, text[]) to service_role;
 
 -- 오래된 기록 정리가 필요하면 (선택): delete from public.ai_usage where day < current_date - 30;
+
+-- ============================================================================
+-- AI 체험 미션 (T106, 2026-12) — 이 구역만 따로 실행해도 됩니다. 여러 번 실행해도 안전합니다.
+-- 계정마다 평생 몇 번(SERVER_AI_TRIAL_MISSIONS, 기본 3) 서버 AI로 미션을 만들 수 있는지 셉니다.
+-- 서버만 secret key로 접근합니다 (RLS 켜고 정책 없음 = 브라우저에서는 읽기·쓰기 불가).
+-- ============================================================================
+create table if not exists public.trial_usage (
+  usage_key text primary key,       -- 'u:<사용자ID>'
+  used integer not null default 0 check (used >= 0),
+  updated_at timestamptz not null default now()
+);
+
+alter table public.trial_usage enable row level security;
+
+-- 쓴 횟수 (없으면 0)
+create or replace function public.get_trial_usage(p_key text)
+returns integer
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select coalesce((select t.used from public.trial_usage t where t.usage_key = p_key), 0);
+$$;
+
+-- p_total보다 적게 썼으면 1 올리고 새 값을, 다 썼으면 -1을 돌려줌.
+-- 한 문장(insert … on conflict … where)이라 동시에 요청이 와도 p_total을 넘지 않습니다.
+create or replace function public.claim_trial(p_key text, p_total integer)
+returns integer
+language sql
+security definer
+set search_path = public
+as $$
+  with claimed as (
+    insert into public.trial_usage as t (usage_key, used)
+    select p_key, 1 where p_total > 0
+    on conflict (usage_key) do update set used = t.used + 1, updated_at = now()
+      where t.used < p_total
+    returning t.used
+  )
+  select coalesce((select used from claimed), -1);
+$$;
+
+-- AI가 미션을 만들지 못했을 때 1 돌려줌 (0 아래로 내려가지 않음)
+create or replace function public.refund_trial(p_key text)
+returns integer
+language sql
+security definer
+set search_path = public
+as $$
+  update public.trial_usage set used = greatest(used - 1, 0), updated_at = now()
+  where usage_key = p_key
+  returning used;
+$$;
+
+revoke all on function public.get_trial_usage(text) from public, anon, authenticated;
+revoke all on function public.claim_trial(text, integer) from public, anon, authenticated;
+revoke all on function public.refund_trial(text) from public, anon, authenticated;
+grant execute on function public.get_trial_usage(text) to service_role;
+grant execute on function public.claim_trial(text, integer) to service_role;
+grant execute on function public.refund_trial(text) to service_role;

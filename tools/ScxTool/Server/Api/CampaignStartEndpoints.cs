@@ -21,6 +21,17 @@ namespace ScxTool;
 // Endpoints: /api/start-campaign, /api/switch-race (T067: split from HandleRequest).
 public static partial class CampaignServer
 {
+    /// <summary>
+    /// Online only accounts make missions (T106, the user 2026-12-24): anyone else gets 401 login_required. True when
+    /// refused. Local play (no online mode) is not asked to sign in.
+    /// </summary>
+    private static bool RefuseWithoutLogin(HttpContext ctx, string userId)
+    {
+        if (!IsOnlineCloudMode || AiRuntimePolicy.IsAccount(userId)) return false;
+        WriteJson(ctx.Response, 401, new { ok = false, error = "login_required", message = "로그인하면 캠페인을 시작하고 미션을 만들 수 있습니다." });
+        return true;
+    }
+
     /// <summary>/api/start-campaign, /api/switch-race. True when the request was one of them and is answered.</summary>
     private static bool HandleCampaignStartRoutes(RequestScope r)
     {
@@ -28,6 +39,7 @@ public static partial class CampaignServer
 
         if (method == "POST" && path == "/api/start-campaign")
         {
+            if (RefuseWithoutLogin(ctx, userId)) return true;
             using var reader = new StreamReader(ctx.Request.Body, Encoding.UTF8);
             string body = reader.ReadToEnd();
             var req = string.IsNullOrWhiteSpace(body)
@@ -64,7 +76,7 @@ public static partial class CampaignServer
             }
 
             var swTotal = Stopwatch.StartNew();
-            var aiResStart = AiRuntimePolicy.Resolve(ctx.Request, settings, userId, consumeQuota: true);
+            var aiResStart = AiRuntimePolicy.Resolve(ctx.Request, settings, userId, AiRuntimePolicy.Charge.Mission);
             var effStartSettings = aiResStart.Settings;
             // Initialize per-scenario Single Source of Truth + generate Turn 1 Holistic TurnPlan
             var (world, choices, chronicle) = StrategicMapEngine.InitializeCampaign(workspaceRoot, scDef, playerRace, missionLimitRaw, enableVoice, userId);
@@ -114,6 +126,8 @@ public static partial class CampaignServer
             long aiCompileMs = swStep.ElapsedMilliseconds;
             var spec = compiled.Spec;
             var aiResult = compiled.AiCreative;
+            // T106: a trial mission counts only when the AI made the mission (its script, not the built-in one)
+            aiResStart.FinishMission(aiResult.UsedAi && aiResult.ScriptOutcome != "fallback");
 
             string genSpecDir = Path.Combine(workspaceRoot, "campaign", "generated_specs");
             string scSpecDir = StrategicMapEngine.GetStore(workspaceRoot).GetGeneratedSpecsDir(userId, scenarioId);
@@ -235,6 +249,8 @@ public static partial class CampaignServer
                 missionLimit = missionLimitRaw,
                 message = startMsg,
                 aiMode = aiResStart.Mode,
+                aiSource = aiResStart.AiSource,   // T106
+                trial = aiResStart.Trial,
                 aiQuotaExceeded = aiResStart.QuotaExceeded,
                 aiNotice = aiResStart.Notice,
                 perf = new { totalMs, turnDirectorMs, aiCompileMs, voiceMs, scxBuildMs },
@@ -249,6 +265,7 @@ public static partial class CampaignServer
 
         if (method == "POST" && path == "/api/switch-race")
         {
+            if (RefuseWithoutLogin(ctx, userId)) return true;
             using var reader = new StreamReader(ctx.Request.Body, Encoding.UTF8);
             string body = reader.ReadToEnd();
             var req = string.IsNullOrWhiteSpace(body)
@@ -292,7 +309,7 @@ public static partial class CampaignServer
                 WriteJson(ctx.Response, 409, new { ok = false, code = "scenario_in_development", error = $"{scDef.Name} 시나리오는 개발 중이라 새 캠페인을 시작할 수 없습니다. 저장된 캠페인은 그대로 이어서 할 수 있습니다." });
                 return true;
             }
-            var aiResSw = AiRuntimePolicy.Resolve(ctx.Request, settings, userId, consumeQuota: true);
+            var aiResSw = AiRuntimePolicy.Resolve(ctx.Request, settings, userId, AiRuntimePolicy.Charge.Mission);
             var effSwSettings = aiResSw.Settings;
             string oldRace = existingWorld?.PlayerRace ?? NormalizeRace(legacyState["playerRace"]?.GetValue<string>() ?? "Terran");
             CampaignWorldState world;
@@ -349,6 +366,8 @@ public static partial class CampaignServer
                 mapTiles: BaseMapTiles(baseMapsDir, pickedBaseMap));
             var spec = compiled.Spec;
             var aiResult = compiled.AiCreative;
+            // T106: a trial mission counts only when the AI made the mission (its script, not the built-in one)
+            aiResSw.FinishMission(aiResult.UsedAi && aiResult.ScriptOutcome != "fallback");
 
             string genSpecDir = Path.Combine(workspaceRoot, "campaign", "generated_specs");
             string scSpecDir = StrategicMapEngine.GetStore(workspaceRoot).GetGeneratedSpecsDir(userId, scenarioId);
@@ -437,6 +456,8 @@ public static partial class CampaignServer
                 aiUsed = turnPlan.UsedAi || aiResult.UsedAi,
                 aiProvider = aiResult.UsedAi ? aiResult.Provider : turnPlan.UsedAi ? turnPlan.Provider : aiResult.Provider,   // T102: the mission's model first (the turn plan may use the light one)
                 aiModel = aiResult.UsedAi ? aiResult.Model : turnPlan.UsedAi ? turnPlan.Model : aiResult.Model,
+                aiSource = aiResSw.AiSource,   // T106
+                trial = aiResSw.Trial,
                 missionId,
                 missionTitle = spec.Title,
                 missionType = spec.MissionType,

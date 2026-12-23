@@ -43,7 +43,7 @@ public static partial class CampaignServer
 
         if (method == "GET" && path == "/api/ai-quota")
         {
-            var q = AiRuntimePolicy.Resolve(ctx.Request, settings, userId, consumeQuota: false);
+            var q = AiRuntimePolicy.Resolve(ctx.Request, settings, userId, AiRuntimePolicy.Charge.None);
             WriteJson(ctx.Response, 200, new
             {
                 ok = true,
@@ -57,6 +57,8 @@ public static partial class CampaignServer
                 globalDailyLimit = q.GlobalDailyLimit,
                 globalUsedToday = q.GlobalUsedToday,
                 globalRemainingToday = Math.Max(0, q.GlobalDailyLimit - q.GlobalUsedToday),
+                trial = q.Trial,
+                aiSource = q.AiSource,
                 notice = q.Notice
             });
             return true;

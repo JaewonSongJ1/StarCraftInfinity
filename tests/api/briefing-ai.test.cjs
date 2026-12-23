@@ -45,23 +45,7 @@ function freePort() {
 }
 
 // A script that keeps every rule, from the ids and the address the prompt gives.
-function scriptFor(prompt) {
-  const cast = [...prompt.matchAll(/^\s*- "([^"]+)" = .*?, (ADJUTANT|ENEMY|ALLY)\b/gm)].map(m => ({ id: m[1], side: m[2] }));
-  const address = (prompt.match(/starting with "([^"]+?),"/) || [])[1] || "사령관님";
-  const adj = cast.find(c => c.side === "ADJUTANT").id;
-  const guests = cast.filter(c => c.side !== "ADJUTANT").map(c => c.id);
-  const events = [
-    { type: "enter", who: adj },
-    { type: "say", who: adj, ko: `${address}, 새 보고가 들어왔습니다.`, en: "A new report." },
-    { type: "notice", who: adj, ko: "통신이 연결됩니다.", en: "A call." },
-    ...guests.map(g => ({ type: "enter", who: g })),
-    ...guests.map(g => ({ type: "say", who: g, ko: "우리 쪽 사정도 들어 두시오.", en: "Hear us." })),
-    ...guests.map(g => ({ type: "leave", who: g })),
-    { type: "say", who: adj, ko: "이번 작전의 목표를 완수해 주십시오.", en: "Complete the goal.", objective: true },
-    { type: "leave", who: adj },
-  ];
-  return { title: "가짜 AI 작전", scene: "작전실에 낮은 경보음이 울립니다.", events, adj };
-}
+const { scriptFor } = require("../helpers/conference-script.cjs");
 
 function answer(prompt) {
   if (!/VIDEO CONFERENCE/.test(prompt)) return "{}";   // other AI calls fall back to their built-in text
@@ -228,3 +212,14 @@ for (const [m, source, calls, label] of cases) {
     }
   });
 }
+
+// T106: this PC's own AI settings (settings.json, no server AI) have no trial limit: the cases above made more than
+// three AI missions for one player, and the next one is still made with the AI.
+test("local settings: no trial count, no login, and the AI still makes missions after more than three", { skip: !enabled }, async () => {
+  const st = await call(B, "GET", "/api/state", { headers: USER });
+  assert.equal(st.json.trial, null);
+  assert.equal(st.json.loginRequired, false);
+  assert.equal(st.json.aiSource, "local");
+  const b = await missionTwo("good");
+  assert.equal(b.script.source, "ai");
+});

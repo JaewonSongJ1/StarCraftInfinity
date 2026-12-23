@@ -1,4 +1,4 @@
-// Online mode with Supabase (T003, T004): runs its own online server against an in-memory fake
+// Online mode with Supabase (T003, T004, T106 trial missions): runs its own online server against an in-memory fake
 // Supabase (supabase-fake.cjs), so mission files in Storage can be checked without a real project.
 "use strict";
 
@@ -8,7 +8,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const net = require("node:net");
 const { spawn } = require("node:child_process");
-const { call, newGuestId, looksLikeScx } = require("../helpers/api.cjs");
+const { call, newGuestId, login, looksLikeScx } = require("../helpers/api.cjs");
 const { startFakeSupabase } = require("./supabase-fake.cjs");
 
 const ONLINE_WS = process.env.SCI_ONLINE_WS;
@@ -17,9 +17,9 @@ const SCENARIO = "taros_iv";
 const enabled = !!ONLINE_WS && fs.existsSync(SCXTOOL);
 
 let fake, proc, B, WS, LOG;
-const LIMIT = 1000;
+const MISSION_LIMIT = 1000;
 const PER_MINUTE = 5;
-const PREVIEW_GUEST_LIMIT = 100;
+const PREVIEW_USER_LIMIT = 100;
 
 function freePort() {
   return new Promise((resolve, reject) => {
@@ -40,10 +40,12 @@ async function startServer(extraEnv = {}) {
   for (const k of Object.keys(env)) if (/^(SERVER_AI_|SUPABASE_|SCX_|GEMINI|OPENAI|ANTHROPIC)/i.test(k)) delete env[k];
   Object.assign(env, {
     SCX_ONLINE_MODE: "true", SUPABASE_URL: fake.url, SUPABASE_SECRET_KEY: fake.key, DOTNET_CLI_TELEMETRY_OPTOUT: "1",
-    // Server-managed AI is "on" so the daily quotas apply. Its address is the fake, which answers region
-    // previews and refuses everything else, so missions still use templates.
-    SERVER_AI_PROVIDER: "ollama", SERVER_AI_BASE_URL: fake.url + "/ai", SERVER_AI_USER_DAILY_LIMIT: String(LIMIT),
-    SERVER_AI_PREVIEW_PER_MINUTE: String(PER_MINUTE), SERVER_AI_PREVIEW_GUEST_DAILY_LIMIT: String(PREVIEW_GUEST_LIMIT)
+    // Server-managed AI is "on" so trial missions and the daily caps apply. Its address is the fake, which answers
+    // region previews (and mission briefings while fake.state.aiMissions is on) and refuses everything else.
+    // A player's own Gemini key goes to the fake too (SCI_GEMINI_BASE_URL), never to Google.
+    SERVER_AI_PROVIDER: "ollama", SERVER_AI_BASE_URL: fake.url + "/ai", SERVER_AI_GLOBAL_DAILY_MISSION_LIMIT: String(MISSION_LIMIT),
+    SERVER_AI_PREVIEW_PER_MINUTE: String(PER_MINUTE), SERVER_AI_PREVIEW_USER_DAILY_LIMIT: String(PREVIEW_USER_LIMIT),
+    SCI_GEMINI_BASE_URL: fake.url + "/gemini"
   }, extraEnv);
 
   const port = await freePort();
@@ -70,14 +72,21 @@ test.after(async () => {
   if (fake) await fake.close();
 });
 
+// T106: online only accounts make missions; each test player is a test-login account.
+const ids = new WeakMap();
+async function account() {
+  const u = await login(B);
+  ids.set(u.headers, u.userId);
+  return u.headers;
+}
 const guest = () => ({ "X-Guest-Id": newGuestId() });
-const userOf = h => "guest-" + h["X-Guest-Id"];
+const userOf = h => ids.get(h);
 const fileOf = r => new URL(r.downloadUrl, "http://x").searchParams.get("file");
 const missions = () => fake.buckets.get("missions");
 const storedFiles = h => [...(missions()?.objects.keys() || [])].filter(k => k.startsWith(`${userOf(h)}/${SCENARIO}/`));
 
-async function start(h, race = "Terran") {
-  const r = await call(B, "POST", "/api/start-campaign", { headers: h, body: { scenarioId: SCENARIO, race, missionLimit: 10 } });
+async function start(h, race = "Terran", scenarioId = SCENARIO) {
+  const r = await call(B, "POST", "/api/start-campaign", { headers: h, body: { scenarioId, race, missionLimit: 10 } });
   assert.equal(r.status, 200, r.text);
   return r.json;
 }
@@ -87,7 +96,7 @@ function removeLocalCopies(h) {
 }
 
 test("a new mission goes to the private missions bucket under <user>/<scenario>/", { skip: !enabled }, async () => {
-  const g = guest();
+  const g = await account();
   const r = await start(g);
   assert.ok(missions(), "missions bucket was not created");
   assert.equal(missions().public, false, "bucket must be private");
@@ -96,7 +105,7 @@ test("a new mission goes to the private missions bucket under <user>/<scenario>/
 });
 
 test("the mission still downloads after this instance loses its copy", { skip: !enabled }, async () => {
-  const g = guest();
+  const g = await account();
   const r = await start(g);
   removeLocalCopies(g);
   const dl = await call(B, "GET", r.downloadUrl, { headers: g, raw: true });
@@ -106,15 +115,15 @@ test("the mission still downloads after this instance loses its copy", { skip: !
 });
 
 test("another player cannot download it, even knowing the path", { skip: !enabled }, async () => {
-  const owner = guest();
+  const owner = await account();
   const r = await start(owner);
   removeLocalCopies(owner);
-  const other = await call(B, "GET", r.downloadUrl, { headers: guest(), raw: true });
+  const other = await call(B, "GET", r.downloadUrl, { headers: await account(), raw: true });
   assert.equal(other.status, 404);
 });
 
 test("only the current mission file is kept per scenario", { skip: !enabled }, async () => {
-  const g = guest();
+  const g = await account();
   const first = await start(g, "Terran");
   const second = await start(g, "Zerg");
   assert.notEqual(fileOf(first), fileOf(second));
@@ -122,7 +131,7 @@ test("only the current mission file is kept per scenario", { skip: !enabled }, a
 });
 
 test("resetting the scenario removes its mission files", { skip: !enabled }, async () => {
-  const g = guest();
+  const g = await account();
   await start(g);
   const r = await call(B, "POST", "/api/reset-campaign", { headers: g, body: { scenarioId: SCENARIO } });
   assert.equal(r.status, 200, r.text);
@@ -130,7 +139,7 @@ test("resetting the scenario removes its mission files", { skip: !enabled }, asy
 });
 
 test("when Storage is down the mission is still made and served from this instance", { skip: !enabled }, async () => {
-  const g = guest();
+  const g = await account();
   fake.state.storageDown = true;
   try {
     const r = await start(g);
@@ -144,20 +153,26 @@ test("when Storage is down the mission is still made and served from this instan
 });
 
 test("campaign state is saved in the database tables", { skip: !enabled }, async () => {
-  const g = guest();
+  const g = await account();
   await start(g);
   const row = (fake.tables.get("campaign_states") || []).find(x => x.user_id === userOf(g) && x.scenario_id === SCENARIO);
   assert.ok(row && row.world_state_json, "no campaign_states row");
 });
 
-// ---------------------------------------------------------------- AI usage in the database (T004)
+// ---------------------------------------------------------------- trial missions (T106)
 
 const today = () => new Date().toISOString().slice(0, 10);
 const usageRows = () => (fake.tables.get("ai_usage") || []).filter(r => r.day === today());
-const ipRow = () => usageRows().find(r => r.usage_key.startsWith("ip:"));
+const globalMissionRow = () => usageRows().find(r => r.usage_key === "mission:__global__");
+const trialRow = h => (fake.tables.get("trial_usage") || []).find(r => r.usage_key === "u:" + userOf(h));
+const setTrialUsed = (h, used) => {
+  let r = trialRow(h);
+  if (!r) { r = { usage_key: "u:" + userOf(h), used: 0 }; (fake.tables.get("trial_usage") || fake.tables.set("trial_usage", []).get("trial_usage")).push(r); }
+  r.used = used;
+};
 
-async function quota(h) {
-  const r = await call(B, "GET", "/api/ai-quota", { headers: h });
+async function state(h) {
+  const r = await call(B, "GET", "/api/state", { headers: h });
   assert.equal(r.status, 200, r.text);
   return r.json;
 }
@@ -169,61 +184,128 @@ async function restartServer() {
   await startServer();
 }
 
-test("server AI calls are counted in the ai_usage table", { skip: !enabled }, async () => {
+// Runs fn with the fake AI writing mission briefings (it refuses them otherwise).
+async function withAiMissions(fn) {
+  fake.state.aiMissions = true;
+  try { return await fn(); } finally { fake.state.aiMissions = false; }
+}
+
+test("a guest online gets 401 login_required for missions and no trial count", { skip: !enabled }, async () => {
   const g = guest();
-  const before = (await quota(g)).userUsedToday;
-  await start(g);
-  const after = await quota(g);
-  assert.equal(after.mode, "server_managed");
-  assert.ok(after.userUsedToday > before, `${before} -> ${after.userUsedToday}`);
-  assert.equal(ipRow()?.count, after.userUsedToday, "guest count is kept per IP in the database");
-  assert.equal(usageRows().find(r => r.usage_key === "__global__")?.count, after.globalUsedToday);
+  const r = await call(B, "POST", "/api/start-campaign", { headers: g, body: { scenarioId: SCENARIO, race: "Terran", missionLimit: 10 } });
+  assert.equal(r.status, 401);
+  assert.equal(r.json.error, "login_required");
+  const st = await state(g);
+  assert.equal(st.loginRequired, true);
+  assert.equal(st.trial, null);
+  assert.equal(st.aiSource, "builtin_login_required");
 });
 
-test("the counts survive a server restart", { skip: !enabled }, async () => {
-  const g = guest();
-  const before = await quota(g);
-  assert.ok(before.userUsedToday > 0);
-  await restartServer();
-  const after = await quota(g);
-  assert.equal(after.userUsedToday, before.userUsedToday);
-  assert.equal(after.globalUsedToday, before.globalUsedToday);
+test("an account has 3 trial missions; each mission the AI makes uses one, in the trial_usage table", { skip: !enabled }, async () => {
+  const h = await account();
+  const st = await state(h);
+  assert.deepEqual(st.trial, { total: 3, used: 0, remaining: 3 });
+  assert.equal(st.aiSource, "trial");
+  assert.equal(st.loginRequired, false);
+
+  const globalBefore = globalMissionRow()?.count ?? 0;
+  const calls = fake.state.missionCalls;
+  const r = await withAiMissions(() => start(h));
+  assert.equal(fake.state.missionCalls, calls + 1, "the mission briefing was not asked of the AI");
+  assert.equal(r.aiSource, "trial");
+  assert.deepEqual(r.trial, { total: 3, used: 1, remaining: 2 });
+  assert.equal(trialRow(h)?.used, 1);
+  assert.equal(globalMissionRow()?.count, globalBefore + 1, "the day's mission total");
+  assert.deepEqual((await state(h)).trial, { total: 3, used: 1, remaining: 2 });
 });
 
-test("a count at the limit, from any instance, switches to templates", { skip: !enabled }, async () => {
-  const g = guest();
-  const row = ipRow();
+test("a mission the AI fails to make does not use a trial mission", { skip: !enabled }, async () => {
+  const h = await account();
+  const globalBefore = globalMissionRow()?.count ?? 0;
+  const r = await start(h);   // the fake refuses the briefing: built-in script
+  assert.equal(r.aiSource, "builtin_ai_failed");
+  assert.deepEqual(r.trial, { total: 3, used: 0, remaining: 3 });
+  assert.equal(trialRow(h)?.used ?? 0, 0, "the trial mission was not given back");
+  assert.equal(globalMissionRow()?.count ?? 0, globalBefore);
+  assert.match(fs.readFileSync(LOG, "latin1"), /u:dev_[0-9a-f]{4}(?![0-9a-f])/, "the log names the account only by a short id");
+});
+
+test("after 3 trial missions the next mission is made without AI (built-in script), and nothing more is counted", { skip: !enabled }, async () => {
+  const h = await account();
+  setTrialUsed(h, 3);
+  const calls = fake.state.missionCalls;
+  const r = await withAiMissions(() => start(h));
+  assert.equal(r.aiSource, "builtin_trial_used");
+  assert.equal(r.aiUsed, false);
+  assert.deepEqual(r.trial, { total: 3, used: 3, remaining: 0 });
+  assert.equal(fake.state.missionCalls, calls, "the AI was asked after the trial ran out");
+  assert.equal(trialRow(h).used, 3);
+  assert.equal((await state(h)).aiSource, "builtin_trial_used");
+});
+
+test("three missions asked at once with one trial mission left: one gets it, the others are built in", { skip: !enabled }, async () => {
+  const h = await account();
+  setTrialUsed(h, 2);
+  const all = await withAiMissions(() => Promise.all([start(h, "Terran", "taros_iv"), start(h, "Terran", "valkarion_sector"), start(h, "Terran", "earth_invasion")]));
+  assert.deepEqual(all.map(r => r.aiSource).sort(), ["builtin_trial_used", "builtin_trial_used", "trial"]);
+  assert.equal(trialRow(h).used, 3);
+});
+
+test("a player's own key uses no trial mission", { skip: !enabled }, async () => {
+  const h = await account();
+  const r = await start({ ...h, "X-AI-Provider": "gemini", "X-AI-Key": "fake-byok-key-T106", "X-AI-Quality": "low" });
+  assert.equal(r.aiMode, "byok_header");
+  assert.equal(r.aiSource, "builtin_ai_failed", "the fake Gemini fails, so the built-in script");
+  assert.deepEqual(r.trial, { total: 3, used: 0, remaining: 3 });
+  assert.equal(trialRow(h)?.used ?? 0, 0);
+  assert.ok(!fs.readFileSync(LOG, "latin1").includes("fake-byok-key-T106"), "the key is in the log");
+});
+
+test("at the day's mission cap missions are built in and no trial mission is used", { skip: !enabled }, async () => {
+  const h = await account();
+  const calls = fake.state.missionCalls;
+  let row = globalMissionRow();
+  if (!row) { row = { day: today(), usage_key: "mission:__global__", count: 0 }; fake.tables.get("ai_usage").push(row); }
   const saved = row.count;
-  row.count = LIMIT; // as if other instances used it up
+  row.count = MISSION_LIMIT;   // as if other instances made them
   try {
-    const q = await quota(g);
-    assert.equal(q.quotaExceeded, true);
-    assert.equal(q.mode, "server_quota_fallback");
+    const r = await withAiMissions(() => start(h));
+    assert.equal(r.aiSource, "builtin_daily_limit");
+    assert.equal(fake.state.missionCalls, calls);
+    assert.deepEqual(r.trial, { total: 3, used: 0, remaining: 3 });
   } finally {
     row.count = saved;
   }
 });
 
-test("when the database is down the server counts in memory and says so in the log", { skip: !enabled }, async () => {
-  const g = guest();
-  fake.state.dbDown = true;
-  try {
-    const q = await quota(g);
-    assert.equal(q.mode, "server_managed");
-    assert.equal(q.userUsedToday, 0, "memory counter starts empty");
-  } finally {
-    fake.state.dbDown = false;
-  }
-  // Only the ASCII part: on Windows the redirected console log is not UTF-8.
-  assert.match(fs.readFileSync(LOG, "utf8"), /DB\(ai_usage\).*docs\/supabase_schema\.sql/);
+test("the trial counts survive a server restart", { skip: !enabled }, async () => {
+  const h = await account();
+  setTrialUsed(h, 2);
+  await restartServer();
+  assert.deepEqual((await state(h)).trial, { total: 3, used: 2, remaining: 1 });
 });
 
-// ---------------------------------------------------------------- region preview limits (T002)
+test("when the trial count cannot be read from the database no trial mission is given, and the log says so", { skip: !enabled }, async () => {
+  const h = await account();
+  for (const fn of ["get_trial_usage", "claim_trial", "refund_trial"]) fake.state.failRpc.add(fn);
+  let r;
+  try {
+    r = await withAiMissions(() => start(h));
+  } finally {
+    fake.state.failRpc.clear();
+  }
+  assert.equal(r.aiSource, "builtin_unavailable");
+  assert.equal(trialRow(h)?.used ?? 0, 0);
+  // Only the ASCII part: on Windows the redirected console log is not UTF-8.
+  assert.match(fs.readFileSync(LOG, "utf8"), /DB\(trial_usage\).*docs\/supabase_schema\.sql/);
+});
+
+// ---------------------------------------------------------------- region preview limits (T002, T106)
 
 let previewSeq = 0;
 // A different city each time unless a body is reused on purpose.
 const previewBody = () => ({ scenarioId: SCENARIO, nodeId: "test_city_" + (++previewSeq), nodeName: "시험 도시 " + previewSeq, playerRace: "Terran", ownerFactionName: "적군" });
-const previewRow = () => usageRows().find(r => r.usage_key.startsWith("preview:ip:"));
+const previewRow = h => usageRows().find(r => r.usage_key === "preview:u:" + userOf(h));
 
 async function preview(h, body) {
   const r = await call(B, "POST", "/api/preview-mission", { headers: h, body });
@@ -233,9 +315,8 @@ async function preview(h, body) {
 
 test("a region preview calls the AI once, then answers from the server's memory", { skip: !enabled }, async () => {
   await restartServer(); // empty cache and per-minute counters
-  const g = guest();
+  const g = await account();
   const body = previewBody();
-  const missionCount = ipRow()?.count ?? 0;
   const calls = fake.state.aiCalls;
 
   const first = await preview(g, body);
@@ -249,71 +330,45 @@ test("a region preview calls the AI once, then answers from the server's memory"
   assert.equal(again.overview, first.overview);
   assert.equal(fake.state.aiCalls, calls + 1, "the remembered answer must not call the AI");
 
-  assert.equal(previewRow()?.count, 1, "previews are counted under their own key");
-  assert.equal(ipRow()?.count ?? 0, missionCount, "previews do not use the mission quota");
+  assert.equal(previewRow(g)?.count, 1, "previews are counted under their own key");
+  assert.equal(trialRow(g)?.used ?? 0, 0, "previews do not use a trial mission");
 });
 
 test("more than the per-minute limit falls back to the template, without an error", { skip: !enabled }, async () => {
   await restartServer();
-  const g = guest();
-  const before = previewRow()?.count ?? 0;
+  const g = await account();
   const results = [];
   for (let i = 0; i < PER_MINUTE + 2; i++) results.push(await preview(g, previewBody()));
   assert.deepEqual(results.map(r => r.usedAi), [...Array(PER_MINUTE).fill(true), false, false]);
   assert.match(results[PER_MINUTE].message, /1분에 5회/);
   // With usedAi false the screen shows its own template text, as when no AI is set up.
   assert.equal(results[PER_MINUTE].overview, null);
-  assert.equal(previewRow().count, before + PER_MINUTE, "blocked previews are not counted");
+  assert.equal(previewRow(g).count, PER_MINUTE, "blocked previews are not counted");
 });
 
 test("at the daily preview limit the template is used and nothing more is counted", { skip: !enabled }, async () => {
   await restartServer();
-  const g = guest();
-  const row = previewRow();
-  const saved = row.count;
-  row.count = PREVIEW_GUEST_LIMIT;
+  const g = await account();
+  await preview(g, previewBody());
+  const row = previewRow(g);
+  row.count = PREVIEW_USER_LIMIT;
   const calls = fake.state.aiCalls;
-  try {
-    const r = await preview(g, previewBody());
-    assert.equal(r.usedAi, false);
-    assert.match(r.message, /한도\(100회\)/);
-    assert.equal(row.count, PREVIEW_GUEST_LIMIT);
-    assert.equal(fake.state.aiCalls, calls);
-  } finally {
-    row.count = saved;
-  }
+  const r = await preview(g, previewBody());
+  assert.equal(r.usedAi, false);
+  assert.match(r.message, new RegExp(`한도\\(${PREVIEW_USER_LIMIT}회\\)`));
+  assert.equal(row.count, PREVIEW_USER_LIMIT);
+  assert.equal(fake.state.aiCalls, calls);
 });
 
-test("a used-up mission quota does not stop previews", { skip: !enabled }, async () => {
+test("previews use the AI only while trial missions are left; online guests get the template", { skip: !enabled }, async () => {
   await restartServer();
-  const g = guest();
-  const row = ipRow();
-  const saved = row.count;
-  row.count = LIMIT;
-  try {
-    assert.equal((await quota(g)).quotaExceeded, true);
-    const r = await preview(g, previewBody());
-    assert.equal(r.usedAi, true, r.message);
-  } finally {
-    row.count = saved;
-  }
-});
-
-test("a guest cannot dodge the IP limits by writing its own X-Forwarded-For entries", { skip: !enabled }, async () => {
-  await restartServer();
-  const g = guest();
-  const results = [];
-  // Only the last entry is what the trusted proxy (Cloud Run) appended; the front is up to the caller.
-  for (let i = 0; i < PER_MINUTE + 2; i++) {
-    const h = { ...g, "X-Forwarded-For": `198.51.100.${i + 1}, 203.0.113.7` };
-    const r = await call(B, "POST", "/api/preview-mission", { headers: h, body: previewBody() });
-    assert.equal(r.status, 200, r.text);
-    results.push(r.json.usedAi);
-  }
-  assert.deepEqual(results, [...Array(PER_MINUTE).fill(true), false, false]);
-  const keys = usageRows().map(r => r.usage_key).filter(k => k.startsWith("preview:ip:"));
-  assert.ok(keys.includes("preview:ip:203.0.113.7"), JSON.stringify(keys));
-  assert.ok(!keys.some(k => k.includes("198.51.100.")), `caller-written entries became quota keys: ${keys}`);
+  const calls = fake.state.aiCalls;
+  const used = await account();
+  setTrialUsed(used, 3);
+  assert.equal((await preview(used, previewBody())).usedAi, false);
+  assert.equal((await preview(guest(), previewBody())).usedAi, false);
+  assert.equal(fake.state.aiCalls, calls, "the AI wrote a preview nobody may get");
+  assert.equal((await preview(await account(), previewBody())).usedAi, true);
 });
 
 // T035: the per-minute preview limit is a window that slides with each request. It used to count per calendar
