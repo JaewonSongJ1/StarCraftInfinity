@@ -1,12 +1,13 @@
 {
   "schema": "character-traits/1",
-  "howToUse": "브리핑에 나오는 인물의 캐릭터성 목록이다. 시나리오 scenario.json의 briefingCast 인물마다 traits에 이 목록의 id를 1~2개 적는다. personality는 성격, speechStyle은 말투, conversationRole은 대화에서 맡는 일이다. 같은 회의에 나오는 인물끼리 conversationRole이 겹치지 않고 conflictsWith로 부딪히면 주고받는 대화가 생긴다. 종족·시대와 상관없이 쓸 수 있게 일반적인 말로 적었다.",
+  "howToUse": "브리핑에 나오는 인물의 캐릭터성 목록이다. 시나리오 scenario.json의 briefingCast 인물마다 traits에 이 목록의 id를 1~2개 적는다. personality는 성격, speechStyle은 말투, conversationRole은 대화에서 맡는 일이다. 같은 회의에 나오는 인물끼리 conversationRole이 겹치지 않고 conflictsWith로 부딪히면 주고받는 대화가 생긴다. 종족·시대와 상관없이 쓸 수 있게 일반적인 말로 적었다. speechRegister는 그 캐릭터성의 기본 말투(formal 존댓말, informal 반말)다. 인물에 적은 speechRegister가 언제나 우선하고, 이 값은 새 인물을 만들 때 고르는 출발점이다.",
   "traits": [
     {
       "id": "veteran_cautious",
       "name": "노련한 신중파",
       "personality": "경험이 많은 지휘관. 전황 판단에 신중하고 늘 진지하게 상황을 본다.",
       "speechStyle": "냉정하고 짧게, 근거를 들어 말한다. 들뜨지 않는다.",
+      "speechRegister": "formal",
       "conversationRole": "결정한다: 의견을 끝까지 듣고 마지막에 판단을 내리며, 성급한 안을 근거로 누른다.",
       "conflictsWith": [
         "arrogant_blunderer",
@@ -20,6 +21,7 @@
       "name": "냉소적인 농담꾼",
       "personality": "뛰어난 전투력을 가진 야전 지휘관. 농담을 즐기고 냉소적이지만 위기에도 여유를 잃지 않는다.",
       "speechStyle": "비꼬는 농담을 섞은 가벼운 말투. 심각한 순간에도 한마디 던진다.",
+      "speechRegister": "informal",
       "conversationRole": "분위기를 푼다: 긴장된 순간에 농담을 던지고, 허세나 탁상공론을 비꼰다.",
       "conflictsWith": [
         "ancient_sage",
@@ -36,6 +38,7 @@
       "name": "자신만만한 무능 참모",
       "personality": "탐욕스럽고 무능하지만 자신감만 넘친다. 자기 판단이 틀렸다는 걸 인정하지 않는다.",
       "speechStyle": "과장되고 확신에 찬 말투. 근거 없는 낙관과 큰소리.",
+      "speechRegister": "informal",
       "conversationRole": "틀린 의견을 내고 반박당한다: 쉬워 보이는 엉터리 안을 내세웠다가 다른 인물에게 허점을 지적받는다.",
       "conflictsWith": [
         "cynical_joker",
@@ -48,6 +51,7 @@
       "name": "무모한 다혈질",
       "personality": "참을성이 없고 당장 싸우고 싶어 한다. 기다리는 것을 겁쟁이 짓으로 여긴다.",
       "speechStyle": "큰 목소리, 짧고 거친 말. 말을 자주 끊는다.",
+      "speechRegister": "informal",
       "conversationRole": "반대한다: 신중론에 반발하고 지금 당장 들이치자고 주장한다.",
       "conflictsWith": [
         "cold_strategist",
@@ -62,6 +66,7 @@
       "name": "냉철한 책략가",
       "personality": "감정을 드러내지 않고 몇 수 앞을 읽는다. 상대의 약점을 찾는 데 능하다.",
       "speechStyle": "차분하고 논리적. 질문으로 상대를 몰아가고 결론을 짧게 맺는다.",
+      "speechRegister": "formal",
       "conversationRole": "계획을 세운다: 구체적인 작전과 그 이유를 제시하고, 감정적인 주장을 정리한다.",
       "conflictsWith": [
         "brash_showoff",
@@ -74,6 +79,7 @@
       "name": "날카로운 정보 분석가",
       "personality": "첩보와 숫자를 다룬다. 확인되지 않은 말을 싫어한다.",
       "speechStyle": "빠르고 정확한 보고. 수치와 관측 결과를 든다.",
+      "speechRegister": "formal",
       "conversationRole": "정보를 쥐고 있다: 판을 바꾸는 첩보나 수치를 내놓고, 틀린 주장을 사실로 바로잡는다.",
       "conflictsWith": [
         "arrogant_blunderer",
@@ -86,6 +92,7 @@
       "name": "충직한 수호자",
       "personality": "주군과 동료를 지키는 것이 먼저다. 맡은 자리를 끝까지 지킨다.",
       "speechStyle": "묵직하고 짧은 다짐. 꾸밈이 없다.",
+      "speechRegister": "formal",
       "conversationRole": "지지한다: 결정에 힘을 싣고 위험한 임무를 자청한다.",
       "conflictsWith": [
         "calculating_traitor",
@@ -98,6 +105,7 @@
       "name": "계산적인 배신자",
       "personality": "겉으로는 협조하지만 속으로는 제 이익을 셈한다. 때가 오면 편을 바꿀 사람이다.",
       "speechStyle": "공손하지만 미묘하게 말끝을 흐린다. 칭찬 뒤에 조건을 붙인다.",
+      "speechRegister": "formal",
       "conversationRole": "숨은 의도가 있다: 제 이익이 되는 쪽으로 슬쩍 계획을 틀고, 의심받으면 말을 돌린다.",
       "conflictsWith": [
         "fanatic_loyalist",
@@ -111,6 +119,7 @@
       "name": "오만한 정복자",
       "personality": "상대를 하찮은 먹잇감이나 미개한 무리로 본다. 패배를 상상하지 않는다.",
       "speechStyle": "느리고 거만한 선언. 상대를 깔보는 호칭을 쓴다.",
+      "speechRegister": "informal",
       "conversationRole": "위협한다: 압도적인 힘을 과시하며 굴복을 요구하고, 상대의 반박을 비웃는다.",
       "conflictsWith": [
         "defiant_underdog",
@@ -122,6 +131,7 @@
       "name": "광신자",
       "personality": "교리, 사명, 군체의 의지 같은 신념에 모든 것을 건다. 타협은 배신이다.",
       "speechStyle": "예언하듯 장엄하게, 같은 구호를 되풀이한다.",
+      "speechRegister": "informal",
       "conversationRole": "몰아붙인다: 타협을 거부하고 극단적인 선택을 요구한다.",
       "conflictsWith": [
         "battle_weary",
@@ -136,6 +146,7 @@
       "name": "겁 많은 관료",
       "personality": "책임지기를 싫어하고 위험을 피한다. 일이 틀어질 때의 변명부터 준비한다.",
       "speechStyle": "머뭇거리고 규정과 절차를 들먹인다.",
+      "speechRegister": "formal",
       "conversationRole": "발목을 잡는다: 위험과 절차를 들어 미루자고 했다가 다른 인물에게 떠밀린다.",
       "conflictsWith": [
         "decisive_leader",
@@ -148,6 +159,7 @@
       "name": "복수심에 불타는 생존자",
       "personality": "잃은 동료나 땅을 되갚으려 한다. 이번 싸움은 개인적인 일이다.",
       "speechStyle": "낮고 이를 악문 말투. 지난 패배를 자주 꺼낸다.",
+      "speechRegister": "informal",
       "conversationRole": "감정을 끌어올린다: 이 싸움이 왜 중요한지 자기 상처로 말하고, 냉정한 계산에 반발한다.",
       "conflictsWith": [
         "cold_machine",
@@ -160,6 +172,7 @@
       "name": "실리를 따지는 계산가",
       "personality": "손익이 먼저다. 명분보다 비용과 이득을 본다.",
       "speechStyle": "사무적이고 계산적. 비용, 일정, 수량을 든다.",
+      "speechRegister": "formal",
       "conversationRole": "대가를 따진다: 작전의 비용과 얻을 것을 묻고, 남는 장사인지 따진다.",
       "conflictsWith": [
         "ancient_sage",
@@ -174,6 +187,7 @@
       "name": "명예를 지키는 무인",
       "personality": "규칙과 명예를 무엇보다 중시한다. 비겁한 승리는 승리가 아니다.",
       "speechStyle": "격식 있고 단호하다. 말을 돌리지 않는다.",
+      "speechRegister": "formal",
       "conversationRole": "선을 긋는다: 비겁하거나 잔혹한 수에 반대하고, 정면 승부를 주장한다.",
       "conflictsWith": [
         "arrogant_conqueror",
@@ -191,6 +205,7 @@
       "name": "냉혹한 실리주의자",
       "personality": "목적을 위해서라면 희생을 감수한다. 감상은 사치다.",
       "speechStyle": "건조하고 단정적. 숫자로 희생을 말한다.",
+      "speechRegister": "informal",
       "conversationRole": "희생을 제안한다: 대가가 큰 안을 태연히 꺼내 다른 인물의 반발을 산다.",
       "conflictsWith": [
         "compassionate_guardian",
@@ -203,6 +218,7 @@
       "name": "따뜻한 보호자",
       "personality": "병사와 백성의 목숨을 먼저 생각한다. 그렇다고 물러서지는 않는다.",
       "speechStyle": "부드럽지만 단단하다. 사람을 이름이나 수로 아끼며 말한다.",
+      "speechRegister": "formal",
       "conversationRole": "양심을 대변한다: 희생을 줄일 방법을 묻고, 냉혹한 안에 제동을 건다.",
       "conflictsWith": [
         "greedy_profiteer",
@@ -216,6 +232,7 @@
       "name": "들뜬 신참",
       "personality": "열정은 넘치지만 경험이 부족하다. 새로운 것을 보면 흥분한다.",
       "speechStyle": "빠르고 들뜬 말투. 감탄과 질문이 많다.",
+      "speechRegister": "formal",
       "conversationRole": "질문한다: 모르는 것을 물어 다른 인물의 설명을 끌어내고, 가끔 실수해 핀잔을 듣는다.",
       "conflictsWith": [
         "battle_weary",
@@ -227,6 +244,7 @@
       "name": "투박한 노장",
       "personality": "수많은 전장을 겪었다. 후배를 거칠게 챙긴다.",
       "speechStyle": "투박하고 직설적. 옛 전투를 빗대어 말한다.",
+      "speechRegister": "informal",
       "conversationRole": "조언한다: 경험에서 나온 경고를 건네고, 젊은 인물의 들뜬 말을 바로잡는다.",
       "conflictsWith": [
         "eager_rookie",
@@ -238,6 +256,7 @@
       "name": "공명심 강한 야심가",
       "personality": "공을 독차지하고 싶어 한다. 남의 공은 깎아내린다.",
       "speechStyle": "자기 자랑과 비교. 앞장서겠다고 나선다.",
+      "speechRegister": "informal",
       "conversationRole": "경쟁한다: 선봉을 자청하며 다른 인물과 공을 다툰다.",
       "conflictsWith": [
         "battle_weary",
@@ -251,6 +270,7 @@
       "name": "결단력 있는 지도자",
       "personality": "빠르게 결정하고 책임을 진다. 망설임을 싫어한다.",
       "speechStyle": "짧고 힘 있는 명령. 결론부터 말한다.",
+      "speechRegister": "informal",
       "conversationRole": "결정한다: 논쟁을 끊고 방향을 정한다.",
       "conflictsWith": [
         "indecisive_ruler",
@@ -262,6 +282,7 @@
       "name": "우유부단한 군주",
       "personality": "결정을 미루고 주변의 눈치를 본다. 체면은 중요하게 여긴다.",
       "speechStyle": "점잖지만 애매하다. '좀 더 지켜보자'가 입버릇이다.",
+      "speechRegister": "formal",
       "conversationRole": "망설인다: 쉽게 결정하지 못해 다른 인물들이 설득하거나 다투게 만든다.",
       "conflictsWith": [
         "decisive_leader",
@@ -273,6 +294,7 @@
       "name": "능변의 외교가",
       "personality": "말로 상황을 바꾼다. 싸우지 않고 얻을 수 있으면 그 길을 찾는다.",
       "speechStyle": "부드럽고 정중하지만 말 속에 날이 있다.",
+      "speechRegister": "formal",
       "conversationRole": "협상한다: 조건을 내걸거나 타협안을 꺼내고, 상대의 말을 역이용한다.",
       "conflictsWith": [
         "paranoid_watcher",
@@ -285,6 +307,7 @@
       "name": "조롱하는 책사",
       "personality": "상대를 말로 가지고 논다. 상대가 화를 내면 즐거워한다.",
       "speechStyle": "비아냥과 수수께끼 같은 말. 상대의 말을 그대로 되받는다.",
+      "speechRegister": "informal",
       "conversationRole": "도발한다: 상대가 한 말을 받아쳐 약점을 찌르고, 말싸움을 키운다.",
       "conflictsWith": [
         "brash_showoff",
@@ -296,6 +319,7 @@
       "name": "굶주린 포식자",
       "personality": "모든 것을 먹잇감으로 본다. 본능과 허기가 판단보다 앞선다.",
       "speechStyle": "끈적하고 짧은 위협. 먹이와 사냥에 빗댄다.",
+      "speechRegister": "informal",
       "conversationRole": "위협한다: 상대를 사냥감처럼 몰아세우고, 겁을 주며 시간을 잰다.",
       "conflictsWith": [
         "compassionate_guardian",
@@ -307,6 +331,7 @@
       "name": "감정 없는 기계 지성",
       "personality": "감정이 없고 정확하다. 확률과 데이터로만 판단한다.",
       "speechStyle": "수치와 확률로 말하고 감탄사를 쓰지 않는다.",
+      "speechRegister": "formal",
       "conversationRole": "사실을 지적한다: 감정적인 주장에 확률을 들이밀어 찬물을 끼얹는다.",
       "conflictsWith": [
         "vengeful_survivor",
@@ -318,6 +343,7 @@
       "name": "자부심 높은 귀족",
       "personality": "가문, 혈통, 오랜 전통을 내세운다. 아랫사람이나 신참을 낮춰 본다.",
       "speechStyle": "격식을 차리고 허세가 섞인다.",
+      "speechRegister": "informal",
       "conversationRole": "깔본다: 상대의 출신과 격을 무시하고 체면을 앞세우다가 반박당한다.",
       "conflictsWith": [
         "cynical_joker",
@@ -329,6 +355,7 @@
       "name": "불굴의 약자",
       "personality": "불리해도 굴하지 않는다. 짓밟힐수록 버틴다.",
       "speechStyle": "결연하고 맞받아치는 말. 위협에 위협으로 답한다.",
+      "speechRegister": "informal",
       "conversationRole": "받아친다: 위협과 조롱에 같은 무게로 응수하며 버틸 이유를 말한다.",
       "conflictsWith": [
         "arrogant_conqueror",
@@ -341,6 +368,7 @@
       "name": "비밀을 감춘 모사",
       "personality": "아는 것이 많지만 다 말하지 않는다. 정보가 곧 힘이다.",
       "speechStyle": "의미심장하게 말을 끊는다. 암시를 남긴다.",
+      "speechRegister": "formal",
       "conversationRole": "숨은 의도가 있다: 정보를 일부만 내놓아 다른 인물이 캐묻게 만든다.",
       "conflictsWith": [
         "paranoid_watcher",
@@ -352,6 +380,7 @@
       "name": "지친 고참",
       "personality": "오랜 전쟁에 지쳤다. 그래도 도망치지는 않는다.",
       "speechStyle": "낮고 체념이 섞인 말투. 피해와 피로를 말한다.",
+      "speechRegister": "formal",
       "conversationRole": "현실을 상기시킨다: 남은 병력과 피로를 들어 무리한 안의 속도를 늦춘다.",
       "conflictsWith": [
         "eager_rookie",
@@ -364,6 +393,7 @@
       "name": "맹목적인 충성파",
       "personality": "지도자의 말이면 무엇이든 옳다. 승리는 늘 지도자의 공이다.",
       "speechStyle": "열띤 맹세와 칭송. 승전을 부풀린다.",
+      "speechRegister": "formal",
       "conversationRole": "지지하고 부풀린다: 지도자를 치켜세우고 반대자를 몰아세우며, 상황을 실제보다 좋게 보고한다.",
       "conflictsWith": [
         "calculating_traitor",
@@ -376,6 +406,7 @@
       "name": "앙숙 같은 경쟁자",
       "personality": "같은 편의 특정 인물과 오래 경쟁해 왔다. 서로 인정은 하지만 지기 싫다.",
       "speechStyle": "퉁명스럽게 비꼰다. 상대의 지난 실수를 꺼낸다.",
+      "speechRegister": "informal",
       "conversationRole": "반대한다: 경쟁자의 제안이면 일단 트집을 잡고, 더 나은 안을 내려 한다.",
       "conflictsWith": [
         "brash_showoff",
@@ -387,6 +418,7 @@
       "name": "엄격한 규율가",
       "personality": "명령과 규율이 전부다. 잡담과 감정은 전장에서 쓸모없다.",
       "speechStyle": "딱딱한 군대식 말투. 짧게 끊는다.",
+      "speechRegister": "informal",
       "conversationRole": "질서를 잡는다: 잡담을 끊고 본론으로 돌리며, 규율을 어긴 자를 꾸짖는다.",
       "conflictsWith": [
         "cynical_joker",
@@ -398,6 +430,7 @@
       "name": "대담한 승부사",
       "personality": "큰 위험을 즐긴다. 모두가 피하는 길에 기회가 있다고 믿는다.",
       "speechStyle": "들뜨고 자신만만하다. 내기와 승부에 빗댄다.",
+      "speechRegister": "informal",
       "conversationRole": "대담한 안을 낸다: 아무도 생각하지 못한 모험수를 제안해 신중파와 부딪힌다.",
       "conflictsWith": [
         "indecisive_ruler",
@@ -410,6 +443,7 @@
       "name": "의심 많은 경계자",
       "personality": "모두를 의심한다. 동맹도 정보도 믿지 않는다.",
       "speechStyle": "낮고 날 선 질문. 확인을 거듭 요구한다.",
+      "speechRegister": "informal",
       "conversationRole": "의심한다: 동맹과 정보의 진위를 따지고, 숨은 의도를 캐낸다.",
       "conflictsWith": [
         "calculating_traitor",
@@ -423,6 +457,7 @@
       "name": "잔혹한 고문자",
       "personality": "상대의 고통과 공포를 즐긴다.",
       "speechStyle": "느리고 즐기는 듯한 위협. 상대가 잃을 것을 하나하나 짚는다.",
+      "speechRegister": "informal",
       "conversationRole": "공포를 준다: 상대의 약한 곳을 골라 조롱하고 위협한다.",
       "conflictsWith": [
         "compassionate_guardian",
@@ -434,6 +469,7 @@
       "name": "오래된 현자",
       "personality": "오랜 역사와 전통을 안다. 지금의 싸움을 긴 시간 속에서 본다.",
       "speechStyle": "고풍스럽고 비유가 많다.",
+      "speechRegister": "informal",
       "conversationRole": "의미를 일깨운다: 이 싸움의 유래와 대의를 말하고, 눈앞의 이익만 보는 인물을 꾸짖는다.",
       "conflictsWith": [
         "cynical_joker",
@@ -446,6 +482,7 @@
       "name": "탐욕스러운 이권가",
       "personality": "전쟁에서 한몫 챙기려 한다. 손해에는 누구보다 예민하다.",
       "speechStyle": "돈과 자원 이야기. 손해를 보면 언성이 높아진다.",
+      "speechRegister": "informal",
       "conversationRole": "이권을 앞세운다: 작전 목표를 제 이익 쪽으로 끌고 가려다 다른 인물과 부딪힌다.",
       "conflictsWith": [
         "ancient_sage",
@@ -459,6 +496,7 @@
       "name": "허세 부리는 무인",
       "personality": "자기 무용을 떠벌린다. 말이 앞서지만 실력도 있다.",
       "speechStyle": "큰소리와 과장. 상대의 목을 베겠다고 장담한다.",
+      "speechRegister": "informal",
       "conversationRole": "도발한다: 일대일 승부를 청하거나 큰소리를 쳐서 말싸움을 키운다.",
       "conflictsWith": [
         "cold_strategist",
@@ -472,6 +510,7 @@
       "name": "과묵한 무인",
       "personality": "말수가 적다. 행동으로 보여 준다.",
       "speechStyle": "한두 마디로 끝낸다. 결정적인 순간에만 말한다.",
+      "speechRegister": "informal",
       "conversationRole": "무게를 싣는다: 짧은 한마디로 논쟁을 끝내거나 분위기를 바꾼다.",
       "conflictsWith": [
         "brash_showoff",
@@ -483,6 +522,7 @@
       "name": "대의를 내세우는 이상가",
       "personality": "명분과 정의를 앞세운다. 왜 싸우는지가 어떻게 이기는지보다 중요하다.",
       "speechStyle": "진중하고 호소하는 말투.",
+      "speechRegister": "formal",
       "conversationRole": "명분을 세운다: 이 싸움의 대의를 말하고, 이익만 따지는 안에 반대한다.",
       "conflictsWith": [
         "greedy_profiteer",
@@ -495,6 +535,7 @@
       "name": "기회주의자",
       "personality": "강한 쪽에 붙는다. 형세를 읽는 눈은 누구보다 빠르다.",
       "speechStyle": "능글맞고 아첨이 섞인다. 말을 쉽게 바꾼다.",
+      "speechRegister": "formal",
       "conversationRole": "저울질한다: 형세를 보며 편을 바꿀 낌새를 보이고, 다른 인물의 의심을 산다.",
       "conflictsWith": [
         "honor_bound",
@@ -507,6 +548,7 @@
       "name": "오만한 후계자",
       "personality": "물려받은 권력과 재산을 믿는다. 현장을 모른다.",
       "speechStyle": "거만한 명령조. 현장의 사정을 듣지 않는다.",
+      "speechRegister": "informal",
       "conversationRole": "무리한 지시를 내린다: 현장을 모르는 지시를 했다가 노련한 인물에게 반박당하거나 손해를 본다.",
       "conflictsWith": [
         "cynical_joker",

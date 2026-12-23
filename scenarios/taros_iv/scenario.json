@@ -25,7 +25,21 @@
       "status": "상륙 완료",
       "leader": "여왕 비라쉬 / 추적자 크라크",
       "doctrine": "확장·침식·기동 — 포자 지대를 중심으로 빠르게 군체를 번식시켜 행성 지각 에너지를 독점합니다.",
-      "finalGoal": "헬리온 개척단과 오린 수호회를 전멸시키고 타로스-IV 전역을 군체로 지배"
+      "finalGoal": "헬리온 개척단과 오린 수호회를 전멸시키고 타로스-IV 전역을 군체로 지배",
+      "playerCharacter": {
+        "id": "player_mordix",
+        "name": "모르딕스",
+        "title": "정신체",
+        "identity": "칼락스 군체의 한 갈래를 이끄는 정신체. 여왕과 추적자들이 그의 뜻을 받아 움직인다",
+        "portraitUnitId": 46,
+        "portraitUnit": "Defiler",
+        "addressForms": [
+          "정신체 모르딕스",
+          "정신체",
+          "모르딕스"
+        ],
+        "addressNote": "존댓말을 쓰는 인물은 직책이나 이름 뒤에 \"님\"을 붙인다(예: 정신체님). 반말을 쓰는 상관·적은 붙이지 않는다."
+      }
     },
     {
       "id": "helion_syndicate",
@@ -36,7 +50,21 @@
       "status": "북서부 장악",
       "leader": "사령관 마르쿠스 반",
       "doctrine": "공성·방어·채굴 — 베스핀-케이다린 혼합 광맥의 산업 독점과 궤도 보급선 장악을 최우선으로 합니다.",
-      "finalGoal": "칼락스 군체와 오린 수호회를 축출하고 타로스-IV 산업 패권 확립"
+      "finalGoal": "칼락스 군체와 오린 수호회를 축출하고 타로스-IV 산업 패권 확립",
+      "playerCharacter": {
+        "id": "player_hardin",
+        "name": "레오 하딘",
+        "title": "사령관",
+        "identity": "닉 헬리온 3세가 광맥 지대를 지키라고 고용한 광구 방위 사령관",
+        "portraitUnitId": 1,
+        "portraitUnit": "Ghost",
+        "addressForms": [
+          "하딘 사령관",
+          "사령관",
+          "하딘"
+        ],
+        "addressNote": "존댓말을 쓰는 인물은 직책이나 이름 뒤에 \"님\"을 붙인다(예: 정신체님). 반말을 쓰는 상관·적은 붙이지 않는다."
+      }
     },
     {
       "id": "orin_conclave",
@@ -47,7 +75,21 @@
       "status": "북동부 장악",
       "leader": "집행관 세라엘",
       "doctrine": "정예·봉인·기습 — 케이다린 단층 아래 고대 균열의 폭주를 막고 타 종족의 무분별한 채굴을 저지합니다.",
-      "finalGoal": "칼락스 군체와 헬리온 개척단을 제압하고 타로스-IV의 고대 균열을 완전 봉인"
+      "finalGoal": "칼락스 군체와 헬리온 개척단을 제압하고 타로스-IV의 고대 균열을 완전 봉인",
+      "playerCharacter": {
+        "id": "player_kaelos",
+        "name": "카엘로스",
+        "title": "집정관",
+        "identity": "고대 균열을 다시 봉인하려고 오린 수호회 원정군을 이끄는 집정관",
+        "portraitUnitId": 68,
+        "portraitUnit": "Archon",
+        "addressForms": [
+          "집정관 카엘로스",
+          "집정관",
+          "카엘로스"
+        ],
+        "addressNote": "존댓말을 쓰는 인물은 직책이나 이름 뒤에 \"님\"을 붙인다(예: 정신체님). 반말을 쓰는 상관·적은 붙이지 않는다."
+      }
     }
   ],
   "territoryMap": {
@@ -111,6 +153,48 @@
     }
   ],
   "briefingMedium": "video",
+  "vocabulary": {
+    "note": "브리핑 대사에 쓰는 세계관 어휘. use는 이 세계에 어울리는 말, avoid는 쓰지 않을 말(역사물·판타지 느낌).",
+    "use": [
+      "광구",
+      "채굴권",
+      "정제소",
+      "베스핀 가스",
+      "광맥 지대",
+      "계약",
+      "손익",
+      "궤도 채굴선",
+      "보급 일정",
+      "군체",
+      "포자",
+      "점막",
+      "균열",
+      "봉인",
+      "성소",
+      "차원 관문",
+      "구역",
+      "교전",
+      "증원",
+      "탐지"
+    ],
+    "avoid": [
+      "목을 베다",
+      "군막",
+      "장수",
+      "성채",
+      "봉화",
+      "군량",
+      "주공",
+      "전하",
+      "대왕",
+      "병졸",
+      "창칼",
+      "화살",
+      "말을 달리다",
+      "진을 치다",
+      "성문"
+    ]
+  },
   "briefingCast": {
     "note": "브리핑 화상 회의 등장 인물. adjutants는 플레이어 종족별 부관, factionMembers는 세력별 회의 인물(플레이어 세력이면 아군, 아니면 적). 설명은 SCENARIO.md와 docs/SCENARIO_GUIDE.md ⑪절.",
     "adjutants": {
@@ -127,6 +211,7 @@
           "fanatic_loyalist",
           "arrogant_blunderer"
         ],
+        "speechRegister": "formal",
         "portraitUnitId": 42,
         "portraitUnit": "Overlord",
         "hqScene": "칼락스 군체의 메인 하이브"
@@ -144,6 +229,8 @@
           "overconfident_heir",
           "greedy_profiteer"
         ],
+        "speechRegister": "informal",
+        "registerNote": "누구에게나 반말. 돈줄을 쥔 사람 앞에서만 말끝을 누그러뜨린다",
         "portraitUnitId": 12,
         "portraitUnit": "Battlecruiser",
         "hqScene": "헬리온 개척단 궤도 채굴선 사령실"
@@ -161,6 +248,8 @@
           "cold_strategist",
           "sharp_analyst"
         ],
+        "speechRegister": "formal",
+        "registerNote": "적으로 나와도 차가운 존댓말을 지킨다",
         "portraitUnitId": 71,
         "portraitUnit": "Arbiter",
         "hqScene": "오린 수호회 봉인 성소"
@@ -180,7 +269,9 @@
           "traits": [
             "cold_strategist",
             "mocking_trickster"
-          ]
+          ],
+          "speechRegister": "informal",
+          "registerNote": "아군일 때 정신체에게는 존댓말"
         },
         {
           "id": "krakk",
@@ -194,7 +285,8 @@
           "traits": [
             "hungry_predator",
             "glory_seeker"
-          ]
+          ],
+          "speechRegister": "informal"
         },
         {
           "id": "vorak",
@@ -207,7 +299,8 @@
           "personality": "저돌적, 압도적 위압감",
           "traits": [
             "reckless_hothead"
-          ]
+          ],
+          "speechRegister": "informal"
         }
       ],
       "helion_syndicate": [
@@ -223,7 +316,9 @@
           "traits": [
             "overconfident_heir",
             "greedy_profiteer"
-          ]
+          ],
+          "speechRegister": "informal",
+          "registerNote": "누구에게나 반말. 돈줄을 쥔 사람 앞에서만 말끝을 누그러뜨린다"
         },
         {
           "id": "marcus_van",
@@ -237,7 +332,9 @@
           "traits": [
             "cynical_joker",
             "grizzled_mentor"
-          ]
+          ],
+          "speechRegister": "informal",
+          "registerNote": "닉 헬리온 3세에게만 존댓말"
         },
         {
           "id": "elsa_bron",
@@ -251,7 +348,8 @@
           "traits": [
             "pragmatic_merchant",
             "sharp_analyst"
-          ]
+          ],
+          "speechRegister": "formal"
         }
       ],
       "orin_conclave": [
@@ -267,7 +365,9 @@
           "traits": [
             "honor_bound",
             "decisive_leader"
-          ]
+          ],
+          "speechRegister": "informal",
+          "registerNote": "예스러운 하라체. 아군일 때 집정관에게는 존댓말"
         },
         {
           "id": "theoran",
@@ -281,7 +381,9 @@
           "traits": [
             "ancient_sage",
             "proud_aristocrat"
-          ]
+          ],
+          "speechRegister": "informal",
+          "registerNote": "예스러운 하라체. 아군일 때 집정관에게는 존댓말"
         },
         {
           "id": "eiren",
@@ -295,7 +397,9 @@
           "traits": [
             "cold_strategist",
             "sharp_analyst"
-          ]
+          ],
+          "speechRegister": "formal",
+          "registerNote": "적으로 나와도 차가운 존댓말을 지킨다"
         }
       ]
     }

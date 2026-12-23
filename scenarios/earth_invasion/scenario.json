@@ -123,7 +123,21 @@
       "status": "대륙 방어선",
       "leader": "연합 사령관",
       "doctrine": "생존·주권 수호·실용적 외교 — 저그 침공을 막기 위해 프로토스와 임시 협력하기도 하지만, 외계 통제에 반발해 배신하거나 두 외계 종족을 모두 축출하려 합니다.",
-      "finalGoal": "저그와 프로토스 두 외계 종족을 모두 지구에서 몰아내고 인류의 고향 지구를 해방"
+      "finalGoal": "저그와 프로토스 두 외계 종족을 모두 지구에서 몰아내고 인류의 고향 지구를 해방",
+      "playerCharacter": {
+        "id": "player_seo",
+        "name": "서진혁",
+        "title": "사령관",
+        "identity": "통합사령부가 지구 반격 작전을 맡긴 지구 방위 연합 지상군 사령관",
+        "portraitUnitId": 0,
+        "portraitUnit": "Marine",
+        "addressForms": [
+          "서진혁 사령관",
+          "사령관",
+          "서 사령관"
+        ],
+        "addressNote": "존댓말을 쓰는 인물은 직책이나 이름 뒤에 \"님\"을 붙인다(예: 정신체님). 반말을 쓰는 상관·적은 붙이지 않는다."
+      }
     },
     {
       "id": "zerg_swarm",
@@ -135,7 +149,21 @@
       "leader": "정신체 카르온",
       "doctrine": "압도적 증식·전면 포식·무외교 — 어떠한 세력과도 동맹·신뢰 관계를 맺지 않고 독자적으로 테란과 프로토스 모두를 절멸시켜 지구 전역을 점막으로 덮습니다.",
       "finalGoal": "테란과 프로토스를 모두 전멸시키고 지구 전체를 행성 포식 군체의 영토로 정복",
-      "noDiplomacy": true
+      "noDiplomacy": true,
+      "playerCharacter": {
+        "id": "player_urgas",
+        "name": "우르가스",
+        "title": "정신체",
+        "identity": "군체 의지 바일로스가 지구의 대륙 하나를 삼키라고 맡긴 정신체",
+        "portraitUnitId": 46,
+        "portraitUnit": "Defiler",
+        "addressForms": [
+          "정신체 우르가스",
+          "정신체",
+          "우르가스"
+        ],
+        "addressNote": "존댓말을 쓰는 인물은 직책이나 이름 뒤에 \"님\"을 붙인다(예: 정신체님). 반말을 쓰는 상관·적은 붙이지 않는다."
+      }
     },
     {
       "id": "protoss_exped",
@@ -146,7 +174,21 @@
       "status": "아프리카·호주 정화",
       "leader": "집행관 아르타",
       "doctrine": "헌신적 지구 구원·저그 박멸 최우선 — 지구를 정화한 뒤 인류에게 돌려준다는 대전제를 지닙니다. 다만 저그 박멸을 방해하는 강경 반프로토스 테란 세력이나 지구 방위 연합에 반란을 일으킨 테란 군벌은 불가피하게 무력 제압·병합합니다.",
-      "finalGoal": "저그를 완전히 박멸하고 적대·반란 테란을 평정한 뒤 정화된 지구를 인류에게 반환"
+      "finalGoal": "저그를 완전히 박멸하고 적대·반란 테란을 평정한 뒤 정화된 지구를 인류에게 반환",
+      "playerCharacter": {
+        "id": "player_solea",
+        "name": "솔레아",
+        "title": "집정관",
+        "identity": "저그를 지구에서 몰아내려고 황금 집행 함대의 지상 원정을 이끄는 집정관",
+        "portraitUnitId": 66,
+        "portraitUnit": "Dragoon",
+        "addressForms": [
+          "집정관 솔레아",
+          "집정관",
+          "솔레아"
+        ],
+        "addressNote": "존댓말을 쓰는 인물은 직책이나 이름 뒤에 \"님\"을 붙인다(예: 정신체님). 반말을 쓰는 상관·적은 붙이지 않는다."
+      }
     }
   ],
   "territoryMap": {
@@ -278,6 +320,45 @@
     }
   ],
   "briefingMedium": "video",
+  "vocabulary": {
+    "note": "브리핑 대사에 쓰는 세계관 어휘. use는 이 세계에 어울리는 말, avoid는 쓰지 않을 말(역사물·판타지 느낌).",
+    "use": [
+      "통합사령부",
+      "방위선",
+      "민간인 대피",
+      "도시 구역",
+      "감염 구역",
+      "격리",
+      "궤도 방어 포대",
+      "위성",
+      "전술 데이터링크",
+      "연합군",
+      "탈환",
+      "반격",
+      "군체",
+      "침식",
+      "정화",
+      "함대",
+      "지상 원정"
+    ],
+    "avoid": [
+      "목을 베다",
+      "군막",
+      "장수",
+      "성채",
+      "봉화",
+      "군량",
+      "주공",
+      "전하",
+      "대왕",
+      "병졸",
+      "창칼",
+      "화살",
+      "말을 달리다",
+      "진을 치다",
+      "성문"
+    ]
+  },
   "briefingCast": {
     "note": "브리핑 화상 회의 등장 인물. adjutants는 플레이어 종족별 부관, factionMembers는 세력별 회의 인물(플레이어 세력이면 아군, 아니면 적). 설명은 SCENARIO.md와 docs/SCENARIO_GUIDE.md ⑪절.",
     "adjutants": {
@@ -293,6 +374,7 @@
         "traits": [
           "cold_machine"
         ],
+        "speechRegister": "formal",
         "portraitUnitId": 106,
         "portraitUnit": "Command Center (Adjutant)",
         "hqScene": "지구 방위 연합 종합 상황실"
@@ -310,6 +392,7 @@
           "hungry_predator",
           "decisive_leader"
         ],
+        "speechRegister": "informal",
         "portraitUnitId": 148,
         "portraitUnit": "Overmind",
         "hqScene": "지구 궤도의 군체 모선 둥지"
@@ -327,6 +410,7 @@
           "silver_tongued_diplomat",
           "cold_strategist"
         ],
+        "speechRegister": "formal",
         "portraitUnitId": 67,
         "portraitUnit": "High Templar",
         "hqScene": "황금 집행 함대 기함 함교"
@@ -346,7 +430,8 @@
           "traits": [
             "defiant_underdog",
             "gambler_bold"
-          ]
+          ],
+          "speechRegister": "formal"
         },
         {
           "id": "james_walker",
@@ -360,7 +445,9 @@
           "traits": [
             "veteran_cautious",
             "battle_weary"
-          ]
+          ],
+          "speechRegister": "informal",
+          "registerNote": "하게체(…하게, …일세). 상관의 무게가 있는 반말"
         },
         {
           "id": "kang_yujin",
@@ -374,7 +461,9 @@
           "traits": [
             "decisive_leader",
             "paranoid_watcher"
-          ]
+          ],
+          "speechRegister": "formal",
+          "registerNote": "외계 세력에게는 반말"
         }
       ],
       "zerg_swarm": [
@@ -390,7 +479,8 @@
           "traits": [
             "hungry_predator",
             "zealous_believer"
-          ]
+          ],
+          "speechRegister": "informal"
         },
         {
           "id": "karna",
@@ -404,7 +494,8 @@
           "traits": [
             "sadistic_tormentor",
             "mocking_trickster"
-          ]
+          ],
+          "speechRegister": "informal"
         },
         {
           "id": "volg",
@@ -418,7 +509,8 @@
           "traits": [
             "reckless_hothead",
             "brash_showoff"
-          ]
+          ],
+          "speechRegister": "informal"
         }
       ],
       "protoss_exped": [
@@ -434,7 +526,9 @@
           "traits": [
             "proud_aristocrat",
             "iron_disciplinarian"
-          ]
+          ],
+          "speechRegister": "informal",
+          "registerNote": "예스러운 하라체"
         },
         {
           "id": "arden",
@@ -448,7 +542,8 @@
           "traits": [
             "silver_tongued_diplomat",
             "cold_strategist"
-          ]
+          ],
+          "speechRegister": "formal"
         },
         {
           "id": "varel",
@@ -462,7 +557,9 @@
           "traits": [
             "zealous_believer",
             "ruthless_pragmatist"
-          ]
+          ],
+          "speechRegister": "informal",
+          "registerNote": "예스러운 하라체"
         }
       ]
     }
