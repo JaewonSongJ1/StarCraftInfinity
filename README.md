@@ -11,7 +11,7 @@
   <img src="https://img.shields.io/badge/.NET-8.0-512bd4?style=for-the-badge&logo=dotnet&logoColor=white" alt=".NET 8" />
   <img src="https://img.shields.io/badge/Python-edge--tts%20%2B%20ffmpeg-3776ab?style=for-the-badge&logo=python&logoColor=ffd43b" alt="Python" />
   <img src="https://img.shields.io/badge/Map%20Format-Native%20.SCX-2b2d42?style=for-the-badge" alt="Native SCX" />
-  <img src="https://img.shields.io/badge/Status-v0.1%20Active-2ea043?style=for-the-badge" alt="Status" />
+  <img src="https://img.shields.io/badge/Version-26.0%20Local-2ea043?style=for-the-badge" alt="Status" />
 </p>
 
 <p>
@@ -69,9 +69,10 @@ flowchart LR
 
 | 시나리오 | ID | 소개 | 상세 설정 |
 | :--- | :---: | :--- | :---: |
-| **타로스-IV 전선** | `taros_iv` | 알려진 은하 항로에서 약 1만 광년 떨어진 오리지널 미개척 **발카리온 성역(13개 거주 가능 행성)**의 변경 행성 타로스-IV 대륙 위에서 테란·저그·프로토스 3종족 간의 치열한 패권 전쟁을 다룹니다. | [SCENARIO.md](scenarios/taros_iv/SCENARIO.md) |
-| **삼국지: 중원쟁패** | `three_kingdoms` | 역사 소설 삼국지에 기반한 스타크래프트 미션 시나리오입니다. 황건적의 난부터 천하통일까지, 군웅할거와 주요 역사 사건 속에서 조조(테란)·유비(저그)·손견(프로토스)의 중원 쟁패를 펼칩니다. | [SCENARIO.md](scenarios/three_kingdoms/SCENARIO.md) |
-| **지구 침공** | `earth_invasion` | 저그가 지구를 침공하여 정복하려 하고, 이를 저지하려는 테란과 프로토스의 연합 및 갈등에 대하여 다룹니다. 세계 지도를 무대로 인류 구원 또는 지구 정복의 대장정을 경험할 수 있습니다. | [SCENARIO.md](scenarios/earth_invasion/SCENARIO.md) |
+| **발카리온 섹터 정복전** | `valkarion_sector` | 미개척 우주 권역 발카리온 섹터의 13개 행성과 행성당 1~8개 대륙(모두 58개)을 무대로, 한 대륙을 평정하면 다음 대륙과 다음 행성으로 이어지는 성간 정복 대장정입니다. | [SCENARIO.md](scenarios/valkarion_sector/SCENARIO.md) |
+| **타로스-IV 대륙 전선** | `taros_iv` | 변방 행성 타로스-IV의 단일 대륙(황혼 균열 대륙)에서 칼락스 군체·헬리온 개척단·오린 수호회가 광맥을 두고 겨루는 단기 집중 정복 시나리오입니다. | [SCENARIO.md](scenarios/taros_iv/SCENARIO.md) |
+| **삼국지: 중원쟁패** (개발중) | `three_kingdoms` | 고증 보강 중이라 지금은 새로 시작할 수 없습니다. 역사 소설 삼국지에 기반한 스타크래프트 미션 시나리오입니다. 황건적의 난부터 천하통일까지, 군웅할거와 주요 역사 사건 속에서 조조(테란)·유비(저그)·손견(프로토스)의 중원 쟁패를 펼칩니다. | [SCENARIO.md](scenarios/three_kingdoms/SCENARIO.md) |
+| **지구 침공 전선** (초안) | `earth_invasion` | 저그가 지구를 침공하여 정복하려 하고, 이를 저지하려는 테란과 프로토스의 연합 및 갈등에 대하여 다룹니다. 세계 지도를 무대로 인류 구원 또는 지구 정복의 대장정을 경험할 수 있습니다. | [SCENARIO.md](scenarios/earth_invasion/SCENARIO.md) |
 
 ---
 
@@ -86,8 +87,8 @@ StarCraftInfinity.exe 더블클릭
 ```
 
 1. 브라우저에서 `http://localhost:5050/` 전략 지휘실이 자동으로 열립니다.
-2. 시나리오와 시작 종족, 캠페인 길이(`5` / `10` / `15` / `20` / `무한`)를 선택해 캠페인을 시작합니다.
-   - 기본 지형 맵은 `base_maps/`(또는 `work/base_maps/`)의 4인용 `.scx` 맵을 우선 사용하며, 폴더가 비어 있으면 StarCraft 설치 폴더의 공식 `.scx` 맵을 자동으로 탐색합니다.
+2. 시나리오와 시작 종족, 캠페인 길이(시나리오마다 고를 수 있는 길이가 다름, 무한 포함)를 선택해 캠페인을 시작합니다.
+   - 지형 맵은 공식·커뮤니티 맵 풀을 먼저 쓰고, 없으면 `base_maps/original/`, 그다음 StarCraft 설치 폴더의 `.scx` 맵을 씁니다. 자원이 지나치게 많은 맵은 빼고, 초반 미션에는 작은 맵을 고릅니다.
 3. 스타크래프트 리마스터(`싱글 플레이 → 브루드 워 → 사용자 지정 플레이`)에서 생성된 `.scx` 미션을 플레이합니다.
 4. 미션에서 승리한 뒤 전략 지휘실의 **`전장 상황 업데이트`** 버튼을 누르면 `LastReplay.rep`을 분석해 지도와 영웅 상태를 갱신하고, 다음 공격 거점을 선택해 **`다음 미션 생성`** 으로 새 미션을 바로 생성할 수 있습니다.
 
@@ -176,16 +177,22 @@ StarCraftInfinity/
 │  ├─ campaign_state.json         # 레거시 호환 요약 상태 (로컬 exe 전용 · Git 제외)
 │  └─ settings.json               # 로컬 StarCraft 경로 및 AI 설정 (Git 제외)
 ├─ scenarios/{id}/
-│  ├─ scenario.json               # 시나리오 정본 데이터 (세력 독트린·외교 초기값·거점 태그·역사 사건)
+│  ├─ scenario.json               # 시나리오 정본 데이터 (세력·인물·브리핑 참가자·역사 사건)
+│  ├─ continents/                 # (발카리온) 대륙 58개 지도
 │  └─ SCENARIO.md                 # 시나리오 세계관 및 서사 지침
 ├─ client/                        # 전략 지휘실 클라이언트 (지도 / 영웅 / 전쟁 기록·외교 / 시나리오 설정)
 │  ├─ assets/                     # 아이콘, 종족 이미지, 메뉴 BGM (menu_bgm.mp3)
+│  ├─ js/                         # 화면 코드 (기능별 파일로 나누는 중, P017)
 │  └─ data/                       # scenarios.js, maps.js, han_china_map.js (GeoJSON)
 ├─ docs/
 │  ├─ assets/banner.jpg           # README 와이드 배너
-│  ├─ GLOBAL_CAMPAIGN_RULES.md    # 전 시나리오 공통 캠페인 헌법 (규율·문체·미션 유형 카탈로그)
-│  ├─ BRIEFING_GUIDE.md           # 브리핑·초상화·음성 합성·오리지널 캐릭터 규율
-│  └─ MISSION_TYPES.md            # 미션 유형 정의
+│  ├─ GLOBAL_CAMPAIGN_RULES.md    # 전 시나리오 공통 캠페인 규칙 (문체·미션 유형)
+│  ├─ BRIEFING_GUIDE.md           # 브리핑 화상 회의·초상화·음성 합성 규칙
+│  ├─ MISSION_TYPES.md            # 미션 유형 정의
+│  ├─ OFFICIAL_CAMPAIGN_LESSONS.md # 공식 캠페인 분석과 적 배치·난이도 규칙표
+│  ├─ SCENARIO_GUIDE.md           # 시나리오 작성 규약
+│  ├─ DESIGN_GUIDE.md             # 화면 디자인 기준
+│  └─ DEPLOY_GUIDE.md 등          # 웹 반영·온라인 구조 문서
 ├─ agents/                        # AI 에이전트 역할 지침 (총괄·서버·클라이언트·콘텐츠·디자인·검수)
 ├─ tests/                         # 자동 테스트 (node tests/run.cjs)
 ├─ work/                          # 베이스 공식 맵 추출본, 생성된 .wav 등 작업 디렉토리
@@ -215,4 +222,7 @@ StarCraftInfinity/
 - [docs/SCENARIO_GUIDE.md](docs/SCENARIO_GUIDE.md) — 시나리오 작성 규약 & `scenario.json` 표준 템플릿
 - [docs/BRIEFING_GUIDE.md](docs/BRIEFING_GUIDE.md) — 미션 브리핑 · 초상화 선택 · 종족별 음성 합성 규율
 - [docs/MISSION_TYPES.md](docs/MISSION_TYPES.md) — 미션 유형 및 난이도 레벨링 규칙
+- [docs/OFFICIAL_CAMPAIGN_LESSONS.md](docs/OFFICIAL_CAMPAIGN_LESSONS.md) — 공식 캠페인 분석과 적 배치·난이도 규칙표
+- [docs/DEPLOY_GUIDE.md](docs/DEPLOY_GUIDE.md) — 웹 반영(Cloud Run)과 환경 변수
+- [docs/DESIGN_GUIDE.md](docs/DESIGN_GUIDE.md) — 화면 디자인 기준
 

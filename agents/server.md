@@ -15,6 +15,9 @@ AI 호출과 사용량 제한, `.scx` 맵 생성, 리플레이 분석, 실행 �
 | 로그인, 게스트 분리 | `AuthSessionService.cs` |
 | 저장 | `CampaignStore.cs`(로컬 파일), `SupabaseCampaignStore.cs`, `CampaignStateModels.cs` |
 | AI 호출과 한도 | `AiRuntimePolicy.cs`, `AiMissionDirector.cs`, `TurnDirector.cs` |
+| 브리핑 화상 회의 | `ConferenceDirector.cs`(대본 지시문·검사), `BriefingDirector.cs`, `ScenarioLore.cs` |
+| 적 배치·난이도 | `DifficultyRules.cs`(규칙표 읽기), `EnemyForces.cs`, `PlacementGrid.cs`(지형 격자) |
+| 맵 풀 | `BaseMapCatalog.cs`, `OfficialMapImporter.cs`, `OnlineMapPool.cs`, `MissionCheck.cs`(미션·풀 점검) |
 | 전쟁 지도 규칙 | `StrategicMapEngine.cs` |
 | 맵 생성 | `MissionSpecCompiler.cs`, `MissionSpecBuilder.cs`, `MpqArchive.cs`, `ChkDocument.cs`, `OriginalBaseMapGenerator.cs`, `MapTopologyAnalyzer.cs` |
 | 리플레이 분석 | `ReplayAnalyzer.cs`, `PkwareExplode.cs` |
