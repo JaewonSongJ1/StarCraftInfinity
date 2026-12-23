@@ -421,6 +421,8 @@ public static class MissionCheck
         public int Waves { get; set; }
         /// <summary>Enemy HQ buildings, every one (Bases counts the places: HQs within 12 tiles of each other are one base).</summary>
         public int Hqs { get; set; }
+        /// <summary>The enemy computers' races, by slot (Zerg/Terran/Protoss).</summary>
+        public string EnemyRaces { get; set; } = "";
         /// <summary>Enemy protoss buildings outside every power field of their owner's pylons (8 by 5 tiles).</summary>
         public int Unpowered { get; set; }
         /// <summary>The nearest wave starting point (its location's centre) to the player's start, in tiles (999 without waves).</summary>
@@ -472,7 +474,7 @@ public static class MissionCheck
         double Tiles(ChkUnit u) => Math.Sqrt(Math.Pow(u.X - hp.X, 2) + Math.Pow(u.Y - hp.Y, 2)) / 32.0;
 
         var mine = units.Where(u => enemies.Contains(u.Owner) && u.UnitId != 214).ToList();
-        var c = new ForceCount { EnemyFactions = enemies.Count };
+        var c = new ForceCount { EnemyFactions = enemies.Count, EnemyRaces = string.Join("/", enemies.OrderBy(s => s).Select(RaceOf)) };
         var army = new List<ChkUnit>();
         foreach (var u in mine)
         {
