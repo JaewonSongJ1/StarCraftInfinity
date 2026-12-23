@@ -1108,10 +1108,14 @@ public static partial class MissionSpecBuilder
                     briefing.Actions.Add(TriggerAction.BriefingWait(step.DurationMs));
                     break;
                 case "narrate":
-                    // A line with no one speaking (T039): the scene, the end of the conference.
-                    briefing.Actions.Add(TriggerAction.BriefingTextMessage((uint)strx.Add(step.Subtitle ?? ""), step.DurationMs + 300));
-                    briefing.Actions.Add(TriggerAction.BriefingWait(step.DurationMs + 300));
+                {
+                    // A line with no one speaking (T039): the scene, the end of the conference. The wait gives the time
+                    // to read it (T083).
+                    uint ms = Math.Max(step.DurationMs, BriefingTiming.ReadingMs(step.Subtitle));
+                    briefing.Actions.Add(TriggerAction.BriefingTextMessage((uint)strx.Add(step.Subtitle ?? ""), ms));
+                    briefing.Actions.Add(TriggerAction.BriefingWait(ms));
                     break;
+                }
                 case "speak":
                 {
                     // One transmission a line (T056): the voice when there is one, else the beep; the second half
@@ -1139,7 +1143,9 @@ public static partial class MissionSpecBuilder
                         RegisterWav(sWav);
                         wavMs = WavMs(bytes) ?? step.DurationMs;
                     }
-                    briefing.Actions.Add(TriggerAction.BriefingTransmission((uint)sLine, step.Slot, (uint)sWav, wavMs, Math.Max(step.DurationMs + 300, wavMs + 300)));
+                    // the line lasts for its voice and the time to read it, whichever is longer (T083)
+                    uint lineMs = Math.Max(Math.Max(step.DurationMs, BriefingTiming.ReadingMs(step.Subtitle)), wavMs + 300);
+                    briefing.Actions.Add(TriggerAction.BriefingTransmission((uint)sLine, step.Slot, (uint)sWav, lineMs));
                     break;
                 }
             }
