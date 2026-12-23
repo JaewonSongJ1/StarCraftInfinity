@@ -300,6 +300,17 @@ public static class ConferenceDirector
     // ------------------------------------------------------------------
 
     // Any compass side ("북쪽 고원 끝", T035): a briefing never says where on the map anything is.
+    /// <summary>
+    /// Text for the AI prompt without compass sides ("동쪽 진입로" → "진입로"), T050: about 30 city descriptions have
+    /// them, and an AI that copied one into a line had its whole script replaced by the built-in one.
+    /// </summary>
+    public static string WithoutPositions(string? text)
+    {
+        if (string.IsNullOrWhiteSpace(text)) return "";
+        string v = Regex.Replace(text, @"(북서|북동|남서|남동|[동서남북]{1,2})\s*(쪽|방향)(의)?\s*|\d{1,2}\s*시\s*방향(의)?\s*", "");
+        return Regex.Replace(v, @"[ \t]{2,}", " ").Trim();
+    }
+
     private static readonly Regex PositionWords = new(@"\{P\d+_CLOCK\}|\d{1,2}\s*시\s*방향|\(\s*\d{1,2}\s*시\s*\)|(북서|북동|남서|남동)\s*(쪽|방향)|[동서남북]{1,2}\s*쪽|[동서남북]{1,2}\s*방향|o'?clock|\b(north|south|east|west)(ern)?\b", RegexOptions.IgnoreCase);
     /// <summary>Survival, resource and rescue missions are not won by wiping the enemy out (T033).</summary>
     // Spaced forms too ("쓸어 버리", "전부 처치", T035).

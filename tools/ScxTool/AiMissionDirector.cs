@@ -652,10 +652,11 @@ public static class AiMissionDirector
         sb.AppendLine($"Battlefront Type: {ctx.BattleLabel} ({ctx.BattleType})");
         if (!string.IsNullOrWhiteSpace(ctx.MissionArchetypeLabel))
             sb.AppendLine($"Selected Mission Archetype: {ctx.MissionArchetypeLabel} ({ctx.MissionArchetype})");
+        // Compass sides are taken out: a line that names one breaks the conference rules (T050).
         if (!string.IsNullOrWhiteSpace(ctx.RegionLore))
-            sb.AppendLine($"Region Fixed Lore: {ctx.RegionLore}");
+            sb.AppendLine($"Region Fixed Lore (never write compass directions or clock positions from it): {ConferenceDirector.WithoutPositions(ctx.RegionLore)}");
         if (!string.IsNullOrWhiteSpace(ctx.MissionOverview))
-            sb.AppendLine($"Player-Selected Tactical Mission Overview (MUST expand this situation into the title, description, and briefing dialogue): {ctx.MissionOverview}");
+            sb.AppendLine($"Player-Selected Tactical Mission Overview (MUST expand this situation into the title, description, and briefing dialogue): {ConferenceDirector.WithoutPositions(ctx.MissionOverview)}");
         if (ctx.HistoricalYear.HasValue)
             sb.AppendLine($"Campaign Year: 서기 {ctx.HistoricalYear.Value}년");
         if (!string.IsNullOrWhiteSpace(ctx.HistoricalEventTitle))
