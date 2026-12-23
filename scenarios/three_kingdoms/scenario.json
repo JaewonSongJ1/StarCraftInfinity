@@ -28,7 +28,99 @@
       "leader": "조조",
       "playable": true,
       "doctrine": "둔전 보급·규율 화력·기동 포위 — 중원의 행정력과 군사력을 바탕으로 난세를 신속히 평정합니다.",
-      "finalGoal": "하북·형주·강동·파촉을 모두 아우르는 천하통일"
+      "finalGoal": "하북·형주·강동·파촉을 모두 아우르는 천하통일",
+      "eras": [
+        {
+          "fromYear": 184,
+          "name": "조조군 (위)",
+          "leader": "조조",
+          "leaderId": "caocao",
+          "playerTitle": "기도위",
+          "playerAddress": "주공",
+          "adjutantId": "xiahou_dun",
+          "successionNote": ""
+        },
+        {
+          "fromYear": 192,
+          "name": "조조군 (위)",
+          "leader": "조조",
+          "leaderId": "caocao",
+          "playerTitle": "연주 목",
+          "playerAddress": "주공",
+          "adjutantId": "xiahou_dun",
+          "successionNote": "조조가 연주 목이 되어 처음으로 자기 땅을 얻었다."
+        },
+        {
+          "fromYear": 196,
+          "name": "조조군 (위)",
+          "leader": "조조",
+          "leaderId": "caocao",
+          "playerTitle": "사공 · 행 거기장군",
+          "playerAddress": "명공",
+          "adjutantId": "xiahou_dun",
+          "successionNote": "조조가 헌제를 허도로 맞아들이고 사공이 되었다."
+        },
+        {
+          "fromYear": 208,
+          "name": "조조군 (위)",
+          "leader": "조조",
+          "leaderId": "caocao",
+          "playerTitle": "승상",
+          "playerAddress": "승상",
+          "adjutantId": "xiahou_dun",
+          "successionNote": "조조가 삼공을 없애고 승상이 되어 조정을 쥐었다."
+        },
+        {
+          "fromYear": 213,
+          "name": "조조군 (위)",
+          "leader": "조조",
+          "leaderId": "caocao",
+          "playerTitle": "위공",
+          "playerAddress": "주공",
+          "adjutantId": "xiahou_dun",
+          "successionNote": "조조가 위공에 봉해지고 위나라를 세웠다."
+        },
+        {
+          "fromYear": 216,
+          "name": "조조군 (위)",
+          "leader": "조조",
+          "leaderId": "caocao",
+          "playerTitle": "위왕",
+          "playerAddress": "대왕",
+          "adjutantId": "xiahou_dun",
+          "successionNote": "조조가 위왕에 올랐다."
+        },
+        {
+          "fromYear": 220,
+          "name": "조비군 (위)",
+          "leader": "조비",
+          "leaderId": "cao_pi",
+          "playerTitle": "위왕",
+          "playerAddress": "대왕",
+          "adjutantId": "sima_yi",
+          "successionNote": "조조가 낙양에서 병사하고 세자 조비가 위왕을 이었다."
+        },
+        {
+          "fromYear": 221,
+          "name": "조비군 (위)",
+          "leader": "조비",
+          "leaderId": "cao_pi",
+          "playerTitle": "위 황제",
+          "playerAddress": "폐하",
+          "adjutantId": "sima_yi",
+          "successionNote": "조비가 헌제에게서 선양을 받아 위의 황제가 되었다(220년 겨울)."
+        },
+        {
+          "fromYear": 226,
+          "name": "조예군 (위)",
+          "leader": "조예",
+          "leaderId": "cao_rui",
+          "playerTitle": "위 황제",
+          "playerAddress": "폐하",
+          "adjutantId": "sima_yi",
+          "successionNote": "조비가 병사하고 태자 조예가 황제에 올랐다."
+        }
+      ]
     },
     {
       "id": "shu",
@@ -40,7 +132,89 @@
       "leader": "유비",
       "playable": true,
       "doctrine": "인화·험지 유격·재기 돌파 — 대의명분과 장수의 용맹으로 약세를 뒤집고 한실 부흥을 노립니다.",
-      "finalGoal": "형주와 익주를 기반으로 중원을 수복하여 천하통일"
+      "finalGoal": "형주와 익주를 기반으로 중원을 수복하여 천하통일",
+      "eras": [
+        {
+          "fromYear": 184,
+          "name": "유비군 (촉)",
+          "leader": "유비",
+          "leaderId": "liu_bei",
+          "playerTitle": "의병장",
+          "playerAddress": "주공",
+          "adjutantId": "jian_yong",
+          "successionNote": ""
+        },
+        {
+          "fromYear": 194,
+          "name": "유비군 (촉)",
+          "leader": "유비",
+          "leaderId": "liu_bei",
+          "playerTitle": "예주 자사 · 서주 목",
+          "playerAddress": "사군",
+          "adjutantId": "sun_qian",
+          "successionNote": "도겸이 죽으며 유비에게 서주를 맡겼다."
+        },
+        {
+          "fromYear": 196,
+          "name": "유비군 (촉)",
+          "leader": "유비",
+          "leaderId": "liu_bei",
+          "playerTitle": "진동장군 · 예주 목",
+          "playerAddress": "사군",
+          "adjutantId": "sun_qian",
+          "successionNote": "서주를 여포에게 빼앗긴 유비가 조정에서 진동장군에 올랐다."
+        },
+        {
+          "fromYear": 209,
+          "name": "유비군 (촉)",
+          "leader": "유비",
+          "leaderId": "liu_bei",
+          "playerTitle": "형주 목",
+          "playerAddress": "주공",
+          "adjutantId": "sun_qian",
+          "successionNote": "적벽 뒤 유비가 형남 4군을 얻고 형주 목이 되었다."
+        },
+        {
+          "fromYear": 214,
+          "name": "유비군 (촉)",
+          "leader": "유비",
+          "leaderId": "liu_bei",
+          "playerTitle": "익주 목",
+          "playerAddress": "주공",
+          "adjutantId": "zhuge_liang",
+          "successionNote": "유장이 항복하고 유비가 익주 목이 되었다."
+        },
+        {
+          "fromYear": 219,
+          "name": "유비군 (촉)",
+          "leader": "유비",
+          "leaderId": "liu_bei",
+          "playerTitle": "한중왕",
+          "playerAddress": "대왕",
+          "adjutantId": "zhuge_liang",
+          "successionNote": "한중을 차지한 유비가 한중왕에 올랐다."
+        },
+        {
+          "fromYear": 221,
+          "name": "유비군 (촉)",
+          "leader": "유비",
+          "leaderId": "liu_bei",
+          "playerTitle": "한 황제",
+          "playerAddress": "폐하",
+          "adjutantId": "zhuge_liang",
+          "successionNote": "위가 한을 찬탈하자 유비가 성도에서 한의 황제에 올랐다."
+        },
+        {
+          "fromYear": 223,
+          "name": "유선군 (촉)",
+          "leader": "유선",
+          "leaderId": "liu_shan",
+          "playerTitle": "한 황제",
+          "playerAddress": "폐하",
+          "adjutantId": "zhuge_liang",
+          "successionNote": "유비가 백제성에서 죽고 태자 유선이 즉위했다. 나라의 일은 승상 제갈량이 맡았다."
+        }
+      ]
     },
     {
       "id": "wu",
@@ -49,10 +223,122 @@
       "color": "#f59e0b",
       "power": 18,
       "status": "장사·강동 기병",
-      "leader": "손견 / 손책 / 손권",
+      "leader": "손견",
       "playable": true,
       "doctrine": "강동 정예 수군·화공·장강 수성 — 장강 수계를 장악하고 상황에 따라 촉과 연합하거나 형주를 노립니다.",
-      "finalGoal": "장강 이남을 굳건히 지키며 북상하여 천하통일"
+      "finalGoal": "장강 이남을 굳건히 지키며 북상하여 천하통일",
+      "eras": [
+        {
+          "fromYear": 184,
+          "name": "손견군 (오)",
+          "leader": "손견",
+          "leaderId": "sun_jian",
+          "playerTitle": "좌군사마",
+          "playerAddress": "주공",
+          "adjutantId": "han_dang",
+          "successionNote": ""
+        },
+        {
+          "fromYear": 187,
+          "name": "손견군 (오)",
+          "leader": "손견",
+          "leaderId": "sun_jian",
+          "playerTitle": "장사 태수",
+          "playerAddress": "부군",
+          "adjutantId": "han_dang",
+          "successionNote": "손견이 장사 태수가 되었다."
+        },
+        {
+          "fromYear": 190,
+          "name": "손견군 (오)",
+          "leader": "손견",
+          "leaderId": "sun_jian",
+          "playerTitle": "파로장군 · 예주 자사",
+          "playerAddress": "장군",
+          "adjutantId": "han_dang",
+          "successionNote": "반동탁 연합에 나선 손견이 파로장군이 되었다."
+        },
+        {
+          "fromYear": 192,
+          "name": "손책군 (오)",
+          "leader": "손책",
+          "leaderId": "sun_ce",
+          "playerTitle": "손씨 가문 당주",
+          "playerAddress": "주공",
+          "adjutantId": "han_dang",
+          "successionNote": "손견이 유표의 장수 황조를 치다 전사하고 맏아들 손책이 뒤를 이었다."
+        },
+        {
+          "fromYear": 196,
+          "name": "손책군 (오)",
+          "leader": "손책",
+          "leaderId": "sun_ce",
+          "playerTitle": "회계 태수",
+          "playerAddress": "부군",
+          "adjutantId": "han_dang",
+          "successionNote": "손책이 강동을 평정하고 회계 태수가 되었다."
+        },
+        {
+          "fromYear": 198,
+          "name": "손책군 (오)",
+          "leader": "손책",
+          "leaderId": "sun_ce",
+          "playerTitle": "토역장군 · 오후",
+          "playerAddress": "장군",
+          "adjutantId": "han_dang",
+          "successionNote": "손책이 원술과 갈라서고 조정에서 토역장군에 봉해졌다."
+        },
+        {
+          "fromYear": 200,
+          "name": "손권군 (오)",
+          "leader": "손권",
+          "leaderId": "sun_quan",
+          "playerTitle": "토로장군 · 회계 태수",
+          "playerAddress": "장군",
+          "adjutantId": "han_dang",
+          "successionNote": "손책이 자객에게 입은 상처로 죽고 아우 손권이 열아홉에 뒤를 이었다."
+        },
+        {
+          "fromYear": 209,
+          "name": "손권군 (오)",
+          "leader": "손권",
+          "leaderId": "sun_quan",
+          "playerTitle": "행 거기장군 · 서주 목",
+          "playerAddress": "장군",
+          "adjutantId": "han_dang",
+          "successionNote": "적벽 뒤 손권이 거기장군 직무를 맡았다."
+        },
+        {
+          "fromYear": 221,
+          "name": "손권군 (오)",
+          "leader": "손권",
+          "leaderId": "sun_quan",
+          "playerTitle": "오왕",
+          "playerAddress": "대왕",
+          "adjutantId": "han_dang",
+          "successionNote": "손권이 위에 신하를 칭하고 오왕에 봉해졌다."
+        },
+        {
+          "fromYear": 228,
+          "name": "손권군 (오)",
+          "leader": "손권",
+          "leaderId": "sun_quan",
+          "playerTitle": "오왕",
+          "playerAddress": "대왕",
+          "adjutantId": "lu_xun",
+          "successionNote": "오랜 장수 한당이 세상을 떠나 육손이 손권 곁을 지킨다."
+        },
+        {
+          "fromYear": 229,
+          "name": "손권군 (오)",
+          "leader": "손권",
+          "leaderId": "sun_quan",
+          "playerTitle": "오 황제",
+          "playerAddress": "폐하",
+          "adjutantId": "lu_xun",
+          "successionNote": "손권이 무창에서 황제에 올랐다."
+        }
+      ]
     },
     {
       "id": "yellow_turbans",
@@ -136,7 +422,23 @@
       "leader": "유표",
       "minor": true,
       "doctrine": "유표군의 세력 확장과 생존 전략을 수행합니다.",
-      "finalGoal": "유표군의 최종 패권 확립"
+      "finalGoal": "유표군의 최종 패권 확립",
+      "eras": [
+        {
+          "fromYear": 184,
+          "name": "유표군",
+          "leader": "유표",
+          "leaderId": "liu_biao",
+          "successionNote": ""
+        },
+        {
+          "fromYear": 208,
+          "name": "유종군",
+          "leader": "유종",
+          "leaderId": "liu_cong",
+          "successionNote": "유표가 병사하고 둘째 아들 유종이 형주를 이었으나 곧 조조에게 항복했다."
+        }
+      ]
     },
     {
       "id": "liu_zhang",
@@ -693,6 +995,47 @@
       "summary": "위수를 사이에 두고 두 거대 세력이 마지막 국력을 쏟아붓는 대치전입니다. 교착된 지구전을 깨고 관중의 관문을 돌파해 천하의 명운을 결정지어야 합니다."
     }
   ],
+  "timeline": [
+    {
+      "minProgress": 0,
+      "year": 184
+    },
+    {
+      "minProgress": 0.18,
+      "year": 194
+    },
+    {
+      "minProgress": 0.36,
+      "year": 200
+    },
+    {
+      "minProgress": 0.52,
+      "year": 208
+    },
+    {
+      "minProgress": 0.68,
+      "year": 215
+    },
+    {
+      "minProgress": 0.8,
+      "year": 222
+    },
+    {
+      "minProgress": 0.92,
+      "year": 228
+    },
+    {
+      "minProgress": 1,
+      "year": 234
+    }
+  ],
+  "timelineInfinite": {
+    "startYear": 184,
+    "yearsPerMission": 3,
+    "endYear": 234,
+    "afterEnd": "hold"
+  },
+  "timelineNote": "캠페인의 현재 연도. 진행도 = 끝낸 미션 수 / 미션 수 한도(historicalEvents의 minProgress와 같은 축). 두 점 사이는 직선으로 잇는다. 무한 모드는 미션 하나에 3년씩, 234년에 이르면 그대로 머문다. 인물의 activeYears와 세력의 eras가 이 연도를 쓴다.",
   "territoryMap": {
     "han_001": "gongsun_zan",
     "han_003": "gongsun_zan",
@@ -852,44 +1195,44 @@
   ],
   "briefingMedium": "in_person",
   "briefingCast": {
-    "note": "브리핑 회의 등장 인물(삼국지는 직접 찾아와 대면하는 회의). adjutants는 플레이어 종족별 부관, factionMembers는 세력별 회의 인물(플레이어 세력이면 아군, 아니면 적). 설명은 SCENARIO.md와 docs/SCENARIO_GUIDE.md ⑪절. traits는 scenarios/character_traits.json의 캐릭터성 id, activeYears는 정사 기준으로 그 인물이 이 세력에서 활동한 해(서기)다.",
+    "note": "브리핑 회의 등장 인물(삼국지는 직접 찾아와 대면하는 회의). adjutants는 플레이어 종족별 부관, factionMembers는 세력별 회의 인물(플레이어 세력이면 아군, 아니면 적). 설명은 SCENARIO.md와 docs/SCENARIO_GUIDE.md ⑪절. traits는 scenarios/character_traits.json의 캐릭터성 id, activeYears는 정사 기준으로 그 인물이 이 세력에서 활동한 해(서기)다. 플레이어는 자기 세력의 그 시대 주군이다(세력의 eras). 부관은 eras의 adjutantId, 없으면 adjutants의 사람이다.",
     "adjutants": {
       "Terran": {
-        "id": "caocao",
-        "name": "조조",
-        "title": "조조군 군주",
+        "id": "xiahou_dun",
+        "name": "하후돈",
+        "title": "조조가 거병할 때부터 따른 장수",
         "factionId": "wei",
-        "relation": "superior",
-        "playerTitle": "장군",
-        "playerAddress": "장군",
-        "speechStyle": "호방하고 날카로운 군주의 말투. 시원하게 웃고 짧게 명한다",
-        "traits": [
-          "decisive_leader",
-          "ruthless_pragmatist"
-        ],
-        "activeYears": [
-          184,
-          220
-        ],
-        "portraitUnitId": 1,
-        "portraitUnit": "Ghost",
-        "hqScene": "조조군 본영 군막"
-      },
-      "Zerg": {
-        "id": "sun_qian",
-        "name": "손건",
-        "title": "유비군 종사",
-        "factionId": "shu",
         "relation": "subordinate",
-        "playerTitle": "장군",
-        "playerAddress": "장군님",
-        "speechStyle": "온화하고 공손한 문관의 말투. 백성과 대의를 자주 말한다",
+        "playerTitle": "기도위",
+        "playerAddress": "주공",
+        "speechStyle": "거칠고 직선적인 무장의 말투. 주군에게는 충직하다",
         "traits": [
-          "silver_tongued_diplomat",
+          "reckless_hothead",
           "loyal_guardian"
         ],
         "activeYears": [
-          194,
+          189,
+          220
+        ],
+        "portraitUnitId": 32,
+        "portraitUnit": "Firebat",
+        "hqScene": "조조군 본영 군막"
+      },
+      "Zerg": {
+        "id": "jian_yong",
+        "name": "간옹",
+        "title": "유비의 고향 친구이자 종사",
+        "factionId": "shu",
+        "relation": "subordinate",
+        "playerTitle": "의병장",
+        "playerAddress": "주공",
+        "speechStyle": "느긋하고 거리낌 없는 말투. 농담을 섞는다",
+        "traits": [
+          "cynical_joker",
+          "silver_tongued_diplomat"
+        ],
+        "activeYears": [
+          184,
           214
         ],
         "portraitUnitId": 42,
@@ -902,8 +1245,8 @@
         "title": "손씨 3대를 섬긴 장수",
         "factionId": "wu",
         "relation": "subordinate",
-        "playerTitle": "장군",
-        "playerAddress": "장군",
+        "playerTitle": "좌군사마",
+        "playerAddress": "주공",
         "speechStyle": "말수가 적고 무게 있는 노장의 말투. 지난 전장을 빗대어 짧게 충고한다",
         "traits": [
           "grizzled_mentor",
@@ -923,7 +1266,7 @@
         {
           "id": "caocao",
           "name": "조조",
-          "title": "조조군 군주",
+          "title": "조조군 주군",
           "isLeader": true,
           "portraitUnitId": 1,
           "portraitUnit": "Ghost",
@@ -952,7 +1295,7 @@
             "loyal_guardian"
           ],
           "activeYears": [
-            190,
+            189,
             220
           ]
         },
@@ -991,13 +1334,67 @@
             198,
             222
           ]
+        },
+        {
+          "id": "cao_pi",
+          "name": "조비",
+          "title": "조조의 맏아들, 위왕을 거쳐 위 황제",
+          "isLeader": true,
+          "portraitUnitId": 12,
+          "portraitUnit": "Battlecruiser",
+          "speechStyle": "차갑고 계산적인 젊은 군주의 말투. 문장을 즐겨 인용한다",
+          "personality": "의심, 정적을 견제하는 냉정함",
+          "traits": [
+            "cold_strategist",
+            "paranoid_watcher"
+          ],
+          "activeYears": [
+            211,
+            226
+          ]
+        },
+        {
+          "id": "cao_rui",
+          "name": "조예",
+          "title": "위 황제 (조비의 아들)",
+          "isLeader": true,
+          "portraitUnitId": 8,
+          "portraitUnit": "Wraith",
+          "speechStyle": "총명하고 엄한 젊은 황제의 말투",
+          "personality": "자존심, 위의 정통을 내세운 위압",
+          "traits": [
+            "decisive_leader",
+            "proud_aristocrat"
+          ],
+          "activeYears": [
+            226,
+            239
+          ]
+        },
+        {
+          "id": "sima_yi",
+          "name": "사마의",
+          "title": "조조·조비·조예를 섬긴 모사·장수",
+          "isLeader": false,
+          "portraitUnitId": 9,
+          "portraitUnit": "Science Vessel",
+          "speechStyle": "느리고 신중한 말투. 속내를 드러내지 않는다",
+          "personality": "인내, 상대가 지치기를 기다리는 냉정함",
+          "traits": [
+            "veteran_cautious",
+            "schemer_with_secret"
+          ],
+          "activeYears": [
+            208,
+            251
+          ]
         }
       ],
       "shu": [
         {
           "id": "liu_bei",
           "name": "유비",
-          "title": "유비군 군주",
+          "title": "유비군 주군",
           "isLeader": true,
           "portraitUnitId": 45,
           "portraitUnit": "Queen",
@@ -1065,13 +1462,84 @@
             207,
             234
           ]
+        },
+        {
+          "id": "liu_shan",
+          "name": "유선",
+          "title": "촉한 황제 (유비의 아들)",
+          "isLeader": true,
+          "portraitUnitId": 45,
+          "portraitUnit": "Queen",
+          "speechStyle": "유순하고 온화한 젊은 황제의 말투",
+          "personality": "선황의 대업을 잇겠다는 다짐",
+          "traits": [
+            "indecisive_ruler"
+          ],
+          "activeYears": [
+            223,
+            263
+          ]
+        },
+        {
+          "id": "jian_yong",
+          "name": "간옹",
+          "title": "유비의 고향 친구이자 종사",
+          "isLeader": false,
+          "portraitUnitId": 42,
+          "portraitUnit": "Overlord",
+          "speechStyle": "느긋하고 거리낌 없는 말투. 농담을 섞는다",
+          "personality": "능청스러운 조롱",
+          "traits": [
+            "cynical_joker",
+            "silver_tongued_diplomat"
+          ],
+          "activeYears": [
+            184,
+            214
+          ]
+        },
+        {
+          "id": "sun_qian",
+          "name": "손건",
+          "title": "유비군 종사",
+          "isLeader": false,
+          "portraitUnitId": 42,
+          "portraitUnit": "Overlord",
+          "speechStyle": "온화하고 공손한 문관의 말투. 백성과 대의를 자주 말한다",
+          "personality": "대의를 내세운 정중한 꾸짖음",
+          "traits": [
+            "silver_tongued_diplomat",
+            "loyal_guardian"
+          ],
+          "activeYears": [
+            194,
+            214
+          ]
+        },
+        {
+          "id": "jiang_wei",
+          "name": "강유",
+          "title": "촉한 장수 (제갈량의 후계자)",
+          "isLeader": false,
+          "portraitUnitId": 43,
+          "portraitUnit": "Mutalisk",
+          "speechStyle": "젊고 결연한 무장의 말투",
+          "personality": "북벌을 잇겠다는 집념",
+          "traits": [
+            "defiant_underdog",
+            "gambler_bold"
+          ],
+          "activeYears": [
+            228,
+            263
+          ]
         }
       ],
       "wu": [
         {
           "id": "sun_jian",
           "name": "손견",
-          "title": "장사 태수 · 파로장군",
+          "title": "손견군 주군 (장사 태수 · 파로장군)",
           "isLeader": true,
           "portraitUnitId": 66,
           "portraitUnit": "Dragoon",
@@ -1100,7 +1568,7 @@
             "glory_seeker"
           ],
           "activeYears": [
-            194,
+            192,
             200
           ]
         },
@@ -1174,6 +1642,60 @@
           "activeYears": [
             184,
             227
+          ]
+        },
+        {
+          "id": "lu_su",
+          "name": "노숙",
+          "title": "손권 휘하 도독 (주유의 후임)",
+          "isLeader": false,
+          "portraitUnitId": 67,
+          "portraitUnit": "High Templar",
+          "speechStyle": "대범하고 시원한 말투. 천하의 형세를 크게 말한다",
+          "personality": "대국을 내세운 담판",
+          "traits": [
+            "silver_tongued_diplomat",
+            "gambler_bold"
+          ],
+          "activeYears": [
+            200,
+            217
+          ]
+        },
+        {
+          "id": "lu_meng",
+          "name": "여몽",
+          "title": "손권 휘하 장수 (형주를 되찾은 장수)",
+          "isLeader": false,
+          "portraitUnitId": 66,
+          "portraitUnit": "Dragoon",
+          "speechStyle": "짧고 날카로운 무장의 말투",
+          "personality": "상대를 방심시키는 계략",
+          "traits": [
+            "gambler_bold",
+            "schemer_with_secret"
+          ],
+          "activeYears": [
+            200,
+            219
+          ]
+        },
+        {
+          "id": "lu_xun",
+          "name": "육손",
+          "title": "손권 휘하 대도독 (이릉의 승장)",
+          "isLeader": false,
+          "portraitUnitId": 71,
+          "portraitUnit": "Arbiter",
+          "speechStyle": "겸손하고 차분한 말투. 서두르지 않는다",
+          "personality": "기다렸다가 한 번에 태우는 냉정함",
+          "traits": [
+            "veteran_cautious",
+            "cold_strategist"
+          ],
+          "activeYears": [
+            203,
+            245
           ]
         }
       ],
@@ -1558,6 +2080,23 @@
           ],
           "activeYears": [
             190,
+            208
+          ]
+        },
+        {
+          "id": "liu_cong",
+          "name": "유종",
+          "title": "유표의 둘째 아들, 형주 목",
+          "isLeader": true,
+          "portraitUnitId": 67,
+          "portraitUnit": "High Templar",
+          "speechStyle": "불안하고 조심스러운 말투",
+          "personality": "항복을 저울질하는 망설임",
+          "traits": [
+            "timid_bureaucrat"
+          ],
+          "activeYears": [
+            208,
             208
           ]
         }

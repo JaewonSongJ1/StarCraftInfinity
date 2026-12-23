@@ -166,6 +166,8 @@ scenarios/<scenario_id>/
 |---|---|
 | `briefingMedium` | `"video"`(SF: 화상 통신) 또는 `"in_person"`(역사물: 직접 찾아와 대면). 삼국지는 `in_person`이다. 없으면 `video`. |
 | `enemyAlliances` | 선택. `{ "allowed": [["세력A", "세력B"], ...] }`. 삼파전에서 두 적 세력을 동맹으로 둘 수 있는 조합. 이 필드가 있으면 목록에 없는 조합은 동맹으로 두지 않는다. 역사 시나리오는 실제로 손잡은 적이 있는 조합만 넣는다(삼국지 근거는 [THREE_KINGDOMS_ACCURACY.md](THREE_KINGDOMS_ACCURACY.md)). |
+| `factions[].eras` | 선택. 연도에 따라 바뀌는 세력의 시대 목록. 항목: `fromYear`(이 해부터), `name`(세력 이름), `leader`·`leaderId`(주군 이름과 회의 인물 id), `playerTitle`·`playerAddress`(플레이어 직함과 부관·아군이 부르는 말, 플레이어가 고를 수 있는 세력만), `adjutantId`(선택, 그 시대 부관의 회의 인물 id, 없으면 `adjutants`의 부관), `successionNote`(바뀐 일 한 문장, 브리핑에서 한 번 말함). 첫 항목의 이름·주군은 세력의 `name`·`leader`와 같게 둔다. 플레이어는 자기 세력의 그 시대 주군이다. |
+| `timeline` | 선택. 캠페인의 현재 연도. `[{ "minProgress": 0, "year": 184 }, ...]`. 진행도는 끝낸 미션 수 ÷ 미션 수 한도(`historicalEvents`의 `minProgress`와 같은 축)이고, 점 사이는 직선으로 잇는다. `timelineInfinite`(`startYear`, `yearsPerMission`, `endYear`, `afterEnd: "hold"`)는 무한 모드의 규칙이다. 인물의 `activeYears`와 세력의 `eras`가 이 연도를 쓴다. |
 
 종족별 부관은 시나리오마다 섞어서 정합니다. 테란은 AI·인간 부하·상관, 저그는 부하·상관 정신체(`46` Defiler 초상화)·최상위 의지(`148` Overmind 초상화), 프로토스는 부하·고위 기사.
 
