@@ -136,8 +136,13 @@ function applyTrialInfo(raw) {
   renderAiTrialStatus();
 }
 
+// /api/state's loginRequired (T106): true online without an account.
+let serverLoginRequired = false;
+
 function isOnlineGuest() {
-  if (location.protocol === "file:" || !window.AuthClient) return false;
+  if (location.protocol === "file:") return false;
+  if (serverLoginRequired) return true;
+  if (!window.AuthClient) return false;
   const st = window.AuthClient.getState();
   return !!st.onlineMode && !st.authenticated;
 }

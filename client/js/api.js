@@ -406,6 +406,7 @@ async function syncState() {
       // Online, a signed-in account's AI trial (T106): { total, used, remaining }.
       // A reply without it (a guest, the local build) clears what an earlier account had.
       serverTrialInfo = parseTrialInfo(data.trial);
+      serverLoginRequired = data.loginRequired === true;
       renderAiTrialStatus();
       if (data.settings && serverStateMode === "local") {
         // A server that only knows the old aiThinkingLevel (or nothing) counts as high.

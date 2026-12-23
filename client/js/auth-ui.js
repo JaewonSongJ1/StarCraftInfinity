@@ -175,7 +175,10 @@ async function refreshAiTrialFromServer() {
   try {
     const res = await fetch("/api/state", { headers: getAuthRequestHeaders() });
     const data = res.ok ? await res.json() : null;
-    if (data && data.ok) serverTrialInfo = parseTrialInfo(data.trial);
+    if (data && data.ok) {
+      serverTrialInfo = parseTrialInfo(data.trial);
+      serverLoginRequired = data.loginRequired === true;
+    }
   } catch {}
   renderAiTrialStatus();
 }

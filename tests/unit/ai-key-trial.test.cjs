@@ -314,6 +314,27 @@ test("online a guest is asked to sign in, and a 401 login_required means the sam
   assert.equal(local.run("ensureSignedInForOnlinePlay()"), true, "the local build plays without an account");
 });
 
+test("/api/state loginRequired (T106) also asks to sign in, and clears with the next reply", async () => {
+  let loginRequired = true;
+  const app = await loadReady({ routes: { "/api/state": () => ({ status: 200, body: { ok: true, mapsDirExists: null, loginRequired } }) } });
+  await app.run("syncState()");
+  assert.equal(app.run("ensureSignedInForOnlinePlay()"), false);
+  loginRequired = false;
+  await app.run("syncState()");
+  assert.equal(app.run("ensureSignedInForOnlinePlay()"), true);
+});
+
+test("server aiSource names (T106) map to the three labels", async () => {
+  const app = await loadReady();
+  const label = s => app.run(`aiSourceLabel(${JSON.stringify(s)})`);
+  assert.equal(label("trial"), "AI 체험으로 만듦");
+  assert.equal(label("byok"), "내 API 키로 만듦");
+  assert.equal(label("local"), "", "the local build's own AI is not labelled");
+  for (const s of ["builtin", "builtin_trial_used", "builtin_login_required", "builtin_daily_limit", "builtin_quality_none", "builtin_unavailable", "builtin_ai_failed"]) {
+    assert.equal(label(s), "기본 대본", s);
+  }
+});
+
 test("connection check: key only in headers, each outcome named", async () => {
   let reply = { status: 200, body: { ok: true, result: "ok" } };
   const app = await loadReady({ routes: { "/api/ai/check-key": () => (typeof reply === "function" ? reply() : reply) } });
