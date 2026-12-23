@@ -256,7 +256,7 @@ document.getElementById("btnSettingsSave").addEventListener("click", async () =>
         serverMapsDirExists = data.mapsDirExists;
         syncMapsSettingsExtras();
       }
-      toast(data.ok ? (data.message || t("toast_settings_saved")) : (data.error || t("toast_settings_save_fail")));
+      toast(data.ok ? (data.message || t("toast_settings_saved")) : serverReplyErrorText(res, data, t("toast_settings_save_fail")));
       if (data.ok && data.mapsDirExists === false) toast(t("maps_local_missing"));
       return;
     } catch {}
@@ -341,6 +341,7 @@ document.getElementById("chkScenarioVoice").addEventListener("change", async e =
       });
       const data = await res.json();
       if (res.ok && data.ok) toast(data.message);
+      else if (isAuthUnavailableReply(res, data)) noteAuthUnavailable();
     } catch {}
   }
 });
@@ -456,7 +457,7 @@ document.getElementById("btnIntroStart").addEventListener("click", async () => {
         if (data && data.trial) applyTrialInfo(data.trial);
         showInfo(
           t("info_title"),
-          `${data.error || t("toast_server_fail")}\n(HTTP ${res.status})`
+          `${serverReplyErrorText(res, data, t("toast_server_fail"))}\n(HTTP ${res.status})`
         );
         return;
       }

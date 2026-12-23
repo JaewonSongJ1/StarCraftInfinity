@@ -10,6 +10,16 @@
 // page become a guest and say the sign-in has expired. Tabs take turns (a lock), and a tab that finds
 // a newer token from another tab uses it instead of refreshing again: Supabase rotates refresh tokens
 // and treats an old one used twice as a stolen session. No token value is ever logged.
+//
+// Sign-out (T115): this browser forgets the session at once (other tabs follow through the storage
+// event), then Supabase is told to end it (POST /auth/v1/logout?scope=local), so a refresh token that
+// was copied somewhere stops working too. That call waits a few seconds at most; if it fails, the
+// sign-out on this browser stands anyway.
+//
+// Server unavailable (T114): when /api/auth/me cannot answer (network, 5xx such as 503
+// auth_unavailable), the page keeps what it knew and asks again in 30 seconds. A token whose owner is
+// not known yet is marked authPending, so nothing that belongs to the account (the saved AI key) is
+// treated as a guest's and dropped.
 
 (function () {
   const TOKEN_KEY = "sc_infinity_auth_token_v1";
@@ -18,12 +28,14 @@
   const LEASE_KEY = "sc_infinity_auth_refresh_lease_v1"; // only where navigator.locks is missing
   const REFRESH_AHEAD_S = 120; // refresh this long before the access token runs out
   const RETRY_AFTER_NETWORK_MS = 30000;
+  const LOGOUT_WAIT_MS = 3000; // sign-out waits at most this long for the servers to hear about it
   const listeners = new Set();
   const expiredListeners = new Set();
   // The publishable (anon) key, from /api/auth/config. Never a secret key.
   let supabaseAnonKey = "";
   let refreshTimer = null;
   let refreshInFlight = null;
+  let meRetryTimer = null;
   const tabId = Math.random().toString(36).slice(2) + Date.now().toString(36);
 
   const state = {
@@ -37,6 +49,8 @@
     devAuthEnabled: true,
     storageProvider: "local_file",
     authenticated: false,
+    // A token is held but the server could not say yet whose it is (T114): not a guest.
+    authPending: false,
     user: null,
     token: ""
   };
@@ -195,7 +209,7 @@
 
   // Trades the refresh token for a new pair. "ok" (state.token is the new one), "invalid" (Supabase
   // refused it: the session is over), "network" (try again later; nothing changed) or "none" (no
-  // refresh token, or no Supabase).
+  // refresh token, or no Supabase) or "gone" (signed out while it ran: nothing kept, no notice).
   function refreshSession() {
     if (!refreshInFlight) {
       refreshInFlight = runRefresh().finally(() => { refreshInFlight = null; });
@@ -230,6 +244,8 @@
       }
       let data = null;
       try { data = await res.json(); } catch {}
+      // Signed out (here or in another tab) while the call was out: keep nothing, say nothing (T115).
+      if (!readLocal(TOKEN_KEY)) return "gone";
       if (res.ok && data && typeof data.access_token === "string" && data.access_token) {
         saveSession(data.access_token, data.refresh_token || refresh, expiryFromReply(data, data.access_token));
         state.token = data.access_token;
@@ -250,8 +266,10 @@
   function expireSession() {
     const hadSession = !!state.token || state.authenticated;
     clearRefreshTimer();
+    clearMeRetry();
     state.token = "";
     state.authenticated = false;
+    state.authPending = false;
     state.user = null;
     saveSession("", "", 0);
     notify();
@@ -291,7 +309,7 @@
     const exp = currentExpiry();
     if (exp && exp - nowS() > REFRESH_AHEAD_S) return "fresh";
     const outcome = await refreshSession();
-    if (outcome === "ok" || outcome === "none") { scheduleRefresh(); return "fresh"; }
+    if (outcome === "ok" || outcome === "none" || outcome === "gone") { scheduleRefresh(); return "fresh"; }
     if (outcome === "invalid") { expireSession(); return "expired"; }
     scheduleRefresh(RETRY_AFTER_NETWORK_MS);
     return "network";
@@ -318,37 +336,65 @@
   // checks the token on every request it serves (T112 item 2).
   async function refreshMe(opts = {}) {
     if (window.location.protocol === "file:") return getState();
+    let res = null;
+    let data = null;
     try {
-      const res = await fetch("/api/auth/me", { headers: getAuthHeaders() });
-      const data = await res.json();
-      if (res.ok && data.ok) {
-        state.storageProvider = data.storageProvider || state.storageProvider;
-        if (data.authenticated && data.user) {
-          state.authenticated = true;
-          state.user = data.user;
-        } else if (state.token && !opts.noRefresh && hasRefreshToken()) {
-          const outcome = await refreshSession();
-          if (outcome === "ok") {
-            scheduleRefresh();
-            return refreshMe({ noRefresh: true });
-          }
-          if (outcome === "network") {
-            scheduleRefresh(RETRY_AFTER_NETWORK_MS);
-          } else {
-            expireSession();
-            return getState();
-          }
-        } else if (state.token) {
-          expireSession();
-          return getState();
-        } else {
-          state.authenticated = false;
-          state.user = null;
-        }
-      }
+      res = await fetch("/api/auth/me", { headers: getAuthHeaders() });
+      try { data = await res.json(); } catch {}
     } catch {}
+    if (!res || !res.ok || !data || !data.ok) {
+      // No clear answer (offline, 503 auth_unavailable, ...): keep what is known, ask again soon.
+      if (state.token) {
+        if (!state.authenticated) state.authPending = true;
+        scheduleMeRetry();
+      }
+      notify();
+      return getState();
+    }
+    clearMeRetry();
+    state.authPending = false;
+    state.storageProvider = data.storageProvider || state.storageProvider;
+    if (data.authenticated && data.user) {
+      state.authenticated = true;
+      state.user = data.user;
+    } else if (state.token && !opts.noRefresh && hasRefreshToken()) {
+      const outcome = await refreshSession();
+      if (outcome === "ok") {
+        scheduleRefresh();
+        return refreshMe({ noRefresh: true });
+      }
+      if (outcome === "network") {
+        scheduleRefresh(RETRY_AFTER_NETWORK_MS);
+      } else if (outcome !== "gone") {
+        expireSession();
+        return getState();
+      }
+    } else if (state.token) {
+      expireSession();
+      return getState();
+    } else {
+      state.authenticated = false;
+      state.user = null;
+    }
     notify();
     return getState();
+  }
+
+  function clearMeRetry() {
+    if (meRetryTimer) { clearTimeout(meRetryTimer); meRetryTimer = null; }
+  }
+
+  // Asks the server again after it could not answer. If that settles who this is (a page that
+  // started while the server was away), the page reloads that account's data like a sign-in change.
+  function scheduleMeRetry() {
+    if (meRetryTimer) return;
+    meRetryTimer = setTimeout(async () => {
+      meRetryTimer = null;
+      if (!state.token) return;
+      const before = userKey(state);
+      const snap = await refreshMe();
+      if (userKey(snap) !== before) externalListeners.forEach(fn => { try { fn(snap); } catch {} });
+    }, RETRY_AFTER_NETWORK_MS);
   }
 
   function isLocalHostname() {
@@ -426,8 +472,10 @@
         return { ok: false, error: data.error || "로그인에 실패했습니다." };
       }
       clearRefreshTimer();
+      clearMeRetry();
       state.token = data.token;
       state.authenticated = true;
+      state.authPending = false;
       state.user = data.user;
       saveToken(data.token); // a test token: no refresh token or expiry
       notify();
@@ -437,17 +485,73 @@
     }
   }
 
+  // Signs out: this browser first (at once, and other tabs through the storage event), then the
+  // servers are told, waiting LOGOUT_WAIT_MS at most. Resolves { ok: true, revoked } where revoked
+  // says whether Supabase confirmed the session's end ("ok"), could not be reached or refused
+  // ("failed"), took too long ("timeout"), or there was no Supabase session ("none").
   async function logout() {
-    try {
-      await fetch("/api/auth/logout", { method: "POST", headers: getAuthHeaders() });
-    } catch {}
+    const access = state.token;
+    const refresh = readLocal(REFRESH_KEY);
+    const exp = currentExpiry();
+    const serverHeaders = getAuthHeaders();
     clearRefreshTimer();
+    clearMeRetry();
     state.token = "";
     state.authenticated = false;
+    state.authPending = false;
     state.user = null;
     saveSession("", "", 0);
     notify();
-    return { ok: true };
+
+    const ctrl = typeof AbortController === "function" ? new AbortController() : null;
+    const signal = ctrl ? ctrl.signal : undefined;
+    const serverCall = fetch("/api/auth/logout", { method: "POST", headers: serverHeaders, signal })
+      .then(() => {}, () => {});
+    const revokeCall = access && refresh && state.supabaseUrl && supabaseAnonKey
+      ? revokeSupabaseSession(access, refresh, exp, signal).catch(() => "failed")
+      : Promise.resolve("none");
+    let timer = null;
+    const timeout = new Promise(r => { timer = setTimeout(() => r("timeout"), LOGOUT_WAIT_MS); });
+    const revoked = await Promise.race([Promise.all([revokeCall, serverCall]).then(([r]) => r), timeout]);
+    clearTimeout(timer);
+    if (ctrl) { try { ctrl.abort(); } catch {} }
+    return { ok: true, revoked };
+  }
+
+  // Tells Supabase to end this browser's session (scope=local: other devices stay signed in), which
+  // also voids every refresh token of it. An access token that has run out, or is turned down, is
+  // swapped once for a fresh one first; that new pair is used for this call only and never stored.
+  async function revokeSupabaseSession(access, refresh, exp, signal) {
+    const exchange = async () => {
+      const res = await fetch(`${state.supabaseUrl}/auth/v1/token?grant_type=refresh_token`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", apikey: supabaseAnonKey },
+        body: JSON.stringify({ refresh_token: refresh }),
+        signal
+      });
+      let data = null;
+      try { data = await res.json(); } catch {}
+      return res.ok && data && typeof data.access_token === "string" ? data.access_token : "";
+    };
+    const end = tok => fetch(`${state.supabaseUrl}/auth/v1/logout?scope=local`, {
+      method: "POST",
+      headers: { apikey: supabaseAnonKey, Authorization: `Bearer ${tok}` },
+      signal
+    });
+    let tok = access;
+    let swapped = false;
+    if (exp && exp - nowS() < 30) {
+      tok = await exchange();
+      swapped = true;
+      if (!tok) return "failed"; // the refresh token no longer works: nothing left to end
+    }
+    let res = await end(tok);
+    if ((res.status === 401 || res.status === 403) && !swapped) {
+      tok = await exchange();
+      if (!tok) return "failed";
+      res = await end(tok);
+    }
+    return res.ok ? "ok" : "failed";
   }
 
   async function syncGuestProgress(overwrite = false) {
@@ -507,8 +611,13 @@
       state.token = tok;
       if (!tok) {
         clearRefreshTimer();
+        clearMeRetry();
         state.authenticated = false;
+        state.authPending = false;
         state.user = null;
+      } else {
+        // Whose token this is stays open until the server says (it may be another account).
+        state.authPending = true;
       }
       // A refresh in another tab gives the same account a new token: take it quietly. Only a
       // different account (or none) reloads the page's data.
