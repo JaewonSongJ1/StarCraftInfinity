@@ -121,6 +121,12 @@ public static class ConferenceDirector
         public Story Story { get; init; } = new();
         /// <summary>Place and faction names a line may say as they are, compass word inside them or not ("남부 정제소", T056).</summary>
         public List<string> PlaceNames { get; init; } = new();
+        /// <summary>T121: mirror | ffa | coalition, or "" (a plain 1:1 or the old two-enemy form).</summary>
+        public string Composition { get; set; } = "";
+        /// <summary>T121: enemy sides the script must name at least once (turncoat factions).</summary>
+        public List<string> MustName { get; set; } = new();
+        /// <summary>T121: the names of the enemy sides, slot order.</summary>
+        public List<string> EnemySides { get; set; } = new();
 
         public string Medium => Cast.Medium;
         public bool InPerson => Cast.Medium == MediumInPerson;
@@ -438,6 +444,7 @@ public static class ConferenceDirector
         var sb = new StringBuilder();
         sb.AppendLine(BriefingDirector.TypeInstruction(plan.MissionType, f));
         sb.AppendLine($"War chronicle so far: {chronicle}");
+        if (!string.IsNullOrWhiteSpace(f.Lineup)) sb.AppendLine(f.Lineup);   // T121: mirror, three sides or a coalition
         sb.AppendLine();
 
         sb.AppendLine("STORY OF THIS MISSION (the conversation must carry it: why this battle is fought here and now and what is at stake. Let it come out in what the characters argue about, order, fear or joke about; never read it out as a list):");
@@ -840,10 +847,32 @@ public static class ConferenceDirector
         if (speech > MaxSpeechEvents) problems.Add($"대사 {speech}줄 (최대 {MaxSpeechEvents}줄)");
         foreach (var g in plan.Guests.Where(g => !plan.Optional.Contains(g.Id)))
             if (!spoke.Contains(g.Id)) problems.Add($"{g.Name}이(가) 말하지 않음");
+        problems.AddRange(LineupProblems(s, plan));
         if (problems.Count == 0 && ActionCount(ToSteps(s, plan)) > MaxBriefingActions)
             problems.Add($"브리핑 트리거 액션이 {MaxBriefingActions}개를 넘음");
         return problems;
     }
+
+    /// <summary>
+    /// T121: a turncoat side of the mission is named at least once; in a coalition no line has the two enemies fight
+    /// each other, and in three sides no line calls them allies.
+    /// </summary>
+    public static List<string> LineupProblems(Script s, Plan plan)
+    {
+        var problems = new List<string>();
+        var lines = s.Events.Where(e => e.Type is "say" or "notice").Select(e => e.Ko ?? "").ToList();
+        foreach (var name in plan.MustName.Where(n => !string.IsNullOrWhiteSpace(n)))
+            if (!lines.Any(l => l.Contains(name, StringComparison.Ordinal))) problems.Add($"적 세력 {name}을(를) 말하지 않음");
+        if (plan.Composition == "coalition" && lines.Any(l => l.Contains("서로", StringComparison.Ordinal) && CoalitionBreak.Any(w => l.Contains(w, StringComparison.Ordinal))))
+            problems.Add("손잡은 두 적이 서로 싸운다고 말함");
+        if (plan.Composition == "ffa" && plan.EnemySides.Count >= 2 && lines.Any(l => FfaBreak.Any(w => l.Contains(w, StringComparison.Ordinal))
+                && plan.EnemySides.Take(2).All(n => l.Contains(n, StringComparison.Ordinal))))
+            problems.Add("서로 싸우는 두 적을 동맹이라고 말함");
+        return problems;
+    }
+
+    private static readonly string[] CoalitionBreak = { "싸우", "싸움", "적대", "견제", "물어뜯" };
+    private static readonly string[] FfaBreak = { "손잡", "손을 잡", "동맹", "연합" };
 
     private static bool Same(string? a, string? b) => string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
 
@@ -1009,6 +1038,10 @@ public static class ConferenceDirector
                 break;
             }
         }
+        // T121: who the enemy sides are (a turncoat of the player's race, three sides, a coalition): the adjutant's
+        // first line says it too, so the script keeps its number of lines and trigger actions.
+        if (!string.IsNullOrWhiteSpace(f.LineupKo) && ev.FirstOrDefault(e => e.Type == "say" && e.Who == a.Id) is { } first)
+            first.Ko = $"{first.Ko} {InRegister(a, f.LineupKo)}";
         Leave(a);
         return new Script { MeetingType = plan.MeetingType, Scene = plan.SceneLine, Events = ev, Source = "builtin" };
     }

@@ -215,6 +215,7 @@ class Program
                 // T056 tests: ScxTool briefing-data <workspaceRoot> <scenarioId> lore <budget>
                 //   | relation <factionA> <factionB> <coalition true|false>   (with an empty diplomacy table)
                 //   | cast <playerFactionId> <year|->                          (who may take part that year)
+                //   | composition <world.json> <turns> [nodeId composition] [kin]   (T121: who each offer fights, turn by turn)
                 if (args.Length < 4) return 1;
                 Console.OutputEncoding = new UTF8Encoding(false);
                 var sc = StrategicMapEngine.LoadScenario(args[1], args[2], bypassCache: true) ?? throw new ArgumentException("scenario " + args[2]);
@@ -242,6 +243,49 @@ class Program
                             json["allies"] = System.Text.Json.JsonSerializer.SerializeToNode(cast.Allies.Select(m => m.Name), Json);
                         }
                         Console.WriteLine(json.ToJsonString(Json));
+                        return 0;
+                    }
+                    case "composition":
+                    {
+                        // The world's offers given a composition for <turns> turn numbers in a row (each its own seed),
+                        // or with nodeId and composition the one offer forced (the debug server's debugComposition).
+                        // "kin" last: as after T122 (turncoat sides on the map, MissionComposition.KinScxReady).
+                        if (args[^1] == "kin") { MissionComposition.KinScxReady = true; args = args[..^1]; }
+                        var readOpts = new System.Text.Json.JsonSerializerOptions { PropertyNameCaseInsensitive = true };
+                        var world = System.Text.Json.JsonSerializer.Deserialize<CampaignWorldState>(File.ReadAllText(args[4], Encoding.UTF8), readOpts)
+                            ?? throw new ArgumentException("world " + args[4]);
+                        var plan = world.CurrentTurnPlan ?? throw new ArgumentException("no turn plan");
+                        var turns = new System.Text.Json.Nodes.JsonArray();
+                        int count = int.Parse(args[5]);
+                        int firstTurn = world.TurnNumber;
+                        for (int t = 0; t < count; t++)
+                        {
+                            // each turn from the world as saved (an offer decided last turn would look like a historical alliance)
+                            world = System.Text.Json.JsonSerializer.Deserialize<CampaignWorldState>(File.ReadAllText(args[4], Encoding.UTF8), readOpts)!;
+                            plan = world.CurrentTurnPlan!;
+                            world.TurnNumber = firstTurn + t;
+                            if (args.Length >= 8)
+                            {
+                                var offer = plan.MissionOffers.First(o => o.NodeId == args[6]);
+                                MissionComposition.Force(sc, world, offer, args[7], DifficultyRules.Load(args[1]));
+                            }
+                            else MissionComposition.Apply(sc, world, plan, DifficultyRules.Load(args[1]));
+                            turns.Add(new System.Text.Json.Nodes.JsonArray(plan.MissionOffers.Select(o => (System.Text.Json.Nodes.JsonNode?)new System.Text.Json.Nodes.JsonObject
+                            {
+                                ["nodeId"] = o.NodeId,
+                                ["missionType"] = o.MissionType,
+                                ["phase"] = MissionComposition.PhaseOf(world, o.MissionRole).ToString(),
+                                ["composition"] = o.Composition,
+                                ["enemyRace1"] = o.EnemyRace1,
+                                ["enemyRace2"] = o.EnemyRace2,
+                                ["enemyAlliedCoalition"] = o.EnemyAlliedCoalition,
+                                ["overview"] = o.Overview,
+                                ["slots"] = System.Text.Json.JsonSerializer.SerializeToNode(o.EnemySlots, Json),
+                                ["sentence"] = MissionComposition.Sentence(o, MissionComposition.OwnerName(sc, world, o)),
+                                ["lineup"] = MissionComposition.LineupForPrompt(sc, o, world.PlayerRace)
+                            }).ToArray()));
+                        }
+                        Console.WriteLine(turns.ToJsonString(Json));
                         return 0;
                     }
                 }
@@ -317,6 +361,15 @@ class Program
                 // T070 tests: ScxTool register-lines <formal|informal> <line|line|...>: built-in lines in that register
                 Console.OutputEncoding = new UTF8Encoding(false);
                 Console.WriteLine(string.Join("|", args[2].Split('|').Select(l => args[1] == "formal" ? ConferenceDirector.Polite(l) : ConferenceDirector.Plain(l))));
+                return 0;
+            case "lineup-check":
+                // T121 tests: ScxTool lineup-check <composition> <mustName|...> <sideA|sideB> <line|line|...>: the conference
+                // problems of those lines on who the enemy sides are and how they stand (one per output line)
+                Console.OutputEncoding = new UTF8Encoding(false);
+                foreach (var problem in ConferenceDirector.LineupProblems(
+                    new ConferenceDirector.Script { Events = args[4].Split('|').Select(l => new ConferenceDirector.Event { Type = "say", Ko = l }).ToList() },
+                    new ConferenceDirector.Plan { Composition = args[1], MustName = args[2].Split('|', StringSplitOptions.RemoveEmptyEntries).ToList(), EnemySides = args[3].Split('|', StringSplitOptions.RemoveEmptyEntries).ToList() }))
+                    Console.WriteLine(problem);
                 return 0;
             case "time-digits":
                 // T082 tests: ScxTool time-digits <line|line|...>: each line with its times in digits, as the checker leaves it

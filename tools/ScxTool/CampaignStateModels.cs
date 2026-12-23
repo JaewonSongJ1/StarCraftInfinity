@@ -43,6 +43,8 @@ public sealed class ScenarioDefinition
     public string BriefingMedium { get; set; } = "video";
     /// <summary>Which enemy factions may fight as allies (T055 data, T056); null = any. Two enemies not listed are hostile to each other.</summary>
     public EnemyAlliancesDef? EnemyAlliances { get; set; }
+    /// <summary>Same-race hostile factions per race (T120 data, T121): turncoats who fight only in missions, never own a city.</summary>
+    public List<TraitorFactionDef> TraitorFactions { get; set; } = new();
     /// <summary>"in_development": shown but no new campaign (T064 screen, T062 server); saved campaigns go on.</summary>
     public string Status { get; set; } = "";
     /// <summary>The words of this world for the briefing (T063 data, T062): use these, avoid those.</summary>
@@ -51,6 +53,14 @@ public sealed class ScenarioDefinition
     /// <summary>Where the scenario stands in the list (T067); null: after those with one.</summary>
     public int? Order { get; set; }
     public bool InDevelopment => string.Equals(Status, "in_development", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>A copy with another briefing cast (T121: turncoat leaders); everything else is shared.</summary>
+    public ScenarioDefinition WithBriefingCast(BriefingCastDef cast)
+    {
+        var copy = (ScenarioDefinition)MemberwiseClone();
+        copy.BriefingCast = cast;
+        return copy;
+    }
 
     /// <summary>A copy with another continent's cities, routes and regions (T048); everything else is shared.</summary>
     public ScenarioDefinition WithMap(List<ScenarioNodeDef> nodes, List<List<string>> routes, Dictionary<string, string> territoryMap)
@@ -154,6 +164,49 @@ public sealed class SectorPlanetDef
     public string Id { get; set; } = "";
     public string Name { get; set; } = "";
     public List<string> Continents { get; set; } = new();
+}
+
+/// <summary>
+/// traitorFactions[] (T120/T121): a hostile faction of one race that turned (brainwashed, a cult, rebels). It fights
+/// in missions only: as the player's own race (a mirror match) or as a splinter of an enemy race.
+/// </summary>
+public sealed class TraitorFactionDef
+{
+    public string Id { get; set; } = "";
+    public string Race { get; set; } = "Terran";
+    public string Name { get; set; } = "";
+    public string NameEn { get; set; } = "";
+    /// <summary>brainwashed | cult | rebel</summary>
+    public string Kind { get; set; } = "rebel";
+    public string Summary { get; set; } = "";
+    public string SummaryEn { get; set; } = "";
+    public string Color { get; set; } = "#9ca3af";
+    /// <summary>The map faction it broke from; it appears only once that faction is on the map (or is the player's).</summary>
+    public string SplitFrom { get; set; } = "";
+    public string Emblem { get; set; } = "";
+    /// <summary>What it is after in this war (one sentence, briefing).</summary>
+    public string Motive { get; set; } = "";
+    /// <summary>Other-race map factions it may ally with in a coalition (2:1); empty: never in a coalition.</summary>
+    public List<string> AlliesWith { get; set; } = new();
+    public string AllianceNote { get; set; } = "";
+    /// <summary>early | mid | late: the first phase it may appear in.</summary>
+    public string EarliestPhase { get; set; } = "mid";
+    /// <summary>Its leader for the briefing conference (the briefingCast.factionMembers form).</summary>
+    public BriefingMemberDef? Leader { get; set; }
+}
+
+/// <summary>
+/// One enemy side of a mission (T121), slot 1 first. Team: sides with the same team are allies, different teams
+/// fight each other as well; the player is team 0. A traitor side has IsTraitor and TraitorId, a map faction FactionId.
+/// </summary>
+public sealed class EnemySlotDef
+{
+    public string Race { get; set; } = "Terran";
+    public string FactionId { get; set; } = "";
+    public string Name { get; set; } = "";
+    public bool IsTraitor { get; set; }
+    public string TraitorId { get; set; } = "";
+    public int Team { get; set; } = 1;
 }
 
 public sealed class ScenarioFactionDef
@@ -281,6 +334,9 @@ public sealed class CampaignWorldState
     public string CampaignPhase { get; set; } = "ready_to_play"; // ready_to_play | needs_next_mission | ending
     public int TurnNumber { get; set; } = 1;
     public int CompletedMissions { get; set; }
+    /// <summary>T121: the composition of the mission last built (vs_other, mirror, ffa, coalition or ""); the middle
+    /// of the campaign does not pick a kin or two-camp composition twice in a row.</summary>
+    public string LastMissionComposition { get; set; } = "";
     public string MissionLimit { get; set; } = "10"; // "5" | "10" | "15" | "20" | "infinite"
     public bool EndingReached { get; set; }
     public string LastTerritoryEvent { get; set; } = "init";
@@ -329,6 +385,8 @@ public sealed class NodeRuntimeState
     public string Owner { get; set; } = "";
     public bool Flashpoint { get; set; }
     public string? LossReason { get; set; }
+    /// <summary>Lost to a rebellion of the player's own race (T121): the traitor faction that rose; the mission to take it back faces it.</summary>
+    public string? RebelTraitorId { get; set; }
     public bool IsDeepStrike { get; set; }
     public string? DeepStrikeKind { get; set; }
     public string? File { get; set; }
@@ -513,6 +571,15 @@ public sealed class MissionOffer
     public string AlliedPartnerFactionId { get; set; } = "";
     public string AlliedPartnerName { get; set; } = "";
     public bool EnemyAlliedCoalition { get; set; }
+    /// <summary>
+    /// Who the player fights (T121): vs_other (another race, 1:1) | mirror (own race, 1:1) | ffa (1:1:1) |
+    /// coalition (2:1, the two enemies allied). Empty: an older offer, built as before from EnemyRace1/2.
+    /// </summary>
+    public string Composition { get; set; } = "";
+    /// <summary>The enemy sides when Composition is set (T121), slot 1 first. EnemyRace1/2 and EnemyAlliedCoalition say the same.</summary>
+    public List<EnemySlotDef> EnemySlots { get; set; } = new();
+    /// <summary>Allied enemies share their vision (T121, coalition only).</summary>
+    public bool AlliedVision { get; set; }
     public string AllianceLabel { get; set; } = "";
     public int? HistoricalYear { get; set; }
     public string HistoricalEventTitle { get; set; } = "";

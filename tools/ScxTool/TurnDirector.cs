@@ -127,6 +127,22 @@ public static class TurnDirector
         string? mapImageBase64Png = null,
         string? majorEventHint = null)
     {
+        var plan = GenerateTurnPlanCore(workspaceRoot, settings, sc, world, choices, chronicle, mapImageBase64Png, majorEventHint);
+        // T121: who each offer fights (vs_other, mirror, ffa, coalition), the same with or without AI.
+        MissionComposition.Apply(sc, world, plan, DifficultyRules.Load(workspaceRoot));
+        return plan;
+    }
+
+    private static TurnPlan GenerateTurnPlanCore(
+        string workspaceRoot,
+        CampaignServer.ServerSettings settings,
+        ScenarioDefinition sc,
+        CampaignWorldState world,
+        PlayerChoiceLedger choices,
+        WarChronicle chronicle,
+        string? mapImageBase64Png = null,
+        string? majorEventHint = null)
+    {
         var report = MapTopologyAnalyzer.Analyze(sc, world);
         var fallback = GenerateFallbackPlan(sc, world, choices, chronicle, report, majorEventHint);
 

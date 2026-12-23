@@ -21,7 +21,9 @@ public static class MissionSpecCompiler
         string PrimaryObjectiveSummary,
         string OptionalObjectiveSummary,
         int DifficultyTier,
-        string DifficultyLabel);
+        string DifficultyLabel,
+        // T121: the enemy sides the briefing talks about (debug server answer and tests: the same count as the map's)
+        IReadOnlyList<string>? BriefingEnemySides = null);
 
     public sealed record DifficultyProfile(
         int Tier,
@@ -350,35 +352,53 @@ public static class MissionSpecCompiler
         var forcesRules = DifficultyRules.Load(workspaceRoot);
         var forcesPlan = DifficultyRules.Resolve(forcesRules, diff.Tier, offer.MissionRole, mType, mapTiles > 0 ? mapTiles : 16384, new Random(forcesSeed));
         var defNode = sc.Nodes.FirstOrDefault(n => n.Id.Equals(offer.NodeId, StringComparison.OrdinalIgnoreCase));
-        var briefingStory = BuildStory(sc, world, offer, defNode, pRace, pFac, e1Fac, useTwoEnemies && !e2Fac.Id.Equals(e1Fac.Id, StringComparison.OrdinalIgnoreCase) ? e2Fac : null,
-            e1Race, mType, previousBattleSummary, forcesPlan, timerSec, supportSquad, hasAlliedPartner ? allyDisplayName : null,
+        // T121 (서버-AI, 브리핑 입력만): with a composition the briefing names the enemy sides of EnemySlots (a turncoat
+        // faction too) and their relation by Team. The .scx sides above are still built from e1Fac/e2Fac (T122).
+        var compSlots = offer.EnemySlots ?? new List<EnemySlotDef>();
+        bool hasComposition = !string.IsNullOrWhiteSpace(offer.Composition) && compSlots.Count > 0;
+        var bE1Fac = hasComposition ? MissionComposition.FactionOf(sc, compSlots[0]) : e1Fac;
+        var bE2Fac = hasComposition && compSlots.Count > 1 ? MissionComposition.FactionOf(sc, compSlots[1]) : e2Fac;
+        string bE1Race = hasComposition ? compSlots[0].Race : e1Race;
+        string bE2Race = hasComposition ? (compSlots.Count > 1 ? compSlots[1].Race : "") : e2Race;
+        bool bCoalition = hasComposition ? compSlots.Count > 1 && compSlots[1].Team == compSlots[0].Team : enemyCoalition;
+        bool bTwoSides = hasComposition ? compSlots.Count > 1 : useTwoEnemies && !e2Fac.Id.Equals(e1Fac.Id, StringComparison.OrdinalIgnoreCase);
+        var briefingStory = BuildStory(sc, world, offer, defNode, pRace, pFac, bE1Fac, bTwoSides ? bE2Fac : null,
+            bE1Race, mType, previousBattleSummary, forcesPlan, timerSec, supportSquad, hasAlliedPartner ? allyDisplayName : null,
             mType == "assassination" ? targetBossName : null, mType == "resource_quota" ? ((int)targetOre, (int)targetGas) : (0, 0));
 
         // Briefing (T039): a video conference. The server picks the meeting type and who takes part, the AI writes the
         // script, and a script that breaks the conference rules gives way to the built-in one.
-        bool twoEnemySides = useTwoEnemies && !e2Fac.Id.Equals(e1Fac.Id, StringComparison.OrdinalIgnoreCase);
-        var conferenceCast = ConferenceDirector.BuildCast(sc, pRace, pFac, e1Fac, twoEnemySides ? e2Fac : null, missionNum,
+        bool twoEnemySides = bTwoSides;
+        var conferenceCast = ConferenceDirector.BuildCast(hasComposition ? MissionComposition.WithTraitorCast(sc, compSlots) : sc, pRace, pFac, bE1Fac, twoEnemySides ? bE2Fac : null, missionNum,
             new ConferenceDirector.Defaults(cmdrLabel, cmdrPortrait, scaledHeroName, heroPortrait),
-            mType == "assassination" ? targetBossName : null, e1Race, twoEnemySides ? e2Race : null, CharacterTraits.Load(workspaceRoot),
+            mType == "assassination" ? targetBossName : null, bE1Race, twoEnemySides ? bE2Race : null, CharacterTraits.Load(workspaceRoot),
             StrategicMapEngine.CampaignYearFor(sc, world, offer));
         string meetingType = ConferenceDirector.PickType(sc.Id, pRace, missionNum, mType, conferenceCast);
         if (ConferenceDirector.UsableTypes(conferenceCast).Contains(offer.DebugBriefingPattern)) meetingType = offer.DebugBriefingPattern;
         var briefingPlan = ConferenceDirector.MakePlan(meetingType, mType, conferenceCast,
-            twoEnemySides ? BriefingDirector.EnemyRelation(world, e1Fac, e2Fac, enemyCoalition, sc.EnemyAlliances) : "hostile",
+            twoEnemySides ? BriefingDirector.EnemyRelation(world, bE1Fac, bE2Fac, bCoalition, hasComposition ? null : sc.EnemyAlliances) : "hostile",
             pFac.NoDiplomacy, briefingStory, PlaceNames(sc));
+        if (hasComposition)
+        {
+            briefingPlan.Composition = offer.Composition;
+            briefingPlan.MustName = compSlots.Where(x => x.IsTraitor).Select(x => x.Name).ToList();
+            briefingPlan.EnemySides = compSlots.Select(x => x.Name).ToList();
+        }
         var (warSummary, setback) = BriefingDirector.WarSituation(world);
         var briefingFacts = new BriefingDirector.Facts
         {
             Node = offer.NodeName,
             PlayerFaction = pFac.Name,
-            Enemy1 = e1Fac.Name,
-            Enemy2 = e2Fac.Name,
+            Enemy1 = bE1Fac.Name,
+            Enemy2 = bE2Fac.Name,
             Ally = allyDisplayName,
             Target = targetBossName,
             Minutes = timerSec / 60,
             ResourceFocus = resourceFocus,
             RecentSetback = setback,
-            WarSituation = warSummary
+            WarSituation = warSummary,
+            Lineup = hasComposition ? MissionComposition.LineupForPrompt(sc, offer, pRace) : "",
+            LineupKo = hasComposition ? MissionComposition.Sentence(offer, MissionComposition.OwnerName(sc, world, offer)) ?? "" : ""
         };
 
         // Generate in-game briefing dialogue (reuses AiMissionDirector with TurnOffer's narrative!)
@@ -394,13 +414,13 @@ public static class MissionSpecCompiler
             CommanderLabel = cmdrLabel,
             HeroName = scaledHeroName,
             StoryDirective = sc.RaceStorylines.TryGetValue(pRace, out var storyline) ? storyline.MissionDirective : "",
-            VsDirective = storyline == null ? "" : e1Race switch { "Terran" => storyline.VsTerranDirective, "Zerg" => storyline.VsZergDirective, _ => "" },
+            VsDirective = storyline == null ? "" : bE1Race switch { "Terran" => storyline.VsTerranDirective, "Zerg" => storyline.VsZergDirective, _ => "" },
             HeroLevel = heroLevel,
-            Enemy1Race = e1Race,
-            Enemy1FactionName = e1Fac.Name,
-            Enemy2Race = e2Race,
-            Enemy2FactionName = e2Fac.Name,
-            UseTwoEnemies = useTwoEnemies,
+            Enemy1Race = bE1Race,
+            Enemy1FactionName = bE1Fac.Name,
+            Enemy2Race = bE2Race,
+            Enemy2FactionName = bE2Fac.Name,
+            UseTwoEnemies = hasComposition ? bTwoSides : useTwoEnemies,
             NodeName = offer.NodeName,
             BattleType = offer.BattleType,
             BattleLabel = $"{offer.MissionTypeLabel} · {offer.ArchetypeLabel}",
@@ -509,7 +529,8 @@ public static class MissionSpecCompiler
         // Enemy forces, waves and the player's start by the rule table (T052); without the table, the fixed bases above.
         EnemyForces.ApplyToSpec(spec, forcesRules, diff.Tier, offer.MissionRole, mapTiles > 0 ? mapTiles : 16384, heroUid, new Random(forcesSeed));
 
-        return new CompiledMissionResult(spec, slotFactionIds, aiResult, primarySummary, optionalSummary, diff.Tier, diff.Label);
+        return new CompiledMissionResult(spec, slotFactionIds, aiResult, primarySummary, optionalSummary, diff.Tier, diff.Label,
+            twoEnemySides ? new[] { bE1Fac.Name, bE2Fac.Name } : new[] { bE1Fac.Name });
     }
 
     /// <summary>Names a briefing line may say as they are (T056): the scenario's places, regions and factions.</summary>

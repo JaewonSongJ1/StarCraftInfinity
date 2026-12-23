@@ -25,6 +25,10 @@ public static class BriefingDirector
         public string ResourceFocus { get; init; } = "";   // minerals | gas | both
         public bool RecentSetback { get; init; }
         public string WarSituation { get; init; } = "";    // for the AI prompt
+        /// <summary>T121: who the enemy sides are and how they stand to each other (English, for the AI prompt); "" for a plain 1:1.</summary>
+        public string Lineup { get; init; } = "";
+        /// <summary>T121: the same in one Korean sentence (the built-in script); "" for a plain 1:1.</summary>
+        public string LineupKo { get; init; } = "";
     }
 
     public static ushort EnemyPortrait(string race) => race switch
