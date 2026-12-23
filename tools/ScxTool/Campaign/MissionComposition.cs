@@ -211,8 +211,9 @@ public static class MissionComposition
         Mix mix, Random rng, string? forced, bool keepType = false)
     {
         // A historical enemy alliance (Three Kingdoms' Red Cliffs: Shu and Wu against Wei) keeps the offer as the turn
-        // director made it: its label, overview and coalition stay as they are.
-        bool historical = !string.IsNullOrWhiteSpace(offer.AllianceLabel) || (offer.EnemyAlliedCoalition && string.IsNullOrWhiteSpace(offer.Composition));
+        // director made it: its label, overview and coalition stay as they are (T124: the scenario's history only;
+        // an alliance label the AI wrote follows the composition below).
+        bool historical = offer.HistoricalAlliance;
         // Until the map builds the sides of a composition (T122), offers keep their old form, so the briefing and the
         // map count the same enemies (the compiler's old path). Only the debug server's force goes ahead.
         if (forced == null && (!KinScxReady || historical)) return;
@@ -319,6 +320,9 @@ public static class MissionComposition
         offer.EnemyRace1 = slots[0].Race;
         offer.EnemyRace2 = slots.Count > 1 ? slots[1].Race : "";
         offer.EnemyAlliedCoalition = comp == Coalition;
+        // T124: the alliance label says the composition: the two allied sides, or nothing (an AI label that spoke of
+        // an alliance would otherwise contradict a three-sided or 1:1 mission).
+        offer.AllianceLabel = comp == Coalition && slots.Count > 1 ? $"{slots[0].Name} · {slots[1].Name} 연합" : "";
         AddOverviewLine(offer, owner);
     }
 

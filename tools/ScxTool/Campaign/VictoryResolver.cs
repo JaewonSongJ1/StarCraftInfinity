@@ -582,18 +582,27 @@ public static partial class StrategicMapEngine
             && !string.IsNullOrWhiteSpace(replayPrioritizedEnemyFactionId)
             && !IsNoDiplomacyFaction(sc, world.PlayerFactionId))
         {
-            string crushedName = GetFaction(sc, replayPrioritizedEnemyFactionId).Name;
-            tags.Add($"FOCUSED_{replayPrioritizedEnemyFactionId.ToUpperInvariant()}");
-            AdjustDiplomacy(sc, world, world.PlayerFactionId, replayPrioritizedEnemyFactionId, -20, $"{nodeName} 3파전에서 집중 격파당함");
+            // T124: a side may be a turncoat faction (T121/T122), which exists only in the mission: it is named, but it
+            // has no relations and leaves no choice tag; diplomacy changes only between map factions.
+            string focusId = replayPrioritizedEnemyFactionId;
+            string crushedName = SideName(sc, focusId);
+            bool focusOnMap = IsMapFaction(sc, focusId);
+            if (focusOnMap)
+            {
+                tags.Add($"FOCUSED_{focusId.ToUpperInvariant()}");
+                AdjustDiplomacy(sc, world, world.PlayerFactionId, focusId, -20, $"{nodeName} 3파전에서 집중 격파당함");
+            }
             var otherEnemy = cm.SlotFactionIds.Values.FirstOrDefault(fid =>
                 !fid.Equals(world.PlayerFactionId, StringComparison.OrdinalIgnoreCase) &&
-                !fid.Equals(replayPrioritizedEnemyFactionId, StringComparison.OrdinalIgnoreCase));
-            if (!string.IsNullOrWhiteSpace(otherEnemy) && !IsNoDiplomacyFaction(sc, otherEnemy))
+                !fid.Equals(focusId, StringComparison.OrdinalIgnoreCase));
+            if (!string.IsNullOrWhiteSpace(otherEnemy) && IsMapFaction(sc, otherEnemy) && !IsNoDiplomacyFaction(sc, otherEnemy))
             {
-                string sparedName = GetFaction(sc, otherEnemy).Name;
+                string sparedName = SideName(sc, otherEnemy);
                 AdjustDiplomacy(sc, world, world.PlayerFactionId, otherEnemy, +12, $"{nodeName} 3파전에서 직접 충돌을 피함");
                 dipSummary = $"{crushedName} 집중 격파 / {sparedName} 경계 완화";
             }
+            else if (!focusOnMap)
+                dipSummary = string.IsNullOrWhiteSpace(dipSummary) ? $"{crushedName} 집중 격파" : $"{dipSummary} / {crushedName} 집중 격파";
         }
 
         // Apply strategic active effects!

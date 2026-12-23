@@ -581,6 +581,11 @@ public sealed class MissionOffer
     /// <summary>Allied enemies share their vision (T121, coalition only).</summary>
     public bool AlliedVision { get; set; }
     public string AllianceLabel { get; set; } = "";
+    /// <summary>
+    /// T124: the enemy alliance of this offer is the scenario's history (Three Kingdoms' Red Cliffs), set by the turn
+    /// director only; the opponent composition leaves such an offer as it is. A label the AI wrote is not history.
+    /// </summary>
+    public bool HistoricalAlliance { get; set; }
     public int? HistoricalYear { get; set; }
     public string HistoricalEventTitle { get; set; } = "";
     public string HistoricalEventSummary { get; set; } = "";
