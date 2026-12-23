@@ -115,4 +115,13 @@ test("one position-text definition for the checker, the AI prompt and the spec t
   // Spec texts have no place names to tell, so bare sides stay there.
   assert.equal(bare.marked, "남서부 핵심 분지");
   assert.equal(scxTool("position-text", "남편이 남부끄럽다").has, false);
+  // A side inside a word is not a side (T067 review): nothing is cut out of "이동 방향", "공동 방향", "행동방침", "이동부대".
+  for (const t of ["적 수송대의 이동 방향을 차단하라", "공동 방향으로 진군한다", "행동방침을 정한다", "이동부대를 막아라"]) {
+    const r = scxTool("position-text", t);
+    assert.equal(r.has, false, t);
+    assert.equal(r.remove, t);
+    assert.equal(r.marked, t);
+  }
+  // "동쪽 방향의" goes whole.
+  assert.equal(scxTool("position-text", "기지 동쪽 방향의 적").remove, "기지 적");
 });
