@@ -164,6 +164,8 @@ public static class OfficialMapImporter
             {
                 string oldPath = Path.Combine(outDir, old);
                 if (File.Exists(oldPath)) File.Delete(oldPath);
+                string oldLayers = Path.Combine(outDir, TerrainLayers.FileFor(old));   // T057
+                if (File.Exists(oldLayers)) File.Delete(oldLayers);
             }
             var strays = Directory.GetFiles(outDir, "*.scx").Select(Path.GetFileName).Cast<string>()
                 .Where(f => !accepted.Any(a => string.Equals(a.File, f, StringComparison.OrdinalIgnoreCase))).ToList();

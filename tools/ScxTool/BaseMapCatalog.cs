@@ -69,6 +69,22 @@ public static class BaseMapCatalog
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? OriginPath { get; set; }
         /// <summary>Walkable/buildable tiles (<see cref="PlacementGrid.Encode"/>), when the tileset files were there at import (T029).</summary>
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? Placement { get; set; }
+        /// <summary>Terrain layers v2 (T057): the layers file next to the map and a few numbers from it. Absent in older catalogs.</summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public LayersSummary? Layers { get; set; }
+    }
+
+    /// <summary>What the catalog keeps of a map's terrain layers (the layers themselves are in <see cref="File"/>).</summary>
+    public sealed class LayersSummary
+    {
+        public int Version { get; set; }
+        public string File { get; set; } = "";
+        public int Bytes { get; set; }
+        public double WalkPct { get; set; }
+        public double BuildPct { get; set; }
+        public int Regions { get; set; }
+        public int Chokes { get; set; }
+        public int RampChokes { get; set; }
+        public int Plateaus { get; set; }
     }
 
     public sealed class StartSpot
@@ -243,9 +259,32 @@ public static class BaseMapCatalog
         if (entry.Starts.Count == 0) entry.Starts = null;
 
         entry.Placement = PlacementGrid.Compute(doc, PlacementGrid.TilesetDir())?.Encode();
+        entry.Layers = WriteLayers(scxPath, doc);
 
         entry.Tags = DeriveTags(entry);
         return entry;
+    }
+
+    /// <summary>
+    /// Terrain layers v2 (T057), written next to the map as &lt;map&gt;.layers when the tileset files are there; null
+    /// otherwise (the map is still listed, as before). A failure leaves the map without layers, never out of the list.
+    /// </summary>
+    private static LayersSummary? WriteLayers(string scxPath, ChkDocument doc)
+    {
+        try
+        {
+            var layers = TerrainLayers.Compute(doc, System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(scxPath)), PlacementGrid.TilesetDir());
+            if (layers == null) return null;
+            byte[] bytes = layers.Save();
+            string file = TerrainLayers.FileFor(Path.GetFileName(scxPath));
+            File.WriteAllBytes(Path.Combine(Path.GetDirectoryName(Path.GetFullPath(scxPath))!, file), bytes);
+            return TerrainLayersTool.Summarize(layers, file, bytes.Length);
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"[지형 층] {Path.GetFileName(scxPath)} 층을 만들지 못했습니다: {ex.Message}");
+            return null;
+        }
     }
 
     private static List<string> DeriveTags(Entry e)
