@@ -557,6 +557,7 @@ class Program
                     ["prompt"] = ConferenceDirector.PromptSection(plan, facts, ""),
                     ["script"] = System.Text.Json.JsonSerializer.SerializeToNode(script, Json),
                     ["problems"] = System.Text.Json.JsonSerializer.SerializeToNode(problems, Json),
+                    ["styleNotes"] = System.Text.Json.JsonSerializer.SerializeToNode(ConferenceDirector.StyleNotes(script, plan), Json),
                     ["actions"] = ConferenceDirector.ActionCount(steps),
                     ["steps"] = System.Text.Json.JsonSerializer.SerializeToNode(steps.Select(st => new
                     {

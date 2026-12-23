@@ -848,7 +848,7 @@ public static class ConferenceDirector
     /// <summary>
     /// A plain built-in line in polite speech, for a character who speaks 존댓말 (T070): "돌파한다" → "돌파합니다",
     /// "남기지 않겠다" → "남기지 않겠습니다", "우리 것이다" → "우리 것입니다", "와 봐라" → "와 봐요", "내주지 마라" →
-    /// "내주지 마세요", "결판을 내자" → "결판을 냅시다", "몰아내 주마" → "몰아내 주겠습니다", "끝난 줄 아나?" →
+    /// "내주지 마세요", "결판을 내자" → "결판을 내시죠", "몰아내 주마" → "몰아내 주겠습니다", "끝난 줄 아나?" →
     /// "끝난 줄 압니까?", "무엇을 하겠다는 거냐" → "…겁니까", "어리석군" → "어리석군요", "노린다고?" → "노린다고요?".
     /// Only sentence ends change; polite ends stay as they are.
     /// </summary>
@@ -875,7 +875,7 @@ public static class ConferenceDirector
                     if (jong != 0 || syl == '이') return m.Value;
                     return syl == '마' ? "마세요" : syl + "요";                       // 봐라 → 봐요, 마라 → 마세요
                 case "자":
-                    return jong == 0 ? WithJong(syl, 17) + "시다" : syl + "읍시다";  // 내자 → 냅시다
+                    return jong == 0 ? syl + "시죠" : syl + "으시죠";                // 내자 → 내시죠 ("냅시다" is not 존댓말)
                 case "마":
                     return syl == '주' ? "주겠습니다" : m.Value;                      // 주마 → 주겠습니다
                 case "나":
