@@ -391,8 +391,8 @@ test("emptyOnly: a folder with any mission file left stays untouched; an empty o
 // ---- The reset in app.js (deleteScenarioBridgeFiles) with the folder step ----
 
 const CLIENT = path.join(ROOT, "client");
-const APP_SCRIPTS = ["data/maps.js", "data/han_china_map.js", "data/scenarios.js", "territory-engine.js",
-  "folder-bridge.js", "auth-client.js", "version.js", "app.js"];
+// The page scripts in index.html order (app code included), so a split of the app code needs no edit here.
+const APP_SCRIPTS = require("./client-scripts.cjs").clientScripts();
 
 // Catch-all fake DOM node: reads give stubs, calls return stubs, sets are kept.
 function stub() {

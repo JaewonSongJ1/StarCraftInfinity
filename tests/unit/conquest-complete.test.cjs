@@ -10,8 +10,8 @@ const path = require("node:path");
 const vm = require("node:vm");
 
 const CLIENT = path.resolve(__dirname, "..", "..", "client");
-const SCRIPTS = ["data/maps.js", "data/han_china_map.js", "data/scenarios.js", "territory-engine.js",
-  "folder-bridge.js", "auth-client.js", "version.js", "app.js"];
+// The page scripts in index.html order (app code included), so a split of the app code needs no edit here.
+const SCRIPTS = require("./client-scripts.cjs").clientScripts();
 
 // Any property read gives another stub, any call returns a stub, and values that are set are kept,
 // so app.js can wire its buttons and render without a browser; the test reads back what was set.
