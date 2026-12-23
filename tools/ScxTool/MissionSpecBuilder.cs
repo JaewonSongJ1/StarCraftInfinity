@@ -238,20 +238,14 @@ public static class MissionSpecBuilder
         _ => corner
     };
 
-    // "{P1_CLOCK}" tokens of older specs, and clock or compass phrases such as "7시 방향의", "(11시)",
-    // "5 o'clock" or "북서쪽 " that place a force on the map.
-    private static readonly System.Text.RegularExpressions.Regex PositionToken = new(@"\{P\d+_CLOCK\}");
-    private static readonly System.Text.RegularExpressions.Regex PositionPhrase = new(
-        @"\(\s*(?:1[0-2]|[1-9])\s*시\s*\)|(?:1[0-2]|[1-9])\s*시\s*방향(?:의|에서|에|으로|쪽)?|\b(?:1[0-2]|[1-9])\s*o'?clock\b|(?:북서|북동|남서|남동)(?:쪽|방향)(?:의|에서|에|으로)?");
-
     /// <summary>
     /// A player-visible text without anything that says where a force starts on the map (T027): the
-    /// player finds the enemy by scouting. Removes the phrases above and tidies the spaces they leave.
+    /// player finds the enemy by scouting. Removes clock positions and "…쪽/…방향" sides (<see cref="PositionText"/>) and tidies the spaces they leave.
     /// </summary>
     public static string HidePositions(string text)
     {
         if (string.IsNullOrEmpty(text)) return text;
-        string s = PositionPhrase.Replace(PositionToken.Replace(text, ""), "");
+        string s = PositionText.RemoveMarked(text);
         var lines = s.Split('\n').Select(line =>
         {
             string cr = line.EndsWith('\r') ? "\r" : "";

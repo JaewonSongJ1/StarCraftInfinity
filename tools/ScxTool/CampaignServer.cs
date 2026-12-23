@@ -1257,7 +1257,7 @@ public static class CampaignServer
 
         if (method == "GET" && path == "/api/scenario-state")
         {
-            string scenarioId = StrategicMapEngine.SanitizeId(QueryValue(ctx, "scenarioId") ?? "taros_iv");
+            string scenarioId = StrategicMapEngine.SanitizeId(QueryValue(ctx, "scenarioId") ?? StrategicMapEngine.DefaultScenarioId);
             var sc = StrategicMapEngine.LoadScenario(workspaceRoot, scenarioId);
             if (sc == null)
             {
@@ -1303,7 +1303,7 @@ public static class CampaignServer
                 ? new JsonObject()
                 : (JsonNode.Parse(body)?.AsObject() ?? new JsonObject());
 
-            string scenarioId = StrategicMapEngine.SanitizeId(req["scenarioId"]?.GetValue<string>() ?? "taros_iv");
+            string scenarioId = StrategicMapEngine.SanitizeId(req["scenarioId"]?.GetValue<string>() ?? StrategicMapEngine.DefaultScenarioId);
             string? mapImageBase64 = req["mapImageBase64"]?.GetValue<string>();
             var sc = StrategicMapEngine.LoadScenario(workspaceRoot, scenarioId);
             var world = StrategicMapEngine.LoadWorldState(workspaceRoot, scenarioId, userId);
@@ -1494,7 +1494,7 @@ public static class CampaignServer
                 ? new JsonObject()
                 : (JsonNode.Parse(body)?.AsObject() ?? new JsonObject());
 
-            string scenarioId = StrategicMapEngine.SanitizeId(req["scenarioId"]?.GetValue<string>() ?? "taros_iv");
+            string scenarioId = StrategicMapEngine.SanitizeId(req["scenarioId"]?.GetValue<string>() ?? StrategicMapEngine.DefaultScenarioId);
             string rawRace = req["race"]?.GetValue<string>() ?? "Zerg";
             string playerRace = NormalizeRace(rawRace);
             string missionLimitRaw = req["missionLimit"]?.ToString() ?? "10";
@@ -1722,7 +1722,7 @@ public static class CampaignServer
             string scenarioId = StrategicMapEngine.SanitizeId(
                 req["scenarioId"]?.GetValue<string>()
                 ?? legacyState["scenarioId"]?.GetValue<string>()
-                ?? "taros_iv");
+                ?? StrategicMapEngine.DefaultScenarioId);
             string newRace = NormalizeRace(req["race"]?.GetValue<string>() ?? "Terran");
             string missionLimitRaw = req["missionLimit"]?.ToString() ?? "10";
             int? missionLimit = int.TryParse(missionLimitRaw, out int ml) && ml > 0 ? ml : null;
@@ -1994,7 +1994,7 @@ public static class CampaignServer
                 reqBody?["scenarioId"]?.GetValue<string>()
                 ?? QueryValue(ctx, "scenarioId")
                 ?? legacyState["scenarioId"]?.GetValue<string>()
-                ?? "taros_iv");
+                ?? StrategicMapEngine.DefaultScenarioId);
 
             var scDef = StrategicMapEngine.LoadScenario(workspaceRoot, scenarioId);
             var world = StrategicMapEngine.LoadWorldState(workspaceRoot, scenarioId, userId);
@@ -2196,7 +2196,7 @@ public static class CampaignServer
 
             // Update hero XP, level, stats & kills
             var (_, heroBaseDef, _, baseHpDef, baseArmorDef, baseDmgDef, _, _, _) =
-                AiMissionDirector.GetScenarioHeroDefaults(scDef.Id, world.PlayerRace);
+                HeroDefaults.For(StrategicMapEngine.GetFaction(scDef, world.PlayerFactionId), world.PlayerRace);
             var h = world.ActiveHero;
             if (string.IsNullOrWhiteSpace(h.Name)) h.Name = heroBaseDef;
 
@@ -2309,7 +2309,7 @@ public static class CampaignServer
                 reqBody?["scenarioId"]?.GetValue<string>()
                 ?? QueryValue(ctx, "scenarioId")
                 ?? legacyState["scenarioId"]?.GetValue<string>()
-                ?? "taros_iv");
+                ?? StrategicMapEngine.DefaultScenarioId);
 
             string? reqNodeId = reqBody?["nodeId"]?.GetValue<string>() ?? QueryValue(ctx, "nodeId");
             string missionLimitRaw = reqBody?["missionLimit"]?.ToString() ?? QueryValue(ctx, "missionLimit") ?? "10";

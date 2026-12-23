@@ -43,10 +43,13 @@ public static class StrategicMapEngine
     public static ICampaignStore GetStore(string workspaceRoot) =>
         _overrideStore ?? StoreCache.GetOrAdd(Path.GetFullPath(workspaceRoot), root => new LocalFileCampaignStore(root));
 
+    /// <summary>The scenario a request without one means, and the first in the list (T067: one place for it).</summary>
+    public const string DefaultScenarioId = "taros_iv";
+
     public static string SanitizeId(string? id)
     {
-        string clean = new string((id ?? "taros_iv").Where(c => char.IsLetterOrDigit(c) || c == '_' || c == '-').ToArray());
-        return string.IsNullOrWhiteSpace(clean) ? "taros_iv" : clean.ToLowerInvariant();
+        string clean = new string((id ?? DefaultScenarioId).Where(c => char.IsLetterOrDigit(c) || c == '_' || c == '-').ToArray());
+        return string.IsNullOrWhiteSpace(clean) ? DefaultScenarioId : clean.ToLowerInvariant();
     }
 
     public static string GetScenarioStateDir(string workspaceRoot, string scenarioId, string userId = LocalFileCampaignStore.DefaultLocalUserId) =>
@@ -178,24 +181,21 @@ public static class StrategicMapEngine
         string scenariosRoot = Path.Combine(workspaceRoot, "scenarios");
         if (!Directory.Exists(scenariosRoot)) return result;
 
-        string[] preferredOrder = { "taros_iv", "valkarion_sector", "three_kingdoms", "earth_invasion" };
-        var dirs = Directory.GetDirectories(scenariosRoot)
-            .Select(Path.GetFileName)
-            .Where(n => !string.IsNullOrWhiteSpace(n))
-            .Cast<string>()
-            .OrderBy(n =>
-            {
-                int idx = Array.IndexOf(preferredOrder, n.ToLowerInvariant());
-                return idx >= 0 ? idx : 100;
-            })
-            .ThenBy(n => n, StringComparer.OrdinalIgnoreCase);
-
-        foreach (var dirName in dirs)
+        foreach (var dirName in Directory.GetDirectories(scenariosRoot).Select(Path.GetFileName))
         {
+            if (string.IsNullOrWhiteSpace(dirName)) continue;
             var sc = LoadScenario(workspaceRoot, dirName, bypassCache);
             if (sc != null) result.Add(sc);
         }
-        return result;
+        // T067: the order is the data's (scenario.json "order"); without one, the default scenario first, then those
+        // that can be played, drafts, and those in development, each by id.
+        static int StatusRank(ScenarioDefinition s) => s.InDevelopment ? 2 : string.Equals(s.Status, "draft", StringComparison.OrdinalIgnoreCase) ? 1 : 0;
+        return result
+            .OrderBy(s => s.Order ?? int.MaxValue)
+            .ThenBy(s => s.Id.Equals(DefaultScenarioId, StringComparison.OrdinalIgnoreCase) ? 0 : 1)
+            .ThenBy(StatusRank)
+            .ThenBy(s => s.Id, StringComparer.OrdinalIgnoreCase)
+            .ToList();
     }
 
     public static JsonNode? LoadRawScenarioJson(string workspaceRoot, string scenarioId)
@@ -280,7 +280,7 @@ public static class StrategicMapEngine
         string userId = LocalFileCampaignStore.DefaultLocalUserId)
     {
         var pFac = GetFactionForRace(sc, playerRace);
-        var (_, heroBase, heroTitle, hp, armor, dmg, _, _, _) = AiMissionDirector.GetScenarioHeroDefaults(sc.Id, playerRace);
+        var (_, heroBase, heroTitle, hp, armor, dmg, _, _, _) = HeroDefaults.For(pFac, playerRace);
 
         var hero = new HeroRuntimeState
         {
@@ -397,7 +397,7 @@ public static class StrategicMapEngine
         var newFac = GetFactionForRace(sc, newRace);
         if (!world.RaceHeroes.TryGetValue(newRace, out var newHero))
         {
-            var (_, heroBase, heroTitle, hp, armor, dmg, _, _, _) = AiMissionDirector.GetScenarioHeroDefaults(sc.Id, newRace);
+            var (_, heroBase, heroTitle, hp, armor, dmg, _, _, _) = HeroDefaults.For(newFac, newRace);
             newHero = new HeroRuntimeState
             {
                 Id = $"{newRace.ToLowerInvariant()}_hero",
