@@ -708,6 +708,59 @@ public static class ConferenceDirector
         return notes;
     }
 
+    /// <summary>
+    /// Mends what can be mended without changing what anyone says (T105: one line by someone who never entered threw
+    /// away a whole AI script). A member of the meeting who speaks while not present enters just before that line; a
+    /// second "enter" of someone present and a "leave" of someone not present are dropped; whoever is still present
+    /// after the last line leaves at the end. Everything else is left for Check. Returns what was mended, for the log.
+    /// </summary>
+    public static List<string> Repair(Script s, Plan plan)
+    {
+        var fixes = new List<string>();
+        var present = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var events = new List<Event>();
+        foreach (var e in s.Events)
+        {
+            string type = (e.Type ?? "").Trim().ToLowerInvariant();
+            string id = (e.Who ?? "").Trim();
+            if (plan.Find(id) == null && id.ToLowerInvariant() is "adjutant" or "부관" or "hq") id = plan.Cast.Adjutant.Id;
+            var who = plan.Find(id);
+            if (who == null) { events.Add(e); continue; }   // an unknown name stays for Check
+            switch (type)
+            {
+                case "enter":
+                    if (!present.Add(who.Id)) { fixes.Add($"이미 들어와 있는 {who.Name}의 들어옴을 뺌"); continue; }
+                    break;
+                case "leave":
+                    if (!present.Remove(who.Id)) { fixes.Add($"없는 {who.Name}의 나감을 뺌"); continue; }
+                    break;
+                case "say":
+                case "notice":
+                    if (present.Add(who.Id))
+                    {
+                        events.Add(new Event { Type = "enter", Who = who.Id });
+                        fixes.Add($"들어오지 않은 {who.Name}이(가) 말하기 전에 들어옴을 넣음");
+                    }
+                    break;
+            }
+            events.Add(e);
+        }
+        if (present.Count > 0)
+        {
+            foreach (var id in present.ToList()) events.Add(new Event { Type = "leave", Who = id });
+            fixes.Add($"끝까지 남은 {string.Join(", ", present.Select(id => plan.Find(id)?.Name ?? id))}의 나감을 넣음");
+        }
+        s.Events = events;
+        return fixes;
+    }
+
+    /// <summary>Repair, then Check (T105): the problems that are left, and what was mended.</summary>
+    public static List<string> RepairAndCheck(Script s, Plan plan, out List<string> fixes)
+    {
+        fixes = Repair(s, plan);
+        return Check(s, plan);
+    }
+
     public static List<string> Check(Script s, Plan plan)
     {
         var problems = new List<string>();

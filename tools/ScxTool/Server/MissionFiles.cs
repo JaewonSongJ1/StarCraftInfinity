@@ -229,6 +229,24 @@ public static partial class CampaignServer
         return $"{name}={m}({(th == "none" ? "생각 없음" : "생각 " + th)})";
     }
 
+    /// <summary>
+    /// The mission briefing's part of a log line (T105): the call as <see cref="AiCallLabel"/> writes it, then
+    /// " 재요청" when it was asked for twice, "(고침)" when the server mended the script, or " → 기본 대본(검사 탈락)"
+    /// when the script failed the check and the built-in one went in.
+    /// </summary>
+    private static string MissionCallLabel(AiMissionDirector.AiGenerationResult r, ServerSettings s)
+    {
+        string label = AiCallLabel("미션 브리핑", r.UsedAi, r.Model, s, AiQuality.Use.Mission);
+        if (!r.UsedAi) return label;
+        if (r.Retried) label += " 재요청";
+        return r.ScriptOutcome switch
+        {
+            "fixed" => label + "(고침)",
+            "fallback" => label + " → 기본 대본(검사 탈락)",
+            _ => label
+        };
+    }
+
     private static string MapLogLabel(bool simulated) =>
         simulated ? "생략(베이스 맵 없음 · 디버그 모의 진행)" : "실제 .scx 생성";
 

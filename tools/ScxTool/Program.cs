@@ -61,6 +61,9 @@ class Program
         if (args.Length >= 9 && args[0] == "check-conference-script")
             return CheckConferenceScript(args);
 
+        if (args.Length >= 9 && args[0] == "repair-conference-script")
+            return CheckConferenceScript(args, repair: true);
+
         if (args.Length < 2)
         {
             Console.WriteLine("Usage:");
@@ -92,6 +95,7 @@ class Program
             Console.WriteLine("  ScxTool briefing-samples [workspaceRoot]");
             Console.WriteLine("  ScxTool briefing-data <workspaceRoot> <scenarioId> lore|relation|cast ...");
             Console.WriteLine("  ScxTool check-conference-script <workspaceRoot> <scenarioId> <factionId> <missionType> <focus|-> <meeting> <relation> <script.json>");
+            Console.WriteLine("  ScxTool repair-conference-script (same arguments: the server's mending first, then the check)");
             Console.WriteLine("  ScxTool pick-base-maps <mapsDir> <times> [missionType] [usedMaps] [tileset] [missionNumber] [missionLimit]");
             Console.WriteLine("  ScxTool preview-window <second,second,...>");
             Console.WriteLine("  ScxTool preview-window-pruned <anything>");
@@ -626,7 +630,7 @@ class Program
     /// T039 tests: checks a script (as the AI would send it) against the plan briefing-samples makes for the same
     /// scenario, faction, mission type and meeting type. Prints the problems and the tidied script.
     /// </summary>
-    static int CheckConferenceScript(string[] a)
+    static int CheckConferenceScript(string[] a, bool repair = false)
     {
         // check-conference-script <workspaceRoot> <scenarioId> <factionId> <missionType> <focus|-> <meeting> <relation> <script.json>
         var sc = StrategicMapEngine.LoadScenario(a[1], a[2], bypassCache: true) ?? throw new ArgumentException("scenario " + a[2]);
@@ -636,11 +640,13 @@ class Program
         var plan = ConferenceDirector.MakePlan(a[6], a[4], cast, a[7], pFac.NoDiplomacy, SampleStory, MissionSpecCompiler.PlaceNames(sc));
         var script = System.Text.Json.JsonSerializer.Deserialize<ConferenceDirector.Script>(File.ReadAllText(a[8], Encoding.UTF8),
             new System.Text.Json.JsonSerializerOptions { PropertyNameCaseInsensitive = true })!;
-        var problems = ConferenceDirector.Check(script, plan);
+        var fixes = new List<string>();
+        var problems = repair ? ConferenceDirector.RepairAndCheck(script, plan, out fixes) : ConferenceDirector.Check(script, plan);
         Console.OutputEncoding = new UTF8Encoding(false);
         Console.WriteLine(new System.Text.Json.Nodes.JsonObject
         {
             ["problems"] = System.Text.Json.JsonSerializer.SerializeToNode(problems, Json),
+            ["fixes"] = System.Text.Json.JsonSerializer.SerializeToNode(fixes, Json),
             ["styleNotes"] = System.Text.Json.JsonSerializer.SerializeToNode(ConferenceDirector.StyleNotes(script, plan), Json),
             ["script"] = System.Text.Json.JsonSerializer.SerializeToNode(script, Json),
             ["steps"] = problems.Count > 0 ? null : System.Text.Json.JsonSerializer.SerializeToNode(

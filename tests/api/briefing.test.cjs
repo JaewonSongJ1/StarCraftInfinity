@@ -530,3 +530,35 @@ test("check-mission reports a portrait that talks off screen, or stays on screen
   assert.notEqual(r.status, 0, r.out);
   assert.match(r.out, /끝날 때 초상화/);
 });
+
+// T105: the server mends what it safely can before the check, so one misplaced line no longer costs the AI's script.
+test("repair-conference-script: a speaker who never entered enters just before the line; extra enters and leaves go", () => {
+  const s = find("taros_iv", "Terran", "survival", "enemy_taunt");
+  const enemy = s.cast.find(c => c.side === "enemy").id;
+  const script = copy(s);
+  const at = script.events.findIndex(e => e.type === "enter" && e.who === enemy);
+  script.events.splice(at, 1);                                                  // the enemy speaks without entering
+  const firstLine = script.events.findIndex(e => e.who === enemy);
+  script.events.splice(firstLine, 0, { type: "leave", who: enemy });            // and leaves before it was there
+  const plainCheck = checkScript(s, script);
+  assert.ok(plainCheck.problems.some(p => /들어오지 않은/.test(p)), JSON.stringify(plainCheck.problems));
+
+  const f = path.join(DIR, `repair-${process.hrtime.bigint()}.json`);
+  fs.writeFileSync(f, JSON.stringify(script));
+  const r = scxTool("repair-conference-script", LOCAL_WS, s.scenario, s.faction, s.type, s.focus || "-", s.meeting, s.relation, f);
+  assert.equal(r.status, 0, r.out);
+  const got = JSON.parse(r.out);
+  assert.deepEqual(got.problems, []);
+  assert.equal(got.fixes.length, 2, JSON.stringify(got.fixes));
+  assert.match(got.fixes[0], /^없는 .+의 나감을 뺌$/);
+  assert.match(got.fixes[1], /^들어오지 않은 .+이\(가\) 말하기 전에 들어옴을 넣음$/);
+  const i = got.script.events.findIndex(e => e.who === enemy);
+  assert.equal(got.script.events[i].type, "enter");
+  assert.equal(got.script.events[i + 1].type, "say");
+  assert.deepEqual(stepProblems(got.steps), []);
+
+  // a good script needs no mending
+  fs.writeFileSync(f, JSON.stringify(s.script));
+  const same = JSON.parse(scxTool("repair-conference-script", LOCAL_WS, s.scenario, s.faction, s.type, s.focus || "-", s.meeting, s.relation, f).out);
+  assert.deepEqual([same.problems, same.fixes], [[], []]);
+});

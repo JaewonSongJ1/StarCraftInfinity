@@ -417,18 +417,32 @@ public static class MissionSpecCompiler
             DifficultyTier = diff.Tier,
             PreviousBattleSummary = previousBattleSummary,
             PlaceNames = briefingPlan.PlaceNames,
-            BriefingSection = ConferenceDirector.PromptSection(briefingPlan, briefingFacts, ConferenceDirector.Chronicle(world))
+            BriefingSection = ConferenceDirector.PromptSection(briefingPlan, briefingFacts, ConferenceDirector.Chronicle(world)),
+            // The same mending and check as below, so a script that still fails is asked for once more (T105).
+            ScriptCheck = creative => creative.ToScript(briefingPlan.MeetingType) is { } s
+                ? ConferenceDirector.RepairAndCheck(s, briefingPlan, out _)
+                : new List<string> { "AI 대본 없음" }
         });
         var ai = aiResult.Creative;
 
-        // The AI's script when it keeps every conference rule, else the built-in script of the same meeting.
+        // The AI's script, mended where the fix is safe (T105), when it keeps every conference rule; else the built-in
+        // script of the same meeting.
         var briefingScript = ai?.ToScript(briefingPlan.MeetingType);
-        var scriptProblems = briefingScript == null ? new List<string> { "AI 대본 없음" } : ConferenceDirector.Check(briefingScript, briefingPlan);
+        var scriptFixes = new List<string>();
+        var scriptProblems = briefingScript == null ? new List<string> { "AI 대본 없음" } : ConferenceDirector.RepairAndCheck(briefingScript, briefingPlan, out scriptFixes);
         if (scriptProblems.Count > 0)
         {
             if (briefingScript != null)
-                Console.WriteLine($"[브리핑] AI 대본을 쓰지 않고 기본 대본을 씁니다: {string.Join("; ", scriptProblems.Take(4))}");
+            {
+                Console.WriteLine($"[브리핑] AI 대본을 쓰지 않고 기본 대본을 씁니다(검사 탈락): {string.Join("; ", scriptProblems.Take(4))}");
+                aiResult = aiResult with { ScriptOutcome = "fallback" };
+            }
             briefingScript = ConferenceDirector.Builtin(briefingPlan, briefingFacts);
+        }
+        else if (scriptFixes.Count > 0)
+        {
+            Console.WriteLine($"[브리핑] 대본 고침: {string.Join("; ", scriptFixes)}");
+            aiResult = aiResult with { ScriptOutcome = "fixed" };
         }
 
         // A title that says where on the map something is gives way to the offer's title (T056), as a line would.

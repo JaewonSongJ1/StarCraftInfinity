@@ -159,7 +159,7 @@ public static partial class CampaignServer
                 scxBuildMs = swStep.ElapsedMilliseconds;
             }
             long totalMs = swTotal.ElapsedMilliseconds;
-            Console.WriteLine($"[성능] 캠페인 시작 ({scenarioId}) | 총 {totalMs}ms | 전황 분석 AI {turnDirectorMs}ms | 미션 브리핑 AI {aiCompileMs}ms | 음성 {voiceMs}ms | 맵 빌드 {scxBuildMs}ms | {AiQualityLabel(effStartSettings)} | {AiCallLabel("전황 분석", turnPlan.UsedAi, turnPlan.Model, effStartSettings, AiQuality.Use.TurnPlan)} | {AiCallLabel("미션 브리핑", aiResult.UsedAi, aiResult.Model, effStartSettings, AiQuality.Use.Mission)}");
+            Console.WriteLine($"[성능] 캠페인 시작 ({scenarioId}) | 총 {totalMs}ms | 전황 분석 AI {turnDirectorMs}ms | 미션 브리핑 AI {aiCompileMs}ms | 음성 {voiceMs}ms | 맵 빌드 {scxBuildMs}ms | {AiQualityLabel(effStartSettings)} | {AiCallLabel("전황 분석", turnPlan.UsedAi, turnPlan.Model, effStartSettings, AiQuality.Use.TurnPlan)} | {MissionCallLabel(aiResult, effStartSettings)}");
 
             string p1Clock = MissionSpecBuilder.CornerToClockLabel(assignedCorners.GetValueOrDefault(0, "SW"));
 
@@ -200,7 +200,7 @@ public static partial class CampaignServer
             // Sync legacy campaign_state.json for backwards compatibility (local single-user mode only)
             var state = isLocalUser ? SyncLegacyStateJson(statePath, world) : new JsonObject();
 
-            DebugLog($"미션 시작: {missionId} | 시나리오={scenarioId} | 미션 유형={spec.MissionType} | 파일={fileName} | 시작 위치={p1Clock} | 종족={playerRace} | 난이도=Tier{compiled.DifficultyTier} | {AiQualityLabel(effStartSettings)} | {AiCallLabel("전황 분석", turnPlan.UsedAi, turnPlan.Model, effStartSettings, AiQuality.Use.TurnPlan)} | {AiCallLabel("미션 브리핑", aiResult.UsedAi, aiResult.Model, effStartSettings, AiQuality.Use.Mission)} | 맵={MapLogLabel(simulateMapBuild)}{voiceNote}");
+            DebugLog($"미션 시작: {missionId} | 시나리오={scenarioId} | 미션 유형={spec.MissionType} | 파일={fileName} | 시작 위치={p1Clock} | 종족={playerRace} | 난이도=Tier{compiled.DifficultyTier} | {AiQualityLabel(effStartSettings)} | {AiCallLabel("전황 분석", turnPlan.UsedAi, turnPlan.Model, effStartSettings, AiQuality.Use.TurnPlan)} | {MissionCallLabel(aiResult, effStartSettings)} | 맵={MapLogLabel(simulateMapBuild)}{voiceNote}");
             string startMsg = simulateMapBuild
                 ? (turnPlan.UsedAi || aiResult.UsedAi ? $"미션이 생성되었습니다. (AI: {turnPlan.Model} · 디버그 시뮬레이션)" : "미션이 생성되었습니다. (디버그 시뮬레이션 — 기본 맵 미설치)")
                 : (turnPlan.UsedAi || aiResult.UsedAi ? $"미션이 생성되었습니다. (AI: {turnPlan.Model})" : "미션이 생성되었습니다.");

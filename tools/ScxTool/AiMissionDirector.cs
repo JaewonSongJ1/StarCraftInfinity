@@ -73,6 +73,11 @@ public static class AiMissionDirector
         public List<string> PlaceNames { get; set; } = new();
         /// <summary>Mission type instructions and the conference: cast, meeting flow and rules (T039).</summary>
         public string BriefingSection { get; set; } = "";
+        /// <summary>
+        /// The conference check of a script, after the server's own mending (T105): the problems left. A script with
+        /// problems is asked for once more with them listed. Null = no check here.
+        /// </summary>
+        public Func<AiMissionCreative, List<string>>? ScriptCheck { get; set; }
     }
 
     public sealed class AiMissionCreative
@@ -106,7 +111,13 @@ public static class AiMissionDirector
         string Provider,
         string Model,
         AiMissionCreative? Creative,
-        string Note);
+        string Note)
+    {
+        /// <summary>The mission was asked for a second time (a broken answer, or a script that failed the check; T105).</summary>
+        public bool Retried { get; init; }
+        /// <summary>What became of the AI script (T105): null = used as it came, "fixed" = used after mending, "fallback" = the built-in script instead.</summary>
+        public string? ScriptOutcome { get; init; }
+    }
 
     public sealed record AiTestResult(
         bool Ok,
@@ -160,23 +171,38 @@ public static class AiMissionDirector
             string systemPrompt = BuildSystemPrompt();
             string userPrompt = BuildUserPrompt(ctx, lore);
 
-            // An answer that does not read as the script (broken JSON, no events) is asked for once more (T035).
-            AiMissionCreative? parsed = null;
-            for (int attempt = 1; attempt <= 2 && parsed == null; attempt++)
+            // An answer that does not read as the script (broken JSON, no events) is asked for once more (T035), and so
+            // is a script that fails the conference check after the server's mending, with its problems listed (T105).
+            // At most two calls; the last answer that reads goes on (the compiler falls back if it still fails).
+            AiMissionCreative? best = null;
+            bool retried = false;
+            string prompt = userPrompt;
+            for (int attempt = 1; attempt <= 2; attempt++)
             {
-                string rawText = CallProviderAsync(provider, model, settings.AiApiKey, settings.AiBaseUrl, systemPrompt, userPrompt, BriefingMaxOutputTokens,
+                string rawText = CallProviderAsync(provider, model, settings.AiApiKey, settings.AiBaseUrl, systemPrompt, prompt, BriefingMaxOutputTokens,
                     route.Thinking, attempt == 1 ? "mission" : "mission (retry)")
                     .GetAwaiter().GetResult();
-                parsed = TryParseCreative(rawText, out string? why);
-                if (parsed == null) Console.WriteLine($"[AI 경고] 미션 브리핑 응답 {attempt}번째를 읽지 못함({why})" + (attempt == 1 ? " → 한 번 더 요청" : ""));
+                var parsed = TryParseCreative(rawText, out string? why);
+                if (parsed == null)
+                {
+                    Console.WriteLine($"[AI 경고] 미션 브리핑 응답 {attempt}번째를 읽지 못함({why})" + (attempt == 1 ? " → 한 번 더 요청" : ""));
+                    if (attempt == 1) { retried = true; prompt = userPrompt; }
+                    continue;
+                }
+                SanitizeCreative(parsed, ctx);
+                best = parsed;
+                var problems = ctx.ScriptCheck?.Invoke(parsed) ?? new List<string>();
+                if (problems.Count == 0 || attempt == 2) break;
+                Console.WriteLine($"[브리핑] AI 대본이 검사에 걸려 문제를 알려 주고 한 번 더 요청합니다: {string.Join("; ", problems.Take(4))}");
+                prompt = userPrompt + RetryNote(problems);
+                retried = true;
             }
-            if (parsed == null)
+            if (best == null)
             {
-                return new AiGenerationResult(false, provider, model, null, "AI 응답 형식 불완전 — 내장 템플릿 사용");
+                return new AiGenerationResult(false, provider, model, null, "AI 응답 형식 불완전 — 내장 템플릿 사용") { Retried = retried };
             }
 
-            SanitizeCreative(parsed, ctx);
-            return new AiGenerationResult(true, provider, model, parsed, $"AI 생성 완료 ({provider}/{model})");
+            return new AiGenerationResult(true, provider, model, best, $"AI 생성 완료 ({provider}/{model})") { Retried = retried };
         }
         catch (Exception ex)
         {
@@ -184,6 +210,14 @@ public static class AiMissionDirector
             return new AiGenerationResult(false, provider, model, null, $"AI 연결 실패({ex.Message}) — 내장 템플릿 사용");
         }
     }
+
+    /// <summary>
+    /// The note added to the prompt when the script is asked for again (T105): the check's problems, in Korean as the
+    /// checker writes them.
+    /// </summary>
+    internal static string RetryNote(IEnumerable<string> problems) =>
+        "\n\nYOUR PREVIOUS ANSWER BROKE THESE RULES (the server's check; \"사건 N\" is the N-th event). Write the whole answer again as the same JSON, keeping every rule above and fixing each of these:\n"
+        + string.Join("\n", problems.Take(8).Select(p => "- " + p));
 
     public sealed class MissionPreviewRequest
     {
