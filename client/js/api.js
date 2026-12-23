@@ -403,14 +403,14 @@ async function syncState() {
         if (data.state.activeHero) liveActiveHero = data.state.activeHero;
         if (Array.isArray(data.state.fallenHeroes)) liveFallenHeroes = data.state.fallenHeroes;
         if (data.state.campaignPhase) liveCampaignPhase = data.state.campaignPhase;
-        const taros = window.SCENARIOS.find(s => s.id === "taros_iv");
-        if (taros && data.state.currentMission?.file) {
+        const defaultSc = window.SCENARIOS.find(s => s.id === DEFAULT_SCENARIO_ID);
+        if (defaultSc && data.state.currentMission?.file) {
           const curFile = data.state.currentMission.file.replace(/^output[\\/]/, "");
-          const fp = taros.nodes.find(n => n.flashpoint);
+          const fp = defaultSc.nodes.find(n => n.flashpoint);
           if (fp) fp.file = curFile;
-          // Only while Taros IV is the open scenario: another scenario's help names its own folder.
-          if (activeScenarioId === taros.id) {
-            updateHowToPlayTooltip(getScenarioDeployFolder(taros), data.state.currentMission.fileName || curFile.split(/[\\/]/).pop());
+          // Only while that scenario is open: another scenario's help names its own folder.
+          if (activeScenarioId === defaultSc.id) {
+            updateHowToPlayTooltip(getScenarioDeployFolder(defaultSc), data.state.currentMission.fileName || curFile.split(/[\\/]/).pop());
           }
         }
         if (data.state.campaignProgress?.endingReached && data.state.scenarioId) {

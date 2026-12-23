@@ -2,6 +2,10 @@
 // races, saved map states, scenario deploy folders; getScenario / getFaction.
 // Part of the client split from app.js (T066); all page scripts share one global scope.
 
+// The scenario the server falls back to (ScenarioRepository.DefaultScenarioId): its legacy /api/state
+// answer is about this one, and a first visit shows its Continue dialog.
+const DEFAULT_SCENARIO_ID = "taros_iv";
+
 let activeScreen = "splash";
 let activeScenarioId = window.SCENARIOS[0].id;
 let activeWrTab = "map";
@@ -445,8 +449,8 @@ function loadProgressMap() {
     const raw = localStorage.getItem(PROGRESS_KEY);
     if (raw) return JSON.parse(raw);
   } catch {}
-  // Default: Taros-IV already has a replay folder/progress to showcase the Continue dialog!
-  return { taros_iv: true };
+  // Default: the default scenario already has a replay folder/progress to showcase the Continue dialog!
+  return { [DEFAULT_SCENARIO_ID]: true };
 }
 
 function saveProgressMap(map) {
