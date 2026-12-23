@@ -279,6 +279,9 @@ function closeSwitchRaceView() {
 }
 
 async function applySwitchRaceConfirmed() {
+  // Switching race makes a mission too: the same sign-in and trial checks as the other two (T117).
+  if (!ensureSignedInForOnlinePlay()) return;
+  if (!(await confirmAiForNextMission())) return;
   // Check the Maps folder before anything changes, so cancelling leaves the campaign as it was.
   if (!(await ensureMissionFolderReady(document.getElementById("btnSwitchRaceApply")))) return;
   const sc = getScenario();

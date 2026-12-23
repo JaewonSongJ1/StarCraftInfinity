@@ -399,9 +399,12 @@ function openLoginRequiredModal() {
 // True when the player may go on; otherwise the sign-in note is shown.
 // A sign-in the server could not check yet (authPending, T114) is not a guest: no sign-in note, the
 // player is told to try again and the check is asked once more.
+// Also while a token from another tab is being checked (T117): the account, and so the key to send,
+// is not known yet, and a mission made meanwhile would spend a trial instead of the player's key.
 function ensureSignedInForOnlinePlay() {
-  if (!isOnlineGuest()) return true;
   const st = window.AuthClient ? window.AuthClient.getState() : null;
+  const online = location.protocol !== "file:" && !!(st && st.onlineMode);
+  if (!isOnlineGuest() && !(online && st.authPending)) return true;
   if (st && st.authPending && !serverLoginRequired) {
     noteAuthUnavailable();
     try { window.AuthClient.refreshMe(); } catch {}
