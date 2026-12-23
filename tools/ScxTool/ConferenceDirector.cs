@@ -439,7 +439,7 @@ public static class ConferenceDirector
         sb.AppendLine("  4. While an enemy is present, never tell the mission goal or the plan.");
         sb.AppendLine("  5. The last spoken line gives the mission goal, said by the adjutant or an ally, marked \"objective\": true. After it only \"leave\" events.");
         sb.AppendLine($"  6. Write AT LEAST {WantSpeechMin} and at most {WantSpeechMax} say/notice events (never more than {MaxSpeechEvents}); count them before you answer: eight or ten lines are too few, more than {WantSpeechMax} too long. Keep it tight: leave out long enemy threats and repeated agreement; keep the reactions, the feelings and each speaker's register. Each Korean line one or two short sentences, at most {MaxLineChars} chars (a longer line takes two briefing lines and uses up the briefing's room); never write the speaker's name inside a line. Each line has \"ko\" and \"en\" (short English voice line, max 130 chars).");
-        sb.AppendLine("  7. Correct standard Korean spelling and grammar; no made-up words. Every \"who\" is one of the ids above.");
+        sb.AppendLine("  7. Correct standard Korean spelling and grammar; no made-up words. Every \"who\" is one of the ids above. Write times, distances, counts and odds in Arabic digits (\"6분 뒤\", \"3분 간격\", \"18분\", \"5,000\"), never as Korean number words (\"여섯 분\", \"세 분\", \"육 분\", \"삼 분\": the voice reads \"세 분\" as three people).");
         if (plan.InPerson)
             sb.AppendLine("  8. No words of calls or devices anywhere: never 통신, 연결, 채널, 화상, 교신, 무전, 송신, 수신, 신호, 회선. People come in person, messengers ride, spies report.");
         return sb.ToString();
@@ -669,6 +669,7 @@ public static class ConferenceDirector
                     // A line longer than one briefing line is split in two; longer than two does not fit.
                     else if (e.Ko.Length > 2 * MaxLineChars) problems.Add($"사건 {i + 1}: 대사가 {e.Ko.Length}자 (최대 {2 * MaxLineChars}자)");
                     if (HasPosition(e.Ko, plan.PlaceNames)) problems.Add($"사건 {i + 1}: 위치 표현");
+                    if (KoreanNumbers.HasWordTime(e.Ko ?? "")) problems.Add($"사건 {i + 1}: 시간을 한글 수사로 씀");
                     if (plan.InPerson && HasCallWords(e.Ko)) problems.Add($"사건 {i + 1}: 대면 회의에 통신 말");
                     if (e.Objective)
                     {
@@ -715,7 +716,8 @@ public static class ConferenceDirector
             var m = Regex.Match(v, "^" + Regex.Escape(speakerName) + @"\s*[:：]\s*");
             if (m.Success) v = v[m.Length..].Trim();
         }
-        return v.Trim('"', '“', '”').Trim();
+        // times in digits (T082): "여섯 분 뒤" read as "six persons later"
+        return KoreanNumbers.Digits(v.Trim('"', '“', '”').Trim(), out _);
     }
 
     // ------------------------------------------------------------------
