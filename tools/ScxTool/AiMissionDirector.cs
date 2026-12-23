@@ -537,15 +537,15 @@ public static class AiMissionDirector
         HARD RULES:
         1. NEVER use official canon StarCraft characters (Raynor, Kerrigan, Zeratul, Fenix, Tassadar, Aldaris, Mengsk, Artanis, DuGalle, Stukov, Duke, etc.).
         2. Output ONLY a single valid JSON object with NO markdown fences or commentary outside JSON.
-        3. Keep each Korean script line concise (1-2 sentences, max 95 Korean characters) so StarCraft Brood War's briefing box never overflows.
-        4. Keep each English voice line ("en") concise (1-2 sentences, max 130 characters), matching the tone of the Korean line for TTS audio synthesis.
+        3. One script line is one speaker's turn: when a character keeps talking, it stays ONE line of several sentences (max 250 Korean characters; the briefing box scrolls), never two lines in a row by the same character.
+        4. Keep each English voice line ("en") concise (1-3 sentences, max 200 characters), matching the tone of the Korean line for TTS audio synthesis.
         5. NEVER use mechanical Korean particle notation like '을(를)', '이(가)', '은(는)', '과(와)'. Write 100% natural Korean grammar.
         6. In 'description', strictly use polite formal Korean endings ('~합니다.', '~입니다.', '~하십시오.') consistently across all sentences — NEVER mix '~한다.' / '~이다.' plain endings.
         7. ONLY when a 'Historical Event Match' field is explicitly provided in the user prompt, weave that exact event name and year into the mission title and briefing. If no 'Historical Event Match' field is provided, NEVER invent or mention unrelated historical events.
         8. NEVER say where any force's base or start location is on the battle map — not in the title, description or briefing lines: no clock directions ('7시', '11시 방향', "7 o'clock"), no compass directions for bases ('북서쪽 적 기지', 'northwest base'), no coordinates. The player finds the enemy by scouting.
         9. The user prompt gives the mission type, the story of the mission, the conference participants (with the ids and personalities to use), the purpose of the meeting and the rules that hold. Follow every rule; how the conversation goes is yours to write. The game adds the speakers' names, never write them inside a line. Every line must fit the mission type's victory condition — a survival, resource or rescue briefing never orders the player to annihilate the enemy.
         10. Write a real conversation, not a list of announcements: the characters answer each other in their own voices, and the story (why here, why now, what is at stake) comes out in what they say. Enemies speak in their own voice (warnings, mockery, sarcasm, threats) and always leave before the plan and the mission goal are told.
-        11. The briefing is a tight conversation, neither a few lines nor a long one: 14 to 18 spoken lines (say and notice events together).
+        11. The briefing is a tight conversation, neither a few lines nor a long one: 8 to 11 spoken lines (say and notice events together, one turn of speech each), about 400 to 550 Korean characters in all.
             Times, distances, counts and odds in Arabic digits ("6분 뒤", "3분 간격", "18분", "5,000"), never Korean number words ("여섯 분", "세 분", "육 분", "삼 분").
         12. JSON schema:
         {

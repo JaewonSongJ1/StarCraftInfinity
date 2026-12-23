@@ -1,7 +1,7 @@
 // T056: the briefing as a free conversation with story and characters.
-//   - a 20-line conference (the most lines since T075) fits the one briefing trigger: one transmission action a line, the lines in order,
+//   - a 12-line conference (the most lines since T086; 20 since T075) fits the one briefing trigger: one transmission action a line, the lines in order,
 //     split lines one after the other with a silent sound, everyone speaking on screen, check-mission passes
-//   - the prompt carries the story, the meeting's purpose (not an order), the characters' traits and 14-18 lines (20-28 before T075)
+//   - the prompt carries the story, the meeting's purpose (not an order), the characters' traits and 8-11 lines (14-18 before T086, 20-28 before T075)
 //   - a scenario that meets in person (the Three Kingdoms) never uses call words, and the checker refuses them
 //   - a compass side inside a scenario's place name is that place's name; outside one it is a position
 //   - two enemies the scenario does not let ally stay hostile; only people active in the campaign year take part
@@ -47,8 +47,8 @@ function sections(b) {
   return out;
 }
 
-// T075: the most lines a script may have is 20 (was 30).
-const N = 20;
+// T075: the most lines a script may have is 20 (was 30); T086: 12, a speaker's lines in a row joined.
+const N = 12;
 test(`a ${N}-line conference is one briefing trigger of at most 64 actions, its lines in order`, { skip: !enabled }, () => {
   const pool = path.join(LOCAL_WS, "base_maps", "original");
   const r = scxTool("briefing-order-map", pool, "(4)Original_Twilight_Corners128.scx", DIR, String(N));
@@ -96,7 +96,8 @@ test(`a ${N}-line conference is one briefing trigger of at most 64 actions, its 
     assert.ok(i > 0 && mark.test(lines[i - 1].text), `a second half not after its first: ${l.text}`);
     assert.match(l.wav, /sci_silence\.wav$/i);
   });
-  assert.ok(lines.length > N, "no line was long enough to split");
+  // T086: a line holds up to 250 characters, so the check lines (about 150) are no longer split
+  assert.ok(lines.length >= N, `${lines.length} lines`);
   assert.equal(scxTool("check-mission", scx).status, 0);
 });
 
@@ -106,8 +107,8 @@ test("the prompt carries the story, the meeting's purpose, the characters' trait
   for (const s of samples) {
     assert.match(s.prompt, /STORY OF THIS MISSION/, s.scenario);
     assert.match(s.prompt, /PURPOSE OF THIS MEETING/);
-    assert.match(s.prompt, /Write AT LEAST 14 and at most 18 say\/notice events \(never more than 20\)/);
-    assert.match(s.prompt, /LENGTH: .*at least \d+/);
+    assert.match(s.prompt, /Write AT LEAST 8 and at most 11 say\/notice events \(never more than 12\)/);
+    assert.match(s.prompt, /LENGTH: .*(about|each speak|speaks) \d+|LENGTH: .*ONE long line/);   // T086: shapes of about 60%
     assert.doesNotMatch(s.prompt, /First event: enter of/);   // the fixed order is gone
   }
   // Traits (T055) reach the prompt as personality, speech and conversation role.

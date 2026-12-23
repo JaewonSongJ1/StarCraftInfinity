@@ -1,9 +1,9 @@
 // T083: briefing lines flashed by in the game. A transmission holds the briefing for its Time field, which held only
 // the beep (400 ms); the reading time sat in the "set duration" amount, which briefings do not use.
-//   - every spoken line's Time is the time to read it (2.5 s + 70 ms a character after the speaker's name, 3 to 8 s)
+//   - every spoken line's Time is the time to read it (2.5 s + 70 ms a character after the speaker's name, 3 to 8 s; T086: up to 20 s)
 //     or its sound's length, whichever is longer; the modifier is subtract 0, as in Blizzard's briefings
 //   - a narration line is followed by a Wait as long as its reading time
-//   - the 20-line conference and a written-out script stay within the 64 actions of the one briefing trigger, with
+//   - the 12-line conference (20 before T086) and a written-out script stay within the 64 actions of the one briefing trigger, with
 //     the mission objectives first; check-mission passes
 "use strict";
 
@@ -41,7 +41,7 @@ function readingMs(subtitle) {
   const mark = s.indexOf("\x04");
   if (mark >= 0 && s.indexOf("\x07") === 0) s = s.slice(mark + 1);
   const chars = [...s].filter(c => c >= " ").length;
-  return Math.min(8000, Math.max(3000, 2500 + chars * 70));
+  return Math.min(20000, Math.max(3000, 2500 + chars * 70));   // T086: at most 20 s (was 8)
 }
 
 // the briefing actions of a built mission, with their strings
@@ -85,13 +85,13 @@ test.before(() => {
   fs.mkdirSync(DIR, { recursive: true });
 });
 
-test("every line of the 20-line conference holds for its reading time, within 64 actions (T083)", { skip: !enabled }, () => {
-  const r = scxTool("briefing-order-map", POOL, BASE, DIR, "20");
+test("every line of the 12-line conference holds for its reading time, within 64 actions (T083)", { skip: !enabled }, () => {
+  const r = scxTool("briefing-order-map", POOL, BASE, DIR, "12");
   assert.equal(r.status, 0, r.out);
   const acts = briefing(r.out.trim().split(/\r?\n/)[0].trim());
   const lines = assertReadable(acts);
-  assert.ok(lines >= 22, `${lines} lines`);   // 20 spoken lines, the long ones in two, the scene and the end
-  // no line is shorter than 3 seconds, and the long split lines take longer than the short ones
+  assert.ok(lines >= 14, `${lines} lines`);   // 12 spoken lines, the scene and the end
+  // no line is shorter than 3 seconds, and the long lines take longer than the short ones
   const times = acts.filter(a => a.type === 8).map(a => a.time);
   assert.ok(Math.min(...times) >= 3000);
   assert.ok(Math.max(...times) > Math.min(...times));
@@ -112,6 +112,7 @@ test("a written-out script: reading times, objectives, check-mission (T083)", { 
     "leave|e",
     "enter|b",
     "say|b|들었지? 시간표까지 친절하게 알려 주는군. 포대는 언제든 쏠 수 있어.",
+    "say|a|좋습니다.",
     "goal|a|사령관님, 협곡 입구를 지키며 군체의 지휘 둥지를 찾아 파괴해 주십시오.",
     "leave|b",
     "leave|a",
@@ -122,7 +123,11 @@ test("a written-out script: reading times, objectives, check-mission (T083)", { 
   assert.match(r.out, /미션 점검 문제 없음/, r.out);
   const acts = briefing(r.out.trim().split(/\r?\n/)[0].trim());
   assertReadable(acts);
-  const short = acts.find(a => a.type === 8 && a.text.includes("짧게 끝내라"));
+  // T086: one speaker's lines in a row are one transmission
+  const joined = acts.filter(a => a.type === 8 && /휩쓸릴|짧게 끝내라/.test(a.text));
+  assert.equal(joined.length, 1, joined.map(a => a.text).join(" / "));
+  assert.match(joined[0].text, /밀어붙여라! 짧게 끝내라\./);
+  const short = acts.find(a => a.type === 8 && a.text.includes("좋습니다"));
   assert.equal(short.time, 3000, "a short line gets the 3-second floor");
   assert.ok(acts.some(a => a.type === 8 && a.time >= 6000), "the long line gets more time");
 });

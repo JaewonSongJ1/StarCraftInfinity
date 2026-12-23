@@ -80,7 +80,7 @@ function scriptProblems(s, script) {
       speech++;
       if (!present.has(e.who)) out.push(`${e.who} speaks off screen`);
       if (s.medium === "in_person" && CALL_WORDS.test(e.ko)) out.push(`call words in person: ${e.ko}`);
-      if (!e.ko || e.ko.length > 95) out.push(`${e.ko?.length} chars`);
+      if (!e.ko || e.ko.length > 250) out.push(`${e.ko?.length} chars`);
       if (POSITION.test(e.ko)) out.push(`position: ${e.ko}`);
       if (e.objective) {
         if (side === "enemy") out.push("an enemy tells the goal");
@@ -92,7 +92,7 @@ function scriptProblems(s, script) {
   });
   if (lastObjective < 0) out.push("no goal");
   if (present.size) out.push(`still on screen: ${[...present]}`);
-  if (speech > 20) out.push(`${speech} lines`);   // T075: at most 20
+  if (speech > 12) out.push(`${speech} lines`);   // T075: at most 20; T086: 12
   return out;
 }
 
@@ -131,7 +131,7 @@ function stepProblems(steps) {
     if (x.action !== "speak") continue;
     if (!shown.has(x.slot)) out.push(`slot ${x.slot} speaks off screen`);
     const line = lineOf(x.subtitle);
-    if (!(line.length > 0 && line.length <= 95)) out.push(`${line.length} chars: ${line}`);
+    if (!(line.length > 0 && line.length <= 250)) out.push(`${line.length} chars: ${line}`);
   }
   if (shown.size) out.push(`left on screen: ${[...shown.keys()]}`);
   return out;
@@ -165,22 +165,26 @@ function checkScript(s, script) {
 const find = (sc, race, type, meeting) => samples.find(s => s.scenario === sc && s.race === race && s.type === type && s.meeting === meeting);
 const copy = s => JSON.parse(JSON.stringify(s.script));
 
-test("a line longer than the box is split in two briefing lines; one longer than two is refused", () => {
+// T086: the transmission box scrolls, so a speaker's turn is one line of up to 250 characters, and one speaker's
+// lines in a row become one transmission (not a notice or the goal line).
+test("a speaker's lines in a row are one transmission of up to 250 characters; a longer line is refused", () => {
   const s = find("taros_iv", "Terran", "survival", "enemy_taunt");
   const script = copy(s);
-  const say = script.events.find(e => e.type === "say" && sideOf(s, e.who) === "enemy");
-  const long = "가".repeat(55) + ". " + "나".repeat(60) + ".";
-  say.ko = long;
+  const at = script.events.findIndex(e => e.type === "say" && sideOf(s, e.who) === "enemy");
+  const say = script.events[at];
+  const first = "가".repeat(55) + ". " + "나".repeat(60) + ".", second = "다".repeat(40) + "!";
+  say.ko = first;
+  script.events.splice(at + 1, 0, { type: "say", who: say.who, ko: second, en: "More." });
   const ok = checkScript(s, script);
   assert.deepEqual(ok.problems, []);
   assert.deepEqual(stepProblems(ok.steps), []);
-  const parts = ok.steps.filter(x => x.action === "speak" && /[가나]{50}/.test(x.subtitle));
-  assert.equal(parts.length, 2, JSON.stringify(parts));
+  const parts = ok.steps.filter(x => x.action === "speak" && /[가나다]{40}/.test(x.subtitle));
+  assert.equal(parts.length, 1, JSON.stringify(parts));
   assert.equal(parts[0].continued, false);
-  assert.equal(parts[1].continued, true);
-  assert.equal(parts.map(x => lineOf(x.subtitle)).join(" "), long);
-  say.ko = "다".repeat(200);
-  assert.ok(checkScript(s, script).problems.some(p => /190/.test(p)));
+  assert.equal(lineOf(parts[0].subtitle), `${first} ${second}`);
+  say.ko = "라".repeat(260);
+  script.events.splice(at + 1, 1);
+  assert.ok(checkScript(s, script).problems.some(p => /250/.test(p)));
 });
 
 test("check-conference-script passes the built-in scripts and catches each broken rule, each by its own message", () => {
@@ -209,7 +213,8 @@ test("check-conference-script passes the built-in scripts and catches each broke
     "no goal": [taunt, s => { for (const e of s.events) e.objective = false; }, /목표 대사 없음/],
     "unknown speaker": [taunt, s => { s.events.find(e => e.type === "say" && e.who === enemy).who = "someone_else"; }, /모르는 인물/],
     "enters twice": [taunt, s => { const i = s.events.findIndex(e => e.type === "enter" && e.who === enemy); s.events.splice(i + 1, 0, { type: "enter", who: enemy }); }, /이미 들어와/],
-    "too many lines": [taunt, s => { const i = s.events.findIndex(e => e.objective); for (let k = 0; k < 30; k++) s.events.splice(i, 0, { type: "say", who: adj, ko: "버텨야 합니다.", en: "Hold." }); }, /대사 \d+줄/],
+    // notices, which are not joined like one speaker's say lines (T086)
+    "too many lines": [taunt, s => { const i = s.events.findIndex(e => e.objective); for (let k = 0; k < 30; k++) s.events.splice(i, 0, { type: "notice", who: adj, ko: "버텨야 합니다.", en: "Hold." }); }, /대사 \d+줄/],
     "a guest says nothing": [taunt, s => { s.events = s.events.filter(e => !(e.type === "say" && e.who === enemy)); }, /말하지 않음/],
   };
   for (const [name, [sample, mutate, want]] of Object.entries(cases)) {
@@ -218,14 +223,14 @@ test("check-conference-script passes the built-in scripts and catches each broke
     const problems = checkScript(sample, script).problems;
     assert.ok(problems.some(p => want.test(p)), `${name}: ${JSON.stringify(problems)}`);
   }
-  // T075: with at most 20 lines, even 20 lines that each take two briefing lines stay within one trigger's 64 actions
-  // (T039 review, T056 one action a line). The action check stays in the checker as a guard.
+  // T086: the most lines (12), each a long turn, stay within one trigger's 64 actions (T039 review, T056 one action
+  // a line). Notices, so they are not joined. The action check stays in the checker as a guard.
   const full = copy(taunt);
   const i = full.events.findIndex(e => e.objective);
   const speech = () => full.events.filter(e => e.type === "say" || e.type === "notice").length;
-  for (let k = 0; speech() < 20; k++) full.events.splice(i, 0, { type: "say", who: adj, ko: long(k), en: "Hold." });
+  for (let k = 0; speech() < 12; k++) full.events.splice(i, 0, { type: "notice", who: adj, ko: long(k), en: "Hold." });
   for (const e of full.events) if (e.ko && e.type === "say" && e.who === adj) e.ko = e.objective ? long("20분") : long("x");
-  assert.equal(speech(), 20);
+  assert.equal(speech(), 12);
   assert.deepEqual(checkScript(taunt, full).problems, []);
 });
 
@@ -283,7 +288,9 @@ test("the AI prompt names the cast, the rules and the script format", () => {
     assert.match(s.prompt, /STORY OF THIS MISSION[\s\S]*Why here: [\s\S]*If the player loses: /);
     assert.match(s.prompt, /PURPOSE OF THIS MEETING: /);
     assert.match(s.prompt, /These are only EXAMPLES/);
-    assert.match(s.prompt, /Write AT LEAST 14 and at most 18 say\/notice events/);
+    assert.match(s.prompt, /Write AT LEAST 8 and at most 11 say\/notice events/);
+    assert.match(s.prompt, /ALL LINES TOGETHER are 400 to 550 Korean characters/);   // T086: fewer lines, not longer ones
+    assert.match(s.prompt, /ONE LINE IS ONE TURN/);
     if (s.medium === "in_person") assert.match(s.prompt, /MEETING IN PERSON[\s\S]*never 통신, 연결, 채널, 화상/, id(s));
     else assert.doesNotMatch(s.prompt, /MEETING IN PERSON/, id(s));
   }
