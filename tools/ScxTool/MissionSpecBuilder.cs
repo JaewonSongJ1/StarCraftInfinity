@@ -149,6 +149,10 @@ public static class MissionSpecBuilder
     public const int RaidMainRadius = 28 * 32;
     /// <summary>Enemy defense buildings stay this many tiles past the safe radius from the player's start (T052).</summary>
     public const int DefenseExtraSafeTiles = 8;
+    /// <summary>Enemy squads stand this far apart on x or y, so two never link into one group (link 6 tiles a side, T052).</summary>
+    public const int SquadApartTiles = 11;
+    /// <summary>Closer, before a squad gives up standing beyond the far radius: still past the link and a squad's width.</summary>
+    public const int SquadNearTiles = 9;
     /// <summary>Locations of the wave starting points (T052), after the support squad's 8.</summary>
     public const uint WaveFirstLoc = 9;
     /// <summary>The location around the rescuable support squad (after the raid targets 6 and 7), T050.</summary>
@@ -425,8 +429,10 @@ public static class MissionSpecBuilder
         string outputDir,
         string? wavDir = null,
         string? deployDir = null,
-        bool randomizeCorners = false)
+        bool randomizeCorners = false,
+        Random? cornerRng = null)   // the corners' shuffle (check-pool-missions seeds it so its results repeat)
     {
+        var rng = cornerRng ?? Random.Shared;
         HidePositions(spec);
         string baseMapPath = Path.Combine(baseMapsDir, spec.BaseMap);
         if (!File.Exists(baseMapPath))
@@ -573,7 +579,7 @@ public static class MissionSpecBuilder
         var availableCorners = CornerOrder
             .Where(c => !takenCorners.Contains(c))
             .OrderBy(c => standInCorners.Contains(c) ? 1 : 0)
-            .ThenBy(_ => Random.Shared.Next())
+            .ThenBy(_ => rng.Next())
             .ToList();
 
         int availIdx = 0;
@@ -583,7 +589,7 @@ public static class MissionSpecBuilder
             if (assignedCorners.ContainsKey(p.Slot)) continue;
             string picked = availIdx < availableCorners.Count
                 ? availableCorners[availIdx++]
-                : CornerOrder[Random.Shared.Next(CornerOrder.Length)];
+                : CornerOrder[rng.Next(CornerOrder.Length)];
             assignedCorners[p.Slot] = picked;
             randomizedSlots.Add(p.Slot);
         }
@@ -801,6 +807,7 @@ public static class MissionSpecBuilder
         }
         var cornerPositions = assignedCorners.Values.Select(c => corners.GetValueOrDefault(c, corners["SW"])).ToList();
         var takenSpots = new HashSet<(int X, int Y)>();
+        var squadAnchors = new List<(int X, int Y)>();   // where each enemy squad stands (T052)
         int shortSide = Math.Min(mapPxW, mapPxH) / 32;
         foreach (var p in spec.Players.Where(p => p.Deployment != null))
         {
@@ -906,8 +913,8 @@ public static class MissionSpecBuilder
                 (int X, int Y) site = cl.Site switch
                 {
                     "mineral_line" when MineralCentre(mainHq) is { } mc => Toward(mc, mainHq, -2 * 32),
-                    "choke" when !zerg && Dist(mainHq, humanPos) > Math.Max(far, safeTiles * 32 + 256) + 14 * 32
-                        => Toward(humanPos, mainHq, Math.Max(far, safeTiles * 32 + 256)),
+                    "choke" when !zerg && Dist(mainHq, humanPos) > Math.Max(far + 160, safeTiles * 32 + 256) + 14 * 32
+                        => Toward(humanPos, mainHq, Math.Max(far + 160, safeTiles * 32 + 256)),   // its guards beyond the far radius too
                     "choke" when !zerg => Toward(mainHq, humanPos, 14 * 32),
                     "outpost" when cl.OutpostIndex >= 0 && cl.OutpostIndex + (dep.MainBase ? 1 : 0) < bases.Count
                         => Toward(bases[cl.OutpostIndex + (dep.MainBase ? 1 : 0)], humanPos, 6 * 32),
@@ -946,21 +953,99 @@ public static class MissionSpecBuilder
             var fieldSpots = expansionSpots.Where(s => !takenSpots.Contains(s) && cornerPositions.All(c => Dist(c, s) > 12 * 32) && Dist(s, humanPos) >= far)
                 .OrderBy(s => Dist(s, basePos)).ToList();
             int fieldN = 0;
+            // Squads at one spot (clusters of the same site, an outpost) stand round it, apart, so they do not run
+            // together into one big group (placement.squadLargestMax): toward the player, then 120 degrees either side.
+            var atSpot = new Dictionary<(int, int), int>();
+            // Every squad at least SquadApartTiles from the others (across the enemy factions too): near its wanted
+            // spot, guards within the guard radius of their cluster, beyond the far radius when its home is; failing
+            // that anywhere near, failing that where it was wanted.
+            (int X, int Y) Apart((int X, int Y) want, (int X, int Y) home, int maxFromHome, List<ushort> squadUnits, int sp)
+            {
+                // the whole squad fits there as it is laid out below (three a row, sp apart)
+                bool Fits((int X, int Y) q)
+                {
+                    for (int n = 0; n < squadUnits.Count; n++)
+                    {
+                        var (hw, hh, _) = GetFootprint(squadUnits[n]);
+                        if (!IsAreaClear(q.X + (n % 3 - 1) * sp, q.Y + (n / 3) * sp, hw, hh, false)) return false;
+                    }
+                    return true;
+                }
+                bool keepFar = Dist(home, humanPos) >= far;
+                int minFromPlayer = safeTiles * 32 + 64;
+                // passes, the far share first: 0 all; 1 beyond the far radius, fitting; 5 the same a little closer
+                // together (SquadNearTiles); 2 in the guard radius, fitting; 3 fitting; 4 apart only
+                foreach (int pass in new[] { 0, 1, 5, 2, 3, 4 })
+                {
+                    for (int ring = 0; ring <= (pass == 0 ? 16 : 40); ring++)
+                    {
+                        int rad = ring * 64, steps = Math.Max(1, ring * 6);
+                        for (int k = 0; k < steps; k++)
+                        {
+                            double a = 2 * Math.PI * k / steps;
+                            var q = (X: want.X + (int)(Math.Cos(a) * rad), Y: want.Y + (int)(Math.Sin(a) * rad));
+                            // (the units are kept 160 px off the map edge, the squad's rows reach 64 px out)
+                            if (q.X < 224 || q.Y < 224 || q.X > mapPxW - 224 || q.Y > mapPxH - 224) continue;
+                            if (Dist(q, humanPos) < minFromPlayer) continue;
+                            if (pass is <= 1 or 5 && keepFar && Dist(q, humanPos) < far + 128) continue;
+                            if (pass is 0 or 2 && maxFromHome > 0 && Dist(q, home) > maxFromHome) continue;
+                            // apart on both axes: units link by x and y each within 6 tiles
+                            int apart = (pass == 5 ? SquadNearTiles : SquadApartTiles) * 32;
+                            if (squadAnchors.Any(o => Math.Max(Math.Abs(o.X - q.X), Math.Abs(o.Y - q.Y)) < apart)) continue;
+                            if (placement != null && !TerrainAllows(placement, q.X, q.Y, 16, 16, false)) continue;
+                            if (pass != 4 && !Fits(q)) continue;
+                            if (pass == 4) dep.Crowded++;
+                            if (keepFar && Dist(q, humanPos) < far) dep.FarLost++;
+                            return q;
+                        }
+                    }
+                }
+                dep.Crowded++;
+                return want;
+            }
+            (int X, int Y) Round((int X, int Y) spot, int radiusTiles)
+            {
+                var key = (spot.X / 128, spot.Y / 128);
+                int k = atSpot.GetValueOrDefault(key);
+                atSpot[key] = k + 1;
+                double[] turns = { 0, 120, -120, 60, -60, 180 };
+                double a = Math.Atan2(humanPos.Y - spot.Y, humanPos.X - spot.X) + turns[k % turns.Length] * Math.PI / 180;
+                return (spot.X + (int)(Math.Cos(a) * radiusTiles * 32), spot.Y + (int)(Math.Sin(a) * radiusTiles * 32));
+            }
             foreach (var sq in dep.Squads)
             {
                 (int X, int Y) at = sq.Site switch
                 {
-                    "guard" when sq.Index >= 0 && sq.Index < clusterAt.Count => Toward(clusterAt[sq.Index], humanPos, 3 * 32),
-                    "outpost" when sq.Index >= 0 && sq.Index + (dep.MainBase ? 1 : 0) < bases.Count => Toward(bases[sq.Index + (dep.MainBase ? 1 : 0)], humanPos, 4 * 32),
+                    "guard" when sq.Index >= 0 && sq.Index < clusterAt.Count => Round(clusterAt[sq.Index], Math.Max(3, Math.Min(7, dep.GuardRadiusTiles - 1))),
+                    "outpost" when sq.Index >= 0 && sq.Index + (dep.MainBase ? 1 : 0) < bases.Count => Round(bases[sq.Index + (dep.MainBase ? 1 : 0)], 5),
                     "escort" => Toward(targetPos, humanPos, 2 * 32),
                     "route" => Toward(humanPos, targetPos, Math.Max(safeTiles * 32 + 64, Dist(humanPos, targetPos) * sq.RouteAt)),
-                    _ => fieldN < fieldSpots.Count && fieldN % 2 == 0 ? fieldSpots[fieldN] : Toward(humanPos, mainHq, Math.Max(far, Dist(humanPos, mainHq) * (0.55 + 0.1 * (fieldN % 3))))
+                    _ => fieldN < fieldSpots.Count && fieldN % 2 == 0 ? fieldSpots[fieldN] : Fan(fieldN)
                 };
                 if (sq.Site == "field") fieldN++;
+                var home = sq.Site switch
+                {
+                    "guard" when sq.Index >= 0 && sq.Index < clusterAt.Count => clusterAt[sq.Index],
+                    "outpost" when sq.Index >= 0 && sq.Index + (dep.MainBase ? 1 : 0) < bases.Count => bases[sq.Index + (dep.MainBase ? 1 : 0)],
+                    "escort" => targetPos,
+                    _ => at
+                };
+                // the squad's spacing: its largest unit's footprint, so its own units do not push each other apart
+                int sp = sq.Units.Count == 0 ? 28 : sq.Units.Max(g => { var (fw, fh, _) = GetFootprint(g.UnitId); return 2 * Math.Max(fw, fh) + 10; });
+                at = Apart(at, home, sq.Site is "guard" or "outpost" ? dep.GuardRadiusTiles * 32 : sq.Site == "escort" ? 4 * 32 : 0,
+                    sq.Units.SelectMany(g => Enumerable.Repeat(g.UnitId, g.Count)).ToList(), sp);
+                squadAnchors.Add(at);
+                (int X, int Y) Fan(int n)
+                {
+                    // on the way from the player to the main base, each at its own distance and angle
+                    double r = Math.Max(far + 64, Dist(humanPos, mainHq) * (0.55 + 0.1 * (n % 3)));
+                    double a = Math.Atan2(mainHq.Y - humanPos.Y, mainHq.X - humanPos.X) + ((n % 5) - 2) * 0.22;
+                    return (humanPos.X + (int)(Math.Cos(a) * r), humanPos.Y + (int)(Math.Sin(a) * r));
+                }
                 int n = 0;
                 foreach (var g in sq.Units)
                     for (int i = 0; i < g.Count; i++, n++)
-                        Put(g.UnitId, owner, at.X + (n % 3 - 1) * 28, at.Y + (n / 3) * 28, at);
+                        Put(g.UnitId, owner, at.X + (n % 3 - 1) * sp, at.Y + (n / 3) * sp, at);
             }
             enemySafe = null;
             buildBlocks.Clear();

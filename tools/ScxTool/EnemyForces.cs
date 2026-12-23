@@ -70,6 +70,10 @@ public static class EnemyForces
         public int FarRadiusTiles { get; set; } = 48;
         /// <summary>Units the builder found no spot for (counted while it places them).</summary>
         public int LeftOut { get; set; }
+        /// <summary>Squads the builder found no spot for apart from the others and set down where it could.</summary>
+        public int Crowded { get; set; }
+        /// <summary>Squads of a base beyond the far radius that found no room there and stand nearer the player.</summary>
+        public int FarLost { get; set; }
         public int GuardRadiusTiles { get; set; } = 8;
 
         public int BuildingCount => (MainBase ? 1 : 0) + MainBuildings.Count + Outposts.Sum(o => 1 + o.Buildings.Count)
@@ -233,7 +237,8 @@ public static class EnemyForces
             if (commando)
             {
                 d.TargetUnit = CommandoTarget(race);
-                d.TargetBuildings = buildingsBy[f];
+                // the pylons under its cannons are buildings of the budget too (at least the one target building)
+                d.TargetBuildings = Math.Max(1, buildingsBy[f] - d.DefenseClusters.Count(c => c.Seed != 0));
             }
             else
             {
@@ -262,6 +267,8 @@ public static class EnemyForces
                 if (escort > 0) { d.Squads.Add(MakeSquad(rules, race, plan, rng, escort, "escort", shift: 1)); armyLeft -= escort; }
             }
             int nSquads = Math.Max(1, squadsBy[f] - d.Squads.Count);
+            // no squad above the largest the table allows (placement.squadLargestMax)
+            if (plan.SquadLargestMax > 0) nSquads = Math.Max(nSquads, (armyLeft + plan.SquadLargestMax - 1) / plan.SquadLargestMax);
             if (armyLeft > 0)
             {
                 var sizes = SquadSizes(armyLeft, nSquads, commando ? plan.DensityTowardTarget.Max : 1.0);

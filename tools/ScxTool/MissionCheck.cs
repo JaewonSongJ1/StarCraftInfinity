@@ -539,12 +539,21 @@ public static class MissionCheck
         int safe = DifficultyRules.SafeTiles(plan.SafeRadiusTiles, mapShortSideTiles);
         if (c.NearestTiles < safe) p.Add($"배치: 플레이어 시작점 {c.NearestTiles:F0}타일 안에 적 (안전 반경 {safe})");
         if (c.NearestDefenseTiles < safe + MissionSpecBuilder.DefenseExtraSafeTiles) p.Add($"배치: 플레이어 본진 곁 {c.NearestDefenseTiles:F0}타일에 적 방어 건물");
+        // a squad is the combat units linked within 6 tiles (placement.squadLinkTiles)
+        if (plan.SquadLargestMax > 0 && c.LargestSquad > plan.SquadLargestMax) p.Add($"배치: 한데 뭉친 적 병력 {c.LargestSquad}기 (최대 {plan.SquadLargestMax})");
         if (c.FarShare < plan.FarShareMin) p.Add($"배치: {c.FarTiles}타일 밖 적 {c.FarShare:P0} (최소 {plan.FarShareMin:P0})");
         return p;
     }
 
-    /// <summary>Below this share of buildable tiles a map counts as having too little ground for a late tier's base (T052).</summary>
-    public const double ScarceGroundShare = 0.25;
+    /// <summary>More "no room" notes than this share of the missions fail check-pool-missions all the same (T052).</summary>
+    public const double NoteShareMax = 0.01;
+
+    /// <summary>A range problem with the count below the range (what a full map gives), not above.</summary>
+    private static bool ShortOfRange(string problem)
+    {
+        var m = System.Text.RegularExpressions.Regex.Match(problem, @" (\d+) \(규칙 (\d+)~");
+        return m.Success && int.Parse(m.Groups[1].Value) < int.Parse(m.Groups[2].Value);
+    }
 
     /// <summary>The share of a map's tiles that can be built on (1 without the tileset files: nothing is known).</summary>
     public static double BuildableShare(string mapPath)
@@ -624,6 +633,10 @@ public static class MissionCheck
         if (rules == null) Console.WriteLine("[미션 점검] 난이도 규칙표가 없어 적 배치 규모는 점검하지 않습니다.");
         var failedMaps = new SortedSet<string>(StringComparer.OrdinalIgnoreCase);
         var notes = new List<string>();
+        // SCI_POOL_COUNTS=file.csv: every mission's enemy and player counts, for the rule table's tuning (T052)
+        string? countsPath = Environment.GetEnvironmentVariable("SCI_POOL_COUNTS");
+        using var counts = string.IsNullOrEmpty(countsPath) ? null : new StreamWriter(countsPath, false, new System.Text.UTF8Encoding(true));
+        counts?.WriteLine("tier,type,map,buildings,defense,army,bases,workers,squads,largestSquad,waves,playerArmy,playerWorkers,playerDefense,ruleBuildings,ruleDefense,ruleArmy");
         var savedOut = Console.Out;
         try
         {
@@ -647,19 +660,32 @@ public static class MissionCheck
                         int tier = built % 4 + 1;
                         if (entry != null && entry.Width > 0 && BaseMapCatalog.ShortSide(entry) < BaseMapCatalog.MinShortSideFromMid) tier = Math.Min(tier, 2);
                         var plan = EnemyForces.ApplyToSpec(spec, rules, tier, null, tiles > 0 ? tiles : 16384, 0, new Random(built));
-                        var (path, _) = MissionSpecBuilder.BuildFromSpec(spec, poolDir, outDir, randomizeCorners: true);
+                        var (path, _) = MissionSpecBuilder.BuildFromSpec(spec, poolDir, outDir, randomizeCorners: true, cornerRng: new Random(built));
                         Console.SetOut(savedOut);
                         problems = Problems(path, Path.Combine(poolDir, map));
                         if (plan != null)
                         {
                             var deployProblems = DeploymentProblems(path, plan, rules);
-                            // A map with too little ground to build on (Skyline: small platforms) cannot hold a late
-                            // tier's base: what the builder could not place is a note, not a problem, there only.
-                            int leftOut = spec.Players.Sum(p => p.Deployment?.LeftOut ?? 0);
-                            double share = leftOut > 0 ? BuildableShare(Path.Combine(poolDir, map)) : 1;
-                            if (leftOut > 0 && share < ScarceGroundShare && deployProblems.All(d => d.StartsWith("배치 규모:")))
+                            if (counts != null)
                             {
-                                notes.Add($"[미션 점검] 참고: {map} / {type}: 짓는 땅이 {share:P0}뿐이라 적 {leftOut}개를 놓지 못함 ({string.Join(", ", deployProblems)})");
+                                var c = CountForces(path, rules);
+                                static string R(DifficultyRules.Range r) => $"{r.Min:0}-{r.Max:0}";
+                                counts.WriteLine(string.Join(",", tier, type, "\"" + map.Replace("\"", "") + "\"", c.Buildings, c.Defense, c.Army, c.Bases, c.Workers, c.Squads, c.LargestSquad, c.Waves,
+                                    c.PlayerArmy, c.PlayerWorkers, c.PlayerDefense, R(plan.Buildings), R(plan.Defense), R(plan.Army)));
+                            }
+                            // The map has no room left (the builder searched all of it): units it could not place, or
+                            // squads it could not set apart (islands, small platforms), are a note, not a problem, when
+                            // that is all that is wrong. Too many notes still fail the check (NoteShareMax).
+                            int leftOut = spec.Players.Sum(p => p.Deployment?.LeftOut ?? 0);
+                            int crowded = spec.Players.Sum(p => p.Deployment?.Crowded ?? 0);
+                            int farLost = spec.Players.Sum(p => p.Deployment?.FarLost ?? 0);
+                            bool roomOnly = deployProblems.Count > 0 && deployProblems.All(d =>
+                                (leftOut > 0 && d.StartsWith("배치 규모:") && ShortOfRange(d)) || (crowded > 0 && d.StartsWith("배치: 한데 뭉친"))
+                                || (farLost > 0 && d.Contains("타일 밖 적")));
+                            if (roomOnly)
+                            {
+                                double share = BuildableShare(Path.Combine(poolDir, map));
+                                notes.Add($"[미션 점검] 참고: {map} / {type}: 자리가 모자람 (짓는 땅 {share:P0}, 못 놓은 적 {leftOut}, 떨어뜨리지 못한 병력군 {crowded}, 멀리 두지 못한 병력군 {farLost}): {string.Join(", ", deployProblems)}");
                                 deployProblems.Clear();
                             }
                             problems.AddRange(deployProblems);
@@ -686,10 +712,12 @@ public static class MissionCheck
             if (keepDir == null) try { Directory.Delete(outDir, recursive: true); } catch { /* temp */ }
         }
         foreach (string n in notes) Console.WriteLine(n);
+        bool tooManyNotes = built > 0 && notes.Count > built * NoteShareMax;
+        if (tooManyNotes) Console.WriteLine($"[미션 점검] 자리 모자람 참고가 {notes.Count}개로 {NoteShareMax:P0}를 넘음: 배치기 고장일 수 있음");
         Console.WriteLine(PlacementGrid.TilesetDir() == null
             ? "[미션 점검] 타일셋 파일이 없어 지형 배치는 점검하지 않았습니다 (SCI_TILESET_DIR 또는 work/tilesets)."
             : "[미션 점검] 지형 배치 점검 포함");
         Console.WriteLine($"[미션 점검] 맵 {maps.Count}개 × 미션 {CheckedTypes.Length}종 = {built}개 중 문제 {failed}개 (맵 {failedMaps.Count}개)" + (string.IsNullOrEmpty(Environment.GetEnvironmentVariable("SCI_POOL_ONLY")) ? "" : " (SCI_POOL_ONLY: 일부 맵만)"));
-        return failed == 0 && maps.Count > 0 ? 0 : 1;
+        return failed == 0 && !tooManyNotes && maps.Count > 0 ? 0 : 1;
     }
 }
