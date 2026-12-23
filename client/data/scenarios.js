@@ -10,7 +10,7 @@ window.SCENARIOS = [
   {
     id: "taros_iv",
     kind: "generative",
-    author: "Jaewon Song (jaewon.song.j1@gmail.com) · Co-developed with Gemini",
+    author: "Jaewon Song · Co-developed with Gemini",
     name: "타로스-IV 대륙 전선",
     subtitle: "",
     badge: "",
@@ -127,7 +127,7 @@ window.SCENARIOS = [
   {
     "id": "valkarion_sector",
     "kind": "generative",
-    "author": "Jaewon Song (jaewon.song.j1@gmail.com) · Co-developed with Gemini",
+    "author": "Jaewon Song · Co-developed with Gemini",
     "name": "발카리온 섹터 정복전",
     "subtitle": "",
     "badge": "",
@@ -1237,7 +1237,7 @@ window.SCENARIOS = [
   {
     id: "three_kingdoms",
     kind: "generative",
-    author: "Jaewon Song (jaewon.song.j1@gmail.com) · Co-developed with Gemini",
+    author: "Jaewon Song · Co-developed with Gemini",
     originalWork: "나관중 《삼국지연의》 / 진수 《삼국지》",
     name: "삼국지: 중원쟁패",
     subtitle: "",
@@ -1615,7 +1615,7 @@ window.SCENARIOS = [
   {
     id: "earth_invasion",
     kind: "generative",
-    author: "Jaewon Song (jaewon.song.j1@gmail.com) · Co-developed with Gemini",
+    author: "Jaewon Song · Co-developed with Gemini",
     name: "지구 침공 전선",
     subtitle: "",
     badge: "",

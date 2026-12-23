@@ -3,7 +3,7 @@
 > **장르/톤**: 오리지널 변경 행성 군사 SF · 단일 대륙 집중 정복 미니 시나리오  
 > **시나리오 유형**: `generative` (동적 생성 · 단일 대륙 정복 미니 캠페인)  
 > **무대**: 외곽 변방 행성 **타로스-IV (`Taros-IV`)** — **황혼 균열 대륙**  
-> **저작자**: Jaewon Song (`jaewon.song.j1@gmail.com`) · Co-developed with Gemini  
+> **저작자**: Jaewon Song · Co-developed with Gemini  
 > **핵심 구도**: **변방 행성 타로스-IV의 단일 대륙(황혼 균열 대륙)에서 3개 세력이 대륙 패권을 놓고 단기 집중전을 펼친다.**
 
 ---

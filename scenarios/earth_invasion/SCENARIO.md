@@ -3,7 +3,7 @@
 > **장르/톤**: 지구 멸망 직전의 생존·해방·외교 갈등 SF  
 > **시나리오 유형**: `generative` (동적 생성 · 3종족 독립 서사 & 목표 분기형)  
 > **기준 지도**: `scenarios/earth_invasion/reference/world_map.jpg` (166개 세계 구역 벡터 지도 + 12개 글로벌 전략 거점)  
-> **저작자**: Jaewon Song (`jaewon.song.j1@gmail.com`) · Co-developed with Gemini  
+> **저작자**: Jaewon Song · Co-developed with Gemini  
 > **핵심 구도**: **25세기 지구 전역에 저그 군체와 프로토스 원정 함대가 동시 강하했다. 세 종족은 서로 양립할 수 없는 각자의 최종 목표를 품고 지구의 운명을 걸고 격돌한다.**
 
 ---

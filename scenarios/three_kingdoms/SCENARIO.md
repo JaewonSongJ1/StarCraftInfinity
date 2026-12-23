@@ -4,7 +4,7 @@
 > **시나리오 유형**: `generative` (동적 생성 · 연표 병행 · 역사 대전 자동 매칭 & 군웅 압축형)  
 > **원작**: 나관중 《삼국지연의》 / 진수 《삼국지》  
 > **기준 지도**: `scenarios/three_kingdoms/reference/han_china_map.webp` (후한서 군국지 기준 **후한 13주 · 111군 벡터 지도**)  
-> **저작자**: Jaewon Song (`jaewon.song.j1@gmail.com`) · Co-developed with Gemini  
+> **저작자**: Jaewon Song · Co-developed with Gemini  
 > **핵심 구도**: **황건적의 난(184년)에서 군웅들이 난립하며 시작해, 연도와 전선 위치·충돌 세력에 따라 대표 역사 사건(황건적의 난·호로관·관도·적벽·합비·한중·이릉·북벌 등)이 자연스럽게 발동되며 위(조조)·촉(유비)·오(손견·손책·손권) 3국 정립과 천하통일로 전개된다.**
 
 ---
