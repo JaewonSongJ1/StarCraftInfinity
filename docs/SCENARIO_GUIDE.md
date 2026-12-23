@@ -117,7 +117,7 @@ scenarios/<scenario_id>/
 한 대륙 지도로 보여 주기 어려운 시나리오(여러 행성으로 확장되는 발카리온 섹터 등)는 `previewImage`를 씁니다.
 
 ### ⑪ 브리핑 등장 인물 (`briefingCast`)
-미션 브리핑은 화상 회의입니다. 부관이 플레이어를 부르고 "○○로부터 화상 통신이 들어왔습니다"라고 알리면 회의 인물이 접속합니다.
+미션 브리핑은 회의입니다. SF 시나리오는 화상 회의(부관이 "○○로부터 화상 통신이 들어왔습니다"라고 알리면 회의 인물이 접속), 역사 시나리오는 인물이 직접 찾아와 대면하는 회의입니다(시나리오의 `briefingMedium`).
 적 인물은 경고·조롱·협박을 하고 아군과 말싸움을 한 뒤 나가며, 구체적인 작전과 목표는 적이 나간 뒤에 말합니다.
 등장 인물은 플레이어를 빼고 최대 4명(브리핑 초상화 칸 4개)입니다.
 이 데이터는 서버만 읽으므로 `scenario.json`에만 넣고 `client/data/scenarios.js`에는 넣지 않습니다.
@@ -137,7 +137,8 @@ scenarios/<scenario_id>/
     "helion_syndicate": [
       { "id": "nick_helion_3", "name": "닉 헬리온 3세", "title": "헬리온 개척단 총수", "isLeader": false,
         "portraitUnitId": 12, "portraitUnit": "Battlecruiser",
-        "speechStyle": "거만한 재벌 3세", "personality": "오만함, 상대를 벌레로 깔봄" }
+        "speechStyle": "거만한 재벌 3세", "personality": "오만함, 상대를 벌레로 깔봄",
+        "traits": ["overconfident_heir", "greedy_profiteer"] }
     ]
   }
 }
@@ -155,7 +156,16 @@ scenarios/<scenario_id>/
 | `factionMembers.*.isLeader` | 세력의 `leader` 필드에 이름이 적힌 인물이면 `true`. |
 | `speechStyle` | 말투 한 줄 (부관, 아군일 때). |
 | `personality` | 적으로 나올 때 성격 (오만, 냉소, 광신 등). 말싸움 대사에 씀. |
+| `traits` | 캐릭터성 id 1~2개. [scenarios/character_traits.json](../scenarios/character_traits.json)의 목록에서 고른다. 성격, 말투, 대화에서 맡는 일(결정한다, 반대한다, 틀린 의견을 내고 반박당한다, 분위기를 푼다 등)이 들어 있다. 같은 회의에 자주 나오는 인물끼리는 `conflictsWith`로 부딪히는 캐릭터성을 골라야 주고받는 대화가 생긴다. `speechStyle`·`personality`는 traits와 어긋나지 않게 쓴다. 부관도 같은 필드를 쓴다. |
+| `activeYears` | 선택. 역사 시나리오에서 그 인물이 그 세력에서 활동한 해 `[시작, 끝]`(서기). 삼국지에 있다. |
 | `portraitUnitId`, `portraitUnit` | 브리핑 초상화로 쓸 유닛 번호와 이름. 일반 유닛만 쓴다. 정사 영웅 초상화(`16`, `20`, `75`, `77`, `79`, `87` 등)는 쓰지 않는다. `151`(Cerebrate)도 원작 정신체 한 명의 얼굴이라 쓰지 않는다. 정신체 역할은 `46`(Defiler) 같은 일반 저그 유닛을 쓴다. `106`(Command Center)은 테란 AI 부관 얼굴이다. |
+
+시나리오 최상위 필드 두 개가 브리핑에 함께 쓰입니다.
+
+| 필드 | 설명 |
+|---|---|
+| `briefingMedium` | `"video"`(SF: 화상 통신) 또는 `"in_person"`(역사물: 직접 찾아와 대면). 삼국지는 `in_person`이다. 없으면 `video`. |
+| `enemyAlliances` | 선택. `{ "allowed": [["세력A", "세력B"], ...] }`. 삼파전에서 두 적 세력을 동맹으로 둘 수 있는 조합. 이 필드가 있으면 목록에 없는 조합은 동맹으로 두지 않는다. 역사 시나리오는 실제로 손잡은 적이 있는 조합만 넣는다(삼국지 근거는 [THREE_KINGDOMS_ACCURACY.md](THREE_KINGDOMS_ACCURACY.md)). |
 
 종족별 부관은 시나리오마다 섞어서 정합니다. 테란은 AI·인간 부하·상관, 저그는 부하·상관 정신체(`46` Defiler 초상화)·최상위 의지(`148` Overmind 초상화), 프로토스는 부하·고위 기사.
 

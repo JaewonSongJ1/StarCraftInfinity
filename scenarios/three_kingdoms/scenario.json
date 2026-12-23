@@ -37,7 +37,7 @@
       "color": "#a855f7",
       "power": 15,
       "status": "탁군·평원 의병",
-      "leader": "유비 / 관우 / 장비",
+      "leader": "유비",
       "playable": true,
       "doctrine": "인화·험지 유격·재기 돌파 — 대의명분과 장수의 용맹으로 약세를 뒤집고 한실 부흥을 노립니다.",
       "finalGoal": "형주와 익주를 기반으로 중원을 수복하여 천하통일"
@@ -49,7 +49,7 @@
       "color": "#f59e0b",
       "power": 18,
       "status": "장사·강동 기병",
-      "leader": "손견 / 손권 / 주유",
+      "leader": "손견 / 손책 / 손권",
       "playable": true,
       "doctrine": "강동 정예 수군·화공·장강 수성 — 장강 수계를 장악하고 상황에 따라 촉과 연합하거나 형주를 노립니다.",
       "finalGoal": "장강 이남을 굳건히 지키며 북상하여 천하통일"
@@ -850,8 +850,9 @@
       "kills": 0
     }
   ],
+  "briefingMedium": "in_person",
   "briefingCast": {
-    "note": "브리핑 화상 회의 등장 인물. adjutants는 플레이어 종족별 부관, factionMembers는 세력별 회의 인물(플레이어 세력이면 아군, 아니면 적). 설명은 SCENARIO.md와 docs/SCENARIO_GUIDE.md ⑪절.",
+    "note": "브리핑 회의 등장 인물(삼국지는 직접 찾아와 대면하는 회의). adjutants는 플레이어 종족별 부관, factionMembers는 세력별 회의 인물(플레이어 세력이면 아군, 아니면 적). 설명은 SCENARIO.md와 docs/SCENARIO_GUIDE.md ⑪절. traits는 scenarios/character_traits.json의 캐릭터성 id, activeYears는 정사 기준으로 그 인물이 이 세력에서 활동한 해(서기)다.",
     "adjutants": {
       "Terran": {
         "id": "caocao",
@@ -862,6 +863,14 @@
         "playerTitle": "장군",
         "playerAddress": "장군",
         "speechStyle": "호방하고 날카로운 군주의 말투. 시원하게 웃고 짧게 명한다",
+        "traits": [
+          "decisive_leader",
+          "ruthless_pragmatist"
+        ],
+        "activeYears": [
+          184,
+          220
+        ],
         "portraitUnitId": 1,
         "portraitUnit": "Ghost",
         "hqScene": "조조군 본영 군막"
@@ -875,22 +884,38 @@
         "playerTitle": "장군",
         "playerAddress": "장군님",
         "speechStyle": "온화하고 공손한 문관의 말투. 백성과 대의를 자주 말한다",
+        "traits": [
+          "silver_tongued_diplomat",
+          "loyal_guardian"
+        ],
+        "activeYears": [
+          194,
+          214
+        ],
         "portraitUnitId": 42,
         "portraitUnit": "Overlord",
         "hqScene": "유비군 군막"
       },
       "Protoss": {
-        "id": "zhou_yu",
-        "name": "주유",
-        "title": "손견군 도독",
+        "id": "han_dang",
+        "name": "한당",
+        "title": "손씨 3대를 섬긴 장수",
         "factionId": "wu",
-        "relation": "superior",
+        "relation": "subordinate",
         "playerTitle": "장군",
         "playerAddress": "장군",
-        "speechStyle": "자신만만하고 우아한 지휘관의 말투. 수군과 화공을 즐겨 말한다",
-        "portraitUnitId": 67,
-        "portraitUnit": "High Templar",
-        "hqScene": "손견군 장강 수채 군막"
+        "speechStyle": "말수가 적고 무게 있는 노장의 말투. 지난 전장을 빗대어 짧게 충고한다",
+        "traits": [
+          "grizzled_mentor",
+          "loyal_guardian"
+        ],
+        "activeYears": [
+          184,
+          227
+        ],
+        "portraitUnitId": 60,
+        "portraitUnit": "Corsair",
+        "hqScene": "손씨 강동군 장강 수채 군막"
       }
     },
     "factionMembers": {
@@ -903,7 +928,15 @@
           "portraitUnitId": 1,
           "portraitUnit": "Ghost",
           "speechStyle": "호방하고 날카로운 군주",
-          "personality": "냉소, 상대를 시세 모르는 자로 비웃음"
+          "personality": "냉소, 상대를 시세 모르는 자로 비웃음",
+          "traits": [
+            "decisive_leader",
+            "ruthless_pragmatist"
+          ],
+          "activeYears": [
+            184,
+            220
+          ]
         },
         {
           "id": "xiahou_dun",
@@ -913,7 +946,15 @@
           "portraitUnitId": 32,
           "portraitUnit": "Firebat",
           "speechStyle": "거칠고 직선적인 무장",
-          "personality": "호전적, 일전 요구"
+          "personality": "호전적, 일전 요구",
+          "traits": [
+            "reckless_hothead",
+            "loyal_guardian"
+          ],
+          "activeYears": [
+            190,
+            220
+          ]
         },
         {
           "id": "xun_yu",
@@ -923,7 +964,15 @@
           "portraitUnitId": 9,
           "portraitUnit": "Science Vessel",
           "speechStyle": "차분하고 논리적인 문관",
-          "personality": "명분을 내세운 냉정한 지적"
+          "personality": "명분을 내세운 냉정한 지적",
+          "traits": [
+            "cold_strategist",
+            "idealist_righteous"
+          ],
+          "activeYears": [
+            191,
+            212
+          ]
         },
         {
           "id": "zhang_liao",
@@ -933,7 +982,15 @@
           "portraitUnitId": 0,
           "portraitUnit": "Marine",
           "speechStyle": "짧고 결연한 무장의 말",
-          "personality": "자신감, 기습 예고"
+          "personality": "자신감, 기습 예고",
+          "traits": [
+            "gambler_bold",
+            "stoic_silent"
+          ],
+          "activeYears": [
+            198,
+            222
+          ]
         }
       ],
       "shu": [
@@ -945,27 +1002,51 @@
           "portraitUnitId": 45,
           "portraitUnit": "Queen",
           "speechStyle": "인자하고 겸손한 말투",
-          "personality": "대의명분, 한실을 내세운 꾸짖음"
+          "personality": "대의명분, 한실을 내세운 꾸짖음",
+          "traits": [
+            "idealist_righteous",
+            "compassionate_guardian"
+          ],
+          "activeYears": [
+            184,
+            223
+          ]
         },
         {
           "id": "guan_yu",
           "name": "관우",
           "title": "유비군 장수",
-          "isLeader": true,
+          "isLeader": false,
           "portraitUnitId": 39,
           "portraitUnit": "Ultralisk",
           "speechStyle": "위엄 있고 느린 말투",
-          "personality": "자부심, 상대를 소인배로 봄"
+          "personality": "자부심, 상대를 소인배로 봄",
+          "traits": [
+            "honor_bound",
+            "proud_aristocrat"
+          ],
+          "activeYears": [
+            184,
+            219
+          ]
         },
         {
           "id": "zhang_fei",
           "name": "장비",
           "title": "유비군 장수",
-          "isLeader": true,
+          "isLeader": false,
           "portraitUnitId": 38,
           "portraitUnit": "Hydralisk",
           "speechStyle": "우렁차고 다혈질인 말투",
-          "personality": "분노, 고함과 도발"
+          "personality": "분노, 고함과 도발",
+          "traits": [
+            "reckless_hothead",
+            "brash_showoff"
+          ],
+          "activeYears": [
+            184,
+            221
+          ]
         },
         {
           "id": "zhuge_liang",
@@ -975,49 +1056,125 @@
           "portraitUnitId": 46,
           "portraitUnit": "Defiler",
           "speechStyle": "침착하고 깊은 책사의 말투",
-          "personality": "여유로운 냉소, 계략 암시"
+          "personality": "여유로운 냉소, 계략 암시",
+          "traits": [
+            "cold_strategist",
+            "veteran_cautious"
+          ],
+          "activeYears": [
+            207,
+            234
+          ]
         }
       ],
       "wu": [
         {
           "id": "sun_jian",
           "name": "손견",
-          "title": "손견군 군주",
+          "title": "장사 태수 · 파로장군",
           "isLeader": true,
           "portraitUnitId": 66,
           "portraitUnit": "Dragoon",
           "speechStyle": "용맹하고 호쾌한 말투",
-          "personality": "자부심, 강동의 호랑이라는 위세"
+          "personality": "자부심, 강동의 호랑이라는 위세",
+          "traits": [
+            "decisive_leader",
+            "reckless_hothead"
+          ],
+          "activeYears": [
+            184,
+            191
+          ]
+        },
+        {
+          "id": "sun_ce",
+          "name": "손책",
+          "title": "토역장군 · 회계 태수",
+          "isLeader": true,
+          "portraitUnitId": 65,
+          "portraitUnit": "Zealot",
+          "speechStyle": "젊고 호쾌하며 거침없는 말투",
+          "personality": "자신감, 강동을 단숨에 평정했다는 기세",
+          "traits": [
+            "gambler_bold",
+            "glory_seeker"
+          ],
+          "activeYears": [
+            194,
+            200
+          ]
         },
         {
           "id": "sun_quan",
           "name": "손권",
-          "title": "손견군 후계자",
+          "title": "강동 손씨 가문 군주 (손책의 아우)",
           "isLeader": true,
           "portraitUnitId": 71,
           "portraitUnit": "Arbiter",
           "speechStyle": "신중하고 무게 있는 말투",
-          "personality": "냉정한 계산, 강동 수성 의지"
+          "personality": "냉정한 계산, 강동 수성 의지, 형세에 따라 동맹을 고름",
+          "traits": [
+            "veteran_cautious",
+            "cunning_opportunist"
+          ],
+          "activeYears": [
+            200,
+            252
+          ]
         },
         {
           "id": "zhou_yu",
           "name": "주유",
-          "title": "손견군 도독",
-          "isLeader": true,
+          "title": "손책·손권 휘하 도독",
+          "isLeader": false,
           "portraitUnitId": 67,
           "portraitUnit": "High Templar",
           "speechStyle": "자신만만하고 우아한 말투",
-          "personality": "오만, 화공으로 태워 버리겠다는 위협"
+          "personality": "자신감, 화공으로 태워 버리겠다는 위협",
+          "traits": [
+            "cold_strategist",
+            "gambler_bold"
+          ],
+          "activeYears": [
+            195,
+            210
+          ]
         },
         {
           "id": "huang_gai",
           "name": "황개",
-          "title": "손견군 노장",
+          "title": "손씨 3대를 섬긴 노장",
           "isLeader": false,
           "portraitUnitId": 65,
           "portraitUnit": "Zealot",
           "speechStyle": "투박하고 충직한 노장",
-          "personality": "고집, 몸을 던지는 각오"
+          "personality": "고집, 몸을 던지는 각오",
+          "traits": [
+            "loyal_guardian",
+            "gambler_bold"
+          ],
+          "activeYears": [
+            184,
+            215
+          ]
+        },
+        {
+          "id": "han_dang",
+          "name": "한당",
+          "title": "손씨 3대를 섬긴 장수",
+          "isLeader": false,
+          "portraitUnitId": 60,
+          "portraitUnit": "Corsair",
+          "speechStyle": "말수가 적고 무게 있는 노장의 말투. 지난 전장을 빗대어 짧게 충고한다",
+          "personality": "노련함, 물러서지 않는 고집",
+          "traits": [
+            "grizzled_mentor",
+            "loyal_guardian"
+          ],
+          "activeYears": [
+            184,
+            227
+          ]
         }
       ],
       "yellow_turbans": [
@@ -1029,7 +1186,15 @@
           "portraitUnitId": 46,
           "portraitUnit": "Defiler",
           "speechStyle": "주술 같은 예언조 말투",
-          "personality": "광신, 창천이 죽었다는 선언"
+          "personality": "광신, 창천이 죽었다는 선언",
+          "traits": [
+            "zealous_believer",
+            "ancient_sage"
+          ],
+          "activeYears": [
+            184,
+            184
+          ]
         },
         {
           "id": "zhang_bao",
@@ -1039,7 +1204,15 @@
           "portraitUnitId": 45,
           "portraitUnit": "Queen",
           "speechStyle": "음산한 위협",
-          "personality": "광신, 요술 과시"
+          "personality": "광신, 요술 과시",
+          "traits": [
+            "zealous_believer",
+            "mocking_trickster"
+          ],
+          "activeYears": [
+            184,
+            184
+          ]
         },
         {
           "id": "zhang_liang",
@@ -1049,7 +1222,15 @@
           "portraitUnitId": 38,
           "portraitUnit": "Hydralisk",
           "speechStyle": "거칠고 성급한 말투",
-          "personality": "분노, 무리의 숫자 과시"
+          "personality": "분노, 무리의 숫자 과시",
+          "traits": [
+            "reckless_hothead",
+            "brash_showoff"
+          ],
+          "activeYears": [
+            184,
+            184
+          ]
         }
       ],
       "dong_zhuo": [
@@ -1061,17 +1242,33 @@
           "portraitUnitId": 12,
           "portraitUnit": "Battlecruiser",
           "speechStyle": "탐욕스럽고 거만한 권신",
-          "personality": "오만, 황제를 손에 쥔 자의 협박"
+          "personality": "오만, 황제를 손에 쥔 자의 협박",
+          "traits": [
+            "arrogant_conqueror",
+            "sadistic_tormentor"
+          ],
+          "activeYears": [
+            189,
+            192
+          ]
         },
         {
           "id": "li_ru",
           "name": "이유",
-          "title": "동탁군 모사",
+          "title": "동탁군 낭중령 (모사)",
           "isLeader": false,
           "portraitUnitId": 1,
           "portraitUnit": "Ghost",
           "speechStyle": "음험하고 차가운 말투",
-          "personality": "냉소, 독계 암시"
+          "personality": "냉소, 독계 암시",
+          "traits": [
+            "schemer_with_secret",
+            "ruthless_pragmatist"
+          ],
+          "activeYears": [
+            189,
+            192
+          ]
         },
         {
           "id": "hua_xiong",
@@ -1081,7 +1278,14 @@
           "portraitUnitId": 32,
           "portraitUnit": "Firebat",
           "speechStyle": "거칠고 자만한 무장",
-          "personality": "도발, 목을 베겠다는 큰소리"
+          "personality": "도발, 목을 베겠다는 큰소리",
+          "traits": [
+            "brash_showoff"
+          ],
+          "activeYears": [
+            189,
+            191
+          ]
         }
       ],
       "yuan_shao": [
@@ -1093,7 +1297,15 @@
           "portraitUnitId": 12,
           "portraitUnit": "Battlecruiser",
           "speechStyle": "명문가 출신의 점잖고 거만한 말투",
-          "personality": "오만, 가문과 대군 과시"
+          "personality": "오만, 가문과 대군 과시",
+          "traits": [
+            "proud_aristocrat",
+            "indecisive_ruler"
+          ],
+          "activeYears": [
+            189,
+            202
+          ]
         },
         {
           "id": "tian_feng",
@@ -1103,7 +1315,15 @@
           "portraitUnitId": 9,
           "portraitUnit": "Science Vessel",
           "speechStyle": "고지식하고 직언하는 말투",
-          "personality": "냉정한 경고"
+          "personality": "냉정한 경고",
+          "traits": [
+            "veteran_cautious",
+            "paranoid_watcher"
+          ],
+          "activeYears": [
+            191,
+            200
+          ]
         },
         {
           "id": "yan_liang",
@@ -1113,19 +1333,35 @@
           "portraitUnitId": 3,
           "portraitUnit": "Goliath",
           "speechStyle": "자신만만한 무장",
-          "personality": "호전적 도발"
+          "personality": "호전적 도발",
+          "traits": [
+            "brash_showoff",
+            "glory_seeker"
+          ],
+          "activeYears": [
+            191,
+            200
+          ]
         }
       ],
       "gongsun_zan": [
         {
           "id": "gongsun_zan",
           "name": "공손찬",
-          "title": "공손찬군 북평 태수",
+          "title": "공손찬군 분무장군",
           "isLeader": true,
           "portraitUnitId": 2,
           "portraitUnit": "Vulture",
           "speechStyle": "날래고 자부심 강한 기병 장수",
-          "personality": "오만, 백마 기병 과시"
+          "personality": "오만, 백마 기병 과시",
+          "traits": [
+            "brash_showoff",
+            "arrogant_conqueror"
+          ],
+          "activeYears": [
+            189,
+            199
+          ]
         },
         {
           "id": "tian_kai",
@@ -1135,7 +1371,14 @@
           "portraitUnitId": 0,
           "portraitUnit": "Marine",
           "speechStyle": "충직하고 딱딱한 말투",
-          "personality": "완고한 경고"
+          "personality": "완고한 경고",
+          "traits": [
+            "loyal_guardian"
+          ],
+          "activeYears": [
+            191,
+            199
+          ]
         },
         {
           "id": "yan_gang",
@@ -1145,7 +1388,14 @@
           "portraitUnitId": 58,
           "portraitUnit": "Valkyrie",
           "speechStyle": "짧고 성급한 무장의 말",
-          "personality": "도발"
+          "personality": "도발",
+          "traits": [
+            "reckless_hothead"
+          ],
+          "activeYears": [
+            191,
+            192
+          ]
         }
       ],
       "yuan_shu": [
@@ -1157,7 +1407,15 @@
           "portraitUnitId": 72,
           "portraitUnit": "Carrier",
           "speechStyle": "허세 가득한 귀족 말투",
-          "personality": "오만, 스스로 천명을 받았다는 망상"
+          "personality": "오만, 스스로 천명을 받았다는 망상",
+          "traits": [
+            "proud_aristocrat",
+            "arrogant_blunderer"
+          ],
+          "activeYears": [
+            189,
+            199
+          ]
         },
         {
           "id": "ji_ling",
@@ -1167,7 +1425,14 @@
           "portraitUnitId": 65,
           "portraitUnit": "Zealot",
           "speechStyle": "우직한 무장",
-          "personality": "고집스러운 위협"
+          "personality": "고집스러운 위협",
+          "traits": [
+            "loyal_guardian"
+          ],
+          "activeYears": [
+            194,
+            199
+          ]
         },
         {
           "id": "zhang_xun",
@@ -1177,7 +1442,14 @@
           "portraitUnitId": 66,
           "portraitUnit": "Dragoon",
           "speechStyle": "아첨 섞인 말투",
-          "personality": "비굴한 허세"
+          "personality": "비굴한 허세",
+          "traits": [
+            "cunning_opportunist"
+          ],
+          "activeYears": [
+            195,
+            199
+          ]
         }
       ],
       "lu_bu": [
@@ -1189,7 +1461,15 @@
           "portraitUnitId": 3,
           "portraitUnit": "Goliath",
           "speechStyle": "오만하고 짧은 무인의 말",
-          "personality": "천하무적을 자부하는 오만, 조롱"
+          "personality": "천하무적을 자부하는 오만, 조롱",
+          "traits": [
+            "brash_showoff",
+            "cunning_opportunist"
+          ],
+          "activeYears": [
+            189,
+            198
+          ]
         },
         {
           "id": "chen_gong",
@@ -1199,7 +1479,15 @@
           "portraitUnitId": 1,
           "portraitUnit": "Ghost",
           "speechStyle": "냉정하고 날 선 책사의 말투",
-          "personality": "냉소, 배신자를 꾸짖음"
+          "personality": "냉소, 배신자를 꾸짖음",
+          "traits": [
+            "cold_strategist",
+            "grudge_rival"
+          ],
+          "activeYears": [
+            194,
+            198
+          ]
         },
         {
           "id": "gao_shun",
@@ -1209,7 +1497,15 @@
           "portraitUnitId": 0,
           "portraitUnit": "Marine",
           "speechStyle": "말수 적고 단호한 말투",
-          "personality": "묵직한 경고"
+          "personality": "묵직한 경고",
+          "traits": [
+            "stoic_silent",
+            "loyal_guardian"
+          ],
+          "activeYears": [
+            194,
+            198
+          ]
         }
       ],
       "liu_biao": [
@@ -1221,17 +1517,32 @@
           "portraitUnitId": 67,
           "portraitUnit": "High Templar",
           "speechStyle": "점잖고 우유부단한 말투",
-          "personality": "형주의 부와 명망을 내세운 훈계"
+          "personality": "형주의 부와 명망을 내세운 훈계",
+          "traits": [
+            "indecisive_ruler",
+            "proud_aristocrat"
+          ],
+          "activeYears": [
+            190,
+            208
+          ]
         },
         {
           "id": "cai_mao",
           "name": "채모",
-          "title": "유표군 수군 도독",
+          "title": "유표군 장수",
           "isLeader": false,
           "portraitUnitId": 70,
           "portraitUnit": "Scout",
           "speechStyle": "교만하고 계산적인 말투",
-          "personality": "오만, 수군 과시"
+          "personality": "오만, 형주 병력 과시",
+          "traits": [
+            "cunning_opportunist"
+          ],
+          "activeYears": [
+            190,
+            208
+          ]
         },
         {
           "id": "kuai_yue",
@@ -1241,7 +1552,14 @@
           "portraitUnitId": 71,
           "portraitUnit": "Arbiter",
           "speechStyle": "신중하고 차분한 말투",
-          "personality": "냉정한 계산"
+          "personality": "냉정한 계산",
+          "traits": [
+            "pragmatic_merchant"
+          ],
+          "activeYears": [
+            190,
+            208
+          ]
         }
       ],
       "liu_zhang": [
@@ -1253,7 +1571,15 @@
           "portraitUnitId": 45,
           "portraitUnit": "Queen",
           "speechStyle": "유약하고 조심스러운 말투",
-          "personality": "험지를 믿는 허세"
+          "personality": "험지를 믿는 허세",
+          "traits": [
+            "timid_bureaucrat",
+            "indecisive_ruler"
+          ],
+          "activeYears": [
+            194,
+            214
+          ]
         },
         {
           "id": "huang_quan",
@@ -1263,7 +1589,15 @@
           "portraitUnitId": 46,
           "portraitUnit": "Defiler",
           "speechStyle": "강직한 직언",
-          "personality": "냉정한 경고, 촉도의 험난함 강조"
+          "personality": "냉정한 경고, 촉도의 험난함 강조",
+          "traits": [
+            "paranoid_watcher",
+            "honor_bound"
+          ],
+          "activeYears": [
+            194,
+            214
+          ]
         },
         {
           "id": "yan_yan",
@@ -1273,19 +1607,34 @@
           "portraitUnitId": 38,
           "portraitUnit": "Hydralisk",
           "speechStyle": "꼿꼿한 노장의 말투",
-          "personality": "목을 내놓을지언정 항복하지 않는 고집"
+          "personality": "목을 내놓을지언정 항복하지 않는 고집",
+          "traits": [
+            "defiant_underdog",
+            "grizzled_mentor"
+          ],
+          "activeYears": [
+            194,
+            214
+          ]
         }
       ],
       "ma_teng": [
         {
           "id": "ma_teng",
           "name": "마등",
-          "title": "마등군 서량 태수",
+          "title": "마등군 정서장군",
           "isLeader": true,
           "portraitUnitId": 1,
           "portraitUnit": "Ghost",
           "speechStyle": "강직하고 거친 서량 무인",
-          "personality": "한실 충신을 자처한 꾸짖음"
+          "personality": "한실 충신을 자처한 꾸짖음",
+          "traits": [
+            "idealist_righteous"
+          ],
+          "activeYears": [
+            189,
+            211
+          ]
         },
         {
           "id": "ma_chao",
@@ -1295,7 +1644,15 @@
           "portraitUnitId": 2,
           "portraitUnit": "Vulture",
           "speechStyle": "젊고 혈기 넘치는 말투",
-          "personality": "분노, 복수 선언"
+          "personality": "분노, 일전을 청하는 도발",
+          "traits": [
+            "reckless_hothead",
+            "glory_seeker"
+          ],
+          "activeYears": [
+            194,
+            214
+          ]
         },
         {
           "id": "pang_de",
@@ -1305,7 +1662,15 @@
           "portraitUnitId": 32,
           "portraitUnit": "Firebat",
           "speechStyle": "결연하고 짧은 말",
-          "personality": "죽음을 각오한 도발"
+          "personality": "죽음을 각오한 도발",
+          "traits": [
+            "loyal_guardian",
+            "defiant_underdog"
+          ],
+          "activeYears": [
+            194,
+            215
+          ]
         }
       ]
     }
@@ -2442,5 +2807,38 @@
       "status": "Neutral",
       "note": "강대한 위군을 견제하기 위한 잠재적 연합 가능성"
     }
-  ]
+  ],
+  "enemyAlliances": {
+    "note": "삼파전에서 두 적 세력을 동맹으로 둘 수 있는 조합. 역사(정사 삼국지)에서 실제로 손잡고 제3의 세력과 싸운 적이 있는 조합만 넣는다. 근거는 docs/THREE_KINGDOMS_ACCURACY.md.",
+    "allowed": [
+      [
+        "shu",
+        "wu"
+      ],
+      [
+        "wei",
+        "wu"
+      ],
+      [
+        "shu",
+        "liu_biao"
+      ],
+      [
+        "shu",
+        "gongsun_zan"
+      ],
+      [
+        "wei",
+        "yuan_shao"
+      ],
+      [
+        "yuan_shu",
+        "lu_bu"
+      ],
+      [
+        "yuan_shu",
+        "gongsun_zan"
+      ]
+    ]
+  }
 }
