@@ -1,10 +1,30 @@
 // StarCraft Infinity — Section 5: Client Authentication & Cloud Profile Manager
 // Supports real Supabase Google OAuth (redirect flow with #access_token capture)
 // AND local multi-user test login when Supabase env vars are not configured.
+//
+// Token refresh (T112): a Supabase sign-in hands back an access token (valid about an hour), a
+// refresh token and the expiry. A little before the expiry, or when the server turns the access token
+// down, the refresh token is traded at Supabase Auth (POST {supabaseUrl}/auth/v1/token?grant_type=
+// refresh_token, with the publishable key the server's /api/auth/config gives) for a new pair, so the
+// player stays signed in as the same account. Only when Supabase refuses the refresh token does the
+// page become a guest and say the sign-in has expired. Tabs take turns (a lock), and a tab that finds
+// a newer token from another tab uses it instead of refreshing again: Supabase rotates refresh tokens
+// and treats an old one used twice as a stolen session. No token value is ever logged.
 
 (function () {
   const TOKEN_KEY = "sc_infinity_auth_token_v1";
+  const REFRESH_KEY = "sc_infinity_auth_refresh_v1";
+  const EXPIRES_KEY = "sc_infinity_auth_expires_v1"; // seconds since 1970, as Supabase gives expires_at
+  const LEASE_KEY = "sc_infinity_auth_refresh_lease_v1"; // only where navigator.locks is missing
+  const REFRESH_AHEAD_S = 120; // refresh this long before the access token runs out
+  const RETRY_AFTER_NETWORK_MS = 30000;
   const listeners = new Set();
+  const expiredListeners = new Set();
+  // The publishable (anon) key, from /api/auth/config. Never a secret key.
+  let supabaseAnonKey = "";
+  let refreshTimer = null;
+  let refreshInFlight = null;
+  const tabId = Math.random().toString(36).slice(2) + Date.now().toString(36);
 
   const state = {
     initialized: false,
@@ -32,11 +52,67 @@
     try { return localStorage.getItem(TOKEN_KEY) || ""; } catch { return ""; }
   }
 
-  function saveToken(tok) {
+  function nowS() { return Math.floor(Date.now() / 1000); }
+
+  function readLocal(key) {
+    try { return localStorage.getItem(key) || ""; } catch { return ""; }
+  }
+
+  // The "exp" claim of a JWT access token (seconds), or 0. Only the expiry is read.
+  function jwtExp(tok) {
     try {
-      if (tok) localStorage.setItem(TOKEN_KEY, tok);
-      else localStorage.removeItem(TOKEN_KEY);
+      const part = String(tok || "").split(".")[1];
+      if (!part) return 0;
+      const b64 = part.replace(/-/g, "+").replace(/_/g, "/");
+      const json = JSON.parse(atob(b64 + "===".slice((b64.length + 3) % 4)));
+      return Number(json && json.exp) || 0;
+    } catch {
+      return 0;
+    }
+  }
+
+  // Keeps the access token, its refresh token and expiry together. The access token is written last,
+  // so another tab that hears about it (storage event) reads a matching refresh token.
+  function saveSession(access, refresh, expiresAt) {
+    try {
+      if (!access) {
+        localStorage.removeItem(REFRESH_KEY);
+        localStorage.removeItem(EXPIRES_KEY);
+        localStorage.removeItem(TOKEN_KEY);
+        return;
+      }
+      if (refresh) localStorage.setItem(REFRESH_KEY, refresh);
+      else localStorage.removeItem(REFRESH_KEY);
+      if (expiresAt) localStorage.setItem(EXPIRES_KEY, String(Math.floor(expiresAt)));
+      else localStorage.removeItem(EXPIRES_KEY);
+      localStorage.setItem(TOKEN_KEY, access);
     } catch {}
+  }
+
+  function saveToken(tok) {
+    saveSession(tok, "", 0);
+  }
+
+  function hasRefreshToken() {
+    return !!readLocal(REFRESH_KEY);
+  }
+
+  // When the access token in use runs out (seconds), or 0 when not known.
+  function currentExpiry() {
+    if (!state.token) return 0;
+    if (readLocal(TOKEN_KEY) === state.token) {
+      const stored = Number(readLocal(EXPIRES_KEY)) || 0;
+      if (stored) return stored;
+    }
+    return jwtExp(state.token);
+  }
+
+  function expiryFromReply(data, access) {
+    const at = Number(data && data.expires_at);
+    if (at > 0) return at;
+    const inS = Number(data && data.expires_in);
+    if (inS > 0) return nowS() + inS;
+    return jwtExp(access);
   }
 
   function captureOAuthHashToken() {
@@ -46,7 +122,10 @@
       const params = new URLSearchParams(hash.replace(/^#/, ""));
       const tok = params.get("access_token") || "";
       if (tok) {
-        saveToken(tok);
+        saveSession(tok, params.get("refresh_token") || "", expiryFromReply({
+          expires_at: params.get("expires_at"),
+          expires_in: params.get("expires_in")
+        }, tok));
         if (window.history && window.history.replaceState) {
           window.history.replaceState(null, "", window.location.pathname + window.location.search);
         }
@@ -85,7 +164,159 @@
     return { ...state, user: state.user ? { ...state.user } : null };
   }
 
-  async function refreshMe() {
+  // --- Refresh ---
+
+  function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
+
+  // One tab at a time. navigator.locks where the browser has it; otherwise a short lease in
+  // localStorage that a tab waits out (up to a few seconds) before going ahead anyway.
+  async function withRefreshLock(fn) {
+    try {
+      if (navigator.locks && typeof navigator.locks.request === "function") {
+        return await navigator.locks.request("sc-infinity-auth-refresh", fn);
+      }
+    } catch {}
+    for (let i = 0; i < 6; i++) {
+      let lease = null;
+      try { lease = JSON.parse(readLocal(LEASE_KEY) || "null"); } catch {}
+      if (!lease || lease.tab === tabId || !(lease.until > Date.now())) break;
+      await sleep(700);
+    }
+    try { localStorage.setItem(LEASE_KEY, JSON.stringify({ tab: tabId, until: Date.now() + 10000 })); } catch {}
+    try {
+      return await fn();
+    } finally {
+      try {
+        const lease = JSON.parse(readLocal(LEASE_KEY) || "null");
+        if (lease && lease.tab === tabId) localStorage.removeItem(LEASE_KEY);
+      } catch {}
+    }
+  }
+
+  // Trades the refresh token for a new pair. "ok" (state.token is the new one), "invalid" (Supabase
+  // refused it: the session is over), "network" (try again later; nothing changed) or "none" (no
+  // refresh token, or no Supabase).
+  function refreshSession() {
+    if (!refreshInFlight) {
+      refreshInFlight = runRefresh().finally(() => { refreshInFlight = null; });
+    }
+    return refreshInFlight;
+  }
+
+  async function runRefresh() {
+    if (!state.supabaseUrl || !supabaseAnonKey) return "none";
+    const startToken = state.token;
+    return withRefreshLock(async () => {
+      // Another tab may have refreshed while this one waited: use its token.
+      const stored = readLocal(TOKEN_KEY);
+      if (stored && stored !== startToken) {
+        const storedExp = Number(readLocal(EXPIRES_KEY)) || jwtExp(stored);
+        if (storedExp - nowS() > REFRESH_AHEAD_S / 2) {
+          state.token = stored;
+          return "ok";
+        }
+      }
+      const refresh = readLocal(REFRESH_KEY);
+      if (!refresh) return "none";
+      let res;
+      try {
+        res = await fetch(`${state.supabaseUrl}/auth/v1/token?grant_type=refresh_token`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", apikey: supabaseAnonKey },
+          body: JSON.stringify({ refresh_token: refresh })
+        });
+      } catch {
+        return "network";
+      }
+      let data = null;
+      try { data = await res.json(); } catch {}
+      if (res.ok && data && typeof data.access_token === "string" && data.access_token) {
+        saveSession(data.access_token, data.refresh_token || refresh, expiryFromReply(data, data.access_token));
+        state.token = data.access_token;
+        return "ok";
+      }
+      if (res.status >= 500 || res.status === 429 || res.status === 408) return "network";
+      // Refused. A tab that rotated the token meanwhile wins: take its pair.
+      const again = readLocal(TOKEN_KEY);
+      if (again && again !== startToken && readLocal(REFRESH_KEY) !== refresh) {
+        state.token = again;
+        return "ok";
+      }
+      return "invalid";
+    });
+  }
+
+  // The session cannot be kept: become a guest and tell whoever listens (the page shows a notice).
+  function expireSession() {
+    const hadSession = !!state.token || state.authenticated;
+    clearRefreshTimer();
+    state.token = "";
+    state.authenticated = false;
+    state.user = null;
+    saveSession("", "", 0);
+    notify();
+    if (hadSession) expiredListeners.forEach(fn => { try { fn(getState()); } catch {} });
+  }
+
+  function clearRefreshTimer() {
+    if (refreshTimer) { clearTimeout(refreshTimer); refreshTimer = null; }
+  }
+
+  // Sets the timer for the next refresh, from the token's expiry.
+  function scheduleRefresh(delayMs) {
+    clearRefreshTimer();
+    if (!state.token || !hasRefreshToken() || !state.supabaseUrl || !supabaseAnonKey) return;
+    let ms = delayMs;
+    if (ms === undefined) {
+      const exp = currentExpiry();
+      if (!exp) return;
+      ms = (exp - REFRESH_AHEAD_S - nowS()) * 1000;
+    }
+    ms = Math.min(Math.max(ms, 5000), 2147483000);
+    refreshTimer = setTimeout(onRefreshTimer, ms);
+  }
+
+  async function onRefreshTimer() {
+    refreshTimer = null;
+    const outcome = await refreshSession();
+    if (outcome === "ok") scheduleRefresh();
+    else if (outcome === "network") scheduleRefresh(RETRY_AFTER_NETWORK_MS);
+    else if (outcome === "invalid") expireSession();
+  }
+
+  // Refreshes now if the token runs out within the refresh margin. Resolves when done; the outcome
+  // is "fresh" (nothing to do or refreshed), "expired" (the session ended) or "network".
+  async function ensureFresh() {
+    if (!state.token || !hasRefreshToken()) return "fresh";
+    const exp = currentExpiry();
+    if (exp && exp - nowS() > REFRESH_AHEAD_S) return "fresh";
+    const outcome = await refreshSession();
+    if (outcome === "ok" || outcome === "none") { scheduleRefresh(); return "fresh"; }
+    if (outcome === "invalid") { expireSession(); return "expired"; }
+    scheduleRefresh(RETRY_AFTER_NETWORK_MS);
+    return "network";
+  }
+
+  // The server turned the access token down (401 login_required): refresh once and ask again who
+  // this is. true when the same session goes on.
+  async function recoverSession() {
+    if (!state.token || !hasRefreshToken()) return false;
+    const outcome = await refreshSession();
+    if (outcome === "ok") {
+      scheduleRefresh();
+      await refreshMe({ noRefresh: true });
+      return state.authenticated;
+    }
+    if (outcome === "invalid") expireSession();
+    else if (outcome === "network") scheduleRefresh(RETRY_AFTER_NETWORK_MS);
+    return false;
+  }
+
+  // Asks the server who holds the token. A token it turns down is refreshed once first; only if that
+  // fails does the page become a guest (with the expired notice). A network failure leaves the state
+  // as it was: a short outage should not sign the player out or drop their key, and the server still
+  // checks the token on every request it serves (T112 item 2).
+  async function refreshMe(opts = {}) {
     if (window.location.protocol === "file:") return getState();
     try {
       const res = await fetch("/api/auth/me", { headers: getAuthHeaders() });
@@ -95,13 +326,24 @@
         if (data.authenticated && data.user) {
           state.authenticated = true;
           state.user = data.user;
+        } else if (state.token && !opts.noRefresh && hasRefreshToken()) {
+          const outcome = await refreshSession();
+          if (outcome === "ok") {
+            scheduleRefresh();
+            return refreshMe({ noRefresh: true });
+          }
+          if (outcome === "network") {
+            scheduleRefresh(RETRY_AFTER_NETWORK_MS);
+          } else {
+            expireSession();
+            return getState();
+          }
+        } else if (state.token) {
+          expireSession();
+          return getState();
         } else {
           state.authenticated = false;
           state.user = null;
-          if (state.token) {
-            state.token = "";
-            saveToken("");
-          }
         }
       }
     } catch {}
@@ -142,7 +384,8 @@
         state.onlineMode = !!cfg.onlineMode || !isLocalHostname();
         state.modeSource = "config";
         state.supabaseEnabled = !!cfg.supabaseEnabled;
-        state.supabaseUrl = cfg.supabaseUrl || "";
+        state.supabaseUrl = String(cfg.supabaseUrl || "").replace(/\/+$/, "");
+        supabaseAnonKey = typeof cfg.supabaseAnonKey === "string" ? cfg.supabaseAnonKey : "";
         state.devAuthEnabled = !!cfg.devAuthEnabled;
         state.storageProvider = cfg.storageProvider || "local_file";
       }
@@ -153,7 +396,10 @@
       state.modeSource = "hostname";
     }
 
+    // A token that ran out while the page was closed is refreshed before the server is asked.
+    await ensureFresh();
     await refreshMe();
+    scheduleRefresh();
     state.initialized = true;
     notify();
     return getState();
@@ -179,10 +425,11 @@
       if (!res.ok || !data.ok) {
         return { ok: false, error: data.error || "로그인에 실패했습니다." };
       }
+      clearRefreshTimer();
       state.token = data.token;
       state.authenticated = true;
       state.user = data.user;
-      saveToken(data.token);
+      saveToken(data.token); // a test token: no refresh token or expiry
       notify();
       return { ok: true, user: data.user };
     } catch {
@@ -194,10 +441,11 @@
     try {
       await fetch("/api/auth/logout", { method: "POST", headers: getAuthHeaders() });
     } catch {}
+    clearRefreshTimer();
     state.token = "";
     state.authenticated = false;
     state.user = null;
-    saveToken("");
+    saveSession("", "", 0);
     notify();
     return { ok: true };
   }
@@ -239,19 +487,42 @@
     return () => externalListeners.delete(fn);
   }
 
+  function userKey(st) {
+    const u = st && st.authenticated ? st.user : null;
+    return u ? String(u.userId || u.id || u.email || "") : "";
+  }
+
+  // The page shows "your sign-in has expired" from these (T112).
+  function onSessionExpired(fn) {
+    expiredListeners.add(fn);
+    return () => expiredListeners.delete(fn);
+  }
+
   if (typeof window.addEventListener === "function") {
     window.addEventListener("storage", e => {
       if (!e || e.key !== TOKEN_KEY || !state.initialized) return;
       const tok = loadToken();
       if (tok === state.token) return;
+      const before = userKey(state);
       state.token = tok;
       if (!tok) {
+        clearRefreshTimer();
         state.authenticated = false;
         state.user = null;
       }
-      refreshMe().then(snap => {
-        externalListeners.forEach(fn => { try { fn(snap); } catch {} });
+      // A refresh in another tab gives the same account a new token: take it quietly. Only a
+      // different account (or none) reloads the page's data.
+      refreshMe({ noRefresh: true }).then(snap => {
+        scheduleRefresh();
+        if (userKey(snap) !== before) externalListeners.forEach(fn => { try { fn(snap); } catch {} });
       });
+    });
+  }
+
+  // Coming back to the tab: timers may have been held back while it was hidden.
+  if (typeof document !== "undefined" && typeof document.addEventListener === "function") {
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "visible" && state.initialized) ensureFresh();
     });
   }
 
@@ -267,6 +538,9 @@
     syncGuestProgress,
     fetchAiQuota,
     onChange,
-    onExternalChange
+    onExternalChange,
+    onSessionExpired,
+    ensureFresh,
+    recoverSession
   };
 })();
