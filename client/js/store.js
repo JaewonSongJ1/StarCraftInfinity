@@ -335,10 +335,6 @@ function pickRandomBorderCity(sc) {
   return chosen;
 }
 
-function getInteriorEnemyCities(sc, factionId) {
-  return getGraph(sc).getInteriorEnemies(factionId);
-}
-
 function getSelectableNodeIds(sc) {
   const playerFaction = getPlayerFactionId(sc);
   const cfg = getScenarioCfg(sc);

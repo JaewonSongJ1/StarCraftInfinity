@@ -532,17 +532,3 @@ function getMissionTypeDisplay(missionType) {
     default: return { icon: "🔥", label: "전면 섬멸전" };
   }
 }
-
-function getDiplomacyStatusLabel(status) {
-  const s = String(status || "Neutral").toLowerCase();
-  if (currentLang === "en") return status || "Neutral";
-  switch (s) {
-    case "allied": return "동맹";
-    case "friendly": return "우호";
-    case "neutral": return "중립";
-    case "tense": return "긴장";
-    case "hostile": return "적대";
-    case "betrayed": return "배신";
-    default: return status || "중립";
-  }
-}

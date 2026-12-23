@@ -460,19 +460,3 @@ async function downloadMissionFile(url, fileName) {
   a.remove();
   setTimeout(() => URL.revokeObjectURL(blobUrl), 10000);
 }
-
-async function onDownloadCurrentMission() {
-  const sc = getScenario();
-  const curMission = getServerScenarioBundle(sc.id)?.worldState?.currentMission;
-  if (!curMission || !curMission.downloadUrl) {
-    toast("다운로드할 미션(.scx) 파일이 없습니다.");
-    return;
-  }
-  const fileName = curMission.fileName || `${curMission.id || "mission"}.scx`;
-  try {
-    await downloadMissionFile(curMission.downloadUrl, fileName);
-    toast(`${fileName} 다운로드를 시작합니다.`);
-  } catch (e) {
-    toast(`미션 파일 다운로드 실패 (${e.message})`);
-  }
-}
