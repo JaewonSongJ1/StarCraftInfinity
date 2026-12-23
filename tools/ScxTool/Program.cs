@@ -92,6 +92,8 @@ class Program
             Console.WriteLine("  ScxTool map-hashes <dir>");
             Console.WriteLine("  ScxTool resource-stats <dir> [out.csv]");
             Console.WriteLine("  ScxTool resource-sheet <dir> <names.txt> <out.html>");
+            Console.WriteLine("  ScxTool terrain-stats <dir> [out.csv]");
+            Console.WriteLine("  ScxTool terrain-sheet <dir> <names.txt> <out.html>");
             Console.WriteLine("  ScxTool briefing-order-map <poolDir> <baseMap> <outDir> [lines]");
             Console.WriteLine("For tests:");
             Console.WriteLine("  ScxTool briefing-samples [workspaceRoot]");
@@ -608,6 +610,12 @@ class Program
                 Console.WriteLine(System.Text.Json.JsonSerializer.Serialize(plan));
                 return 0;
             }
+            case "terrain-stats":
+                // ScxTool terrain-stats <dir> [out.csv] (T118): each map's height levels, edges, open field, chokes and doodads
+                return MapTerrainStats.Run(args[1], args.Length >= 3 ? args[2] : null);
+            case "terrain-sheet":
+                // ScxTool terrain-sheet <dir> <names.txt> <out.html> (T118): terrain minimaps of the listed maps on one page
+                return MapTerrainStats.Sheet(args[1], args[2], args[3]);
             default:
                 Console.WriteLine($"Unknown command: {args[0]}");
                 return 1;
