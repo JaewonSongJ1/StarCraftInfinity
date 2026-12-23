@@ -95,6 +95,8 @@ class Program
             Console.WriteLine("  ScxTool clip-title <text> <maxLen>");
             Console.WriteLine("  ScxTool data-values <workspaceRoot> <scenarioId> <factionId> [ownerFactionName]");
             Console.WriteLine("  ScxTool position-text <text> [placeName|placeName...]");
+            Console.WriteLine("  ScxTool assault-order <line|line...>");
+            Console.WriteLine("  ScxTool register-lines <formal|informal> <line|line...>");
             Console.WriteLine("  ScxTool paint-terrain <in.scx> <out.scx> <step>...");
             Console.WriteLine("  ScxTool make-legacy-map <in.scx> <out.scx>");
             return 1;
@@ -264,6 +266,17 @@ class Program
                 }.ToJsonString(new System.Text.Json.JsonSerializerOptions { Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping }));
                 return 0;
             }
+            case "assault-order":
+                // T070 tests: ScxTool assault-order <line|line|...>: for each line, whether the checker reads it as a
+                // wipe-out order in a mission that is not one (survival, resources, ally rescue), as "1" or "0"
+                Console.OutputEncoding = new UTF8Encoding(false);
+                Console.WriteLine(string.Concat(args[1].Split('|').Select(l => ConferenceDirector.IsAssaultOrder(l, false) ? '1' : '0')));
+                return 0;
+            case "register-lines":
+                // T070 tests: ScxTool register-lines <formal|informal> <line|line|...>: built-in lines in that register
+                Console.OutputEncoding = new UTF8Encoding(false);
+                Console.WriteLine(string.Join("|", args[2].Split('|').Select(l => args[1] == "formal" ? ConferenceDirector.Polite(l) : ConferenceDirector.Plain(l))));
+                return 0;
             case "position-text":
             {
                 // T067 tests: ScxTool position-text <text> [placeName|placeName...]: the one position-text definition

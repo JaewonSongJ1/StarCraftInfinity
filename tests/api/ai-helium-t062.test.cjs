@@ -51,7 +51,12 @@ test.before(async () => {
     req.on("end", () => {
       const u = new URL(req.url, "http://x");
       const json = JSON.parse(body || "{}");
-      requests.push({ path: u.pathname, key: u.searchParams.get("key"), body: json });
+      requests.push({ method: req.method, path: u.pathname, url: req.url, key: req.headers["x-goog-api-key"], body: json });
+      if (req.method === "GET") {
+        res.writeHead(200, { "Content-Type": "application/json" });
+        res.end(JSON.stringify({ models: [{ name: "models/gemini-4-helium", supportedGenerationMethods: ["generateContent"] }] }));
+        return;
+      }
       if (refuseThinking && json.generationConfig && json.generationConfig.thinkingConfig) {
         res.writeHead(400, { "Content-Type": "application/json" });
         res.end(JSON.stringify({ error: { code: 400, message: "Thinking level is not supported for this model.", status: "INVALID_ARGUMENT" } }));
@@ -104,7 +109,8 @@ test("every call of a campaign goes to gemini-4-helium thinking at medium, with 
   assert.ok(requests.length >= 2, `${requests.length} calls (turn plan and mission)`);
   for (const q of requests) {
     assert.match(q.path, /\/v1beta\/models\/gemini-4-helium:generateContent$/);
-    assert.equal(q.key, KEY);
+    assert.equal(q.key, KEY);   // T070: in the x-goog-api-key header
+    assert.ok(!q.url.includes("key=") && !q.url.includes(KEY), "the key is in the URL: " + q.url);
     assert.deepEqual(q.body.generationConfig.thinkingConfig, { thinkingLevel: "medium" });
   }
   // Room for the thoughts: the briefing's 8,192 and the turn plan's 2,600, each plus 8,192.
