@@ -13,13 +13,17 @@ scenarios/<scenario_id>/
 └─ map.geojson      # 지역 경계 (nodes[].regionId와 이어짐)
 ```
 
-화면은 `scenario.json`을 직접 읽지 않고 `client/data/scenarios.js`의 사본을 읽습니다(지도는 `client/data/maps.js`, 삼국지 군 경계는 `han_china_map.js`).
-그래서 화면이 쓰는 필드는 **두 파일에 같은 값으로** 적어야 합니다. 아래 표의 "읽는 곳" 칸이 그 필드를 누가 읽는지 알려 줍니다.
-- `서버`: `scenario.json`에만 있으면 된다.
-- `화면`: `client/data/scenarios.js`에 꼭 있어야 한다(서버는 읽지 않음).
-- `서버·화면`: 두 파일에 같은 값으로 적는다.
+**시나리오 데이터는 `scenario.json` 한 곳에만 적습니다.** 화면용 `client/data/scenarios.js`는 `scenario.json`들로 자동 생성하는 파일이라 직접 고치지 않습니다(T088).
+- `scenario.json`을 고친 뒤 `node scripts/build-client-scenarios.cjs`를 실행해 `scenarios.js`를 다시 만들고 둘을 함께 커밋한다.
+- `node scripts/build-client-scenarios.cjs --check`와 `node tests/run.cjs`는 `scenarios.js`가 `scenario.json`과 다르면 실패한다.
+- 생성된 `scenarios.js`에는 `scenario.json`의 모든 필드가 그대로 들어간다. 웹에서는 서버가 같은 내용을 보내고(`/api/scenarios?full=true`), `index.html`을 파일로 열면 `scenarios.js`를 읽는다. 두 경우 화면이 받는 데이터가 같다. 목록 순서는 서버와 같다(`order` → 기본 시나리오 → `status` → id).
+- 지도는 따로 만든다: `client/data/maps.js`는 `scripts/vectorize-maps.ps1`과 `tools/map_vectorizer/`가, 삼국지 군 경계 `han_china_map.js`는 `tools/map_vectorizer/MapVectorizer.cs`가 만든다.
+
+아래 표의 "읽는 곳" 칸은 그 필드를 누가 읽는지 알려 줍니다. 어느 경우든 적는 곳은 `scenario.json` 하나입니다.
+- `서버`: 서버가 읽는다.
+- `화면`: 화면만 읽는다(서버는 모르는 필드를 무시한다).
+- `서버·화면`: 둘 다 읽는다.
 - `아직 없음`: 데이터만 있고 읽는 코드가 아직 없다.
-두 파일을 하나로 합치는 일은 계획 P002에서 합니다.
 
 ---
 
@@ -38,7 +42,7 @@ scenarios/<scenario_id>/
 | `originalWork` *(선택)* | 원작이 있으면 원작명과 원저작자 (예: `나관중 《삼국지연의》 / 진수 《삼국지》`). | 화면 |
 | `name`, `subtitle`, `badge`, `arc`, `description` | 선택 화면에 보이는 이름과 소개 글. | 서버·화면 |
 | `status` | `"active"`(정식), `"draft"`(시험판), `"in_development"`(개발 중). 아래 설명. | 화면 |
-| `order` | 시나리오 목록의 순서. 작을수록 앞이다. 정식(`active`) → 시험판(`draft`) → 개발 중(`in_development`) 순으로 둔다. 지금 타로스 1, 발카리온 2, 지구 침공 3, 삼국지 4. 서버(T067)가 이 값으로 정렬하고, 없으면 맨 뒤다. 화면은 `scenarios.js` 배열 순서로 보여 주므로 배열도 같은 순서로 둔다. | 서버 |
+| `order` | 시나리오 목록의 순서. 작을수록 앞이다. 정식(`active`) → 시험판(`draft`) → 개발 중(`in_development`) 순으로 둔다. 지금 타로스 1, 발카리온 2, 지구 침공 3, 삼국지 4. 서버(T067)가 이 값으로 정렬하고, 없으면 맨 뒤다. 생성 스크립트도 같은 순서로 `scenarios.js` 배열을 만든다. | 서버·화면 |
 | `missionCountOptions` | 고를 수 있는 미션 수. ⑩절. | 서버·화면 |
 | `bonuses` | 선택 화면의 특징 목록 (문장 2~3개). | 서버 |
 | `chronicleCalendar` | 전쟁 연대기의 날짜를 서버가 주지 않을 때 화면이 만드는 날짜. 두 가지 형식 중 하나다. 날짜형 `{ "era": "성력", "startDate": "2514-04-08", "stepDays": 14 }`: 첫 턴이 `startDate`, 턴마다 `stepDays`일씩 간다(타로스 14일, 발카리온 21일, 지구 침공 서기 2050-03-14부터 17일). 연도형 `{ "era": "서기", "startYear": 184, "yearStep": 2 }`: 턴마다 `yearStep`년씩 가고 월·일은 화면이 정한다(삼국지). 없으면 성력 2514-04-08, 14일 간격(T080). | 화면 |
@@ -49,7 +53,7 @@ scenarios/<scenario_id>/
 
 **`status` (T064)**
 - `in_development`이면 선택 화면에 "(개발중)"이 붙고 새로 시작할 수 없습니다. 저장된 진행이 있으면 이어 하기는 됩니다.
-- 이 값은 **`scenario.json`과 `client/data/scenarios.js` 두 곳에 같이** 적습니다. 막는 처리는 화면(`client/js/scenario-select.js`의 `isScenarioInDevelopment`)이 `scenarios.js` 값으로 하고, 서버도 저장이 없는 새 캠페인·종족 바꾸기를 409로 거절합니다(T064·T070).
+- 이 값은 `scenario.json`에 적습니다(`scenarios.js`에는 생성 스크립트가 옮긴다). 막는 처리는 화면(`client/js/scenario-select.js`의 `isScenarioInDevelopment`)이 하고, 서버도 저장이 없는 새 캠페인·종족 바꾸기를 409로 거절합니다(T064·T070).
 - 현재 값: 타로스·발카리온 `active`, 지구 침공 `draft`, 삼국지 `in_development`.
 
 ### ② 세력 (`factions`, `playerFactionId`)
@@ -166,7 +170,7 @@ scenarios/<scenario_id>/
 - 연도가 있는 역사 시나리오: `campaignYears`, 군웅이 많으면 `eliminationSummary: false`.
 - 처음에 도시가 없다가 나중에 오는 세력: `historicalEvents[].arrivals`.
 - 선택: `previewMotives`·`earlyFoothold`·`eliminationLines`. 시나리오만의 동맹·명분·초반 문장이 있을 때만.
-- 이 필드는 모두 화면만 읽으므로 `scenario.json`과 `client/data/scenarios.js` 두 곳에 같은 값으로 적는다.
+- 이 필드는 모두 화면만 읽는다. `scenario.json`에 적고 `node scripts/build-client-scenarios.cjs`를 실행한다.
 
 ### ⑥ 외교 (`diplomacyDefaults`, `enemyAlliances`)
 
@@ -208,7 +212,7 @@ scenarios/<scenario_id>/
 ### ⑨ 일관성 검증 체크리스트
 새 시나리오를 추가하거나 고칠 때 아래를 확인합니다.
 - [ ] `SCENARIO.md`와 `scenario.json`의 세력·지역·인물 id가 일치하는가?
-- [ ] "읽는 곳"이 `화면`이나 `서버·화면`인 필드(`status`, `missionCountOptions`, `raceStorylines`의 엔딩 문구 등)를 `client/data/scenarios.js`에도 같은 값으로 적었는가?
+- [ ] `scenario.json`을 고친 뒤 `node scripts/build-client-scenarios.cjs`로 `client/data/scenarios.js`를 다시 만들었는가? (`scenarios.js`를 손으로 고치지 않는다)
 - [ ] 공식 정사 유명 인물 이름과 초상화(`16`, `20`, `75`, `77`, `79`, `87`, `151` 등)를 쓰지 않았는가? ([GLOBAL_CAMPAIGN_RULES.md](GLOBAL_CAMPAIGN_RULES.md) 1-1)
 - [ ] 새로 지은 이름이 원작 인물 이름과 똑같지 않은가? (비슷한 느낌은 괜찮다)
 - [ ] 플레이어가 고를 수 있는 종족마다 `raceStorylines`, `briefingCast.adjutants`, 세력의 `playerCharacter`·`fieldHero`가 있는가?
@@ -218,7 +222,7 @@ scenarios/<scenario_id>/
 - [ ] `scenario.json`이 파싱되고 `node tests/run.cjs`가 통과하는가?
 
 ### ⑩ 시나리오 선택 화면 표시 (`missionCountOptions`, `mapBackdrop`, `previewImage`)
-이 세 필드는 `scenario.json`과 `client/data/scenarios.js` 두 곳에 같은 값으로 적습니다.
+이 세 필드는 화면이 읽습니다. 다른 필드처럼 `scenario.json`에만 적습니다.
 
 | 필드 | 설명 |
 |---|---|
@@ -234,7 +238,7 @@ scenarios/<scenario_id>/
 회의 종류(상관의 명령, 동맹 제안, 적의 도발, 감청, 삼파전)와 대본 길이(8~11줄, 최대 12줄)는 서버가 정합니다([BRIEFING_GUIDE.md](BRIEFING_GUIDE.md)).
 적 인물은 경고·조롱·협박을 하고 아군과 말싸움을 한 뒤 나가며, 구체적인 작전과 목표는 적이 나간 뒤에 말합니다.
 등장 인물은 플레이어를 빼고 최대 4명(브리핑 초상화 칸 4개)입니다.
-이 데이터는 서버만 읽으므로 `scenario.json`에만 넣고 `client/data/scenarios.js`에는 넣지 않습니다.
+이 데이터는 서버만 읽습니다. 생성된 `scenarios.js`에도 들어가지만 화면은 쓰지 않습니다.
 
 ```json
 "briefingCast": {
