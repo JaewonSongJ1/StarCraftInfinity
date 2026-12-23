@@ -68,6 +68,8 @@ public static class EnemyForces
         public int TargetBuildings { get; set; }
         public int SafeRadiusTiles { get; set; } = 24;
         public int FarRadiusTiles { get; set; } = 48;
+        /// <summary>placement.farShareMin: the share of the enemy that stands beyond the far radius (T109: the commando gauntlet keeps it).</summary>
+        public double FarShareMin { get; set; } = 0.8;
         /// <summary>Units the builder found no spot for (counted while it places them).</summary>
         public int LeftOut { get; set; }
         /// <summary>Squads the builder found no spot for apart from the others and set down where it could.</summary>
@@ -217,6 +219,7 @@ public static class EnemyForces
                 Worker = WorkerOf(race),
                 SafeRadiusTiles = plan.SafeRadiusTiles,
                 FarRadiusTiles = plan.FarRadiusTiles,
+                FarShareMin = plan.FarShareMin,
                 GuardRadiusTiles = plan.GuardRadiusTiles,
                 SquadMax = plan.SquadLargestMax
             };
