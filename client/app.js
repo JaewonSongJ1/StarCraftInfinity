@@ -3859,6 +3859,24 @@ async function syncServerScenariosSummary(refresh = false) {
   }
 }
 
+// The server shortens a long event title to a fixed length (T053: TurnDirector cuts the major-event
+// line at 34 characters), which can stop inside "[...]", e.g. "… 다음 원정지 [". When the summary starts
+// with the same line, the whole sentence is shown from it; otherwise the title ends before the open
+// bracket with "…". Titles without an open bracket are shown as they are.
+function tidyWorldSituationTitle(title, summary) {
+  const text = String(title || "").trim();
+  const opens = s => (s.split("[").length - s.split("]").length) + (s.split("(").length - s.split(")").length);
+  if (!text || opens(text) <= 0) return text;
+  const sum = String(summary || "").trim();
+  if (sum.startsWith(text)) {
+    const rest = /^[^!?。\n]*[!?。]?/.exec(sum.slice(text.length));
+    const full = (text + (rest ? rest[0] : "")).trim();
+    if (opens(full) === 0 && full.length <= 90) return full;
+  }
+  const cut = Math.max(text.lastIndexOf("["), text.lastIndexOf("("));
+  return text.slice(0, cut).replace(/[\s—–\-·:,]+$/u, "") + "…";
+}
+
 function renderTurnSituationBanner(sc) {
   const banner = document.getElementById("turnSituationBanner");
   if (!banner) return;
@@ -3880,7 +3898,7 @@ function renderTurnSituationBanner(sc) {
   if (kickerEl) kickerEl.textContent = `TURN ${plan.turnNumber || ws?.turnNumber || 1}${yrStr} · 세계 정세`;
 
   const titleEl = document.getElementById("tsbTitle");
-  if (titleEl) titleEl.textContent = plan.worldSituationTitle || "";
+  if (titleEl) titleEl.textContent = tidyWorldSituationTitle(plan.worldSituationTitle, plan.worldSituationSummary);
 
   const aiPill = document.getElementById("tsbAiPill");
   if (aiPill) aiPill.hidden = true;
