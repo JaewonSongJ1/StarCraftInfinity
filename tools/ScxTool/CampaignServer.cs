@@ -210,7 +210,7 @@ public static class CampaignServer
     /// </summary>
     private static (string File, string Reason) PickBaseMap(
         string? baseMapsDir, List<string> allBaseMaps, List<string>? usedMaps,
-        ScenarioNodeDef? node, string? missionType, int seed)
+        ScenarioNodeDef? node, string? missionType, int seed, int missionNumber = 0, int? missionLimit = null)
     {
         // A map that failed to open in this process is not offered again until the server restarts (T026).
         if (!UnreadableMaps.IsEmpty)
@@ -229,7 +229,9 @@ public static class CampaignServer
                 MissionType = missionType,
                 UsedMaps = usedMaps,
                 MinPlayers = 3,
-                Seed = seed
+                Seed = seed,
+                MissionNumber = missionNumber,
+                MissionLimit = missionLimit
             });
             if (picked != null)
             {
@@ -1464,7 +1466,8 @@ public static class CampaignServer
             var startNodeDef = scDef.Nodes.FirstOrDefault(n => n.Id.Equals(chosenOffer.NodeId, StringComparison.OrdinalIgnoreCase));
             var (pickedBaseMap, baseMapReason) = simulateMapBuild
                 ? ("(debug_mock_map).scx", "디버그 모의 (맵 없음)")
-                : PickBaseMap(baseMapsDir, allBaseMaps, null, startNodeDef, chosenOffer.MissionType, Random.Shared.Next(1 << 20));
+                : PickBaseMap(baseMapsDir, allBaseMaps, null, startNodeDef, chosenOffer.MissionType, Random.Shared.Next(1 << 20),
+                    1, StrategicMapEngine.ParseNumericLimit(world.MissionLimit));
             string missionId = "EP01_M01";
             string fileName = MissionFileName(1, playerRace, chosenOffer.MissionType);
             string deployFolder = ScenarioDeployFolder(scDef, scenarioId);
@@ -1692,7 +1695,8 @@ public static class CampaignServer
             var switchNodeDef = scDef.Nodes.FirstOrDefault(n => n.Id.Equals(chosenOffer.NodeId, StringComparison.OrdinalIgnoreCase));
             var (pickedBaseMap, baseMapReason) = simulateMapBuild
                 ? ("(debug_mock_map).scx", "디버그 모의 (맵 없음)")
-                : PickBaseMap(baseMapsDir, allBaseMaps, world.UsedMaps, switchNodeDef, chosenOffer.MissionType, switchIndex * 7919 + world.UsedMaps.Count);
+                : PickBaseMap(baseMapsDir, allBaseMaps, world.UsedMaps, switchNodeDef, chosenOffer.MissionType, switchIndex * 7919 + world.UsedMaps.Count,
+                    world.CompletedMissions + 1, StrategicMapEngine.ParseNumericLimit(world.MissionLimit));
             if (!simulateMapBuild) RememberUsedMap(world.UsedMaps, pickedBaseMap);
 
             var compiled = MissionSpecCompiler.Compile(
@@ -2289,7 +2293,8 @@ public static class CampaignServer
             var nextNodeDef = scDef.Nodes.FirstOrDefault(n => n.Id.Equals(chosenOffer.NodeId, StringComparison.OrdinalIgnoreCase));
             var (nextBaseMap, baseMapReason) = simulateMapBuild
                 ? ("(debug_mock_map).scx", "디버그 모의 (맵 없음)")
-                : PickBaseMap(baseMapsDir, allBaseMaps, world.UsedMaps, nextNodeDef, chosenOffer.MissionType, nextNum * 7919 + world.UsedMaps.Count);
+                : PickBaseMap(baseMapsDir, allBaseMaps, world.UsedMaps, nextNodeDef, chosenOffer.MissionType, nextNum * 7919 + world.UsedMaps.Count,
+                    nextNum, missionLimit);
             if (!simulateMapBuild) RememberUsedMap(world.UsedMaps, nextBaseMap);
 
             string prevSummary = "";
