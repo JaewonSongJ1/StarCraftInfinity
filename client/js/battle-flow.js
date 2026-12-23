@@ -1,0 +1,298 @@
+// Battle flow: uploading a replay, onUpdateBattlefield, onNextMission.
+// Part of the client split from app.js (T066); all page scripts share one global scope.
+
+async function handleReplayFileObject(file) {
+  if (!file) return;
+  if (!file.name.toLowerCase().endsWith(".rep")) {
+    toast(".rep 리플레이 파일만 업로드할 수 있습니다.");
+    return;
+  }
+  if (file.size > 10 * 1024 * 1024) {
+    toast("리플레이 파일 크기는 최대 10MB까지 지원합니다.");
+    return;
+  }
+  try {
+    const buf = await file.arrayBuffer();
+    const bytes = new Uint8Array(buf);
+    let binary = "";
+    const chunk = 0x8000;
+    for (let i = 0; i < bytes.length; i += chunk) {
+      binary += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk));
+    }
+    const replayBase64 = btoa(binary);
+    await onUpdateBattlefield({ replayBase64, replayFileName: file.name });
+  } catch {
+    toast("리플레이 파일을 읽는 중 오류가 발생했습니다.");
+  }
+}
+
+async function onUploadReplayFileSelected(e) {
+  const file = e.target && e.target.files && e.target.files[0];
+  if (e.target) e.target.value = "";
+  await handleReplayFileObject(file);
+}
+
+async function onUpdateBattlefield(uploadedReplay = null) {
+  const sc = getScenario();
+  const cfg = getScenarioCfg(sc);
+
+  if (sc.kind === "fixed") {
+    liveCampaignPhase = "needs_next_mission";
+    toast("전장 상황이 업데이트되었습니다.");
+    renderWarRoom(sc);
+    return;
+  }
+  if (location.protocol === "file:") {
+    toast(t("toast_need_exe"));
+    return;
+  }
+
+  // Section 3: If no manual replay uploaded & Maps folder is connected via File System Access API,
+  // auto-read Replays/LastReplay.rep directly from the user's connected folder!
+  let effectiveReplay = uploadedReplay;
+  if ((!effectiveReplay || !effectiveReplay.replayBase64) && !isDebugMode && window.LocalFolderBridge?.getStatus().connected) {
+    const readRes = await window.LocalFolderBridge.readLastReplay();
+    if (readRes && readRes.ok) {
+      const curMission = getServerScenarioBundle(sc.id)?.worldState?.currentMission;
+      const genAtMs = curMission?.generatedAtUtc ? Date.parse(curMission.generatedAtUtc) : 0;
+      if (genAtMs > 0 && readRes.lastModified && readRes.lastModified < genAtMs - 1500) {
+        toast("아직 새 게임을 플레이하지 않았습니다. 게임을 마친 뒤 '전장 상황 업데이트'를 눌러주세요.");
+        return;
+      }
+      effectiveReplay = { replayBase64: readRes.replayBase64, replayFileName: readRes.fileName };
+    } else if (readRes && readRes.needsReauth) {
+      toast("Maps 폴더 권한이 만료되었습니다. 하단의 '권한 재승인'을 눌러주세요.");
+      return;
+    }
+  }
+
+  const btn = document.getElementById("btnUpdateBattlefield");
+  if (btn) btn.disabled = true;
+  const hasUpload = !!(effectiveReplay && typeof effectiveReplay === "object" && effectiveReplay.replayBase64);
+  showBusyOverlay(
+    hasUpload ? "리플레이 분석 및 전장 업데이트중..." : "전장 상황 업데이트중...",
+    "전투 결과와 전선 판도를 분석하고 다음 턴 세계 정세를 연산하고 있습니다."
+  );
+  toast(t("toast_analyzing"));
+  try {
+    const mapImageBase64 = shouldSendMapSnapshot() ? captureMapSnapshotPng(sc) : null;
+    const qs = new URLSearchParams({
+      scenarioId: sc.id,
+      outcome: "victory",
+      mode: "analyze",
+      missionLimit: cfg.limit,
+      enableVoice: String(!!cfg.enableVoice)
+    });
+    const reqPayload = {
+      scenarioId: sc.id,
+      outcome: "victory",
+      mode: "analyze",
+      missionLimit: cfg.limit,
+      mapImageBase64
+    };
+    if (hasUpload) {
+      reqPayload.replayBase64 = effectiveReplay.replayBase64;
+      reqPayload.replayFileName = effectiveReplay.replayFileName || "LastReplay.rep";
+    }
+    const res = await fetch(`/api/complete-mission?${qs.toString()}`, {
+      method: "POST",
+      headers: getApiJsonHeaders(),
+      body: JSON.stringify(reqPayload)
+    });
+    const data = await res.json();
+    if (data && data.perf) console.info("[StarCraft Infinity PERF] generate-next-mission", data.perf);
+    if (!res.ok || !data.ok) {
+      // Seamless online fallback: if server cannot find local LastReplay.rep (HTTP 404) and no replay was uploaded yet,
+      // open the .rep file picker directly from '전장 상황 업데이트' so no separate upload button is needed!
+      if (res.status === 404 && !hasUpload && !isDebugMode) {
+        toast("리플레이 파일(LastReplay.rep)을 선택해 주세요. (환경 설정에서 Maps 폴더를 연결하면 자동으로 읽어옵니다)");
+        document.getElementById("inputUploadReplay")?.click();
+        return;
+      }
+      toast(data.error || t("toast_analyze_fail"));
+      return;
+    }
+
+    const syncedFromServer = !!data.worldState && applyServerScenarioState(sc, data);
+    if (!syncedFromServer) {
+      progressMap[activeScenarioId] = true;
+      saveProgressMap(progressMap);
+      if (data.state?.activeHero) liveActiveHero = data.state.activeHero;
+      const nextCfg = { ...cfg, completed: (cfg.completed || 0) + 1 };
+      campaignCfgMap[activeScenarioId] = nextCfg;
+      saveCampaignCfgMap(campaignCfgMap);
+    }
+
+    const isEnding = !!data.endingReached || !!data.worldState?.endingReached;
+    const sectorJustCleared = !!data.sectorCleared;
+
+    if (isEnding) {
+      liveCampaignPhase = "ending";
+      progressMap[activeScenarioId] = "completed";
+      saveProgressMap(progressMap);
+      if (!syncedFromServer) {
+        applyTerritoryShift(sc, data.territoryEvent, true, cfg.completed + 1, Number(cfg.limit || 10));
+        saveScenarioMapState(sc);
+      }
+      const endInfo = getScenarioEndingInfo(sc);
+      document.getElementById("missionBannerText").textContent = endInfo.fullBanner;
+      showInfo(`${sc.name} — ${endInfo.headline}`, endInfo.fullBanner, { theme: getScenarioRace(sc), eventKind: "arrival" });
+      toast(endInfo.headline);
+    } else if (sectorJustCleared) {
+      liveCampaignPhase = "needs_next_mission";
+      const sectorMsg = data.message || "전장을 정복했습니다! 새 전장으로 이동합니다.";
+      document.getElementById("missionBannerText").textContent = sectorMsg;
+      showInfo(sc.name, sectorMsg, { theme: getScenarioRace(sc), eventKind: "arrival" });
+      toast("새 전장 개시!");
+    } else {
+      liveCampaignPhase = "needs_next_mission";
+      const defaultUpdateMsg = "전장 상황이 업데이트되었습니다. 지도에 표시된 전장 중 다음 전장을 선택한 뒤 '다음 미션 생성' 버튼을 눌러주세요.";
+      const cleanMsg = syncedFromServer
+        ? (data.message || defaultUpdateMsg)
+        : (applyTerritoryShift(sc, data.territoryEvent, false, (cfg.completed || 0) + 1, cfg.limit === "infinite" ? INFINITE_SECTOR_SIZE : Number(cfg.limit || 10))
+          || defaultUpdateMsg);
+      saveScenarioMapState(sc);
+      document.getElementById("missionBannerText").textContent = cleanMsg;
+
+      // Popups are strictly reserved for dramatic milestone events:
+      // 1) New faction arrival (e.g. Protoss orbital arrival) -> *_arrival.jpg artwork
+      // 2) Rival faction completely eliminated -> *_defeated.jpg artwork
+      if (data.resolution?.majorEventTitle) {
+        showInfo(
+          `${sc.name} — ${data.resolution.majorEventTitle}`,
+          data.turnPlan?.worldSituationSummary || cleanMsg,
+          { theme: data.resolution.majorEventTheme || "protoss", eventKind: "arrival" }
+        );
+      } else if (data.resolution?.eliminatedFactionName) {
+        const elimName = data.resolution.eliminatedFactionName;
+        const elimRace = (data.resolution.eliminatedFactionRace || "").toLowerCase() || "terran";
+        showInfo(
+          `${sc.name} — ${elimName} 전멸`,
+          `${koJosa(elimName, "이/가")} 전장에서 완전히 괴멸했습니다. 남은 저항 세력을 향해 진격을 계속하십시오.`,
+          { theme: elimRace, eventKind: "defeated" }
+        );
+      }
+      toast("전장 상황이 업데이트되었습니다.");
+    }
+    updateWrHeaderFactionUi(sc);
+    renderWarRoom(sc);
+  } catch {
+    toast(t("toast_server_fail"));
+  } finally {
+    hideBusyOverlay();
+    updateActionButtonsUi();
+  }
+}
+
+async function onNextMission() {
+  const sc = getScenario();
+  const cfg = getScenarioCfg(sc);
+  if (isConquestComplete(sc)) {
+    toast(t("toast_conquest_no_next"));
+    updateActionButtonsUi();
+    return;
+  }
+
+  if (sc.kind === "fixed") {
+    const missions = sc.missions || [];
+    const nextIdx = (cfg.completed || 0) + 1;
+    const total = missions.length || Number(cfg.limit) || 1;
+    campaignCfgMap[activeScenarioId] = { limit: String(total), completed: nextIdx };
+    saveCampaignCfgMap(campaignCfgMap);
+    liveCampaignPhase = "ready_to_play";
+    const nextMission = missions[nextIdx];
+    document.getElementById("missionBannerText").textContent =
+      t("mission_banner_created", {
+        folder: getScenarioDeployFolder(sc),
+        file: (nextMission && nextMission.file) || `M${nextIdx + 1}.scx`
+      });
+    toast(t("toast_next_done"));
+    renderWarRoom(sc);
+    return;
+  }
+
+  if (location.protocol === "file:") {
+    toast(t("toast_need_exe"));
+    return;
+  }
+  const btn = document.getElementById("btnNextMission");
+  if (!(await ensureMissionFolderReady(btn))) return;
+  btn.disabled = true;
+  showBusyOverlay("미션 생성중...", "선택한 거점의 작전 목표와 스타크래프트 미션(.scx)을 생성하고 있습니다.");
+  toast(t("toast_generating", { race: getRaceLabel(getScenarioRace(sc)) }));
+  try {
+    const node = sc.nodes.find(n => n.id === selectedNodeId) || sc.nodes.find(n => n.flashpoint) || sc.nodes[0];
+    const bCtx = node ? getNodeBattleContext(sc, node) : { battleType: "border_clash", enemyRace1: "", enemyRace2: "" };
+    const preview = node ? getEffectiveMissionPreview(sc, node) : null;
+    const alliance = preview ? preview.allianceInfo : null;
+    const isInf = cfg.limit === "infinite";
+    const nextNum = isInf ? ((cfg.completed || 0) % INFINITE_SECTOR_SIZE) + 1 : (cfg.completed || 0) + 1;
+    const lim = isInf ? INFINITE_SECTOR_SIZE : Number(cfg.limit || 10);
+    const mRole = node ? getGraph(sc).classifyMissionRole(node, getPlayerFactionId(sc), nextNum, lim) : { role: "normal" };
+    const effEnemy1 = (alliance && alliance.enemyRace1) || bCtx.enemyRace1;
+    const effEnemy2 = (alliance && alliance.enemyRace2) || bCtx.enemyRace2;
+    const qs = new URLSearchParams({
+      missionLimit: cfg.limit,
+      enableVoice: String(!!cfg.enableVoice),
+      nodeName: node ? node.name : "전선 지역",
+      battleType: bCtx.battleType,
+      missionRole: mRole.role,
+      enemyRace1: effEnemy1,
+      enemyRace2: effEnemy2
+    });
+    const res = await fetch(`/api/generate-next-mission?${qs.toString()}`, {
+      method: "POST",
+      headers: getApiJsonHeaders(),
+      body: JSON.stringify({
+        scenarioId: sc.id,
+        nodeId: node ? node.id : "",
+        missionLimit: cfg.limit,
+        enableVoice: !!cfg.enableVoice,
+        nodeName: node ? node.name : "전선 지역",
+        battleType: bCtx.battleType,
+        missionRole: mRole.role,
+        enemyRace1: effEnemy1,
+        enemyRace2: effEnemy2,
+        missionArchetype: preview ? preview.archetypeId : "frontline_assault",
+        missionArchetypeLabel: preview ? preview.archetypeLabel : "전선 돌파 공세",
+        regionLore: preview ? preview.regionLore : "",
+        missionOverview: preview ? preview.missionOverview : "",
+        historicalYear: preview ? preview.historicalYear : null,
+        historicalEventTitle: preview && preview.historicalEvent ? preview.historicalEvent.title : "",
+        historicalEventSummary: preview && preview.historicalEvent ? preview.historicalEvent.summary : "",
+        allianceLabel: alliance ? alliance.label : "",
+        alliedCpuRace: alliance ? (alliance.alliedCpuRace || "") : "",
+        enemyAlliedCoalition: !!(alliance && alliance.enemyAlliedCoalition),
+        eliminatedFactionsSummary: preview ? (preview.eliminatedFactionsSummary || "") : "",
+        remainingEnemiesSummary: preview ? (preview.remainingEnemiesSummary || "") : ""
+      })
+    });
+    const data = await res.json();
+    if (data && data.perf) console.info("[StarCraft Infinity PERF] generate-next-mission", data.perf);
+    if (!res.ok || !data.ok) {
+      // Generating the next mission reads no replay, so a 404 here is not a missing LastReplay.rep:
+      // the server only answers 404 when it cannot find this scenario's definition.
+      if (res.status === 404) {
+        toast(t("toast_next_scenario_missing", { id: sc.id }));
+        return;
+      }
+      toast(data.error || t("toast_analyze_fail"));
+      return;
+    }
+    if (data.worldState) applyServerScenarioState(sc, data);
+    liveCampaignPhase = "ready_to_play";
+    sc.nodes.forEach(n => { n.flashpoint = (n.id === (node ? node.id : "")); });
+    if (node) selectedNodeId = node.id;
+    rememberDeployFolder(sc.id, data.deployFolder);
+    updateHowToPlayTooltip(getScenarioDeployFolder(sc), data.fileName || "OK");
+    document.getElementById("missionBannerText").textContent = t("mission_banner_created");
+    toast(data.message || "미션이 생성되었습니다.");
+    await tryAutoDeployMissionToLocalFolder(data, sc.id);
+    renderWarRoom(sc);
+  } catch {
+    toast(t("toast_server_fail"));
+  } finally {
+    hideBusyOverlay();
+    updateActionButtonsUi();
+  }
+}
