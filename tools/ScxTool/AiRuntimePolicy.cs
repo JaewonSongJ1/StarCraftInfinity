@@ -133,7 +133,11 @@ public static class AiRuntimePolicy
         // T102: quality "none" calls no AI and uses no quota, whoever would pay
         if (hdrQuality == AiQuality.None || (hdrQuality == null && !hasByokHeader && !HasServerManagedAi() && AiQuality.Of(localSettings) == AiQuality.None)
             || (hdrQuality == null && !hasByokHeader && HasServerManagedAi() && AiQuality.Normalize(Environment.GetEnvironmentVariable("SERVER_AI_QUALITY")) == AiQuality.None))
-            return new EffectiveAiResolution { Settings = NoAi(localSettings), Mode = "quality_none", UserDailyLimit = userLimit, GlobalDailyLimit = globalLimit };
+        {
+            var noAi = NoAi(localSettings);
+            noAi.AiQuality = AiQuality.None;   // T104: the log lines say the tier, not the saved one
+            return new EffectiveAiResolution { Settings = noAi, Mode = "quality_none", UserDailyLimit = userLimit, GlobalDailyLimit = globalLimit };
+        }
         var counts = Usage.Get(today, new[] { userKey, globalKey });
         int userUsed = counts[userKey];
         int globalUsed = counts[globalKey];

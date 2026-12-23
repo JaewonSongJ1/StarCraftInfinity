@@ -208,8 +208,26 @@ public static partial class CampaignServer
     }
 
     // Readable values for debug/perf logs (instead of True/False).
-    private static string AiLogLabel(bool usedAi, string? model) =>
-        usedAi ? $"사용({(string.IsNullOrWhiteSpace(model) ? "모델 미상" : model)})" : "미사용(내장 템플릿)";
+    /// <summary>The AI quality tier for a log line (T104): "AI 품질=높음", with "(AI 미설정)" when no provider or key answers.</summary>
+    private static string AiQualityLabel(ServerSettings s)
+    {
+        string tier = AiQuality.Of(s) switch { "none" => "없음", "low" => "낮음", _ => "높음" };
+        bool noAi = AiMissionDirector.NormalizeProvider(s.AiProvider) == "none" && AiQuality.Of(s) != AiQuality.None;
+        return $"AI 품질={tier}{(noAi ? "(AI 미설정)" : "")}";
+    }
+
+    /// <summary>
+    /// One AI call for a log line (T104): "미션 브리핑=4-helium(생각 low)", "전황 분석=3.5-flash-lite(생각 없음)", or "=내장"
+    /// when the built-in logic answered. The thinking level is the one the tier sends for that call (T102).
+    /// </summary>
+    private static string AiCallLabel(string name, bool usedAi, string? model, ServerSettings s, AiQuality.Use use)
+    {
+        if (!usedAi) return $"{name}=내장";
+        string m = string.IsNullOrWhiteSpace(model) ? "모델 미상" : model.Trim();
+        if (m.StartsWith("gemini-", StringComparison.OrdinalIgnoreCase)) m = m["gemini-".Length..];
+        string th = AiQuality.For(s, use).Thinking;
+        return $"{name}={m}({(th == "none" ? "생각 없음" : "생각 " + th)})";
+    }
 
     private static string MapLogLabel(bool simulated) =>
         simulated ? "생략(베이스 맵 없음 · 디버그 모의 진행)" : "실제 .scx 생성";
