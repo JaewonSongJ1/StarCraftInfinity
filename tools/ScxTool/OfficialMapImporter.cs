@@ -148,6 +148,7 @@ public static class OfficialMapImporter
                 { Reject(source, "오리지널 스타크래프트 맵(.scm)"); continue; }
                 if (!OnlineMapPool.IsSafeMapName(file))
                 { Reject(source, "파일 이름을 쓸 수 없음 (빈 이름, 금지 문자)"); continue; }
+                if (MapTerrainStats.LeftOutByUser(file) is { } userReason) { Reject(source, userReason); continue; }   // T118
 
                 string? reason = Evaluate(bytes, scratch, out string mapTitle);
                 if (reason != null) { Reject(source, reason); continue; }
