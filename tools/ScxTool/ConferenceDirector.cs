@@ -516,7 +516,29 @@ public static class ConferenceDirector
     {
         if (string.IsNullOrWhiteSpace(text) || !AssaultWords.IsMatch(text)) return false;
         if (objective) return true;
-        return Regex.Split(text, @"(?<=[.!?…])\s+").Any(s => AssaultWords.Matches(s).Any(m => !Negated(s, m.Index + m.Length)) && OrderEnding.IsMatch(s.Trim()));
+        return Regex.Split(text, @"(?<=[.!?…])\s+").Any(s =>
+            AssaultWords.Matches(s).Any(m => !Negated(s, m.Index + m.Length))
+            && (OrderEnding.IsMatch(s.Trim()) || AssaultVerbEnds(s)));
+    }
+
+    // T070: the assault verb itself ends the sentence as a plain order or a resolve: "쓸어버려!", "섬멸해!", "전멸시켜!",
+    // "박살 내 버리자!", "섬멸한다.", "섬멸합니다.", "섬멸할 것입니다." (missed since T062). The tail after the assault
+    // word is short (one verb), so "박살 내기엔 시간이 부족해" is not one.
+    private static readonly Regex AssaultTail = new(
+        @"^\s?[가-힣]{0,3}(\s[가-힣]{1,4}){0,2}?\s?(버려|버리자|버린다|버립니다|버리겠다|버리겠습니다|해|해라|하자|한다|합니다|하겠다|하겠습니다|할\s*것이다|할\s*것입니다|할\s*거다|할\s*겁니다|켜|키자|킨다|킵니다|키겠다|키겠습니다|킬\s*것이다|킬\s*것입니다|내|내자|낸다|냅니다|내겠다|내겠습니다|낼\s*것이다|낼\s*것입니다)$");
+    // Not orders: a feeling ("짓밟아 주마", "…주겠습니다"), what someone means to do ("섬멸하려 한다"), the enemy's aim
+    // ("우리를 섬멸할 것이다"), a question.
+    private static readonly Regex NotAnOrder = new(@"주마|주겠|주지|줄\s*테|주리라|려\s*(고\s*)?(한다|합니다|해|든다)|우리를|우릴|아군을|우리\s*기지를|본진을");
+
+    private static bool AssaultVerbEnds(string sentence)
+    {
+        string t = sentence.Trim();
+        if (t.EndsWith('?') || NotAnOrder.IsMatch(t)) return false;
+        string body = t.TrimEnd('.', '!', '?', '…', '~', ' ');
+        var last = AssaultWords.Matches(body).LastOrDefault();
+        if (last == null || Negated(body, last.Index + last.Length)) return false;
+        string tail = body[(last.Index + last.Length)..];
+        return tail.Length <= 10 && AssaultTail.IsMatch(tail);
     }
 
     // "전멸시킬 필요는 없다", "섬멸하지 말고", "박살 내지 않아도": the assault word is denied, not ordered (T062 samples).
@@ -687,8 +709,16 @@ public static class ConferenceDirector
         void Leave(Member m) => ev.Add(new Event { Type = "leave", Who = m.Id });
         // An adjutant who is the player's superior speaks down to the player (T035), as the AI is told to.
         bool plainAdjutant = c.Relation == "superior";
+        // Each speaker keeps their register (T070): 존댓말 people say the plain template lines politely, 반말 people
+        // the polite ones plainly; without a register, a superior adjutant speaks plainly and the rest as written.
+        string InRegister(Member m, string ko) => m.SpeechRegister switch
+        {
+            "formal" => Polite(ko),
+            "informal" => Plain(ko),
+            _ => plainAdjutant && m == a ? Plain(ko) : ko
+        };
         void Say(Member m, string ko, string en, bool goal = false, string type = "say") =>
-            ev.Add(new Event { Type = type, Who = m.Id, Ko = plainAdjutant && m == a ? Plain(ko) : ko, En = en, Objective = goal });
+            ev.Add(new Event { Type = type, Who = m.Id, Ko = InRegister(m, ko), En = en, Objective = goal });
         string L(string role) => BriefingDirector.KoLine(plan.MissionType, role, f, plan);
         string E(string role) => BriefingDirector.EnLine(plan.MissionType, role, f, plan.EnemyRelation);
         string addr = c.PlayerAddress, title = c.PlayerTitle;
@@ -813,6 +843,53 @@ public static class ConferenceDirector
             return m.Value;
         });
         return v;
+    }
+
+    /// <summary>
+    /// A plain built-in line in polite speech, for a character who speaks 존댓말 (T070): "돌파한다" → "돌파합니다",
+    /// "남기지 않겠다" → "남기지 않겠습니다", "우리 것이다" → "우리 것입니다", "와 봐라" → "와 봐요", "내주지 마라" →
+    /// "내주지 마세요", "결판을 내자" → "결판을 내시죠", "몰아내 주마" → "몰아내 주겠습니다", "끝난 줄 아나?" →
+    /// "끝난 줄 압니까?", "무엇을 하겠다는 거냐" → "…겁니까", "어리석군" → "어리석군요", "노린다고?" → "노린다고요?".
+    /// Only sentence ends change; polite ends stay as they are.
+    /// </summary>
+    public static string Polite(string line)
+    {
+        static char WithJong(char syl, int jong) => (char)(syl - (syl - 0xAC00) % 28 + jong);
+        static int Jong(char syl) => syl >= 0xAC00 && syl <= 0xD7A3 ? (syl - 0xAC00) % 28 : -1;
+        return Regex.Replace(line, @"([가-힣])(다|라|자|마|나|냐|군|고|데)(?=\s*[.!?…,]*\s*$|\s*[.!?…]+\s)", m =>
+        {
+            char syl = m.Groups[1].Value[0];
+            string end = m.Groups[2].Value;
+            int jong = Jong(syl);
+            switch (end)
+            {
+                case "다":
+                    if (syl == '니') return m.Value;                                  // …니다 is polite already
+                    if (syl == '는') return "습니다";                                 // 않는다 → 않습니다
+                    if (jong == 4) return WithJong(syl, 17) + "니다";                 // 한다 → 합니다, 낸다 → 냅니다
+                    // No final consonant: a noun with 이다 dropped ("작은 부대다" → "부대입니다", "거기까지다"), except
+                    // 이다 itself and adjective stems ("크다" → "큽니다", "아니다" → "아닙니다").
+                    if (jong == 0) return syl == '이' || "크쁘프니".Contains(syl) ? WithJong(syl, 17) + "니다" : syl + "입니다";
+                    return syl + "습니다";                                            // 겠다 → 겠습니다, 었다 → 었습니다
+                case "라":
+                    if (jong != 0 || syl == '이') return m.Value;
+                    return syl == '마' ? "마세요" : syl + "요";                       // 봐라 → 봐요, 마라 → 마세요
+                case "자":
+                    return jong == 0 ? syl + "시죠" : syl + "으시죠";                // 내자 → 내시죠 ("냅시다" is not 존댓말)
+                case "마":
+                    return syl == '주' ? "주겠습니다" : m.Value;                      // 주마 → 주겠습니다
+                case "나":
+                case "냐":
+                    if (syl == '니') return m.Value;
+                    return jong == 0 ? WithJong(syl, 17) + "니까" : syl + "습니까";  // 아나 → 압니까, 같나 → 같습니까
+                case "군":
+                    return syl + "군요";
+                case "고":
+                    return syl == '다' ? "다고요" : m.Value;                          // 노린다고? → 노린다고요?
+                default: // 데
+                    return syl == '텐' ? "텐데요" : m.Value;                          // 바쁠 텐데 → 바쁠 텐데요
+            }
+        });
     }
 
     private static bool EndsInVowel(string word)

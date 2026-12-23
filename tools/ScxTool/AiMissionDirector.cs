@@ -440,8 +440,10 @@ public static class AiMissionDirector
 
     private static async Task<List<string>> ListGeminiModelsAsync(string apiKey)
     {
-        string url = $"https://generativelanguage.googleapis.com/v1beta/models?key={Uri.EscapeDataString(apiKey)}&pageSize=100";
-        using var res = await Http.GetAsync(url);
+        // T070: the key goes in the x-goog-api-key header, never in the URL (a URL can end up in a proxy or a log).
+        using var req = new HttpRequestMessage(HttpMethod.Get, $"{GeminiRoot()}/v1beta/models?pageSize=100");
+        req.Headers.Add("x-goog-api-key", apiKey);
+        using var res = await Http.SendAsync(req);
         string body = await res.Content.ReadAsStringAsync();
         if (!res.IsSuccessStatusCode)
             throw new HttpRequestException(ExtractErrorSummary("Gemini", (int)res.StatusCode, body));
@@ -709,7 +711,7 @@ public static class AiMissionDirector
         if (cleanModel.StartsWith("models/", StringComparison.OrdinalIgnoreCase))
             cleanModel = cleanModel["models/".Length..];
 
-        string url = $"{GeminiRoot()}/v1beta/models/{Uri.EscapeDataString(cleanModel)}:generateContent?key={Uri.EscapeDataString(apiKey)}";
+        string url = $"{GeminiRoot()}/v1beta/models/{Uri.EscapeDataString(cleanModel)}:generateContent";
         var userParts = new JsonArray { new JsonObject { ["text"] = userPrompt } };
         if (!string.IsNullOrWhiteSpace(mapImageBase64Png))
         {
@@ -758,6 +760,7 @@ public static class AiMissionDirector
             {
                 Content = new StringContent(payload.ToJsonString(), Encoding.UTF8, "application/json")
             };
+            req.Headers.Add("x-goog-api-key", apiKey);   // T070: never in the URL
             using var res = await Http.SendAsync(req);
             return ((int)res.StatusCode, await res.Content.ReadAsStringAsync());
         }

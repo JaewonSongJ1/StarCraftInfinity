@@ -285,9 +285,15 @@ public static partial class CampaignServer
                 return true;
             }
 
+            var existingWorld = StrategicMapEngine.LoadWorldState(workspaceRoot, scenarioId, userId);
+            if (existingWorld == null && scDef.InDevelopment)
+            {
+                // Without a save this would start a new campaign: refused as start-campaign refuses it (T070).
+                WriteJson(ctx.Response, 409, new { ok = false, code = "scenario_in_development", error = $"{scDef.Name} 시나리오는 개발 중이라 새 캠페인을 시작할 수 없습니다. 저장된 캠페인은 그대로 이어서 할 수 있습니다." });
+                return true;
+            }
             var aiResSw = AiRuntimePolicy.Resolve(ctx.Request, settings, userId, consumeQuota: true);
             var effSwSettings = aiResSw.Settings;
-            var existingWorld = StrategicMapEngine.LoadWorldState(workspaceRoot, scenarioId, userId);
             string oldRace = existingWorld?.PlayerRace ?? NormalizeRace(legacyState["playerRace"]?.GetValue<string>() ?? "Terran");
             CampaignWorldState world;
             PlayerChoiceLedger choices;
