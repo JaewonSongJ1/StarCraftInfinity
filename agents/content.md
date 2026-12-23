@@ -14,7 +14,7 @@
 | `scenarios/<id>/scenario.json` | 서버가 읽는 시나리오 정본 (세력, 도시, 관계, 사건) |
 | `scenarios/<id>/SCENARIO.md` | 세계관과 서사 지침 (AI에 전달됨) |
 | `scenarios/<id>/map.geojson` | 지역 경계 |
-| `client/data/scenarios.js` | 클라이언트가 읽는 시나리오 데이터 |
+| `client/data/scenarios.js` | 화면용 시나리오 데이터. **자동 생성**(`node scripts/build-client-scenarios.cjs`, T088) — 직접 고치지 않는다 |
 | `client/data/maps.js`, `han_china_map.js` | 화면용 지도 데이터 (`scripts/vectorize-maps.ps1`로 생성) |
 | `docs/GLOBAL_CAMPAIGN_RULES.md` | 모든 시나리오 공통 규칙 (문체, 미션 유형) |
 | `docs/BRIEFING_GUIDE.md`, `docs/MISSION_TYPES.md`, `docs/SCENARIO_GUIDE.md` | 브리핑, 미션 유형, 시나리오 작성법 |
@@ -23,7 +23,7 @@
 
 ## 작업 규칙
 
-- **같은 데이터가 두 곳에 있다.** 시나리오 내용이 `scenarios/<id>/scenario.json`(서버)과 `client/data/scenarios.js`(화면)에 따로 들어 있다. 도시, 세력, 보급로를 바꾸면 두 곳을 함께 고치고, 도시 ID·세력 ID·종족이 서로 같은지 확인한다. 한쪽만 바뀌면 지도와 실제 미션이 어긋난다.
+- **시나리오 데이터의 정본은 `scenarios/<id>/scenario.json` 하나다** (T088). 고친 뒤 `node scripts/build-client-scenarios.cjs`로 `client/data/scenarios.js`를 다시 만든다. 잊으면 단위 테스트(`client-scenarios-generated`)가 실패한다.
 - **도시 하나에 지역 하나.** 지도 지역 하나에 도시가 여러 개 있으면 화면이 자동으로 나누지만, 새 도시는 가능하면 자기 지역을 갖게 배치한다. 도시에는 `regionId`, `lon`, `lat`이 있어야 한다.
 - **보급로는 끊기지 않게.** 모든 도시가 보급로로 이어져야 한다. `node tests/run.cjs --unit`이 시나리오마다 연결, 지역 분할, 캠페인 끝까지의 진행을 검사하므로 데이터를 바꾼 뒤 반드시 돌린다.
 - **게임이 실제로 만들 수 있는 것만 쓴다.** 미션은 순정 `.scx`로 만들어지고 현재 3자전(플레이어 + 적 둘)까지 지원한다. 세계관 문서에 엔진이 못 만드는 장면을 약속하지 않는다. 필요한 기능이면 작업 파일에 적어 서버 담당에게 요청한다.
