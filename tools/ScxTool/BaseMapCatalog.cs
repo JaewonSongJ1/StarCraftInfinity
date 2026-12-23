@@ -85,6 +85,14 @@ public static class BaseMapCatalog
         public int Chokes { get; set; }
         public int RampChokes { get; set; }
         public int Plateaus { get; set; }
+        /// <summary>
+        /// T059: start locations, and the most of them in one ground region (fewer than StartCount: some start
+        /// cannot reach another on the ground). Null in summaries from before T059.
+        /// </summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public int? StartCount { get; set; }
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public int? JoinedStarts { get; set; }
+        /// <summary>T059: every start reaches every other on the ground; null when unknown.</summary>
+        [JsonIgnore] public bool? StartsJoined => StartCount is int n && JoinedStarts is int j ? j >= n : null;
     }
 
     public sealed class StartSpot
@@ -118,7 +126,16 @@ public static class BaseMapCatalog
         /// <summary>The mission's place in the campaign (1 = first) and the campaign's length (T037: early missions on small maps). 0 = no size rule.</summary>
         public int MissionNumber { get; set; }
         public int? MissionLimit { get; set; }
+        /// <summary>The offer's mission role (T059: with the number and limit it gives the difficulty tier the map is picked for).</summary>
+        public string MissionRole { get; set; } = "normal";
     }
+
+    // ---- terrain from the layers summary (T059) ----
+
+    /// <summary>Tier 3-4 missions prefer maps with at least this many chokes and plateaus (about the pool's lowest quarter).</summary>
+    public const int MinChokesHard = 12, MinPlateausHard = 13;
+    /// <summary>Mission types that send the player's ground army to the enemy: maps where a start cannot reach another on the ground are avoided.</summary>
+    public static readonly string[] GroundAttackMissions = { "annihilation", "timed_raid", "assassination" };
 
     // ---- maps packed with minerals (T037) ----
 
@@ -461,6 +478,30 @@ public static class BaseMapCatalog
                     candidates = roomy;
                     sizeNote = (sizeNote == null ? "" : sizeNote + ", ") + $"짧은 변 {MinShortSideFromMid} 이상";
                 }
+            }
+        }
+
+        // T059: the layers summary. Tier 3-4 on maps with chokes and plateaus enough for defenses at chokes and bases
+        // on high ground; missions that send the player's ground army against the enemy not on maps where starts are
+        // cut apart (islands), unless the city itself is an island. Only when enough maps are left; maps with no
+        // summary stay in.
+        if (req.MissionNumber > 0
+            && MissionSpecCompiler.ComputeDifficultyProfile(req.MissionNumber, req.MissionLimit, req.MissionRole).Tier >= 3)
+        {
+            var terrain = candidates.Where(m => m.Layers == null || (m.Layers.Chokes >= MinChokesHard && m.Layers.Plateaus >= MinPlateausHard)).ToList();
+            if (terrain.Count >= MinSizeCandidates && terrain.Count < candidates.Count)
+            {
+                candidates = terrain;
+                sizeNote = (sizeNote == null ? "" : sizeNote + ", ") + $"길목 {MinChokesHard}·평지 {MinPlateausHard}개 이상";
+            }
+        }
+        if (!req.NodeIsIsland && GroundAttackMissions.Contains((req.MissionType ?? "").Trim().ToLowerInvariant()))
+        {
+            var joined = candidates.Where(m => m.Layers?.StartsJoined != false).ToList();
+            if (joined.Count > 0 && joined.Count < candidates.Count)
+            {
+                candidates = joined;
+                sizeNote = (sizeNote == null ? "" : sizeNote + ", ") + "시작 위치가 땅으로 이어진 맵";
             }
         }
 

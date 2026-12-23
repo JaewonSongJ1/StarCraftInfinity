@@ -99,7 +99,7 @@ public static partial class CampaignServer
             var (pickedBaseMap, baseMapReason) = simulateMapBuild
                 ? ("(debug_mock_map).scx", "디버그 모의 (맵 없음)")
                 : PickBaseMap(baseMapsDir, allBaseMaps, null, startNodeDef, chosenOffer.MissionType, Random.Shared.Next(1 << 20),
-                    1, StrategicMapEngine.ParseNumericLimit(world.MissionLimit));
+                    1, StrategicMapEngine.ParseNumericLimit(world.MissionLimit), chosenOffer.MissionRole);
             string missionId = "EP01_M01";
             string fileName = MissionFileName(1, playerRace, chosenOffer.MissionType);
             string deployFolder = ScenarioDeployFolder(scDef, scenarioId);
@@ -338,7 +338,7 @@ public static partial class CampaignServer
             var (pickedBaseMap, baseMapReason) = simulateMapBuild
                 ? ("(debug_mock_map).scx", "디버그 모의 (맵 없음)")
                 : PickBaseMap(baseMapsDir, allBaseMaps, world.UsedMaps, switchNodeDef, chosenOffer.MissionType, switchIndex * 7919 + world.UsedMaps.Count,
-                    world.CompletedMissions + 1, StrategicMapEngine.ParseNumericLimit(world.MissionLimit));
+                    world.CompletedMissions + 1, StrategicMapEngine.ParseNumericLimit(world.MissionLimit), chosenOffer.MissionRole);
             if (!simulateMapBuild) RememberUsedMap(world.UsedMaps, pickedBaseMap);
 
             var compiled = MissionSpecCompiler.Compile(

@@ -864,8 +864,9 @@ public static class MissionCheck
         // SCI_POOL_COUNTS=file.csv: every mission's enemy and player counts, for the rule table's tuning (T052)
         string? countsPath = Environment.GetEnvironmentVariable("SCI_POOL_COUNTS");
         using var counts = string.IsNullOrEmpty(countsPath) ? null : new StreamWriter(countsPath, false, new System.Text.UTF8Encoding(true));
-        counts?.WriteLine("tier,race,type,map,buildings,defense,army,bases,workers,squads,largestSquad,waves,playerArmy,playerWorkers,playerDefense,ruleBuildings,ruleDefense,ruleArmy,leftOut,crowded,farLost,buildMs,farTiles,nearestTiles,nearestPathTiles,farShare,farSharePath");
+        counts?.WriteLine("tier,race,type,map,buildings,defense,army,bases,workers,squads,largestSquad,waves,playerArmy,playerWorkers,playerDefense,ruleBuildings,ruleDefense,ruleArmy,leftOut,crowded,farLost,buildMs,farTiles,nearestTiles,nearestPathTiles,farShare,farSharePath,clusters,chokeClusters,ambushAtChoke");
         long buildMsTotal = 0; int leftOutTotal = 0, crowdedTotal = 0, farLostTotal = 0;
+        int clustersTotal = 0, chokeClustersTotal = 0, ambushTotal = 0, chokeWantedTotal = 0, chokeSitesTotal = 0;
         var savedOut = Console.Out;
         try
         {
@@ -907,6 +908,11 @@ public static class MissionCheck
                             int crowded = spec.Players.Sum(p => p.Deployment?.Crowded ?? 0);
                             int farLost = spec.Players.Sum(p => p.Deployment?.FarLost ?? 0);
                             leftOutTotal += leftOut; crowdedTotal += crowded; farLostTotal += farLost;
+                            int clusters = spec.Players.Sum(p => p.Deployment?.Clusters ?? 0), chokeClusters = spec.Players.Sum(p => p.Deployment?.ChokeClusters ?? 0);
+                            int ambush = spec.Players.Sum(p => p.Deployment?.AmbushAtChoke ?? 0);
+                            clustersTotal += clusters; chokeClustersTotal += chokeClusters; ambushTotal += ambush;
+                            chokeWantedTotal += spec.Players.Sum(p => p.Deployment?.ChokeWanted ?? 0);
+                            chokeSitesTotal += spec.Players.Sum(p => p.Deployment?.ChokeSites ?? 0);
                             if (counts != null)
                             {
                                 var c = CountForces(path, rules);
@@ -916,7 +922,7 @@ public static class MissionCheck
                                 static string R(DifficultyRules.Range r) => $"{r.Min:0}-{r.Max:0}";
                                 counts.WriteLine(string.Join(",", tier, eRace, type, "\"" + map.Replace("\"", "") + "\"", c.Buildings, c.Defense, c.Army, c.Bases, c.Workers, c.Squads, c.LargestSquad, c.Waves,
                                     c.PlayerArmy, c.PlayerWorkers, c.PlayerDefense, R(plan.Buildings), R(plan.Defense), R(plan.Army), leftOut, crowded, farLost, buildMs,
-                                    cp.FarTiles, F((double?)cp.NearestTiles), F(cp.NearestPathTiles), F((double?)cp.FarShare), F(cp.FarSharePath)));
+                                    cp.FarTiles, F((double?)cp.NearestTiles), F(cp.NearestPathTiles), F((double?)cp.FarShare), F(cp.FarSharePath), clusters, chokeClusters, ambush));
                             }
                             // The map has no room left (the builder searched all of it): units it could not place, or
                             // squads it could not set apart (islands, small platforms), are a note, not a problem, when
@@ -955,6 +961,9 @@ public static class MissionCheck
         }
         foreach (string n in notes) Console.WriteLine(n);
         // T058: what the placer gave up, and how long a mission took to build, for before/after comparisons
+        // T059: defense clusters standing at a choke on the way from the player to the enemy's main base (terrain layers only)
+        if (clustersTotal > 0)
+            Console.WriteLine($"[미션 점검] 방어 묶음 {clustersTotal}개 중 길목(경로 위, 8타일 안) {chokeClustersTotal}개 ({chokeClustersTotal / (double)clustersTotal:P0}), 입구·길목 자리 묶음 {chokeWantedTotal}개 중 길목을 받은 것 {chokeSitesTotal}개, 길목 매복 병력군 {ambushTotal}개");
         Console.WriteLine($"[미션 점검] 못 놓은 적 {leftOutTotal}, 떨어뜨리지 못한 병력군 {crowdedTotal}, 멀리 두지 못한 병력군 {farLostTotal}, 참고 {notes.Count}, 미션 하나 평균 {(built > 0 ? buildMsTotal / (double)built : 0):F0}ms");
         bool tooManyNotes = built > 0 && notes.Count > built * NoteShareMax;
         if (tooManyNotes) Console.WriteLine($"[미션 점검] 자리 모자람 참고가 {notes.Count}개로 {NoteShareMax:P0}를 넘음: 배치기 고장일 수 있음");

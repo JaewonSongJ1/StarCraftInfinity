@@ -505,7 +505,7 @@ public static partial class CampaignServer
             var (nextBaseMap, baseMapReason) = simulateMapBuild
                 ? ("(debug_mock_map).scx", "디버그 모의 (맵 없음)")
                 : PickBaseMap(baseMapsDir, allBaseMaps, world.UsedMaps, nextNodeDef, chosenOffer.MissionType, nextNum * 7919 + world.UsedMaps.Count,
-                    nextNum, missionLimit);
+                    nextNum, missionLimit, chosenOffer.MissionRole);
             if (!simulateMapBuild) RememberUsedMap(world.UsedMaps, nextBaseMap);
 
             string prevSummary = "";

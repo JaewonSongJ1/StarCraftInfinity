@@ -96,7 +96,8 @@ public sealed class PlacementGrid
     public static string? TilesetDir()
     {
         string? env = Environment.GetEnvironmentVariable("SCI_TILESET_DIR");
-        if (!string.IsNullOrWhiteSpace(env)) return Directory.Exists(env) ? env : null;
+        // (a folder with no .cv5 file is no tileset folder: callers then fail instead of building nothing)
+        if (!string.IsNullOrWhiteSpace(env)) return Directory.Exists(env) && Directory.EnumerateFiles(env, "*.cv5").Any() ? env : null;
         for (var d = new DirectoryInfo(Directory.GetCurrentDirectory()); d != null; d = d.Parent)
         {
             string p = Path.Combine(d.FullName, "work", "tilesets");

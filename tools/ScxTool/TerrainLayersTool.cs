@@ -102,7 +102,9 @@ public static class TerrainLayersTool
             Regions = info.Regions,
             Chokes = l.Chokes.Count,
             Plateaus = l.Plateaus.Count,
-            RampChokes = l.Chokes.Count(c => c.Ramp)
+            RampChokes = l.Chokes.Count(c => c.Ramp),
+            StartCount = info.Starts.Count,
+            JoinedStarts = info.Starts.Where(s => s.Region != 0).GroupBy(s => s.Region).Select(g => g.Count()).DefaultIfEmpty(0).Max()
         };
     }
 
@@ -118,6 +120,7 @@ public static class TerrainLayersTool
         var catalog = BaseMapCatalog.Load(poolDir);
         var files = catalog?.Maps.Select(m => m.File).Where(OnlineMapPool.IsSafeMapName).ToList()
                     ?? Directory.GetFiles(poolDir, "*.scx").Select(Path.GetFileName).Cast<string>().ToList();
+        if (files.Count == 0) { Console.WriteLine($"[지형 층] 맵이 없습니다: {poolDir}"); return 1; }
         var watch = Stopwatch.StartNew();
         long total = 0;
         var failures = new List<string>();
