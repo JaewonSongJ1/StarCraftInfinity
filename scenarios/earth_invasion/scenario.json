@@ -277,6 +277,148 @@
       "avatar": "A"
     }
   ],
+  "briefingCast": {
+    "note": "브리핑 화상 회의 등장 인물. adjutants는 플레이어 종족별 부관, factionMembers는 세력별 회의 인물(플레이어 세력이면 아군, 아니면 적). 설명은 SCENARIO.md와 docs/SCENARIO_GUIDE.md ⑪절.",
+    "adjutants": {
+      "Terran": {
+        "id": "un_ai",
+        "name": "통합사령부 부관",
+        "title": "지구 방위 연합 통합사령부 AI",
+        "factionId": "earth_un",
+        "relation": "ai",
+        "playerTitle": "사령관",
+        "playerAddress": "사령관님",
+        "speechStyle": "감정 없는 정밀한 기계 음성. 보고와 연결 안내만 한다",
+        "portraitUnitId": 106,
+        "portraitUnit": "Command Center (Adjutant)",
+        "hqScene": "지구 방위 연합 종합 상황실"
+      },
+      "Zerg": {
+        "id": "bylos",
+        "name": "군체 의지 바일로스",
+        "title": "행성 포식 군체 최상위 의지",
+        "factionId": "zerg_swarm",
+        "relation": "superior",
+        "playerTitle": "정신체",
+        "playerAddress": "정신체",
+        "speechStyle": "울리는 듯한 거대한 의지의 목소리. 짧은 명령과 굶주림",
+        "portraitUnitId": 148,
+        "portraitUnit": "Overmind",
+        "hqScene": "지구 궤도의 군체 모선 둥지"
+      },
+      "Protoss": {
+        "id": "arden",
+        "name": "조율관 아르덴",
+        "title": "황금 집행 함대 함대 전략관",
+        "factionId": "protoss_exped",
+        "relation": "subordinate",
+        "playerTitle": "집정관",
+        "playerAddress": "집정관님",
+        "speechStyle": "이성적인 존댓말. 사명을 마치면 지구를 인류에게 돌려준다는 점을 강조한다",
+        "portraitUnitId": 67,
+        "portraitUnit": "High Templar",
+        "hqScene": "황금 집행 함대 기함 함교"
+      }
+    },
+    "factionMembers": {
+      "earth_un": [
+        {
+          "id": "kim_san",
+          "name": "김산 장군",
+          "title": "지구 방위 연합 대한민국 제1군단 3사단장",
+          "isLeader": false,
+          "portraitUnitId": 0,
+          "portraitUnit": "Marine",
+          "speechStyle": "예의 바르고 단단한 군인 말투. 반격 작전을 직접 제안한다",
+          "personality": "끈질김, 물러서지 않는 고집"
+        },
+        {
+          "id": "james_walker",
+          "name": "제임스 워커 원수",
+          "title": "지구 방위 연합 아시아 지역 사령관",
+          "isLeader": false,
+          "portraitUnitId": 12,
+          "portraitUnit": "Battlecruiser",
+          "speechStyle": "무게 있는 상관의 말투, 하게체",
+          "personality": "현실주의, 냉정한 경고"
+        },
+        {
+          "id": "kang_yujin",
+          "name": "강유진 사령관",
+          "title": "지구 방위 연합 야전 지휘관",
+          "isLeader": true,
+          "portraitUnitId": 1,
+          "portraitUnit": "Ghost",
+          "speechStyle": "단호함, 인류 주권과 지구 해방 최우선",
+          "personality": "외계인 불신, 날 선 반박"
+        }
+      ],
+      "zerg_swarm": [
+        {
+          "id": "karion",
+          "name": "정신체 카르온",
+          "title": "행성 포식 군체 정신체",
+          "isLeader": true,
+          "portraitUnitId": 151,
+          "portraitUnit": "Cerebrate",
+          "speechStyle": "느리고 탐욕스러운 포식자의 말",
+          "personality": "광기 어린 굶주림, 협상 거부"
+        },
+        {
+          "id": "karna",
+          "name": "여왕 카르나",
+          "title": "행성 포식 군체 지구 지휘 개체",
+          "isLeader": false,
+          "portraitUnitId": 45,
+          "portraitUnit": "Queen",
+          "speechStyle": "잔혹하고 교활한 말투",
+          "personality": "조롱, 전 대륙 포식 선언"
+        },
+        {
+          "id": "volg",
+          "name": "포식자 볼그",
+          "title": "행성 포식 군체 침식 선봉",
+          "isLeader": false,
+          "portraitUnitId": 38,
+          "portraitUnit": "Hydralisk",
+          "speechStyle": "짧고 거친 위협",
+          "personality": "저돌적 파괴욕"
+        }
+      ],
+      "protoss_exped": [
+        {
+          "id": "arta",
+          "name": "집행관 아르타",
+          "title": "황금 집행 함대 집행관",
+          "isLeader": true,
+          "portraitUnitId": 65,
+          "portraitUnit": "Zealot",
+          "speechStyle": "엄숙한 사명의 말투",
+          "personality": "우월감 섞인 훈계, 인류를 어린아이 취급"
+        },
+        {
+          "id": "arden",
+          "name": "조율관 아르덴",
+          "title": "황금 집행 함대 함대 전략관",
+          "isLeader": false,
+          "portraitUnitId": 67,
+          "portraitUnit": "High Templar",
+          "speechStyle": "이성적이고 차분한 설명",
+          "personality": "냉정한 논리, 정화의 대의"
+        },
+        {
+          "id": "varel",
+          "name": "심판관 바렐",
+          "title": "황금 집행 함대 선봉 집행관",
+          "isLeader": false,
+          "portraitUnitId": 66,
+          "portraitUnit": "Dragoon",
+          "speechStyle": "단호하고 짧은 선고",
+          "personality": "광신에 가까운 저그 박멸 의지, 반항하는 테란 경고"
+        }
+      ]
+    }
+  },
   "bonuses": [
     "서울·도쿄 방어선 유지 시: 동아시아 보급선 확보",
     "런던·뉴욕 연결 시: 대서양 함대 증원",

@@ -116,6 +116,49 @@ scenarios/<scenario_id>/
 
 한 대륙 지도로 보여 주기 어려운 시나리오(여러 행성으로 확장되는 발카리온 섹터 등)는 `previewImage`를 씁니다.
 
+### ⑪ 브리핑 등장 인물 (`briefingCast`)
+미션 브리핑은 화상 회의입니다. 부관이 플레이어를 부르고 "○○로부터 화상 통신이 들어왔습니다"라고 알리면 회의 인물이 접속합니다.
+적 인물은 경고·조롱·협박을 하고 아군과 말싸움을 한 뒤 나가며, 구체적인 작전과 목표는 적이 나간 뒤에 말합니다.
+등장 인물은 플레이어를 빼고 최대 4명(브리핑 초상화 칸 4개)입니다.
+이 데이터는 서버만 읽으므로 `scenario.json`에만 넣고 `client/data/scenarios.js`에는 넣지 않습니다.
+
+```json
+"briefingCast": {
+  "note": "설명 한 줄 (서버는 읽지 않음)",
+  "adjutants": {
+    "Zerg": {
+      "id": "zas", "name": "자스", "title": "칼락스 군체 부관", "factionId": "kalax_brood",
+      "relation": "subordinate", "playerTitle": "정신체", "playerAddress": "정신체님",
+      "speechStyle": "충성스럽고 과장된 말투", "portraitUnitId": 42, "portraitUnit": "Overlord",
+      "hqScene": "칼락스 군체의 메인 하이브"
+    }
+  },
+  "factionMembers": {
+    "helion_syndicate": [
+      { "id": "nick_helion_3", "name": "닉 헬리온 3세", "title": "헬리온 개척단 총수", "isLeader": false,
+        "portraitUnitId": 12, "portraitUnit": "Battlecruiser",
+        "speechStyle": "거만한 재벌 3세", "personality": "오만함, 상대를 벌레로 깔봄" }
+    ]
+  }
+}
+```
+
+| 필드 | 설명 |
+|---|---|
+| `adjutants` | 플레이어 종족(`Terran`/`Zerg`/`Protoss`)마다 부관 1명. `raceStorylines`에 있는 종족은 모두 있어야 한다. |
+| `adjutants.*.factionId` | 그 종족을 골랐을 때 플레이어 세력. 세력의 `race`와 종족이 같아야 한다. |
+| `adjutants.*.relation` | `subordinate`(부하), `superior`(상관), `ai`(AI 부관, 테란만). |
+| `adjutants.*.playerTitle` | 플레이어의 직함 (사령관, 정신체, 집정관, 장군 등). |
+| `adjutants.*.playerAddress` | 부관이 플레이어를 부르는 말. 부하·AI는 존칭("사령관님"), 상관은 낮춤("사령관"). |
+| `adjutants.*.hqScene` | 회의가 열리는 곳 (대본 첫 장면 설명에 씀). |
+| `factionMembers` | 세력 ID마다 회의 인물 2~4명. 모든 세력에 있어야 한다. 플레이어 세력이면 아군, 아니면 적으로 접속한다. 부관이 같은 세력의 회의 인물에도 들어 있을 수 있다(같은 `id`). |
+| `factionMembers.*.isLeader` | 세력의 `leader` 필드에 이름이 적힌 인물이면 `true`. |
+| `speechStyle` | 말투 한 줄 (부관, 아군일 때). |
+| `personality` | 적으로 나올 때 성격 (오만, 냉소, 광신 등). 말싸움 대사에 씀. |
+| `portraitUnitId`, `portraitUnit` | 브리핑 초상화로 쓸 유닛 번호와 이름. 일반 유닛만 쓴다. 정사 영웅 초상화(`16`, `20`, `75`, `77`, `79`, `87` 등)는 쓰지 않는다. `106`(Command Center)은 테란 AI 부관 얼굴이다. |
+
+종족별 부관은 시나리오마다 섞어서 정합니다. 테란은 AI·인간 부하·상관, 저그는 부하·상관 정신체·최상위 의지(`148` Overmind 초상화), 프로토스는 부하·고위 기사.
+
 ---
 
 ## 2. `scenario.json` 표준 템플릿
