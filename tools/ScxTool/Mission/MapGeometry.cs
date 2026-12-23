@@ -47,6 +47,8 @@ public static partial class MissionSpecBuilder
     private const int BaseWaySkipTiles = 4;
     /// <summary>Without terrain layers a wave starting point among buildings moves at most this many tiles to a clear spot (T091).</summary>
     private const int WaveClearTiles = 32;
+    /// <summary>A commando squad moved out of the far radius starts this far beyond it, its rows included (T109).</summary>
+    private const int RouteFarMarginPx = 192;
     /// <summary>Seconds the timed raid keeps the enemy base in sight before the revealers go.</summary>
     public const uint RaidRevealSeconds = 20;
     /// <summary>Timed raid time limit (T036): never under 15 minutes.</summary>

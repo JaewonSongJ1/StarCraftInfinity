@@ -900,6 +900,8 @@ public static class MissionCheck
         string? countsPath = Environment.GetEnvironmentVariable("SCI_POOL_COUNTS");
         using var counts = string.IsNullOrEmpty(countsPath) ? null : new StreamWriter(countsPath, false, new System.Text.UTF8Encoding(true));
         counts?.WriteLine("tier,race,type,map,buildings,defense,army,bases,workers,squads,largestSquad,waves,playerArmy,playerWorkers,playerDefense,ruleBuildings,ruleDefense,ruleArmy,leftOut,crowded,farLost,buildMs,farTiles,nearestTiles,nearestPathTiles,farShare,farSharePath,clusters,chokeClusters,ambushAtChoke");
+        // SCI_POOL_SEED=n: another set of random draws (each mission's seed plus n), to see a rule's spread (T109)
+        int seedShift = int.TryParse(Environment.GetEnvironmentVariable("SCI_POOL_SEED"), out int ss) ? ss : 0;
         long buildMsTotal = 0; int leftOutTotal = 0, crowdedTotal = 0, farLostTotal = 0;
         int clustersTotal = 0, chokeClustersTotal = 0, ambushTotal = 0, chokeWantedTotal = 0, chokeSitesTotal = 0;
         var savedOut = Console.Out;
@@ -928,8 +930,8 @@ public static class MissionCheck
                         // tiers 3-4 come from the middle of the campaign on, when narrow maps are not picked (T052)
                         int tier = built % 4 + 1;
                         if (entry != null && entry.Width > 0 && BaseMapCatalog.ShortSide(entry) < BaseMapCatalog.MinShortSideFromMid) tier = Math.Min(tier, 2);
-                        var plan = EnemyForces.ApplyToSpec(spec, rules, tier, null, tiles > 0 ? tiles : 16384, 0, new Random(built));
-                        var (path, _) = MissionSpecBuilder.BuildFromSpec(spec, poolDir, outDir, randomizeCorners: true, cornerRng: new Random(built));
+                        var plan = EnemyForces.ApplyToSpec(spec, rules, tier, null, tiles > 0 ? tiles : 16384, 0, new Random(built + seedShift));
+                        var (path, _) = MissionSpecBuilder.BuildFromSpec(spec, poolDir, outDir, randomizeCorners: true, cornerRng: new Random(built + seedShift));
                         long buildMs = clock.ElapsedMilliseconds;
                         buildMsTotal += buildMs;
                         Console.SetOut(savedOut);

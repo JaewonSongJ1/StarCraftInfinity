@@ -1051,6 +1051,12 @@ public static partial class MissionSpecBuilder
                 double a = Math.Atan2(humanPos.Y - spot.Y, humanPos.X - spot.X) + turns[k % turns.Length] * Math.PI / 180;
                 return (spot.X + (int)(Math.Cos(a) * radiusTiles * 32), spot.Y + (int)(Math.Sin(a) * radiusTiles * 32));
             }
+            // T109: the commando gauntlet starts at 30% of the way to the target, often inside the far radius; only as many
+            // of its units stand there as the far share (placement.farShareMin) allows, the later squads start beyond it
+            bool gauntlet = dep.Layout == "route_gauntlet";
+            int enemyUnits = dep.BuildingCount + dep.DefenseCount + dep.Squads.Sum(s => s.Units.Sum(g => g.Count));
+            int nearBudget = gauntlet ? (int)Math.Floor(enemyUnits * (1 - dep.FarShareMin) + 1e-9) : int.MaxValue;
+            int nearUsed = 0;
             foreach (var sq in dep.Squads)
             {
                 (int X, int Y) at = sq.Site switch
@@ -1062,6 +1068,10 @@ public static partial class MissionSpecBuilder
                     _ => Ambush() ?? (fieldN < fieldSpots.Count && fieldN % 2 == 0 ? fieldSpots[fieldN] : Fan(fieldN))
                 };
                 if (sq.Site == "field") fieldN++;
+                int squadSize = sq.Units.Sum(g => g.Count);
+                if (gauntlet && sq.Site == "route" && Dist(at, humanPos) < far + RouteFarMarginPx && nearUsed + squadSize > nearBudget
+                    && Dist(humanPos, targetPos) > far + RouteFarMarginPx)
+                    at = Toward(humanPos, targetPos, far + RouteFarMarginPx);
                 var home = sq.Site switch
                 {
                     "guard" when sq.Index >= 0 && sq.Index < clusterAt.Count => clusterAt[sq.Index],
@@ -1100,7 +1110,10 @@ public static partial class MissionSpecBuilder
                 int n = 0;
                 foreach (var g in sq.Units)
                     for (int i = 0; i < g.Count; i++, n++)
-                        Put(g.UnitId, owner, at.X + (n % 3 - 1) * sp, at.Y + (n / 3) * sp, at);
+                    {
+                        var put = Put(g.UnitId, owner, at.X + (n % 3 - 1) * sp, at.Y + (n / 3) * sp, at);
+                        if (gauntlet && Dist(put, humanPos) < far) nearUsed++;
+                    }
             }
             enemySafe = null;
             regionNeed = 0;
