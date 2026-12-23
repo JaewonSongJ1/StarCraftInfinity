@@ -2,7 +2,8 @@
 //  - the field hero shown before the server sends one: factions[].fieldHero, else "{faction} 영웅"
 //    (the server's HeroDefaults rule), with the unit and stats by race;
 //  - the ending banner: raceStorylines[race].endingTitle/endingDesc (…En in English) with {planet},
-//    {continent} and {faction} filled in, else "{scenario} 정복 완료".
+//    {continent} and {faction} filled in, else "{scenario} 정복 완료". In English the names come from the
+//    data's English fields (T078: sectorPlanets[].nameEn / continentsEn, planetNameEn / continentsEn).
 // Loads the real client scripts (app code included) into a sandbox with a catch-all fake DOM.
 "use strict";
 
@@ -124,28 +125,51 @@ test("the ending fills {planet} and {continent} from the server, else from the s
   assert.equal(e.headline, "시험 행성 시험 대륙 정복 완료");
   assert.ok(e.fullBanner.startsWith("시험 행성 시험 대륙 정복 완료 (승리 20회)\n"), e.fullBanner);
 
+  // English: a place with no English name in the data leaves the storyline unused (no Korean name in it).
   app.run(`currentLang = "en"`);
   e = ending(app);
-  assert.equal(e.headline, "시험 행성 (시험 대륙) Conquered!");
+  assert.equal(e.headline, `${app.run(`getScenario().name`)} Conquered!`);
+  assert.equal(e.desc, "");
   assert.ok(e.fullBanner.includes("(20 wins)"));
+  app.run(`getScenario().nameEn = "Test Front"`);
+  assert.equal(ending(app).headline, "Test Front Conquered!", "the scenario's English name when it has one");
+  app.run(`currentLang = "ko"`);
 
   // What the data says is what the banner shows (no text kept in code for this scenario).
-  app.run(`currentLang = "ko"; Object.assign(getScenario().raceStorylines.Terran, {
+  app.run(`Object.assign(getScenario().raceStorylines.Terran, {
     endingTitle: "{continent} 장악 — {planet}", endingDesc: "{faction} 개선" })`);
   e = ending(app);
   assert.equal(e.headline, "시험 대륙 장악 — 시험 행성");
   assert.equal(e.desc, `${app.run(`getScenarioFactionForRace(getScenario(), "Terran").name`)} 개선`);
 });
 
-test("{faction} is the player faction's name; every playable race reads its own storyline", () => {
+test("in English {planet} and {continent} take the English names from the data, by planet", () => {
+  const app = loadApp();
+  open(app, "taros_iv", "Terran", { currentPlanetName: "타로스-IV", currentContinentName: "황혼 균열 대륙" });
+  app.run(`currentLang = "en"`);
+  let e = ending(app);
+  assert.equal(e.headline, "Taros-IV (Twilight Rift Continent) Conquered!");
+  assert.ok(e.desc.includes("the Twilight Rift Continent on Taros-IV"), e.desc);
+
+  // A sector planet: its own nameEn and continentsEn, matched by place in its Korean list.
+  const p = JSON.parse(app.run(`JSON.stringify(window.SCENARIOS.find(s => s.id === "valkarion_sector").sectorPlanets[3])`));
+  open(app, "valkarion_sector", "Protoss", { currentPlanetName: p.name, currentContinentName: p.continents[2] });
+  e = ending(app);
+  assert.equal(e.headline, `${p.nameEn} (${p.continentsEn[2]}) Gates Restored!`);
+  assert.ok(e.desc.includes(`the ${p.continentsEn[2]} on ${p.nameEn}`), e.desc);
+});
+
+test("every playable race reads its own storyline, as the data writes it", () => {
   const app = loadApp();
   open(app, "three_kingdoms", "Zerg");
-  const facName = app.run(`getScenarioFactionForRace(getScenario(), "Zerg").name`);
+  const sl = JSON.parse(app.run(`JSON.stringify(getScenario().raceStorylines.Zerg)`));
   let e = ending(app);
-  assert.equal(e.headline, "천하 통일 완료");
-  assert.equal(e.desc, `${facName}의 기치 아래 난세가 종식되고 천하가 하나로 통일되었습니다.`);
+  assert.equal(e.headline, sl.endingTitle);
+  assert.equal(e.desc, sl.endingDesc);
   app.run(`currentLang = "en"`);
-  assert.equal(ending(app).desc, `Under ${facName}, the chaos ends and China is united.`);
+  e = ending(app);
+  assert.equal(e.headline, sl.endingTitleEn);
+  assert.equal(e.desc, sl.endingDescEn);
 
   app.run(`currentLang = "ko"`);
   for (const [race, title] of [["Zerg", "지구 정복 완료"], ["Terran", "지구 해방 완료"], ["Protoss", "저그 박멸 완료"]]) {
@@ -168,4 +192,45 @@ test("no storyline, or a placeholder nobody can fill: \"{scenario} 정복 완료
   e = ending(app); // no planetName in this scenario: the title is not shown half-filled
   assert.equal(e.headline, `${name} 정복 완료`);
   assert.ok(e.desc.endsWith(" 승리") && !e.desc.includes("{"), e.desc);
+});
+
+// T078: four scenarios x three races, every planet and continent the server can name: the English
+// banner is the storyline's English text, filled in, with no Korean letter in it.
+test("no Korean in any English ending, for every scenario, race and place", () => {
+  const app = loadApp();
+  const scenarios = JSON.parse(app.run(`JSON.stringify(window.SCENARIOS.map(s => ({ id: s.id,
+    races: (s.factions || []).filter(f => f.playable !== false).map(f => f.race),
+    places: (s.sectorPlanets || []).length
+      ? s.sectorPlanets.flatMap(p => (p.continents || []).map(c => [p.name, c]))
+      : (s.planetName ? (s.continents || []).map(c => [s.planetName, c]) : [[null, null]]) })))`));
+  assert.equal(scenarios.length, 4);
+  let checked = 0;
+  for (const sc of scenarios) {
+    for (const race of ["Terran", "Zerg", "Protoss"]) {
+      if (!sc.races.includes(race)) continue;
+      for (const [planet, continent] of sc.places) {
+        open(app, sc.id, race, planet ? { currentPlanetName: planet, currentContinentName: continent } : null);
+        app.run(`currentLang = "en"`);
+        const e = ending(app);
+        const where = `${sc.id} ${race} ${planet || ""} ${continent || ""}`;
+        assert.doesNotMatch(e.fullBanner, /[\u3131-\u318e\uac00-\ud7a3]/, where);
+        assert.ok(e.desc, `the storyline is used, not the fallback: ${where}`);
+        assert.doesNotMatch(e.fullBanner, /[{}]/, where);
+        checked++;
+        app.run(`currentLang = "ko"`);
+      }
+    }
+  }
+  const expected = scenarios.reduce((n, sc) => n + ["Terran", "Zerg", "Protoss"].filter(r => sc.races.includes(r)).length * sc.places.length, 0);
+  assert.equal(checked, expected);
+  assert.ok(checked > 150, `combinations checked: ${checked}`); // the Valkarion planets are all in
+});
+
+test("in English {faction} needs the faction's English name; without it the text is not used", () => {
+  const app = loadApp();
+  open(app, "earth_invasion", "Zerg");
+  app.run(`currentLang = "en"; getScenario().raceStorylines.Zerg.endingDescEn = "{faction} wins"`);
+  assert.equal(ending(app).desc, "");
+  app.run(`getScenarioFactionForRace(getScenario(), "Zerg").nameEn = "The Swarm"`);
+  assert.equal(ending(app).desc, "The Swarm wins");
 });
