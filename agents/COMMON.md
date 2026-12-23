@@ -116,7 +116,7 @@ dotnet run --project tools/ScxTool -c Release -- serve . 5061 -debug=true
 - **비밀 정보**: `campaign/settings.json`, `campaign/users/`, `campaign/scenarios/`, Supabase·Gemini 키는 커밋하지 않고, 작업 파일이나 로그에도 적지 않는다.
 - **NuGet 패키지 금지**: 서버는 .NET 기본 라이브러리와 ASP.NET Core 공유 프레임워크만 쓴다. 클라이언트와 테스트도 외부 패키지를 추가하지 않는다.
 - **EUD 금지**: 맵은 순정 `.scx` 기능만 쓴다.
-- **Gemini `thinkingConfig` 금지**: 넣으면 현재 모델이 HTTP 400을 돌려준다.
+- **Gemini 생각 수준**: 기본 모델 `gemini-4-helium`에 `thinkingConfig.thinkingLevel`(기본 medium)을 넣는다(사용자 결정 2026-12-23, T062). 받지 않는 모델(예: `gemini-3.5-flash-lite`는 HTTP 400)에는 생각 없이 한 번만 다시 부른다. 다른 곳에 새로 `thinkingConfig`를 넣을 때도 이 규칙을 따른다.
 - **문구**: "취미"라는 단어를 쓰지 않는다. 법적 고지는 전역 푸터에만 둔다.
 - **기존 게임 자산 금지**: Blizzard의 이미지·음악·맵을 저장소에 넣지 않는다 (`reference/`는 Git 제외). 매퍼들이 공개한 대회용 공식 맵은 생성형 맵 엔진이 나올 때까지 미션 기본 맵으로 쓰되, Git에는 넣지 않고 `work/base_maps/`(로컬)와 Supabase Storage(온라인)에만 둔다 (사용자 결정 2026-12-22, 계획 P011).
 - **버전**: `연도.공개릴리즈.웹업로드.로컬업데이트` (`PatchNote.md` 머리말 참고). 총괄만 올린다.
