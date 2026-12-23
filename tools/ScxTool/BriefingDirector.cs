@@ -3,44 +3,14 @@ using System.Text;
 namespace ScxTool;
 
 /// <summary>
-/// Mission briefings (T033): who speaks, in which pattern, and what the built-in lines say for each mission type.
-/// The server picks one of several patterns per mission (HQ and hero, intelligence report, enemy taunt, intercepted
-/// enemy talk, three factions talking across each other). The AI writes the lines for that pattern; when it fails,
-/// the lines below are used. Either way the lines fit the mission type (a survival briefing never orders an assault).
+/// Mission briefing content by mission type (T033): what the mission is won by for the AI prompt, the built-in Korean
+/// and English lines, and the war situation. ConferenceDirector (T039) builds the video conference from these; the
+/// lines always fit the mission type (a survival briefing never orders an assault).
 /// </summary>
 public static class BriefingDirector
 {
-    public const int MinLines = 3, MaxLines = 6;
     /// <summary>Korean line length the briefing box shows without overflowing (speaker name not counted).</summary>
     public const int MaxLineChars = 95;
-
-    // Briefing portrait slots: 0 HQ, 1 hero, 2 first enemy, 3 second enemy.
-    public const uint SlotHq = 0, SlotHero = 1, SlotEnemy1 = 2, SlotEnemy2 = 3;
-
-    public static readonly string[] Patterns = { "hq_hero", "intel_order", "enemy_taunt", "intercepted", "three_way" };
-
-    // Each pattern: the speaker and the part of the story of each line.
-    private static readonly Dictionary<string, (string Speaker, string Role)[]> Shapes = new()
-    {
-        ["hq_hero"] = new[] { ("hq", "situation"), ("hero", "resolve"), ("hq", "order") },
-        ["intel_order"] = new[] { ("hq", "situation"), ("hq", "intel"), ("hero", "resolve"), ("hq", "order") },
-        ["enemy_taunt"] = new[] { ("enemy1", "taunt"), ("hero", "retort"), ("enemy1", "taunt2"), ("hq", "order") },
-        ["intercepted"] = new[] { ("hq", "intercept"), ("enemy1", "internal"), ("enemy1", "internal2"), ("hero", "resolve"), ("hq", "order") },
-        ["three_way"] = new[] { ("hq", "situation"), ("enemy1", "e1_to_e2"), ("enemy2", "e2_reply"), ("enemy1", "e1_turn"), ("hero", "retort"), ("hq", "order") },
-    };
-
-    public sealed record Speaker(string Key, string Name, string Race, ushort Portrait, uint Slot);
-
-    public sealed class Plan
-    {
-        public string Pattern { get; init; } = "hq_hero";
-        public string MissionType { get; init; } = "annihilation";
-        public List<(string Speaker, string Role)> Lines { get; init; } = new();
-        public Dictionary<string, Speaker> Cast { get; init; } = new();
-        /// <summary>"allied" or "hostile": how the two enemy factions stand toward each other (three_way pattern).</summary>
-        public string EnemyRelation { get; init; } = "hostile";
-        public bool PlayerNoDiplomacy { get; init; }
-    }
 
     /// <summary>What the built-in lines and the AI prompt fill in.</summary>
     public sealed class Facts
@@ -69,32 +39,6 @@ public static class BriefingDirector
     {
         var names = (fac.Leader ?? "").Split('/', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
         return names.Length > 0 ? names[Math.Abs(missionNum) % names.Length] : $"{fac.Name} 지휘관";
-    }
-
-    /// <summary>
-    /// Picks the pattern: missions take turns through the patterns this mission can use (three_way needs two enemy
-    /// factions in the mission), starting from a place fixed by the scenario and race, so each campaign varies.
-    /// </summary>
-    public static string PickPattern(string scenarioId, string race, int missionNum, bool twoEnemies)
-    {
-        var usable = Patterns.Where(p => twoEnemies || p != "three_way").ToArray();
-        int seed = 0;
-        foreach (char c in $"{scenarioId}|{race}") seed = unchecked(seed * 31 + c);
-        return usable[(int)((uint)(seed + missionNum) % (uint)usable.Length)];
-    }
-
-    public static Plan MakePlan(string pattern, string missionType, Dictionary<string, Speaker> cast, string enemyRelation, bool playerNoDiplomacy)
-    {
-        if (!Shapes.ContainsKey(pattern) || (pattern == "three_way" && !cast.ContainsKey("enemy2"))) pattern = "hq_hero";
-        return new Plan
-        {
-            Pattern = pattern,
-            MissionType = missionType,
-            Lines = Shapes[pattern].ToList(),
-            Cast = cast,
-            EnemyRelation = enemyRelation,
-            PlayerNoDiplomacy = playerNoDiplomacy
-        };
     }
 
     /// <summary>
@@ -169,55 +113,6 @@ public static class BriefingDirector
         "gas" => "Reasons gas runs short: advanced units, research, psionic or biological upgrades stalled.",
         "both" => "Both are vital: minerals to rebuild the army and defenses, gas for technology and advanced units.",
         _ => "Reasons minerals are needed: rebuilding lost troops and defenses, expanding the front, more production."
-    };
-
-    private static readonly Dictionary<string, string> RoleHints = new()
-    {
-        ["situation"] = "the situation report",
-        ["intel"] = "an intelligence detail about the enemy or the stakes",
-        ["order"] = "the short launch order stating the victory condition",
-        ["resolve"] = "the hero's resolve",
-        ["retort"] = "the hero answers the enemy defiantly",
-        ["taunt"] = "the enemy leader taunts the player directly over an open channel",
-        ["taunt2"] = "the enemy leader taunts again, about the mission's goal",
-        ["intercept"] = "HQ reports it intercepted enemy communications",
-        ["internal"] = "intercepted: the enemy leader gives orders to its own troops (not to the player)",
-        ["internal2"] = "intercepted: more of the enemy's own orders, revealing its plan",
-        ["e1_to_e2"] = "the first enemy leader speaks to the second enemy faction",
-        ["e2_reply"] = "the second enemy leader answers the first",
-        ["e1_turn"] = "the first enemy leader turns to threaten the player",
-    };
-
-    /// <summary>The prompt part that fixes the pattern: who says each line and what about.</summary>
-    public static string PromptSection(Plan plan, Facts f)
-    {
-        var sb = new StringBuilder();
-        sb.AppendLine(TypeInstruction(plan.MissionType, f));
-        sb.AppendLine($"Briefing pattern: {plan.Pattern}. Write EXACTLY {plan.Lines.Count} briefing lines, in this order:");
-        for (int i = 0; i < plan.Lines.Count; i++)
-        {
-            var (spk, role) = plan.Lines[i];
-            var s = plan.Cast[spk];
-            sb.AppendLine($"  {i + 1}. speaker \"{spk}\" = {s.Name} ({SideLabel(spk)}, {s.Race}): {RoleHints[role]}");
-        }
-        if (plan.Pattern == "three_way")
-        {
-            sb.AppendLine(plan.EnemyRelation == "allied"
-                ? $"{f.Enemy1} and {f.Enemy2} are allied in this battle: their exchange is between partners (plans, demands, distrust), both against {f.PlayerFaction}."
-                : $"{f.Enemy1} and {f.Enemy2} are hostile to each other: their exchange is a threat or a quarrel, and both still threaten {f.PlayerFaction}.");
-        }
-        if (plan.PlayerNoDiplomacy)
-            sb.AppendLine($"{f.PlayerFaction} never negotiates: no offers of truce, deals or alliances in any line.");
-        sb.AppendLine("Enemy speakers talk in their own voice and never reveal where any base is.");
-        return sb.ToString();
-    }
-
-    private static string SideLabel(string key) => key switch
-    {
-        "hq" => "player's HQ",
-        "hero" => "player's hero",
-        "enemy1" => "enemy leader",
-        _ => "second enemy leader"
     };
 
     // ------------------------------------------------------------------
@@ -342,8 +237,39 @@ public static class BriefingDirector
         ["e2_reply_hostile"] = "웃기지 마라. {e1:부터} 이 땅에서 몰아내 주겠다.",
     };
 
+    /// <summary>A built-in Korean line of the mission type for a conference role (T039), names filled in from the plan.</summary>
+    public static string KoLine(string missionType, string role, Facts f, ConferenceDirector.Plan plan)
+    {
+        var table = KoLines.TryGetValue(missionType, out var t) ? t : KoLines["annihilation"];
+        var vars = new Dictionary<string, string>
+        {
+            ["node"] = f.Node,
+            ["pf"] = f.PlayerFaction,
+            ["e1"] = f.Enemy1,
+            ["e2"] = f.Enemy2,
+            ["e1l"] = plan.Guests.FirstOrDefault(g => g.Side == ConferenceDirector.SideEnemy)?.Name ?? f.Enemy1,
+            ["e2l"] = plan.Guests.Where(g => g.Side == ConferenceDirector.SideEnemy).Skip(1).FirstOrDefault()?.Name ?? f.Enemy2,
+            ["ally"] = f.Ally,
+            ["target"] = f.Target,
+            ["min"] = f.Minutes.ToString(),
+            ["res"] = ResourceGoalKo(f.ResourceFocus),
+            ["need"] = ResourceNeedKo(f.ResourceFocus, f.RecentSetback),
+        };
+        // In a three-way meeting the second enemy is whoever joined second, whatever the mission's second enemy is.
+        if (plan.MeetingType == "three_way" && plan.Guests.Count >= 2)
+        {
+            vars["e1"] = plan.Guests[0].FactionName;
+            vars["e2"] = plan.Guests[1].FactionName;
+        }
+        string key = role is "e1_to_e2" or "e2_reply" ? $"{role}_{plan.EnemyRelation}" : role;
+        string template = table.TryGetValue(role, out var x) ? x
+            : KoCommon.TryGetValue(key, out var y) ? y
+            : KoLines["annihilation"].TryGetValue(role, out var z) ? z : "작전을 개시합니다.";
+        return Fill(template, vars);
+    }
+
     // English voice lines (TTS): short, by role; the mission goal is in the situation and order lines.
-    private static string EnLine(string missionType, string role, Facts f, string relation) => role switch
+    public static string EnLine(string missionType, string role, Facts f, string relation) => role switch
     {
         "situation" => missionType switch
         {
@@ -397,36 +323,6 @@ public static class BriefingDirector
         _ => "미네랄 10,000"
     };
 
-    /// <summary>The built-in Korean and English lines for the plan.</summary>
-    public static List<(string Speaker, string Ko, string En)> FallbackLines(Plan plan, Facts f)
-    {
-        var table = KoLines.TryGetValue(plan.MissionType, out var t) ? t : KoLines["annihilation"];
-        var vars = new Dictionary<string, string>
-        {
-            ["node"] = f.Node,
-            ["pf"] = f.PlayerFaction,
-            ["e1"] = f.Enemy1,
-            ["e2"] = f.Enemy2,
-            ["e1l"] = plan.Cast.TryGetValue("enemy1", out var s1) ? s1.Name : f.Enemy1,
-            ["e2l"] = plan.Cast.TryGetValue("enemy2", out var s2) ? s2.Name : f.Enemy2,
-            ["ally"] = f.Ally,
-            ["target"] = f.Target,
-            ["min"] = f.Minutes.ToString(),
-            ["res"] = ResourceGoalKo(f.ResourceFocus),
-            ["need"] = ResourceNeedKo(f.ResourceFocus, f.RecentSetback),
-        };
-        var lines = new List<(string, string, string)>();
-        foreach (var (spk, role) in plan.Lines)
-        {
-            string key = role is "e1_to_e2" or "e2_reply" ? $"{role}_{plan.EnemyRelation}" : role;
-            string template = table.TryGetValue(role, out var x) ? x
-                : KoCommon.TryGetValue(key, out var y) ? y
-                : KoLines["annihilation"].TryGetValue(role, out var z) ? z : "작전을 개시합니다.";
-            lines.Add((spk, Fill(template, vars), EnLine(plan.MissionType, role, f, plan.EnemyRelation)));
-        }
-        return lines;
-    }
-
     private static string Fill(string template, Dictionary<string, string> vars)
     {
         var sb = new StringBuilder();
@@ -447,42 +343,5 @@ public static class BriefingDirector
             i = end;
         }
         return sb.ToString();
-    }
-
-    /// <summary>Briefing steps: a portrait appears before its first line; enemies and the hero leave after their last
-    /// line when others still speak. Lines longer than the box allows are cut.</summary>
-    public static List<MissionSpecBuilder.BriefingStep> BuildSteps(Plan plan, IReadOnlyList<(string Speaker, string Ko, string En)> lines)
-    {
-        var steps = new List<MissionSpecBuilder.BriefingStep>();
-        var shown = new HashSet<uint>();
-        for (int i = 0; i < lines.Count; i++)
-        {
-            var s = plan.Cast[lines[i].Speaker];
-            if (shown.Add(s.Slot)) steps.Add(new() { Action = "show", Slot = s.Slot, UnitId = s.Portrait });
-            string ko = Clip(lines[i].Ko);
-            steps.Add(new()
-            {
-                Action = "speak",
-                Slot = s.Slot,
-                DurationMs = (uint)Math.Clamp(2600 + ko.Length * 40, 3200, 5600),
-                Subtitle = $"\x07{s.Name}: \x04\"{ko}\"",
-                Speaker = s.Key,
-                Race = s.Race,
-                VoiceText = string.IsNullOrWhiteSpace(lines[i].En) ? null : lines[i].En
-            });
-            bool speaksAgain = lines.Skip(i + 1).Any(l => l.Speaker == lines[i].Speaker);
-            if (!speaksAgain && s.Key != "hq" && i < lines.Count - 1)
-            {
-                steps.Add(new() { Action = "hide", Slot = s.Slot });
-                shown.Remove(s.Slot);
-            }
-        }
-        return steps;
-    }
-
-    private static string Clip(string line)
-    {
-        string v = (line ?? "").Replace("\r", " ").Replace("\n", " ").Trim().Trim('"');
-        return v.Length > MaxLineChars ? v[..(MaxLineChars - 1)] + "…" : v;
     }
 }

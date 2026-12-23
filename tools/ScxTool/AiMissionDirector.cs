@@ -65,19 +65,34 @@ public static class AiMissionDirector
         public string DifficultyLabel { get; set; } = "입문 (손풀기)";
         public int DifficultyTier { get; set; } = 1;
         public string PreviousBattleSummary { get; set; } = "";
-        /// <summary>Mission type instructions and the briefing pattern: who says each line (T033).</summary>
+        /// <summary>Mission type instructions and the conference: cast, meeting flow and rules (T039).</summary>
         public string BriefingSection { get; set; } = "";
-        public int BriefingLineCount { get; set; } = 3;
     }
 
     public sealed class AiMissionCreative
     {
         public string? Title { get; set; }
         public string? Description { get; set; }
-        public string? BriefingSpeaker0 { get; set; }
-        public string? BriefingSpeaker1 { get; set; }
-        public List<string>? BriefingLinesKo { get; set; }
-        public List<string>? BriefingLinesEn { get; set; }
+        /// <summary>The briefing conference script (T039).</summary>
+        public string? Scene { get; set; }
+        public List<AiScriptEvent>? Events { get; set; }
+
+        public ConferenceDirector.Script? ToScript(string meetingType) => Events == null ? null : new()
+        {
+            MeetingType = meetingType,
+            Scene = Scene ?? "",
+            Source = "ai",
+            Events = Events.Select(e => new ConferenceDirector.Event { Type = e.Type ?? "", Who = e.Who ?? "", Ko = e.Ko, En = e.En, Objective = e.Objective }).ToList()
+        };
+    }
+
+    public sealed class AiScriptEvent
+    {
+        public string? Type { get; set; }
+        public string? Who { get; set; }
+        public string? Ko { get; set; }
+        public string? En { get; set; }
+        public bool Objective { get; set; }
     }
 
     public sealed record AiGenerationResult(
@@ -246,7 +261,7 @@ public static class AiMissionDirector
                 .GetAwaiter().GetResult();
 
             var parsed = ParseCreativeJson(rawText);
-            if (parsed == null || parsed.BriefingLinesKo == null || parsed.BriefingLinesKo.Count < 3)
+            if (parsed == null || parsed.Events == null || parsed.Events.Count < 3)
             {
                 return new AiGenerationResult(false, provider, model, null, "AI 응답 형식 불완전 — 내장 템플릿 사용");
             }
@@ -595,25 +610,31 @@ public static class AiMissionDirector
     internal static string BuildSystemPrompt() =>
         """
         You are the Campaign Narrative Director for StarCraft Infinity, a dynamic single-player StarCraft: Brood War campaign engine.
-        Generate immersive, concise mission metadata and a 3-6 line in-game briefing dialogue strictly matching the given scenario's tone, faction names, and battle history.
+        Generate immersive, concise mission metadata and the in-game briefing as a video-conference script, strictly matching the given scenario's tone, faction names, characters and battle history.
 
         HARD RULES:
         1. NEVER use official canon StarCraft characters (Raynor, Kerrigan, Zeratul, Fenix, Tassadar, Aldaris, Mengsk, Artanis, DuGalle, Stukov, Duke, etc.).
         2. Output ONLY a single valid JSON object with NO markdown fences or commentary outside JSON.
-        3. Keep each Korean briefing line concise (1-2 sentences, max 95 Korean characters) so StarCraft Brood War's briefing box never overflows.
-        4. Keep each English voice line concise (1-2 sentences, max 130 characters), matching the tone of the Korean line for TTS audio synthesis.
+        3. Keep each Korean script line concise (1-2 sentences, max 95 Korean characters) so StarCraft Brood War's briefing box never overflows.
+        4. Keep each English voice line ("en") concise (1-2 sentences, max 130 characters), matching the tone of the Korean line for TTS audio synthesis.
         5. NEVER use mechanical Korean particle notation like '을(를)', '이(가)', '은(는)', '과(와)'. Write 100% natural Korean grammar.
         6. In 'description', strictly use polite formal Korean endings ('~합니다.', '~입니다.', '~하십시오.') consistently across all sentences — NEVER mix '~한다.' / '~이다.' plain endings.
         7. ONLY when a 'Historical Event Match' field is explicitly provided in the user prompt, weave that exact event name and year into the mission title and briefing. If no 'Historical Event Match' field is provided, NEVER invent or mention unrelated historical events.
         8. NEVER say where any force's base or start location is on the battle map — not in the title, description or briefing lines: no clock directions ('7시', '11시 방향', "7 o'clock"), no compass directions for bases ('북서쪽 적 기지', 'northwest base'), no coordinates. The player finds the enemy by scouting.
-        9. The user prompt gives the mission type and the briefing pattern: the exact number of lines, and who speaks each line and about what. Follow it line by line; the speakers' names are added by the game, never write them inside a line. Each line must fit the mission type's victory condition — a survival, resource or rescue briefing never orders the player to annihilate the enemy.
-        10. Enemy leaders speak in their own voice (taunts, threats, orders to their troops). Keep every line in character for its faction.
+        9. The user prompt gives the mission type, the conference participants (with the ids to use), the meeting type and the conference rules. Follow every rule; the game adds the speakers' names, never write them inside a line. Every line must fit the mission type's victory condition — a survival, resource or rescue briefing never orders the player to annihilate the enemy.
+        10. Enemies speak in their own voice (warnings, mockery, sarcasm, threats) and always leave before the plan and the mission goal are told. Keep every line in character.
         11. JSON schema:
         {
           "title": "Mission title in Korean (max 34 chars)",
           "description": "2-line Korean tactical overview (max 140 chars)",
-          "briefingLinesKo": ["Korean line 1", "Korean line 2", "... exactly as many lines as the briefing pattern asks"],
-          "briefingLinesEn": ["English TTS line 1", "English TTS line 2", "... same count, same order"]
+          "scene": "One Korean sentence setting the scene at the conference place",
+          "events": [
+            {"type": "enter", "who": "<id>"},
+            {"type": "say", "who": "<id>", "ko": "Korean line", "en": "English voice line"},
+            {"type": "notice", "who": "<adjutant id>", "ko": "…로부터 화상 통신이 들어왔습니다. 연결하겠습니다.", "en": "Incoming transmission."},
+            {"type": "say", "who": "<id>", "ko": "the mission goal", "en": "...", "objective": true},
+            {"type": "leave", "who": "<id>"}
+          ]
         }
         """;
 
@@ -989,23 +1010,8 @@ public static class AiMissionDirector
     {
         c.Title = CleanSingleLine(c.Title, 44);
         c.Description = string.IsNullOrWhiteSpace(c.Description) ? null : c.Description.Trim();
-        c.BriefingSpeaker0 = CleanSingleLine(c.BriefingSpeaker0, 24) ?? ctx.CommanderLabel;
-        c.BriefingSpeaker1 = CleanSingleLine(c.BriefingSpeaker1, 24) ?? ctx.HeroName;
-
-        if (c.BriefingLinesKo != null)
-        {
-            for (int i = 0; i < c.BriefingLinesKo.Count; i++)
-            {
-                c.BriefingLinesKo[i] = (CleanSingleLine(c.BriefingLinesKo[i], 120) ?? "").Trim('"');
-            }
-        }
-        if (c.BriefingLinesEn != null)
-        {
-            for (int i = 0; i < c.BriefingLinesEn.Count; i++)
-            {
-                c.BriefingLinesEn[i] = (CleanSingleLine(c.BriefingLinesEn[i], 160) ?? "").Trim('"');
-            }
-        }
+        c.Scene = CleanSingleLine(c.Scene, 200);
+        // Lines are checked against the conference rules by ConferenceDirector.Check (T039).
     }
 
     internal static string? CleanSingleLine(string? s, int maxLen)

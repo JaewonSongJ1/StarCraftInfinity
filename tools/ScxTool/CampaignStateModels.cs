@@ -37,6 +37,36 @@ public sealed class ScenarioDefinition
     public List<List<string>> Routes { get; set; } = new();
     public List<ScenarioNodeDef> Nodes { get; set; } = new();
     public List<string> Bonuses { get; set; } = new();
+    /// <summary>Who takes part in the briefing conference (T038): an adjutant per race and members per faction.</summary>
+    public BriefingCastDef? BriefingCast { get; set; }
+}
+
+/// <summary>Briefing conference cast from scenario.json (T038, read by T039).</summary>
+public sealed class BriefingCastDef
+{
+    public Dictionary<string, BriefingAdjutantDef> Adjutants { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+    public Dictionary<string, List<BriefingMemberDef>> FactionMembers { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+}
+
+public class BriefingMemberDef
+{
+    public string Id { get; set; } = "";
+    public string Name { get; set; } = "";
+    public string Title { get; set; } = "";
+    public bool IsLeader { get; set; }
+    public ushort PortraitUnitId { get; set; }
+    public string SpeechStyle { get; set; } = "";
+    public string Personality { get; set; } = "";
+}
+
+public sealed class BriefingAdjutantDef : BriefingMemberDef
+{
+    public string FactionId { get; set; } = "";
+    /// <summary>subordinate | superior | ai</summary>
+    public string Relation { get; set; } = "subordinate";
+    public string PlayerTitle { get; set; } = "";
+    public string PlayerAddress { get; set; } = "";
+    public string HqScene { get; set; } = "";
 }
 
 public sealed class SectorPlanetDef

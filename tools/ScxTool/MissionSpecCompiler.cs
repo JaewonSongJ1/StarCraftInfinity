@@ -338,19 +338,16 @@ public static class MissionSpecCompiler
         objectives.Add($"- {scaledHeroName} 생존");
         string optionalSummary = $"{scaledHeroName} 생존";
 
-        // Briefing (T033): one of several patterns, with lines that fit the mission type; enemy leaders speak too.
-        var cast = new Dictionary<string, BriefingDirector.Speaker>
-        {
-            ["hq"] = new("hq", cmdrLabel, pRace, cmdrPortrait, BriefingDirector.SlotHq),
-            ["hero"] = new("hero", scaledHeroName, pRace, heroPortrait, BriefingDirector.SlotHero),
-            ["enemy1"] = new("enemy1", mType == "assassination" ? targetBossName : BriefingDirector.LeaderName(e1Fac, missionNum), e1Race, BriefingDirector.EnemyPortrait(e1Race), BriefingDirector.SlotEnemy1)
-        };
-        if (useTwoEnemies && !e2Fac.Id.Equals(e1Fac.Id, StringComparison.OrdinalIgnoreCase))
-            cast["enemy2"] = new("enemy2", BriefingDirector.LeaderName(e2Fac, missionNum), e2Race, BriefingDirector.EnemyPortrait(e2Race), BriefingDirector.SlotEnemy2);
-        string briefingPattern = BriefingDirector.PickPattern(sc.Id, pRace, missionNum, cast.ContainsKey("enemy2"));
-        if (!string.IsNullOrWhiteSpace(offer.DebugBriefingPattern)) briefingPattern = offer.DebugBriefingPattern;
-        var briefingPlan = BriefingDirector.MakePlan(briefingPattern, mType, cast,
-            cast.ContainsKey("enemy2") ? BriefingDirector.EnemyRelation(world, e1Fac, e2Fac, offer.EnemyAlliedCoalition) : "hostile",
+        // Briefing (T039): a video conference. The server picks the meeting type and who takes part, the AI writes the
+        // script, and a script that breaks the conference rules gives way to the built-in one.
+        bool twoEnemySides = useTwoEnemies && !e2Fac.Id.Equals(e1Fac.Id, StringComparison.OrdinalIgnoreCase);
+        var conferenceCast = ConferenceDirector.BuildCast(sc, pRace, pFac, e1Fac, twoEnemySides ? e2Fac : null, missionNum,
+            new ConferenceDirector.Defaults(cmdrLabel, cmdrPortrait, scaledHeroName, heroPortrait),
+            mType == "assassination" ? targetBossName : null, e1Race, twoEnemySides ? e2Race : null);
+        string meetingType = ConferenceDirector.PickType(sc.Id, pRace, missionNum, mType, conferenceCast);
+        if (ConferenceDirector.UsableTypes(conferenceCast).Contains(offer.DebugBriefingPattern)) meetingType = offer.DebugBriefingPattern;
+        var briefingPlan = ConferenceDirector.MakePlan(meetingType, mType, conferenceCast,
+            twoEnemySides ? BriefingDirector.EnemyRelation(world, e1Fac, e2Fac, offer.EnemyAlliedCoalition) : "hostile",
             pFac.NoDiplomacy);
         var (warSummary, setback) = BriefingDirector.WarSituation(world);
         var briefingFacts = new BriefingDirector.Facts
@@ -401,18 +398,19 @@ public static class MissionSpecCompiler
             DifficultyLabel = diff.Label,
             DifficultyTier = diff.Tier,
             PreviousBattleSummary = previousBattleSummary,
-            BriefingSection = BriefingDirector.PromptSection(briefingPlan, briefingFacts),
-            BriefingLineCount = briefingPlan.Lines.Count
+            BriefingSection = ConferenceDirector.PromptSection(briefingPlan, briefingFacts, ConferenceDirector.Chronicle(world))
         });
         var ai = aiResult.Creative;
 
-        // The AI's lines when it wrote at least as many as the pattern has, else the built-in lines for this type.
-        var fallbackLines = BriefingDirector.FallbackLines(briefingPlan, briefingFacts);
-        var aiKo = ai?.BriefingLinesKo?.Where(l => !string.IsNullOrWhiteSpace(l)).ToList();
-        bool aiBriefing = aiKo != null && aiKo.Count >= briefingPlan.Lines.Count;
-        var briefingLines = aiBriefing
-            ? briefingPlan.Lines.Select((l, i) => (l.Speaker, aiKo![i], ai!.BriefingLinesEn?.ElementAtOrDefault(i) ?? fallbackLines[i].En)).ToList()
-            : fallbackLines;
+        // The AI's script when it keeps every conference rule, else the built-in script of the same meeting.
+        var briefingScript = ai?.ToScript(briefingPlan.MeetingType);
+        var scriptProblems = briefingScript == null ? new List<string> { "AI 대본 없음" } : ConferenceDirector.Check(briefingScript, briefingPlan);
+        if (scriptProblems.Count > 0)
+        {
+            if (briefingScript != null)
+                Console.WriteLine($"[브리핑] AI 대본을 쓰지 않고 기본 대본을 씁니다: {string.Join("; ", scriptProblems.Take(4))}");
+            briefingScript = ConferenceDirector.Builtin(briefingPlan, briefingFacts);
+        }
 
         string missionTitle = !string.IsNullOrWhiteSpace(ai?.Title)
             ? ai.Title!
@@ -445,8 +443,9 @@ public static class MissionSpecCompiler
             Heroes = heroes,
             Briefing = new MissionSpecBuilder.BriefingSpec
             {
-                OpeningPattern = briefingPlan.Pattern,
-                Steps = BriefingDirector.BuildSteps(briefingPlan, briefingLines)
+                OpeningPattern = briefingPlan.MeetingType,
+                Script = briefingScript,
+                Steps = ConferenceDirector.ToSteps(briefingScript, briefingPlan)
             },
             TypeConfig = new MissionSpecBuilder.TypeConfigSpec
             {
