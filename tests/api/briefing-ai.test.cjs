@@ -7,6 +7,8 @@
 //   - "adjutant" for the adjutant's id (the real AI did this, T039) is read as the adjutant
 //   - unquoted JSON keys (the real AI did this too) are read leniently
 //   - an answer that cannot be read is asked for once more; two such answers fall back to the built-in script
+//   - a city description with compass sides ("동쪽 진입로") reaches the AI without them, so a line copied from it
+//     keeps the script (T050; every city of this workspace's taros_iv gets such a description)
 "use strict";
 
 const test = require("node:test");
@@ -26,6 +28,8 @@ const USER = { "X-User-Id": "aitester" };
 let WS, B, proc, fake;
 let mode = "good";
 let conferenceCalls = 0;
+let lastPrompt = "";
+const COMPASS = /(북서|북동|남서|남동|[동서남북]{1,2})\s*(쪽|방향)|\d{1,2}\s*시\s*방향/;
 
 function freePort() {
   return new Promise((resolve, reject) => {
@@ -58,6 +62,7 @@ function scriptFor(prompt) {
 function answer(prompt) {
   if (!/VIDEO CONFERENCE/.test(prompt)) return "{}";   // other AI calls fall back to their built-in text
   conferenceCalls++;
+  lastPrompt = prompt;
   const s = scriptFor(prompt);
   const json = () => JSON.stringify({ title: s.title, scene: s.scene, events: s.events });
   switch (mode) {
@@ -67,6 +72,12 @@ function answer(prompt) {
     case "bare-keys": return json().replace(/"(title|scene|events|type|who|ko|en|objective)":/g, "$1:");
     case "garbage-then-good": return conferenceCalls % 2 === 1 ? "작전 브리핑을 준비 중입니다" : json();
     case "garbage": return "{ 이건 JSON이 아닙니다";
+    case "copy-lore": {   // a guest repeats the city description, as an AI may
+      const lore = ((prompt.match(/^Region Fixed Lore[^:]*: (.*)$/m) || [])[1] || "").trim().slice(0, 90);
+      const say = s.events.find(e => e.type === "say" && e.who !== s.adj);
+      say.ko = lore || "설명 없음";
+      return json();
+    }
     default: throw new Error(mode);
   }
 }
@@ -91,6 +102,11 @@ test.before(async () => {
   WS = path.join(LOCAL_WS, "..", "ws-briefing-ai");
   fs.rmSync(WS, { recursive: true, force: true });
   for (const dir of ["client", "scenarios", "base_maps"]) fs.cpSync(path.join(LOCAL_WS, dir), path.join(WS, dir), { recursive: true });
+  // Every city's description names compass sides, as about 30 real ones do (T050).
+  const scPath = path.join(WS, "scenarios", "taros_iv", "scenario.json");
+  const sc = JSON.parse(fs.readFileSync(scPath, "utf8").replace(/^\uFEFF/, ""));
+  for (const n of sc.nodes) n.brief = `북동쪽 끝의 요새로, 동쪽 진입로와 3시 방향의 고갯길을 지킵니다. ${n.brief || ""}`;
+  fs.writeFileSync(scPath, JSON.stringify(sc, null, 2));
   const maps = path.join(WS, "profile", "Maps");
   fs.mkdirSync(maps, { recursive: true });
   fs.mkdirSync(path.join(WS, "campaign"), { recursive: true });
@@ -147,6 +163,7 @@ const cases = [
   ["bare-keys", "ai", 1],
   ["garbage-then-good", "ai", 2],
   ["garbage", "builtin", 2],
+  ["copy-lore", "ai", 1],
 ];
 
 for (const [m, source, calls] of cases) {
@@ -157,6 +174,12 @@ for (const [m, source, calls] of cases) {
     if (source === "ai") {
       assert.ok(b.script.events.every(e => e.who !== "adjutant"), JSON.stringify(b.script.events));
       assert.equal(b.script.scene, "작전실에 낮은 경보음이 울립니다.");
+    }
+    if (m === "copy-lore") {
+      const lore = (lastPrompt.match(/^Region Fixed Lore[^:]*: (.*)$/m) || [])[1] || "";
+      assert.match(lore, /요새로, 진입로와 고갯길을 지킵니다/, lore);
+      assert.doesNotMatch(lore, COMPASS, lore);
+      assert.match(lastPrompt, /never write compass directions/);
     }
   });
 }

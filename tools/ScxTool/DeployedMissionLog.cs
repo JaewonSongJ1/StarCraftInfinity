@@ -55,7 +55,12 @@ public static class DeployedMissionLog
         // old record whole, not a cut one that reset could never read again (T035 review).
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         string temp = path + ".tmp";
-        File.WriteAllText(temp, JsonSerializer.Serialize(entries, Json), new UTF8Encoding(false));
+        using (var fs = new FileStream(temp, FileMode.Create, FileAccess.Write, FileShare.None))
+        {
+            byte[] bytes = new UTF8Encoding(false).GetBytes(JsonSerializer.Serialize(entries, Json));
+            fs.Write(bytes, 0, bytes.Length);
+            fs.Flush(true); // on the disk before the move, not only in the OS cache (T050, from the T035 review)
+        }
         File.Move(temp, path, overwrite: true);
     }
 

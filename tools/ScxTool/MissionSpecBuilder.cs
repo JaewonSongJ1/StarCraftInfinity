@@ -137,6 +137,9 @@ public static class MissionSpecBuilder
     /// <summary>Timed raid (T036): locations 6-7 hold the enemy bases to destroy; padding around their buildings.</summary>
     public const uint RaidZoneFirstLoc = 6;
     private const int RaidZoneMaxCount = 2, RaidZonePad = 192, RaidRevealerMax = 16;
+    /// <summary>The location around the rescuable support squad (after the raid targets 6 and 7), T050.</summary>
+    public const uint SupportSquadLoc = 8;
+    private const int SupportSquadPad = 128;
     /// <summary>Seconds the timed raid keeps the enemy base in sight before the revealers go.</summary>
     public const uint RaidRevealSeconds = 20;
     /// <summary>Timed raid time limit (T036): never under 15 minutes.</summary>
@@ -750,6 +753,24 @@ public static class MissionSpecBuilder
             }
             doc.SetSectionData("MRGN", mrgn);
         }
+
+        // The support squad's spot (T050): its "joined" message needs the player's own units there, not only the
+        // squad's player left with no units. That player is also emptied when the squad is killed, and when the game
+        // ends, so the message came up at every victory.
+        uint supportLoc = 0;
+        if (spec.TypeConfig.RescuePlayerSlot >= 0)
+        {
+            var squad = units.Where(u => u.Owner == spec.TypeConfig.RescuePlayerSlot && u.UnitId != UNIT_START_LOCATION).ToList();
+            if (squad.Count > 0)
+            {
+                SetLoc((int)SupportSquadLoc,
+                    (uint)Math.Max(0, squad.Min(u => u.X) - SupportSquadPad), (uint)Math.Max(0, squad.Min(u => u.Y) - SupportSquadPad),
+                    (uint)Math.Min(mapPxW, squad.Max(u => u.X) + SupportSquadPad), (uint)Math.Min(mapPxH, squad.Max(u => u.Y) + SupportSquadPad),
+                    "Support_Squad");
+                doc.SetSectionData("MRGN", mrgn);
+                supportLoc = SupportSquadLoc;
+            }
+        }
         doc.SetSectionData("UNIT", ChkUnit.SerializeAll(units));
 
         // Optional embedded WAVs + Briefing (MBRF)
@@ -890,11 +911,14 @@ public static class MissionSpecBuilder
             triggers.Add(tk);
         }
 
-        // Rescue trigger
-        if (spec.TypeConfig.RescuePlayerSlot >= 0)
+        // Support squad joined: the squad's player has no units left AND the player's own units are at the squad's
+        // spot (rescued units turn the player's there). Without the second, the squad killed or the game ending
+        // (which empties the other players) showed it too, at every victory (T050).
+        if (spec.TypeConfig.RescuePlayerSlot >= 0 && supportLoc > 0)
         {
             var tr = new ChkTrigger();
             tr.Conditions.Add(TriggerCondition.CommandAtMost((uint)spec.TypeConfig.RescuePlayerSlot, COND_ANY_UNIT, 0));
+            tr.Conditions.Add(TriggerCondition.BringAtLeast(humanSlot, COND_ANY_UNIT, supportLoc, 1));
             tr.Players[humanSlot] = 1;
             tr.Actions.Add(TriggerAction.PlayWav((uint)sWavAlert));
             tr.Actions.Add(TriggerAction.DisplayText((uint)strx.Add("\x07지원 보고: \x04아군 지원 부대가 합류했습니다!")));
