@@ -230,6 +230,31 @@
     return () => listeners.delete(fn);
   }
 
+  // Another tab of this site signed in, out, or as someone else: take its token and ask the server
+  // who that is, so this tab does not go on as the old account (T110). Listeners hear about it
+  // through notify(); onExternalChange listeners also run, after the new state is known.
+  const externalListeners = new Set();
+  function onExternalChange(fn) {
+    externalListeners.add(fn);
+    return () => externalListeners.delete(fn);
+  }
+
+  if (typeof window.addEventListener === "function") {
+    window.addEventListener("storage", e => {
+      if (!e || e.key !== TOKEN_KEY || !state.initialized) return;
+      const tok = loadToken();
+      if (tok === state.token) return;
+      state.token = tok;
+      if (!tok) {
+        state.authenticated = false;
+        state.user = null;
+      }
+      refreshMe().then(snap => {
+        externalListeners.forEach(fn => { try { fn(snap); } catch {} });
+      });
+    });
+  }
+
   window.AuthClient = {
     init,
     whenReady,
@@ -241,6 +266,7 @@
     logout,
     syncGuestProgress,
     fetchAiQuota,
-    onChange
+    onChange,
+    onExternalChange
   };
 })();

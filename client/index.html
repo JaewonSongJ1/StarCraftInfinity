@@ -2,6 +2,11 @@
 <html lang="ko">
 <head>
   <meta charset="UTF-8" />
+  <!-- T110: scripts only from this site (no inline or injected script), network calls only to this
+       site. The Google sign-in is a page redirect, not a call, so it needs no entry. Styles allow
+       inline because the page sets style attributes; images allow https: for profile photos.
+       frame-ancestors cannot be set here (only in a response header). -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; media-src 'self' data: blob:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-src 'none'; worker-src 'self'" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>StarCraft Infinity</title>
   <link rel="icon" type="image/png" href="assets/branding/icon.png" />

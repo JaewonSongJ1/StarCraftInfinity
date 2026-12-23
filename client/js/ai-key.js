@@ -5,13 +5,18 @@
 //  - The key never goes to our server's storage: it stays in this browser (sessionStorage, or
 //    localStorage when "remember on this device" is on) and is sent only as X-AI-* headers on the
 //    requests that make AI calls. It is never put in a URL, a log line or a message shown on screen.
-//  - The local desktop build keeps its own AI settings (campaign/settings.json): none of this shows there.
+//  - The local desktop build keeps its own AI settings (campaign/settings.json): none of this shows there,
+//    and while the page does not yet know whether it talks to the local build or the online service,
+//    no key is shown or sent (T110).
+//  - A key belongs to the account that saved it (T110): it is read only while that account is signed in
+//    and is deleted as soon as this browser sees another account or none (sign-out here or in another
+//    tab, an expired sign-in, a different account). The "continue without AI" answer goes the same way.
 // Part of the client split from app.js (T066); all page scripts share one global scope.
 
 const AI_KEY_PROVIDERS = ["gemini", "claude", "openai", "deepseek"];
 const AI_KEY_STORE_KEY = "sc_infinity_ai_key_v1";
 const AI_TRIAL_PROMPT_DISMISSED_KEY = "sc_infinity_trial_used_dismissed";
-// Provisional path until server T107 names it (see handoff/T108).
+// Server T107: POST, the key in X-AI-* headers, answers { ok, result, provider, model, ms }.
 const AI_KEY_CHECK_PATH = "/api/ai/check-key";
 const AI_KEY_CHECK_TIMEOUT_MS = 25000;
 
@@ -40,6 +45,18 @@ function aiKeyStorages() {
   return out;
 }
 
+// Who is signed in, as far as this page knows: "unknown" until the sign-in check has finished,
+// "" for no account, otherwise "acct:" + the account's id.
+function getAiKeyAccount() {
+  const auth = window.AuthClient;
+  if (!auth) return "unknown";
+  const st = auth.getState();
+  if (!st || !st.initialized) return "unknown";
+  if (!st.authenticated || !st.user) return "";
+  const id = st.user.userId || st.user.id || st.user.email || "";
+  return id ? `acct:${id}` : "";
+}
+
 function readAiKeyFrom(storage) {
   if (!storage) return null;
   try {
@@ -48,20 +65,56 @@ function readAiKeyFrom(storage) {
     const parsed = JSON.parse(raw);
     const provider = normalizeAiKeyProvider(parsed && parsed.provider);
     const key = parsed && typeof parsed.key === "string" ? parsed.key.trim() : "";
+    const owner = parsed && typeof parsed.owner === "string" ? parsed.owner : "";
     if (!provider || !isPlausibleAiKey(key)) return null;
-    return { provider, key };
+    return { provider, key, owner };
   } catch {
     return null;
   }
 }
 
-// The saved key, from this tab first, then from this device. null when there is none.
+function readOwnerEntry(storage, name) {
+  try {
+    const raw = storage && storage.getItem(name);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    return { owner: parsed && typeof parsed.owner === "string" ? parsed.owner : "" };
+  } catch {
+    return { owner: "" };
+  }
+}
+
+// Deletes a kept key, and the "continue without AI" answer, that belong to anyone but the account
+// signed in now. Does nothing while the account is not known yet. Entries without an owner (from
+// before T110) count as someone else's.
+function enforceAiKeyOwner() {
+  const account = getAiKeyAccount();
+  if (account === "unknown") return;
+  const { session, local } = aiKeyStorages();
+  for (const storage of [session, local]) {
+    if (!storage) continue;
+    const entry = readOwnerEntry(storage, AI_KEY_STORE_KEY);
+    if (entry && (!account || entry.owner !== account)) {
+      try { storage.removeItem(AI_KEY_STORE_KEY); } catch {}
+    }
+  }
+  const dismissed = readOwnerEntry(session, AI_TRIAL_PROMPT_DISMISSED_KEY);
+  if (dismissed && (!account || dismissed.owner !== account)) {
+    try { session.removeItem(AI_TRIAL_PROMPT_DISMISSED_KEY); } catch {}
+  }
+}
+
+// The signed-in account's saved key, from this tab first, then from this device. null when there is
+// none, when no account is signed in, or while that is not known yet.
 function loadAiKey() {
+  enforceAiKeyOwner();
+  const account = getAiKeyAccount();
+  if (!account || account === "unknown") return null;
   const { session, local } = aiKeyStorages();
   const fromSession = readAiKeyFrom(session);
-  if (fromSession) return { ...fromSession, remember: false };
+  if (fromSession && fromSession.owner === account) return { provider: fromSession.provider, key: fromSession.key, remember: false };
   const fromLocal = readAiKeyFrom(local);
-  if (fromLocal) return { ...fromLocal, remember: true };
+  if (fromLocal && fromLocal.owner === account) return { provider: fromLocal.provider, key: fromLocal.key, remember: true };
   return null;
 }
 
@@ -71,27 +124,34 @@ function clearAiKey() {
   try { if (local) local.removeItem(AI_KEY_STORE_KEY); } catch {}
 }
 
-// Keeps the key in exactly one place: this tab (default) or this device (remember).
+// Keeps the key in exactly one place: this tab (default) or this device (remember), marked with the
+// account it belongs to. Only a signed-in account can keep one.
 function saveAiKey(provider, key, remember) {
   const p = normalizeAiKeyProvider(provider);
   const k = String(key || "").trim();
-  if (!p || !isPlausibleAiKey(k)) return false;
+  const owner = getAiKeyAccount();
+  if (!p || !isPlausibleAiKey(k) || !owner || owner === "unknown") return false;
   clearAiKey();
   const { session, local } = aiKeyStorages();
   const target = remember ? local : session;
   if (!target) return false;
   try {
-    target.setItem(AI_KEY_STORE_KEY, JSON.stringify({ provider: p, key: k }));
+    target.setItem(AI_KEY_STORE_KEY, JSON.stringify({ provider: p, key: k, owner }));
     return true;
   } catch {
     return false;
   }
 }
 
-// The local build never offers the key screen, so a key is used only away from the local server.
+// Only with the online service: never with the local build, and not while the mode is still unknown.
 function isAiKeyModeAvailable() {
   if (location.protocol === "file:") return false;
-  return getServerModeNow() !== "local";
+  return getServerModeNow() === "online";
+}
+
+// The key section is for a signed-in account online.
+function isAiKeySectionAvailable() {
+  return isAiKeyModeAvailable() && !!getAiKeyAccount() && getAiKeyAccount() !== "unknown";
 }
 
 function getActiveAiKey() {
@@ -126,7 +186,8 @@ function parseTrialInfo(raw) {
   if (!Number.isFinite(remaining)) remaining = Number.isFinite(used) ? total - used : NaN;
   if (!Number.isFinite(remaining)) return null;
   remaining = Math.max(0, Math.min(total, Math.floor(remaining)));
-  return { total: Math.floor(total), used: Number.isFinite(used) ? Math.floor(used) : total - remaining, remaining };
+  // unknown: the server could not read the count (database down, T106 review); not "used up".
+  return { total: Math.floor(total), used: Number.isFinite(used) ? Math.floor(used) : total - remaining, remaining, unknown: raw.unknown === true };
 }
 
 function applyTrialInfo(raw) {
@@ -166,19 +227,21 @@ function getAiTrialStatusText() {
   const key = getActiveAiKey();
   if (key) return t("ai_trial_using_key", { provider: aiKeyProviderLabel(key.provider) });
   if (!isOnlineSignedIn() || !serverTrialInfo) return "";
+  if (serverTrialInfo.unknown) return t("ai_trial_unknown");
   if (serverTrialInfo.remaining <= 0) return t("ai_trial_used_up_short", { total: serverTrialInfo.total });
   return t("ai_trial_remaining", { remaining: serverTrialInfo.remaining, total: serverTrialInfo.total });
 }
 
 function renderAiTrialStatus() {
   const text = getAiTrialStatusText();
-  const usedUp = !getActiveAiKey() && !!serverTrialInfo && serverTrialInfo.remaining <= 0;
+  const usedUp = !getActiveAiKey() && !!serverTrialInfo && !serverTrialInfo.unknown && serverTrialInfo.remaining <= 0;
   const badge = document.getElementById("wrAiTrial");
   if (badge) {
     badge.hidden = !text;
     badge.textContent = text;
     badge.classList.toggle("used-up", usedUp);
     badge.classList.toggle("own-key", !!getActiveAiKey());
+    badge.classList.toggle("unknown", !getActiveAiKey() && !!serverTrialInfo && !!serverTrialInfo.unknown);
     badge.title = text ? t("ai_trial_badge_tip") : "";
   }
   const status = document.getElementById("byokStatus");
@@ -214,8 +277,23 @@ const AI_KEY_PROBLEM_KEYS = {
   invalid_key: "ai_key_check_invalid_key",
   quota: "ai_key_check_quota",
   model_missing: "ai_key_check_model_missing",
-  network: "ai_key_check_network"
+  network: "ai_key_check_network",
+  error: "ai_key_check_error"
 };
+
+// T107: an own-key failure comes as aiSource builtin_byok_<reason> (invalid_key, quota, model_missing)
+// or builtin_ai_failed, with aiSourceReason (invalid_key | quota | model_missing | network | error)
+// set only when the player's own key failed. "" when this was not an own-key failure.
+function getKeyFailureReason(data) {
+  if (!data || typeof data !== "object") return "";
+  const source = typeof data.aiSource === "string" ? data.aiSource.trim().toLowerCase() : "";
+  if (!source.startsWith("builtin")) return "";
+  const reason = typeof data.aiSourceReason === "string" ? data.aiSourceReason.trim().toLowerCase() : "";
+  if (reason) return reason;
+  if (source.startsWith("builtin_byok_")) return source.slice("builtin_byok_".length) || "error";
+  if (source.startsWith("builtin_byok")) return "error";
+  return "";
+}
 
 // After the server made a mission: keep its trial count and say what made it.
 // Returns what the caller should still tell the player: "trial_used" | "key_failed" | "".
@@ -228,12 +306,12 @@ function noteMissionAiResult(scId, data) {
   renderMissionAiSource();
   if (!source.startsWith("builtin")) return "";
   if (source === "builtin_trial_used") return "trial_used";
-  if (source.startsWith("builtin_byok") || source.startsWith("builtin_key")) return "key_failed";
+  if (getKeyFailureReason(data)) return "key_failed";
   return "";
 }
 
 function describeKeyFailure(data) {
-  const reason = String((data && (data.aiSourceReason || data.aiReason)) || "").toLowerCase();
+  const reason = getKeyFailureReason(data);
   const reasonText = AI_KEY_PROBLEM_KEYS[reason] ? t(AI_KEY_PROBLEM_KEYS[reason]) : t("ai_key_check_unknown");
   return t("ai_key_failed_builtin", { reason: reasonText });
 }
@@ -245,7 +323,7 @@ function announceMissionAiResult(scId, data) {
     if (!isTrialPromptDismissed()) openTrialUsedModal("after");
   } else if (outcome === "key_failed") {
     showInfo(t("info_title"), scrubAiKey(describeKeyFailure(data)));
-  } else if (data && data.aiSource === "trial" && serverTrialInfo && serverTrialInfo.remaining <= 0) {
+  } else if (data && data.aiSource === "trial" && serverTrialInfo && !serverTrialInfo.unknown && serverTrialInfo.remaining <= 0) {
     toast(t("ai_trial_last_used"));
   }
 }
@@ -258,6 +336,11 @@ function isLoginRequiredReply(res, data) {
 function openLoginRequiredModal() {
   const modal = document.getElementById("modalLoginRequired");
   if (modal) modal.hidden = false;
+  // The server says this browser has no account (an expired sign-in, a sign-out elsewhere): ask the
+  // auth state again, so a key kept for the old account is dropped (T110).
+  if (window.AuthClient && typeof window.AuthClient.refreshMe === "function") {
+    try { window.AuthClient.refreshMe(); } catch {}
+  }
 }
 
 // True when the player may go on; otherwise the sign-in note is shown.
@@ -268,12 +351,19 @@ function ensureSignedInForOnlinePlay() {
 }
 
 // --- Trial used up ---
+// "Continue without AI" is remembered for this tab and this account only.
 function isTrialPromptDismissed() {
-  try { return window.sessionStorage.getItem(AI_TRIAL_PROMPT_DISMISSED_KEY) === "1"; } catch { return false; }
+  enforceAiKeyOwner();
+  const account = getAiKeyAccount();
+  if (!account || account === "unknown") return false;
+  const entry = readOwnerEntry(aiKeyStorages().session, AI_TRIAL_PROMPT_DISMISSED_KEY);
+  return !!entry && entry.owner === account;
 }
 
 function dismissTrialPrompt() {
-  try { window.sessionStorage.setItem(AI_TRIAL_PROMPT_DISMISSED_KEY, "1"); } catch {}
+  const owner = getAiKeyAccount();
+  if (!owner || owner === "unknown") return;
+  try { window.sessionStorage.setItem(AI_TRIAL_PROMPT_DISMISSED_KEY, JSON.stringify({ owner })); } catch {}
 }
 
 let trialUsedResolve = null;
@@ -310,7 +400,8 @@ function closeTrialUsedModal(answer) {
 // Before a mission is made online: true to go on (with AI, or knowingly without it).
 async function confirmAiForNextMission() {
   if (!isOnlineSignedIn() || getActiveAiKey()) return true;
-  if (!serverTrialInfo || serverTrialInfo.remaining > 0) return true;
+  // A count the server could not read is not a used-up trial: nothing to ask.
+  if (!serverTrialInfo || serverTrialInfo.unknown || serverTrialInfo.remaining > 0) return true;
   if (isTrialPromptDismissed()) return true;
   const answer = await openTrialUsedModal("before");
   return answer === "continue";
@@ -374,7 +465,7 @@ function syncByokRememberHint() {
 function syncByokField() {
   const field = document.getElementById("fieldByok");
   if (!field) return;
-  const show = isAiKeyModeAvailable();
+  const show = isAiKeySectionAvailable();
   field.hidden = !show;
   if (!show) return;
   const saved = loadAiKey();
@@ -483,6 +574,9 @@ const AI_KEY_CHECK_MESSAGES = {
   quota: ["ai_key_check_quota", "error"],
   model_missing: ["ai_key_check_model_missing", "error"],
   network: ["ai_key_check_network", "error"],
+  error: ["ai_key_check_error", "error"],
+  missing_key: ["ai_key_empty", "error"],
+  too_many: ["ai_key_check_too_many", "warn"],
   network_client: ["ai_key_check_network_client", "error"],
   timeout: ["ai_key_check_timeout", "error"],
   login_required: ["ai_key_check_login", "error"],
@@ -506,7 +600,38 @@ async function onByokCheck() {
   }
 }
 
+// Every time this page learns who is signed in (start-up, sign-in, sign-out, an expired sign-in found
+// by refreshMe, a change in another tab): drop what belongs to another account and redraw (T110).
+function onAiKeyAccountChange() {
+  enforceAiKeyOwner();
+  renderAiTrialStatus();
+  const modal = document.getElementById("modalSettings");
+  if (modal && !modal.hidden) {
+    syncByokField();
+    syncAiQualityField();
+  }
+}
+
+// Asks the server again who is signed in when the player comes back to the tab, at most once a
+// minute, so an expired sign-in is noticed before the key is sent with it.
+const AI_KEY_RECHECK_MS = 60000;
+let aiKeyLastRecheck = 0;
+function recheckAccountOnReturn() {
+  if (document.visibilityState && document.visibilityState !== "visible") return;
+  if (!window.AuthClient || !isAiKeyModeAvailable()) return;
+  const now = Date.now();
+  if (now - aiKeyLastRecheck < AI_KEY_RECHECK_MS) return;
+  aiKeyLastRecheck = now;
+  try { window.AuthClient.refreshMe(); } catch {}
+}
+
 function initAiKeyUi() {
+  if (window.AuthClient && typeof window.AuthClient.onChange === "function") {
+    window.AuthClient.onChange(onAiKeyAccountChange);
+  }
+  if (typeof document.addEventListener === "function") {
+    document.addEventListener("visibilitychange", recheckAccountOnReturn);
+  }
   const sel = document.getElementById("cfgByokProvider");
   if (sel) sel.addEventListener("change", () => { syncByokProviderHelp(); setByokCheckResult(""); });
   const show = document.getElementById("btnByokShow");

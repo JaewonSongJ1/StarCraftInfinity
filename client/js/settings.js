@@ -57,7 +57,7 @@ function syncAiQualityField() {
   const field = document.getElementById("fieldAiQuality");
   if (!field) return;
   const local = getServerModeNow() === "local";
-  const byok = !local && isAiKeyModeAvailable();
+  const byok = !local && isAiKeySectionAvailable();
   const show = local || byok;
   field.hidden = !show;
   if (!show) return;
