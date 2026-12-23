@@ -281,6 +281,7 @@ class Program
                                 ["enemyRace1"] = o.EnemyRace1,
                                 ["enemyRace2"] = o.EnemyRace2,
                                 ["enemyAlliedCoalition"] = o.EnemyAlliedCoalition,
+                                ["allianceLabel"] = o.AllianceLabel,
                                 ["overview"] = o.Overview,
                                 ["slots"] = System.Text.Json.JsonSerializer.SerializeToNode(o.EnemySlots, Json),
                                 ["sentence"] = MissionComposition.Sentence(o, MissionComposition.OwnerName(sc, world, o)),

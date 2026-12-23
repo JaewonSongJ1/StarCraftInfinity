@@ -61,6 +61,9 @@ public static partial class StrategicMapEngine
             return;
         if (IsNoDiplomacyFaction(sc, f1) || IsNoDiplomacyFaction(sc, f2))
             return;
+        // T124: only map factions have relations; a turncoat side of a mission (traitorFactions) never gets one.
+        if (!IsMapFaction(sc, f1) || !IsMapFaction(sc, f2))
+            return;
         var rel = GetOrCreateRelation(world, f1, f2);
         rel.Trust = Math.Clamp(rel.Trust + delta, -100, 100);
         rel.Status = markBetrayed ? "Betrayed" : TrustToStatus(rel.Trust);

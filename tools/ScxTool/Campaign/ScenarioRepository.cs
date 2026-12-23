@@ -210,6 +210,14 @@ public static partial class StrategicMapEngine
         sc.Factions.FirstOrDefault(f => f.Id.Equals(factionId, StringComparison.OrdinalIgnoreCase))
         ?? new ScenarioFactionDef { Id = factionId, Name = factionId, Race = "Terran", Color = "#94a3b8" };
 
+    /// <summary>T124: one of the scenario's map factions (not a mission-only turncoat side, not an unknown id).</summary>
+    public static bool IsMapFaction(ScenarioDefinition sc, string? factionId) =>
+        !string.IsNullOrWhiteSpace(factionId) && sc.Factions.Any(f => f.Id.Equals(factionId, StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>T124: the display name of a mission side: a map faction's, or a turncoat side's from traitorFactions.</summary>
+    public static string SideName(ScenarioDefinition sc, string factionId) =>
+        MissionComposition.TraitorById(sc, factionId)?.Name ?? GetFaction(sc, factionId).Name;
+
     public static bool IsNoDiplomacyFaction(ScenarioDefinition sc, string? factionId) =>
         !string.IsNullOrWhiteSpace(factionId) && GetFaction(sc, factionId).NoDiplomacy;
 

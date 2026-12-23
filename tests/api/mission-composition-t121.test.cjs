@@ -258,10 +258,21 @@ test("a historical enemy alliance is left as the turn director made it", async (
   const world = await startWorld("Terran");
   const w = at(world, 8);
   const o0 = w.currentTurnPlan.missionOffers[0];
-  Object.assign(o0, { composition: "", enemySlots: [], missionType: "annihilation", allianceLabel: "헬리온 vs 칼락스·오린 연합", enemyAlliedCoalition: true, enemyRace1: "Zerg", enemyRace2: "Protoss", overview: "칼락스·오린 연합군이 맞선다." });
+  Object.assign(o0, { composition: "", enemySlots: [], missionType: "annihilation", historicalAlliance: true, allianceLabel: "헬리온 vs 칼락스·오린 연합", enemyAlliedCoalition: true, enemyRace1: "Zerg", enemyRace2: "Protoss", overview: "칼락스·오린 연합군이 맞선다." });
   const o = compose(w, 1)[0].find(x => x.nodeId === o0.nodeId);
   assert.equal(o.composition, "");
   assert.deepEqual([o.enemyAlliedCoalition, o.enemyRace1, o.enemyRace2, o.overview], [true, "Zerg", "Protoss", "칼락스·오린 연합군이 맞선다."]);
+  assert.equal(o.allianceLabel, "헬리온 vs 칼락스·오린 연합");
+  // T124: an alliance label the AI wrote is not history: the composition decides, and the label follows it.
+  const w2 = at(world, 8);
+  w2.currentTurnPlan.missionOffers.forEach(x => Object.assign(x, { missionType: "annihilation", historicalAlliance: false, allianceLabel: "즉석 연합", enemyAlliedCoalition: true }));
+  const decided = flat(compose(w2, 20));
+  for (const x of decided) {
+    assert.ok(["ffa", "coalition"].includes(x.composition), JSON.stringify(x));
+    if (x.composition === "coalition") assert.equal(x.allianceLabel, `${x.slots[0].name} · ${x.slots[1].name} 연합`);
+    else assert.equal(x.allianceLabel, "");
+  }
+  assert.ok(decided.some(x => x.composition === "ffa") && decided.some(x => x.composition === "coalition"));
 });
 
 test("over a campaign the briefing talks about as many enemy sides as the map has computer enemies", async () => {
