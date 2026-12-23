@@ -1558,7 +1558,8 @@ public static class CampaignServer
             var compiled = MissionSpecCompiler.Compile(
                 workspaceRoot, effStartSettings, scDef, world, chosenOffer,
                 missionId, fileName, pickedBaseMap,
-                missionNum: 1, missionLimit: missionLimit);
+                missionNum: 1, missionLimit: missionLimit,
+                mapTiles: BaseMapTiles(baseMapsDir, pickedBaseMap));
             long aiCompileMs = swStep.ElapsedMilliseconds;
             var spec = compiled.Spec;
             var aiResult = compiled.AiCreative;
@@ -1665,6 +1666,8 @@ public static class CampaignServer
                 missionId,
                 missionTitle = spec.Title,
                 missionType = spec.MissionType,
+                difficultyTier = compiled.DifficultyTier,   // T052: the rule table tier the enemy was built for
+                missionRole = chosenOffer.MissionRole,
                 missionTypeLabel = StrategicMapEngine.GetMissionTypeLabelKo(spec.MissionType),
                 fileName,
                 downloadUrl,
@@ -1785,7 +1788,8 @@ public static class CampaignServer
                 workspaceRoot, effSwSettings, scDef, world, chosenOffer,
                 missionId, fileName, pickedBaseMap,
                 missionNum: 1, missionLimit: missionLimit,
-                previousBattleSummary: contextNote);
+                previousBattleSummary: contextNote,
+                mapTiles: BaseMapTiles(baseMapsDir, pickedBaseMap));
             var spec = compiled.Spec;
             var aiResult = compiled.AiCreative;
 
@@ -1879,6 +1883,8 @@ public static class CampaignServer
                 missionId,
                 missionTitle = spec.Title,
                 missionType = spec.MissionType,
+                difficultyTier = compiled.DifficultyTier,   // T052: the rule table tier the enemy was built for
+                missionRole = chosenOffer.MissionRole,
                 missionTypeLabel = StrategicMapEngine.GetMissionTypeLabelKo(spec.MissionType),
                 fileName,
                 downloadUrl,
@@ -2397,7 +2403,8 @@ public static class CampaignServer
                 workspaceRoot, effNextSettings, scDef, world, chosenOffer,
                 nextId, newFile, nextBaseMap,
                 missionNum: nextNum, missionLimit: missionLimit,
-                previousBattleSummary: prevSummary);
+                previousBattleSummary: prevSummary,
+                mapTiles: BaseMapTiles(baseMapsDir, nextBaseMap));
             long nextAiCompileMs = swNextStep.ElapsedMilliseconds;
             var spec = compiled.Spec;
             var aiResult = compiled.AiCreative;
@@ -2502,6 +2509,8 @@ public static class CampaignServer
                 missionId = nextId,
                 missionTitle = spec.Title,
                 missionType = spec.MissionType,
+                difficultyTier = compiled.DifficultyTier,   // T052: the rule table tier the enemy was built for
+                missionRole = chosenOffer.MissionRole,
                 missionTypeLabel = chosenOffer.MissionTypeLabel,
                 fileName = newFile,
                 downloadUrl,
@@ -2647,6 +2656,22 @@ public static class CampaignServer
         "protoss" => "Protoss",
         _ => "Zerg"
     };
+
+    /// <summary>A base map's size in tiles (width x height) for the rule table's map scale (T052); 0 when unknown.</summary>
+    internal static int BaseMapTiles(string? baseMapsDir, string? baseMap)
+    {
+        if (string.IsNullOrWhiteSpace(baseMapsDir) || string.IsNullOrWhiteSpace(baseMap)) return 0;
+        try
+        {
+            var entry = BaseMapCatalog.Load(baseMapsDir)?.Maps.FirstOrDefault(m => string.Equals(m.File, baseMap, StringComparison.OrdinalIgnoreCase));
+            if (entry != null && entry.Width > 0 && entry.Height > 0) return entry.Width * entry.Height;
+            string path = Path.Combine(baseMapsDir, baseMap);
+            if (!File.Exists(path)) return 0;
+            var dim = ChkDocument.Parse(MpqArchive.Open(path).ReadFile(@"staredit\scenario.chk")).GetSectionData("DIM ");
+            return dim != null && dim.Length >= 4 ? BitConverter.ToUInt16(dim, 0) * BitConverter.ToUInt16(dim, 2) : 0;
+        }
+        catch { return 0; }
+    }
 
     // The mission difficulty and the forces come from MissionSpecCompiler and the rule table (T052); the copies of
     // ComputeDifficultyProfile, BuildBaseUnits and BuildRescueUnits that stood here had no callers.

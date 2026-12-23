@@ -181,6 +181,39 @@ class Program
                 Console.WriteLine(problems.Count == 0 ? "[미션 점검] 문제 없음" : "[미션 점검] " + string.Join("\n  ", problems));
                 return problems.Count == 0 ? 0 : 1;
             }
+            case "clip-title":
+                // ScxTool clip-title <text> <maxLen>: the world-situation title as the server cuts it (T052 item 8)
+                Console.OutputEncoding = System.Text.Encoding.UTF8;
+                Console.WriteLine(TurnDirector.ClipTitle(args[1], int.Parse(args[2])));
+                return 0;
+            case "count-forces":
+            {
+                // ScxTool count-forces <mission.scx> [tier missionType [role]] (T052): the enemy's starting forces as JSON;
+                // with a tier and type, also the rule table's ranges for them and what falls outside
+                Console.OutputEncoding = System.Text.Encoding.UTF8;
+                var rules = DifficultyRules.Load();
+                var counts = MissionCheck.CountForces(args[1], rules);
+                var doc = ChkDocument.Parse(MpqArchive.Open(args[1]).ReadFile(@"staredit\scenario.chk"));
+                byte[] dim = doc.GetSectionData("DIM ") ?? new byte[4];
+                int w = BitConverter.ToUInt16(dim, 0), h = BitConverter.ToUInt16(dim, 2);
+                var o = System.Text.Json.Nodes.JsonNode.Parse(System.Text.Json.JsonSerializer.Serialize(counts))!.AsObject();
+                if (args.Length >= 4 && int.TryParse(args[2], out int tier))
+                {
+                    var plan = DifficultyRules.Resolve(rules, tier, args.Length >= 5 ? args[4] : null, args[3], w * h, new Random(0));
+                    if (plan != null)
+                    {
+                        o["Ranges"] = new System.Text.Json.Nodes.JsonObject
+                        {
+                            ["Buildings"] = new System.Text.Json.Nodes.JsonArray(plan.Buildings.Rounded.Item1, plan.Buildings.Rounded.Item2),
+                            ["Defense"] = new System.Text.Json.Nodes.JsonArray(plan.Defense.Rounded.Item1, plan.Defense.Rounded.Item2),
+                            ["Army"] = new System.Text.Json.Nodes.JsonArray(plan.Army.Rounded.Item1, plan.Army.Rounded.Item2),
+                        };
+                        o["Problems"] = new System.Text.Json.Nodes.JsonArray(MissionCheck.DeploymentProblems(args[1], plan, rules, Math.Min(w, h)).Select(s => (System.Text.Json.Nodes.JsonNode)s).ToArray());
+                    }
+                }
+                Console.WriteLine(o.ToJsonString());
+                return 0;
+            }
             case "extract-tilesets":
             {
                 // ScxTool extract-tilesets <StarCraftDir> [outDir=work/tilesets] [CascLib.dll]: the tile attributes

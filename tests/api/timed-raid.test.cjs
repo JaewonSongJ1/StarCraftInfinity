@@ -1,6 +1,6 @@
 // T036: the timed raid, built the real way (a campaign on the shared local server, "debugMissionType").
 //   - it is won when no building is left in the enemy's main base (a location around the buildings placed
-//     for that player), not when every building the AI ever puts up anywhere is gone
+//     there, T052: not its outposts elsewhere), not when every building the AI ever puts up anywhere is gone
 //   - time running out loses, and the limit is at least 15 minutes
 //   - the player starts with the enemy base in sight: map revealers of the player's own stand in it, and a
 //     trigger removes them a little later (the base stays explored on the map)
@@ -18,6 +18,7 @@ const { baseUrl, call } = require("../helpers/api.cjs");
 const B = baseUrl("SCI_LOCAL_BASE");
 const LOCAL_WS = process.env.SCI_LOCAL_WS;
 const SCXTOOL = path.join(LOCAL_WS, "..", "server", "ScxTool.dll");
+const HQS = new Set([106, 131, 132, 133, 154]);   // command center, hatchery, lair, hive, nexus
 const DIR = path.join(LOCAL_WS, "..", "timed-raid");
 const USER_ID = "timedraid";
 const USER = { "X-User-Id": USER_ID };
@@ -128,9 +129,15 @@ test("a timed raid is won by clearing the enemy base, lost when 15+ minutes run 
     assert.ok(conds.length >= 1 && conds.every(c => c.type === 3 && c.cmp === 1 && c.amount === 0 && c.unit === BUILDINGS), `${label}: ${JSON.stringify(conds)}`);
     for (const c of conds) {
       const zone = location(s, c.loc);
-      const theirs = all.filter(u => u.owner === c.group && isBuilding(u.id));
+      // T052: the main base only, its buildings within 28 tiles (x + y) of its HQ (the one in the location nearest
+      // that player's start); outposts elsewhere are not the raid's target.
+      const start = all.find(u => u.owner === c.group && u.id === 214);
+      const hq = all.filter(u => u.owner === c.group && HQS.has(u.id) && inside(zone, u))
+        .sort((a, b) => (Math.abs(a.x - start.x) + Math.abs(a.y - start.y)) - (Math.abs(b.x - start.x) + Math.abs(b.y - start.y)))[0];
+      assert.ok(hq, `${label}: no HQ of P${c.group + 1} in the base location`);
+      const theirs = all.filter(u => u.owner === c.group && isBuilding(u.id) && Math.abs(u.x - hq.x) + Math.abs(u.y - hq.y) <= 28 * 32);
       assert.ok(theirs.length >= 2, `${label}: P${c.group + 1} has ${theirs.length} buildings`);
-      assert.ok(theirs.every(u => inside(zone, u)), `${label}: a building of P${c.group + 1} is outside the base location`);
+      assert.ok(theirs.every(u => inside(zone, u)), `${label}: a building of P${c.group + 1}'s main base is outside the base location`);
       // The base is in sight: revealers of the player's own in it.
       assert.ok(all.some(u => u.owner === 0 && u.id === REVEALER && inside(zone, u)), `${label}: no revealer in the enemy base`);
     }

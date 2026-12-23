@@ -94,7 +94,8 @@ public static class MissionSpecCompiler
         string baseMap,
         int missionNum,
         int? missionLimit,
-        string previousBattleSummary = "")
+        string previousBattleSummary = "",
+        int mapTiles = 0)
     {
         string pRace = NormalizeRace(world.PlayerRace);
         var pFac = StrategicMapEngine.GetFaction(sc, world.PlayerFactionId);
@@ -464,6 +465,9 @@ public static class MissionSpecCompiler
                 KillMilestones = new List<MissionSpecBuilder.KillMilestoneSpec>()
             }
         };
+
+        // Enemy forces, waves and the player's start by the rule table (T052); without the table, the fixed bases above.
+        EnemyForces.ApplyToSpec(spec, DifficultyRules.Load(workspaceRoot), diff.Tier, offer.MissionRole, mapTiles > 0 ? mapTiles : 16384, heroUid, Random.Shared);
 
         return new CompiledMissionResult(spec, slotFactionIds, aiResult, primarySummary, optionalSummary, diff.Tier, diff.Label);
     }

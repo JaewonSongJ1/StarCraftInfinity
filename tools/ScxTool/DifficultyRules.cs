@@ -71,7 +71,9 @@ public static class DifficultyRules
         public Range WorkersPerBase { get; set; } = new();
         public Range EscortSquad { get; set; } = new(0, 0);
         public double GuardedShare { get; set; }
-        public double T1 { get; set; } = 1, T2 { get; set; }, T3 { get; set; }
+        public double T1 { get; set; } = 1;
+        public double T2 { get; set; }
+        public double T3 { get; set; }
         public int UpgradeLevel { get; set; }
         public int DefenseRings { get; set; } = 1;
         public int EnemyFactions { get; set; }
@@ -262,6 +264,28 @@ public static class DifficultyRules
         plan.Player.Defense = plan.Player.DefenseRange.Pick(rng);
         return plan;
     }
+
+    /// <summary>
+    /// The safe radius on a map (tiles): the rule's, or a fifth of the map's short side when that is smaller, at least 16
+    /// (placement.safeRadiusNote).
+    /// </summary>
+    public static int SafeTiles(int ruleSafe, int shortSideTiles) => Math.Max(16, Math.Min(ruleSafe, (int)(shortSideTiles * 0.2)));
+
+    /// <summary>
+    /// The far radius on a map (tiles): the rule's 48 is for a 128-tile map; a smaller map has it in step
+    /// (3/8 of the short side), and it stays at least 8 tiles past the safe radius.
+    /// </summary>
+    public static int FarTiles(int ruleFar, int ruleSafe, int shortSideTiles) =>
+        Math.Max(SafeTiles(ruleSafe, shortSideTiles) + 8, Math.Min(ruleFar, (int)Math.Round(shortSideTiles * 0.375)));
+
+    /// <summary>
+    /// The far radius for a mission whose enemy main base stands this far from the player (tiles): on a map with
+    /// the starts close together that base cannot be 48 tiles away, and its buildings spread about 12 tiles around
+    /// its HQ, so the radius is at most 65% of that distance (never inside the safe radius plus 8).
+    /// </summary>
+    public static int FarTilesFor(int ruleFar, int ruleSafe, int shortSideTiles, double enemyStartTiles) =>
+        enemyStartTiles <= 0 ? FarTiles(ruleFar, ruleSafe, shortSideTiles)
+            : Math.Max(SafeTiles(ruleSafe, shortSideTiles) + 8, Math.Min(FarTiles(ruleFar, ruleSafe, shortSideTiles), (int)(enemyStartTiles * 0.65)));
 
     public static int[] TechUnits(JsonObject? root, string race, string tier) =>
         (root?["techTiers"]?[race]?[tier] as JsonArray)?.Select(x => x!.GetValue<int>()).ToArray() ?? Array.Empty<int>();

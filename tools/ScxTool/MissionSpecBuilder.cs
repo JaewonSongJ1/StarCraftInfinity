@@ -50,6 +50,8 @@ public static class MissionSpecBuilder
         public uint StartOre { get; set; }
         public uint StartGas { get; set; }
         public List<UnitGroupSpec> Units { get; set; } = new();
+        /// <summary>An enemy computer's forces by the rule table (T052), placed on the map by the builder; null: Units only.</summary>
+        public EnemyForces.Deployment? Deployment { get; set; }
     }
 
     public class UnitGroupSpec
@@ -118,6 +120,11 @@ public static class MissionSpecBuilder
         public List<KillMilestoneSpec> KillMilestones { get; set; } = new();
         public List<int> VictoryDestroyOwners { get; set; } = new();
         public List<int> NonFatalHeroUnitIds { get; set; } = new();
+        /// <summary>Scripted enemy waves by the rule table (T052).</summary>
+        public List<EnemyForces.Wave> Waves { get; set; } = new();
+        /// <summary>The difficulty tier and mission role the forces were made for (T052), for the checks.</summary>
+        public int Tier { get; set; }
+        public string? MissionRole { get; set; }
     }
 
     public class KillMilestoneSpec
@@ -132,11 +139,18 @@ public static class MissionSpecBuilder
     private const ushort UNIT_MINERAL_2 = 177;
     private const ushort UNIT_MINERAL_3 = 178;
     private const ushort UNIT_GEYSER = 188;
-    private const ushort UNIT_START_LOCATION = 214;
+    internal const ushort UNIT_START_LOCATION = 214;
     public const ushort UNIT_MAP_REVEALER = 101;
     /// <summary>Timed raid (T036): locations 6-7 hold the enemy bases to destroy; padding around their buildings.</summary>
     public const uint RaidZoneFirstLoc = 6;
     private const int RaidZoneMaxCount = 2, RaidZonePad = 192, RaidRevealerMax = 16;
+    /// <summary>Timed raid (T052): the main base's buildings are those this far (pixels, x + y) from its start.</summary>
+    /// <summary>A timed raid's target is the enemy's main base: its buildings within this (x + y) of its start (T052).</summary>
+    public const int RaidMainRadius = 28 * 32;
+    /// <summary>Enemy defense buildings stay this many tiles past the safe radius from the player's start (T052).</summary>
+    public const int DefenseExtraSafeTiles = 8;
+    /// <summary>Locations of the wave starting points (T052), after the support squad's 8.</summary>
+    public const uint WaveFirstLoc = 9;
     /// <summary>The location around the rescuable support squad (after the raid targets 6 and 7), T050.</summary>
     public const uint SupportSquadLoc = 8;
     private const int SupportSquadPad = 128;
@@ -574,6 +588,31 @@ public static class MissionSpecBuilder
             randomizedSlots.Add(p.Slot);
         }
 
+        // T052: an enemy deployed by the rule table starts as far from the player as the map allows
+        // (placement.farShareMin): it takes the farthest free corner, or the corner of an allied computer or of the
+        // rescue squad (they then start nearer the player), when that is farther.
+        var humanForCorners = spec.Players.FirstOrDefault(p => p.Type == "Human");
+        if (humanForCorners != null)
+        {
+            var hc = corners.GetValueOrDefault(assignedCorners.GetValueOrDefault(humanForCorners.Slot, "SW"), corners["SW"]);
+            double D(string c) { var a = corners.GetValueOrDefault(c, corners["SW"]); return Math.Sqrt((double)(a.X - hc.X) * (a.X - hc.X) + (double)(a.Y - hc.Y) * (a.Y - hc.Y)); }
+            foreach (var p in spec.Players.Where(p => p.Deployment != null && p.Force != humanForCorners.Force)
+                         .OrderByDescending(p => p.Deployment!.MainBase))
+            {
+                string cur = assignedCorners.GetValueOrDefault(p.Slot, "SW");
+                var used = assignedCorners.Values.ToHashSet(StringComparer.OrdinalIgnoreCase);
+                var options = corners.Keys.Where(c => !used.Contains(c)).Select(c => (Corner: c, Ally: (PlayerSpec?)null))
+                    .Concat(spec.Players.Where(a => a.Deployment == null && assignedCorners.ContainsKey(a.Slot)
+                            && ((a.Type == "Computer" && a.Force == humanForCorners.Force) || a.Type == "RescuePassive"))
+                        .Select(a => (Corner: assignedCorners[a.Slot], Ally: (PlayerSpec?)a)))
+                    .OrderByDescending(o => D(o.Corner)).ToList();
+                if (options.Count == 0 || D(options[0].Corner) <= D(cur)) continue;
+                var best = options[0];
+                if (best.Ally != null) assignedCorners[best.Ally.Slot] = cur;
+                assignedCorners[p.Slot] = best.Corner;
+            }
+        }
+
         // Objectives no longer say where each force starts: finding the enemy is part of the game (T027).
         // {P#_CLOCK} tokens of specs saved before that are removed in HidePositions above.
 
@@ -617,11 +656,22 @@ public static class MissionSpecBuilder
         // Terrain: units only where they can walk, buildings only where they can be built (T029).
         var placement = PlacementFor(doc, baseMapsDir, spec.BaseMap);
         var GetFootprint = Footprint;
+        // T052: while an enemy deployment is placed, nothing of it within the safe radius of the player's start,
+        // and no building between a base and its minerals.
+        (int X, int Y, int R)? enemySafe = null;
+        int safeExtra = 0;   // more, while enemy defense is placed
+        (int X, int Y, int R)? farFloor = null;   // nothing nearer the player than this, while set
+        var buildBlocks = new List<(int Left, int Top, int Right, int Bottom)>();
         bool IsAreaClear(int cx, int cy, int hw, int hh, bool isBuilding)
         {
             int pad = isBuilding ? 12 : 4;
             int l = cx - hw - pad, r = cx + hw + pad, t = cy - hh - pad, b = cy + hh + pad;
             if (l < 96 || t < 96 || r > mapPxW - 96 || b > mapPxH - 96) return false;
+            if (enemySafe is { } es && (long)(cx - es.X) * (cx - es.X) + (long)(cy - es.Y) * (cy - es.Y) < (long)(es.R + safeExtra) * (es.R + safeExtra)) return false;
+            if (farFloor is { } ff && (long)(cx - ff.X) * (cx - ff.X) + (long)(cy - ff.Y) * (cy - ff.Y) < (long)ff.R * ff.R) return false;
+            if (isBuilding)
+                foreach (var o in buildBlocks)
+                    if (l < o.Right && r > o.Left && t < o.Bottom && b > o.Top) return false;
             if (placement != null && !TerrainAllows(placement, cx, cy, hw, hh, isBuilding)) return false;
             foreach (var o in occupiedRects)
             {
@@ -670,7 +720,7 @@ public static class MissionSpecBuilder
         }
 
         uint nextSerial = (units.Count > 0 ? units.Max(u => u.Serial) : 1000u) + 1u;
-        void AddUnit(ushort uid, byte owner, int x, int y, (int X, int Y) home, bool checkOverlap = true)
+        (int X, int Y) AddUnit(ushort uid, byte owner, int x, int y, (int X, int Y) home, bool checkOverlap = true)
         {
             int px = Math.Clamp(x, 96, mapPxW - 96);
             int py = Math.Clamp(y, 96, mapPxH - 96);
@@ -691,6 +741,7 @@ public static class MissionSpecBuilder
                 ShieldPercent = 100,
                 EnergyPercent = 100
             });
+            return (px, py);
         }
 
         foreach (var p in spec.Players)
@@ -700,6 +751,7 @@ public static class MissionSpecBuilder
             var (dirX, dirY) = CornerDir(bx, by, midX, midY);
             bool flipFromOrig = randomizedSlots.Contains(p.Slot) && actualCorner != "Center";
             AddUnit(UNIT_START_LOCATION, (byte)p.Slot, bx, by, (bx, by), checkOverlap: false);
+            if (p.Deployment != null) continue; // placed below, once every start and the player's base are down (T052)
             foreach (var ug in p.Units)
             {
                 int dx = ug.Dx;
@@ -726,6 +778,215 @@ public static class MissionSpecBuilder
             }
         }
 
+        // ---- Enemy deployments by the rule table (T052) ----
+        var humanP = spec.Players.FirstOrDefault(p => p.Type == "Human");
+        (int X, int Y) humanPos = humanP != null ? corners.GetValueOrDefault(assignedCorners.GetValueOrDefault(humanP.Slot, "SW"), corners["SW"]) : (midX, midY);
+        double Dist((int X, int Y) a, (int X, int Y) b) => Math.Sqrt((double)(a.X - b.X) * (a.X - b.X) + (double)(a.Y - b.Y) * (a.Y - b.Y));
+        (int X, int Y) Toward((int X, int Y) from, (int X, int Y) to, double px)
+        {
+            double len = Dist(from, to);
+            if (len < 1) return from;
+            return ((int)(from.X + (to.X - from.X) / len * px), (int)(from.Y + (to.Y - from.Y) / len * px));
+        }
+        var mineralSpots = units.Where(u => u.UnitId is UNIT_MINERAL_1 or UNIT_MINERAL_2 or UNIT_MINERAL_3 && u.ResourceAmount > 64).Select(u => ((int)u.X, (int)u.Y)).ToList();
+        (int X, int Y)? MineralCentre((int X, int Y) hq)
+        {
+            var near = mineralSpots.Where(m => Dist(m, hq) <= 12 * 32).ToList();
+            return near.Count == 0 ? null : ((int)near.Average(m => m.Item1), (int)near.Average(m => m.Item2));
+        }
+        void BlockMineralLine((int X, int Y) hq)
+        {
+            if (MineralCentre(hq) is not { } c) return;
+            buildBlocks.Add((Math.Min(hq.X, c.X) - 48, Math.Min(hq.Y, c.Y) - 48, Math.Max(hq.X, c.X) + 48, Math.Max(hq.Y, c.Y) + 48));
+        }
+        var cornerPositions = assignedCorners.Values.Select(c => corners.GetValueOrDefault(c, corners["SW"])).ToList();
+        var takenSpots = new HashSet<(int X, int Y)>();
+        int shortSide = Math.Min(mapPxW, mapPxH) / 32;
+        foreach (var p in spec.Players.Where(p => p.Deployment != null))
+        {
+            var dep = p.Deployment!;
+            byte owner = (byte)p.Slot;
+            var basePos = corners.GetValueOrDefault(assignedCorners.GetValueOrDefault(p.Slot, "SW"), corners["SW"]);
+            int safeTiles = DifficultyRules.SafeTiles(dep.SafeRadiusTiles, shortSide);
+            enemySafe = humanP != null ? (humanPos.X, humanPos.Y, safeTiles * 32) : null;
+            int far = DifficultyRules.FarTilesFor(dep.FarRadiusTiles, dep.SafeRadiusTiles, shortSide, Dist(basePos, humanPos) / 32.0) * 32;
+            var centre = (midX, midY);
+            var bases = new List<(int X, int Y)>();
+            // Each unit of the deployment on a spot it may stand on: near the wanted spot, else near one of its bases,
+            // else anywhere far from the player (nearest its own base first); with no such spot it is left out.
+            (int X, int Y) Put(ushort uid, byte own, int x, int y, (int X, int Y) home)
+            {
+                var (hw, hh, isB) = GetFootprint(uid);
+                (int X, int Y) Clamp((int X, int Y) q) => (Math.Clamp(q.X, 160, mapPxW - 160), Math.Clamp(q.Y, 160, mapPxH - 160));
+                var w = Clamp((x, y));
+                // the far share (placement.farShareMin): a unit of a base beyond the far radius stays beyond it when
+                // there is room there; only then nearer
+                bool keepFar = Dist(home, humanPos) >= far;
+                if (keepFar && Dist(w, humanPos) < far + 64) w = Clamp(Toward(humanPos, w, far + 64));
+                (int X, int Y)? spot = null;
+                foreach (bool floor in keepFar ? new[] { true, false } : new[] { false })
+                {
+                    farFloor = floor ? (humanPos.X, humanPos.Y, far) : null;
+                    spot = SearchAround(w.X, w.Y, hw, hh, isB, 18);
+                    foreach (var b in bases.Append(home).Append(basePos).OrderBy(b => Dist(b, w)))
+                    {
+                        if (spot != null) break;
+                        var c = Clamp(b);
+                        spot = SearchAround(c.X, c.Y, hw, hh, isB, 24);
+                    }
+                    if (spot != null) break;
+                }
+                farFloor = null;
+                if (spot == null)
+                {
+                    int step = 32;
+                    var cands = new List<(int X, int Y)>();
+                    for (int cy = 160; cy < mapPxH - 160; cy += step)
+                        for (int cx = 160; cx < mapPxW - 160; cx += step)
+                            cands.Add((cx, cy));
+                    foreach (var q in cands.OrderBy(q => Dist(q, humanPos) >= far ? 0 : 1).ThenBy(q => Dist(q, home)))
+                        if (IsAreaClear(q.X, q.Y, hw, hh, isB)) { spot = q; break; }
+                }
+                if (spot is not { } s) { dep.LeftOut++; return home; }
+                occupiedRects.Add((s.X - hw, s.Y - hh, s.X + hw, s.Y + hh));
+                units.Add(new ChkUnit { Serial = nextSerial++, X = (ushort)s.X, Y = (ushort)s.Y, UnitId = uid, Owner = own, HpPercent = 100, ShieldPercent = 100, EnergyPercent = 100 });
+                return s;
+            }
+            void Grid(ushort uid, int count, (int X, int Y) at, int spacing)
+            {
+                for (int i = 0; i < count; i++)
+                    Put(uid, owner, at.X + (i % 3 - 1) * spacing, at.Y + (i / 3) * spacing, at);
+            }
+
+            // main base
+            if (dep.MainBase)
+            {
+                BlockMineralLine(basePos);
+                bases.Add(Put(dep.Hq, owner, basePos.X, basePos.Y, basePos));
+                // the far radius from where the main HQ stands (it can stand off its start)
+                far = DifficultyRules.FarTilesFor(dep.FarRadiusTiles, dep.SafeRadiusTiles, shortSide, Dist(bases[0], humanPos) / 32.0) * 32;
+            }
+            // outposts at free expansions: away from every start, outside the safe radius, far from the player first
+            // (8 tiles beyond the far radius, so its defense and squads are too: with none free there, the outpost
+            // stands by the main base)
+            var free = expansionSpots.Where(s => !takenSpots.Contains(s) && cornerPositions.All(c => Dist(c, s) > 12 * 32) && Dist(s, humanPos) >= far + 8 * 32)
+                .OrderBy(s => Dist(s, basePos)).ToList();
+            foreach (var op in dep.Outposts)
+            {
+                (int X, int Y) spot;
+                if (free.Count > 0) { spot = free[0]; free.RemoveAt(0); takenSpots.Add(spot); }
+                else spot = basePos;
+                BlockMineralLine(spot);
+                var hq = Put(op.Hq, owner, spot.X, spot.Y, spot);
+                bases.Add(hq);
+                (int X, int Y)? opPylon = null;
+                for (int k = 0; k < op.Buildings.Count; k++)
+                {
+                    var want = opPylon is { } pp && op.Buildings[k] != EnemyForces.Pylon ? Toward(pp, centre, 3 * 32) : Toward(hq, centre, (5 + 2 * k) * 32);
+                    var at = Put(op.Buildings[k], owner, want.X, want.Y, hq);
+                    if (op.Buildings[k] == EnemyForces.Pylon) opPylon = at;
+                }
+                if (op.Workers > 0 && MineralCentre(hq) is { } mc) Grid(dep.Worker, op.Workers, Toward(hq, mc, 3 * 32), 32);
+            }
+            // the target: the assassination target deep in the base farthest from the player; commando target buildings at the enemy's spot
+            (int X, int Y) targetPos = bases.Count > 0 ? bases.OrderByDescending(b => Dist(b, humanPos)).First() : basePos;
+            if (dep.TargetBuildings > 0)
+                for (int k = 0; k < dep.TargetBuildings; k++) Put(dep.TargetUnit, owner, basePos.X + k * 128, basePos.Y, basePos);
+            else if (dep.TargetUnit != 0)
+            {
+                var deep = Toward(targetPos, humanPos, -3 * 32);
+                targetPos = Put(dep.TargetUnit, owner, deep.X, deep.Y, targetPos);
+            }
+            // defense clusters
+            var clusterAt = new List<(int X, int Y)>();
+            var mainHq = bases.Count > 0 ? bases[0] : basePos;
+            foreach (var cl in dep.DefenseClusters)
+            {
+                bool zerg = p.Race == "Zerg";
+                (int X, int Y) site = cl.Site switch
+                {
+                    "mineral_line" when MineralCentre(mainHq) is { } mc => Toward(mc, mainHq, -2 * 32),
+                    "choke" when !zerg && Dist(mainHq, humanPos) > Math.Max(far, safeTiles * 32 + 256) + 14 * 32
+                        => Toward(humanPos, mainHq, Math.Max(far, safeTiles * 32 + 256)),
+                    "choke" when !zerg => Toward(mainHq, humanPos, 14 * 32),
+                    "outpost" when cl.OutpostIndex >= 0 && cl.OutpostIndex + (dep.MainBase ? 1 : 0) < bases.Count
+                        => Toward(bases[cl.OutpostIndex + (dep.MainBase ? 1 : 0)], humanPos, 6 * 32),
+                    "target" => Toward(targetPos, humanPos, 4 * 32),
+                    _ => Toward(mainHq, humanPos, (zerg ? 7 : 10) * 32)
+                };
+                safeExtra = DefenseExtraSafeTiles * 32;   // the pylon too, so the cannons can stand by it
+                if (cl.Seed != 0) site = Put(cl.Seed, owner, site.X, site.Y, site);
+                clusterAt.Add(site);
+                int n = 0;
+                foreach (var g in cl.Units)
+                    for (int i = 0; i < g.Count; i++, n++)
+                        Put(g.UnitId, owner, site.X + ((n % 2) * 2 - 1) * 64, site.Y + (n / 2 - 1) * 64, site);
+                safeExtra = 0;
+            }
+            // main base buildings in a fan toward the map centre, after the defense so it has its spots on a cramped map (protoss buildings beside the last pylon)
+            if (dep.MainBase)
+            {
+                var hq = bases[0];
+                double a0 = Math.Atan2(centre.Item2 - hq.Y, centre.Item1 - hq.X);
+                (int X, int Y)? lastPylon = null;
+                for (int k = 0; k < dep.MainBuildings.Count; k++)
+                {
+                    ushort uid = dep.MainBuildings[k];
+                    double ang = a0 + ((k % 7) - 3) * 0.45;
+                    double rad = (6 + (k / 7) * 3) * 32;
+                    (int X, int Y) want = lastPylon is { } lp && uid != EnemyForces.Pylon
+                        ? (lp.X + (int)(Math.Cos(ang) * 96), lp.Y + (int)(Math.Sin(ang) * 96))
+                        : (hq.X + (int)(Math.Cos(ang) * rad), hq.Y + (int)(Math.Sin(ang) * rad));
+                    var at = Put(uid, owner, want.X, want.Y, hq);
+                    if (uid == EnemyForces.Pylon) lastPylon = at;
+                }
+                if (dep.Workers > 0) Grid(dep.Worker, dep.Workers, MineralCentre(hq) is { } mc ? Toward(hq, mc, 3 * 32) : Toward(hq, centre, 2 * 32), 32);
+            }
+            // squads
+            var fieldSpots = expansionSpots.Where(s => !takenSpots.Contains(s) && cornerPositions.All(c => Dist(c, s) > 12 * 32) && Dist(s, humanPos) >= far)
+                .OrderBy(s => Dist(s, basePos)).ToList();
+            int fieldN = 0;
+            foreach (var sq in dep.Squads)
+            {
+                (int X, int Y) at = sq.Site switch
+                {
+                    "guard" when sq.Index >= 0 && sq.Index < clusterAt.Count => Toward(clusterAt[sq.Index], humanPos, 3 * 32),
+                    "outpost" when sq.Index >= 0 && sq.Index + (dep.MainBase ? 1 : 0) < bases.Count => Toward(bases[sq.Index + (dep.MainBase ? 1 : 0)], humanPos, 4 * 32),
+                    "escort" => Toward(targetPos, humanPos, 2 * 32),
+                    "route" => Toward(humanPos, targetPos, Math.Max(safeTiles * 32 + 64, Dist(humanPos, targetPos) * sq.RouteAt)),
+                    _ => fieldN < fieldSpots.Count && fieldN % 2 == 0 ? fieldSpots[fieldN] : Toward(humanPos, mainHq, Math.Max(far, Dist(humanPos, mainHq) * (0.55 + 0.1 * (fieldN % 3))))
+                };
+                if (sq.Site == "field") fieldN++;
+                int n = 0;
+                foreach (var g in sq.Units)
+                    for (int i = 0; i < g.Count; i++, n++)
+                        Put(g.UnitId, owner, at.X + (n % 3 - 1) * 28, at.Y + (n / 3) * 28, at);
+            }
+            enemySafe = null;
+            buildBlocks.Clear();
+        }
+
+        // Wave starting points (T052): the corners nobody on the player's side holds, farthest from the player first,
+        // a few tiles in from the corner so the units do not appear inside a base.
+        var waveLocs = new List<uint>();
+        if (spec.TypeConfig.Waves.Count > 0)
+        {
+            var friendly = spec.Players.Where(p => humanP != null && p.Force == humanP.Force).Select(p => assignedCorners.GetValueOrDefault(p.Slot, "")).ToHashSet();
+            var gates = CornerOrder.Where(c => !friendly.Contains(c) && corners.ContainsKey(c))
+                .Select(c => corners[c]).OrderByDescending(c => Dist(c, humanPos)).ToList();
+            if (gates.Count == 0) gates.Add(Toward(humanPos, (midX, midY), Math.Min(mapPxW, mapPxH) * 0.6));
+            int dirs = Math.Clamp(spec.TypeConfig.Waves.Max(w => w.Directions), 1, 4);
+            for (int j = 0; j < dirs; j++)
+            {
+                var g = Toward(gates[j % gates.Count], (midX, midY), 8 * 32 + (j / gates.Count) * 6 * 32);
+                uint loc = WaveFirstLoc + (uint)j;
+                SetLoc((int)loc, (uint)Math.Clamp(g.X - 96, 0, mapPxW), (uint)Math.Clamp(g.Y - 96, 0, mapPxH),
+                    (uint)Math.Clamp(g.X + 96, 0, mapPxW), (uint)Math.Clamp(g.Y + 96, 0, mapPxH), $"Wave_{j + 1}");
+                waveLocs.Add(loc);
+            }
+            doc.SetSectionData("MRGN", mrgn);
+        }
+
         // Timed raid (T036): the target is the enemy's main base, a location around the buildings placed for it,
         // and the player starts with that base in sight (map revealers of the player's own, removed after a while:
         // the explored base stays on the map). Buildings the AI puts up elsewhere later do not hold the victory back.
@@ -739,7 +1000,15 @@ public static class MissionSpecBuilder
             uint loc = RaidZoneFirstLoc;
             foreach (int owner in raidOwners.Distinct().Take(RaidZoneMaxCount))
             {
-                var bases = units.Where(u => u.Owner == owner && Footprint(u.UnitId).IsBuilding && u.UnitId is not (UNIT_MINERAL_1 or UNIT_MINERAL_2 or UNIT_MINERAL_3 or UNIT_GEYSER)).ToList();
+                // The main base only (T052: outposts elsewhere on the map are not the raid's target).
+                // around its main HQ (T052): its HQ nearest its start (placed by the rule table, it can stand off the
+                // start when that is no ground to build on), else the start itself; check-mission finds it the same way
+                var cornerAt = corners.GetValueOrDefault(assignedCorners.GetValueOrDefault(owner, "SW"), corners["SW"]);
+                var mainHq = units.Where(u => u.Owner == owner && u.UnitId is 106 or 131 or 132 or 133 or 154)
+                    .OrderBy(u => Math.Abs(u.X - cornerAt.X) + Math.Abs(u.Y - cornerAt.Y)).FirstOrDefault();
+                var ownerStart = mainHq != null ? (mainHq.X, mainHq.Y) : cornerAt;
+                var bases = units.Where(u => u.Owner == owner && Footprint(u.UnitId).IsBuilding && u.UnitId is not (UNIT_MINERAL_1 or UNIT_MINERAL_2 or UNIT_MINERAL_3 or UNIT_GEYSER)
+                                             && Math.Abs(u.X - ownerStart.X) + Math.Abs(u.Y - ownerStart.Y) <= RaidMainRadius).ToList();
                 if (bases.Count == 0) continue;
                 int l = bases.Min(u => u.X - Footprint(u.UnitId).HalfW) - RaidZonePad;
                 int t = bases.Min(u => u.Y - Footprint(u.UnitId).HalfH) - RaidZonePad;
@@ -936,6 +1205,30 @@ public static class MissionSpecBuilder
             triggers.Add(th);
         }
 
+        // Scripted waves (T052): at their time, created at their starting point and sent to attack the player's
+        // start (or the ally's base it must protect).
+        if (waveLocs.Count > 0)
+        {
+            uint playerLoc = CornerToLoc(assignedCorners.GetValueOrDefault(human.Slot, "SW"));
+            uint allyLoc = spec.TypeConfig.AllyProtectSlot >= 0 ? CornerToLoc(assignedCorners.GetValueOrDefault(spec.TypeConfig.AllyProtectSlot, "SW")) : playerLoc;
+            int sWave = strx.Add("\x06적 공세: \x04적 부대가 접근하고 있습니다!");
+            foreach (var w in spec.TypeConfig.Waves)
+            {
+                uint from = waveLocs[Math.Clamp(w.Direction, 0, waveLocs.Count - 1)];
+                uint to = w.Target == "ally" ? allyLoc : playerLoc;
+                var tw = new ChkTrigger();
+                tw.Conditions.Add(TriggerCondition.ElapsedTimeAtLeast((uint)w.AtSec));
+                tw.Players[humanSlot] = 1;
+                tw.Actions.Add(TriggerAction.PlayWav((uint)sWavAlert));
+                tw.Actions.Add(TriggerAction.DisplayText((uint)sWave));
+                foreach (var g in w.Units.Where(g => g.Count > 0))
+                    tw.Actions.Add(TriggerAction.CreateUnits((uint)w.Owner, g.UnitId, (byte)Math.Min(255, g.Count), from));
+                foreach (var g in w.Units.Where(g => g.Count > 0))
+                    tw.Actions.Add(TriggerAction.Order((uint)w.Owner, g.UnitId, from, to, 2));
+                triggers.Add(tw);
+            }
+        }
+
         // Victory trigger based on MissionType!
         int sWinMsg = strx.Add($"\x07작전 성공: \x04{spec.Title} 완료!");
         switch (spec.MissionType)
@@ -956,7 +1249,8 @@ public static class MissionSpecBuilder
                 break;
 
             case "survival":
-                if (spec.TypeConfig.SurvivalSeconds >= 180)
+                // The rule table's waves (T052) take the place of the two fixed waves below.
+                if (spec.TypeConfig.SurvivalSeconds >= 180 && spec.TypeConfig.Waves.Count == 0)
                 {
                     uint half = spec.TypeConfig.SurvivalSeconds / 2;
                     uint quarter = spec.TypeConfig.SurvivalSeconds / 4;
