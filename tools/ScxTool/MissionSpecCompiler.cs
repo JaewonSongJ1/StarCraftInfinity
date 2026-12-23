@@ -468,7 +468,9 @@ public static class MissionSpecCompiler
             {
                 OpeningPattern = briefingPlan.MeetingType,
                 Script = briefingScript,
-                Steps = ConferenceDirector.ToSteps(briefingScript, briefingPlan)
+                Steps = ConferenceDirector.ToSteps(briefingScript, briefingPlan),
+                RejectedFor = ai == null ? new List<string>() : scriptProblems,
+                StyleNotes = ConferenceDirector.StyleNotes(briefingScript, briefingPlan)
             },
             TypeConfig = new MissionSpecBuilder.TypeConfigSpec
             {

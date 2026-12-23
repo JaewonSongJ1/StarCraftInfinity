@@ -83,6 +83,10 @@ public static class MissionSpecBuilder
         /// <summary>The conference script the steps were made from (T039), for checks and later reading.</summary>
         public ConferenceDirector.Script? Script { get; set; }
         public List<BriefingStep> Steps { get; set; } = new();
+        /// <summary>Why the AI's script was not used (T062 record), empty when it was.</summary>
+        public List<string> RejectedFor { get; set; } = new();
+        /// <summary>Line endings and register slips of the script played (T062 record, never a reason to drop it).</summary>
+        public List<string> StyleNotes { get; set; } = new();
     }
 
     /// <summary>The briefing's short silence for the second half of a split line (T056), embedded in the map.</summary>

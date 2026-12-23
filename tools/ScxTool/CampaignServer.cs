@@ -65,9 +65,6 @@ public static class CampaignServer
         public string AiThinkingLevel { get; set; } = "";
     }
 
-    /// <summary>Scenarios on hold (T062): a new campaign is refused; saved ones go on. The Three Kingdoms, 2026-12-23.</summary>
-    public static readonly HashSet<string> ScenariosInDevelopment = new(StringComparer.OrdinalIgnoreCase) { "three_kingdoms" };
-
     private static string? _appVersion;
 
     /// <summary>App version from client/version.js (single source shared with the client and PatchNote).</summary>
@@ -1216,7 +1213,7 @@ public static class CampaignServer
                     deployFolder = ScenarioDeployFolder(sc, sc.Id),
                     factionCount = sc.Factions.Count,
                     nodeCount = sc.Nodes.Count,
-                    inDevelopment = ScenariosInDevelopment.Contains(sc.Id),   // T062: no new campaign (the screen: T064)
+                    inDevelopment = sc.InDevelopment,   // T062: no new campaign (status "in_development", as the screen reads it)
                     hasProgress = ws != null,
                     completed = ws?.EndingReached == true,
                     completedMissions = ws?.CompletedMissions ?? 0,
@@ -1519,7 +1516,7 @@ public static class CampaignServer
                 WriteJson(ctx.Response, 404, new { ok = false, error = $"시나리오 정본(scenario.json)을 찾을 수 없습니다: {scenarioId}" });
                 return;
             }
-            if (ScenariosInDevelopment.Contains(scenarioId))
+            if (scDef.InDevelopment)
             {
                 // On hold (T062, the user 2026-12-23): no new campaign; a saved one still opens and goes on.
                 WriteJson(ctx.Response, 409, new { ok = false, code = "scenario_in_development", error = $"{scDef.Name} 시나리오는 개발 중이라 새 캠페인을 시작할 수 없습니다. 저장된 캠페인은 그대로 이어서 할 수 있습니다." });
