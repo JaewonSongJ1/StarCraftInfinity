@@ -29,6 +29,11 @@ public static partial class MissionSpecBuilder
         /// (missions made the old way). The rule table's opponentMix.strength for it scales the enemy and the waves.
         /// </summary>
         public string? Composition { get; set; }
+        /// <summary>
+        /// T122: the composition whose opponentMix.strength applies; null: <see cref="Composition"/>'s, "" none (the
+        /// campaign's early phase and first mission keep the old strength: the first missions stay easy).
+        /// </summary>
+        public string? CompositionStrength { get; set; }
     }
 
     public class ForceSpec

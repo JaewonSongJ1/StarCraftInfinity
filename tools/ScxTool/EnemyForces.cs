@@ -501,7 +501,7 @@ public static class EnemyForces
     {
         var plan = DifficultyRules.Resolve(rules, tier, role, spec.MissionType, mapTiles, rng);
         if (plan == null) return null;
-        DifficultyRules.ApplyComposition(rules, plan, spec.Composition);
+        DifficultyRules.ApplyComposition(rules, plan, spec.CompositionStrength ?? spec.Composition);
         var human = spec.Players.FirstOrDefault(p => p.Type == "Human");
         if (human == null) return null;
         var enemies = spec.Players.Where(p => p.Type == "Computer" && p.Force != human.Force).OrderBy(p => p.Slot).ToList();

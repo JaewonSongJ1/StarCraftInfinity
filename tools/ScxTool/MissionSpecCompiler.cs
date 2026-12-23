@@ -375,7 +375,11 @@ public static class MissionSpecCompiler
         var forcesRules = DifficultyRules.Load(workspaceRoot);
         var forcesPlan = DifficultyRules.Resolve(forcesRules, diff.Tier, offer.MissionRole, mType, mapTiles > 0 ? mapTiles : 16384, new Random(forcesSeed));
         string? composition = hasComposition ? offer.Composition.Trim().ToLowerInvariant() : null;
-        if (forcesPlan != null) DifficultyRules.ApplyComposition(forcesRules, forcesPlan, composition);
+        // the composition's strength (opponentMix.strength) from the middle phase on: the early phase and the first
+        // mission keep the old strength, as easy as they were (lead 2026-12-24: a first-mission ffa was already two
+        // enemies at a three-way junction)
+        string? strength = composition != null && (missionNum <= 1 || MissionComposition.PhaseOf(world, offer.MissionRole) == MissionComposition.Phase.Early) ? "" : composition;
+        if (forcesPlan != null) DifficultyRules.ApplyComposition(forcesRules, forcesPlan, strength);
         var defNode = sc.Nodes.FirstOrDefault(n => n.Id.Equals(offer.NodeId, StringComparison.OrdinalIgnoreCase));
         // T121/T122: with a composition the briefing names the enemy sides of EnemySlots (a turncoat faction too) and
         // their relation by Team; the .scx sides above are built from the same slots (e1Fac/e2Fac, enemyCoalition).
@@ -532,6 +536,7 @@ public static class MissionSpecCompiler
                 StyleNotes = ConferenceDirector.StyleNotes(briefingScript, briefingPlan)
             },
             Composition = composition,
+            CompositionStrength = strength,
             TypeConfig = new MissionSpecBuilder.TypeConfigSpec
             {
                 RescuePlayerSlot = supportSquad ? 3 : -1,

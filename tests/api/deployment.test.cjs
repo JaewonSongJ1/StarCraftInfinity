@@ -41,10 +41,13 @@ async function download(json, name) {
   return scx;
 }
 
-// T122: the ranges with the mission's opponent composition (ffa, coalition scale the enemy), from its saved spec
+// T122: the ranges with the mission's opponent composition (ffa, coalition scale the enemy from the middle phase on),
+// from its saved spec
 function compositionOf(missionId) {
   const f = path.join(LOCAL_WS, "campaign", "users", USER["X-User-Id"], "scenarios", SC, "generated_specs", `${missionId}_Terran.json`);
-  return fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, "utf8")).composition || "" : "";
+  if (!fs.existsSync(f)) return "";
+  const spec = JSON.parse(fs.readFileSync(f, "utf8"));
+  return (spec.compositionStrength ?? spec.composition) || "";
 }
 
 function forces(scx, tier, type, role, composition = "") {

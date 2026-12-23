@@ -4,7 +4,7 @@
 //   - coalition (2:1): two enemies in one allied force (allied vision); both must fall to win
 //   - with two sides each one's waves come from its own base, in turn
 //   - opponentMix.strength scales the enemy (ffa 1.15, coalition 0.9), splits it, gives a coalition's player 1.2x
-//     the army and the first wave a minute later
+//     the army and the first wave a minute later; not in the early phase and the first mission (as easy as before)
 //   - the pool check builds every composition on the repo's maps with no problems
 "use strict";
 
@@ -141,8 +141,11 @@ async function nextMission(comp, type) {
 test("a campaign mission of each composition has its sides, forces, colors, victory and waves", { skip: !enabled }, async () => {
   const scenario = JSON.parse(fs.readFileSync(path.join(LOCAL_WS, "scenarios", SC, "scenario.json"), "utf8").replace(/^\uFEFF/, ""));
   await startWorld("Terran");
-  for (const [comp, type] of [["mirror", "annihilation"], ["ffa", "survival"], ["coalition", "survival"]]) {
+  // missions 2-4 of 10 are the early phase (no strength), mission 5 the middle
+  for (const [comp, type] of [["mirror", "annihilation"], ["ffa", "survival"], ["coalition", "survival"], ["coalition", "survival"]]) {
     const { r, offer, spec, specFile } = await nextMission(comp, type);
+    const num = +r.missionId.match(/M(\d+)$/)[1];
+    assert.equal(spec.compositionStrength, num <= 4 ? "" : comp, `mission ${num}: strength ${spec.compositionStrength}`);
     assert.equal(offer.composition, comp, JSON.stringify(offer));
     assert.equal(spec.composition, comp);
     const enemies = spec.players.filter(p => p.type === "Computer" && p.force !== 0).sort((a, b) => a.slot - b.slot);
@@ -170,8 +173,8 @@ test("a campaign mission of each composition has its sides, forces, colors, vict
       assert.deepEqual(enemies.map(p => p.force), [1, 1], what);
       assert.equal(spec.forces[1].allied, true);
       assert.ok(spec.forces[1].name.includes(offer.enemySlots[0].name) && spec.forces[1].name.includes(offer.enemySlots[1].name), spec.forces[1].name);
-      const p = plan(r.difficultyTier, "survival", offer.missionRole, "coalition");
-      assert.equal(spec.typeConfig.waves[0].atSec, Math.max(60, p.Waves.FirstAtSec), "the coalition's first wave a minute later");
+      const p = plan(r.difficultyTier, "survival", offer.missionRole, num <= 4 ? null : "coalition");
+      assert.equal(spec.typeConfig.waves[0].atSec, Math.max(60, p.Waves.FirstAtSec), `mission ${num}: the coalition's first wave (a minute later from the middle phase)`);
     }
     // waves: the two sides in turn, each from its own direction
     const waves = spec.typeConfig.waves;
