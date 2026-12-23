@@ -44,11 +44,9 @@ window.SCENARIOS = [
           "portraitUnitId": 46,
           "portraitUnit": "Defiler",
           "addressForms": [
-            "정신체 모르딕스",
-            "정신체",
-            "모르딕스"
+            "정신체"
           ],
-          "addressNote": "존댓말을 쓰는 인물은 직책이나 이름 뒤에 \"님\"을 붙인다(예: 정신체님). 반말을 쓰는 상관·적은 붙이지 않는다."
+          "addressNote": "존댓말을 쓰는 인물은 직책 뒤에 \"님\"을 붙인다(예: 정신체님). 반말을 쓰는 상관·적은 붙이지 않는다. 이름이나 성으로는 부르지 않는다."
         },
         "fieldHero": {
           "name": "파쇄자 보라크",
@@ -73,11 +71,9 @@ window.SCENARIOS = [
           "portraitUnitId": 1,
           "portraitUnit": "Ghost",
           "addressForms": [
-            "하딘 사령관",
-            "사령관",
-            "하딘"
+            "사령관"
           ],
-          "addressNote": "존댓말을 쓰는 인물은 직책이나 이름 뒤에 \"님\"을 붙인다(예: 정신체님). 반말을 쓰는 상관·적은 붙이지 않는다."
+          "addressNote": "존댓말을 쓰는 인물은 직책 뒤에 \"님\"을 붙인다(예: 정신체님). 반말을 쓰는 상관·적은 붙이지 않는다. 이름이나 성으로는 부르지 않는다."
         },
         "fieldHero": {
           "name": "선임 중사 브래독 헤일",
@@ -102,11 +98,9 @@ window.SCENARIOS = [
           "portraitUnitId": 68,
           "portraitUnit": "Archon",
           "addressForms": [
-            "집정관 카엘로스",
-            "집정관",
-            "카엘로스"
+            "집정관"
           ],
-          "addressNote": "존댓말을 쓰는 인물은 직책이나 이름 뒤에 \"님\"을 붙인다(예: 정신체님). 반말을 쓰는 상관·적은 붙이지 않는다."
+          "addressNote": "존댓말을 쓰는 인물은 직책 뒤에 \"님\"을 붙인다(예: 정신체님). 반말을 쓰는 상관·적은 붙이지 않는다. 이름이나 성으로는 부르지 않는다."
         },
         "fieldHero": {
           "name": "수호 기사 오렌딜",
@@ -1328,11 +1322,9 @@ window.SCENARIOS = [
           "portraitUnitId": 0,
           "portraitUnit": "Marine",
           "addressForms": [
-            "바스크 사령관",
-            "사령관",
-            "바스크"
+            "사령관"
           ],
-          "addressNote": "존댓말을 쓰는 인물은 직책이나 이름 뒤에 \"님\"을 붙인다(예: 정신체님). 반말을 쓰는 상관·적은 붙이지 않는다."
+          "addressNote": "존댓말을 쓰는 인물은 직책 뒤에 \"님\"을 붙인다(예: 정신체님). 반말을 쓰는 상관·적은 붙이지 않는다. 이름이나 성으로는 부르지 않는다."
         },
         "fieldHero": {
           "name": "강하 중사 브렌 하로",
@@ -1357,11 +1349,9 @@ window.SCENARIOS = [
           "portraitUnitId": 46,
           "portraitUnit": "Defiler",
           "addressForms": [
-            "정신체 넥사르",
-            "정신체",
-            "넥사르"
+            "정신체"
           ],
-          "addressNote": "존댓말을 쓰는 인물은 직책이나 이름 뒤에 \"님\"을 붙인다(예: 정신체님). 반말을 쓰는 상관·적은 붙이지 않는다."
+          "addressNote": "존댓말을 쓰는 인물은 직책 뒤에 \"님\"을 붙인다(예: 정신체님). 반말을 쓰는 상관·적은 붙이지 않는다. 이름이나 성으로는 부르지 않는다."
         },
         "fieldHero": {
           "name": "갈퀴손 비렉",
@@ -1386,11 +1376,9 @@ window.SCENARIOS = [
           "portraitUnitId": 65,
           "portraitUnit": "Zealot",
           "addressForms": [
-            "집정관 이산테르",
-            "집정관",
-            "이산테르"
+            "집정관"
           ],
-          "addressNote": "존댓말을 쓰는 인물은 직책이나 이름 뒤에 \"님\"을 붙인다(예: 정신체님). 반말을 쓰는 상관·적은 붙이지 않는다."
+          "addressNote": "존댓말을 쓰는 인물은 직책 뒤에 \"님\"을 붙인다(예: 정신체님). 반말을 쓰는 상관·적은 붙이지 않는다. 이름이나 성으로는 부르지 않는다."
         },
         "fieldHero": {
           "name": "선봉 기사 칼레온",
@@ -3099,11 +3087,9 @@ window.SCENARIOS = [
           "portraitUnitId": 0,
           "portraitUnit": "Marine",
           "addressForms": [
-            "서진혁 사령관",
-            "사령관",
-            "서 사령관"
+            "사령관"
           ],
-          "addressNote": "존댓말을 쓰는 인물은 직책이나 이름 뒤에 \"님\"을 붙인다(예: 정신체님). 반말을 쓰는 상관·적은 붙이지 않는다."
+          "addressNote": "존댓말을 쓰는 인물은 직책 뒤에 \"님\"을 붙인다(예: 정신체님). 반말을 쓰는 상관·적은 붙이지 않는다. 이름이나 성으로는 부르지 않는다."
         },
         "fieldHero": {
           "name": "강유진",
@@ -3129,11 +3115,9 @@ window.SCENARIOS = [
           "portraitUnitId": 46,
           "portraitUnit": "Defiler",
           "addressForms": [
-            "정신체 우르가스",
-            "정신체",
-            "우르가스"
+            "정신체"
           ],
-          "addressNote": "존댓말을 쓰는 인물은 직책이나 이름 뒤에 \"님\"을 붙인다(예: 정신체님). 반말을 쓰는 상관·적은 붙이지 않는다."
+          "addressNote": "존댓말을 쓰는 인물은 직책 뒤에 \"님\"을 붙인다(예: 정신체님). 반말을 쓰는 상관·적은 붙이지 않는다. 이름이나 성으로는 부르지 않는다."
         },
         "fieldHero": {
           "name": "포식자 볼그",
@@ -3158,11 +3142,9 @@ window.SCENARIOS = [
           "portraitUnitId": 66,
           "portraitUnit": "Dragoon",
           "addressForms": [
-            "집정관 솔레아",
-            "집정관",
-            "솔레아"
+            "집정관"
           ],
-          "addressNote": "존댓말을 쓰는 인물은 직책이나 이름 뒤에 \"님\"을 붙인다(예: 정신체님). 반말을 쓰는 상관·적은 붙이지 않는다."
+          "addressNote": "존댓말을 쓰는 인물은 직책 뒤에 \"님\"을 붙인다(예: 정신체님). 반말을 쓰는 상관·적은 붙이지 않는다. 이름이나 성으로는 부르지 않는다."
         },
         "fieldHero": {
           "name": "심판관 바렐",

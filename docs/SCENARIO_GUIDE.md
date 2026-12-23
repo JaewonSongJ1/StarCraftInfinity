@@ -286,7 +286,7 @@ scenarios/<scenario_id>/
 |---|---|
 | `briefingMedium` | `"video"`(SF: 화상 통신) 또는 `"in_person"`(역사물: 직접 찾아와 대면). 삼국지는 `in_person`이다. 없으면 `video`. |
 | `enemyAlliances` | 선택. `{ "allowed": [["세력A", "세력B"], ...] }`. 삼파전에서 두 적 세력을 동맹으로 둘 수 있는 조합. 이 필드가 있으면 목록에 없는 조합은 동맹으로 두지 않는다. 역사 시나리오는 실제로 손잡은 적이 있는 조합만 넣는다(삼국지 근거는 [THREE_KINGDOMS_ACCURACY.md](THREE_KINGDOMS_ACCURACY.md)). |
-| `factions[].playerCharacter` | 플레이어가 그 세력을 고를 때 플레이어가 되는 인물. `{ "id", "name", "title", "identity", "portraitUnitId", "portraitUnit", "addressForms", "addressNote" }`. `title`은 부관의 `playerTitle`과 같고, `addressForms`는 브리핑 인물이 부르는 말(이름+직책, 직책, 이름). 존댓말을 쓰는 인물은 뒤에 "님"을 붙인다(`addressNote`). 이름은 새로 짓고 원작 인물과 같은 이름은 쓰지 않는다. 부관이 있는 종족의 세력(`adjutants.*.factionId`)마다 하나씩 둔다. |
+| `factions[].playerCharacter` | 플레이어가 그 세력을 고를 때 플레이어가 되는 인물. `{ "id", "name", "title", "identity", "portraitUnitId", "portraitUnit", "addressForms", "addressNote" }`. `title`은 부관의 `playerTitle`과 같고, `addressForms`는 브리핑 인물이 부르는 말로, **정해진 직함 하나만** 적는다(예: `["사령관"]`). 플레이어는 이름이나 성으로 부르지 않는다(T093·T096). 존댓말을 쓰는 인물은 직함 뒤에 "님"을 붙인다(`addressNote`). 이름은 새로 짓고 원작 인물과 같은 이름은 쓰지 않는다. 부관이 있는 종족의 세력(`adjutants.*.factionId`)마다 하나씩 둔다. |
 | `vocabulary` | 시나리오의 세계관 어휘. `{ "use": [...], "avoid": [...] }`. 브리핑 대사가 이 세계에 맞는 말을 쓰고, 다른 장르의 말(SF에서 "목을 베다", "군막" 등)을 쓰지 않게 한다. |
 | `factions[].eras` | 선택. 연도에 따라 바뀌는 세력의 시대 목록. 항목: `fromYear`(이 해부터), `name`(세력 이름), `leader`·`leaderId`(주군 이름과 회의 인물 id), `playerTitle`·`playerAddress`(플레이어 직함과 부관·아군이 부르는 말, 플레이어가 고를 수 있는 세력만), `adjutantId`(선택, 그 시대 부관의 회의 인물 id, 없으면 `adjutants`의 부관), `successionNote`(바뀐 일 한 문장, 브리핑에서 한 번 말함). 첫 항목의 이름·주군은 세력의 `name`·`leader`와 같게 둔다. 플레이어는 자기 세력의 그 시대 주군이다. |
 | `timeline` | 선택. 캠페인의 현재 연도. `[{ "minProgress": 0, "year": 184 }, ...]`. 진행도는 끝낸 미션 수 ÷ 미션 수 한도(`historicalEvents`의 `minProgress`와 같은 축)이고, 점 사이는 직선으로 잇는다. `timelineInfinite`(`startYear`, `yearsPerMission`, `endYear`, `afterEnd: "hold"`)는 무한 모드의 규칙이다. 인물의 `activeYears`와 세력의 `eras`가 이 연도를 쓴다. |
@@ -327,8 +327,8 @@ scenarios/<scenario_id>/
         "id": "player_hardin", "name": "레오 하딘", "title": "사령관",
         "identity": "닉 헬리온 3세가 광맥 지대를 지키라고 고용한 광구 방위 사령관",
         "portraitUnitId": 1, "portraitUnit": "Ghost",
-        "addressForms": ["하딘 사령관", "사령관", "하딘"],
-        "addressNote": "존댓말을 쓰는 인물은 직책이나 이름 뒤에 \"님\"을 붙인다. …"
+        "addressForms": ["사령관"],
+        "addressNote": "존댓말을 쓰는 인물은 직책 뒤에 \"님\"을 붙인다(예: 정신체님). … 이름이나 성으로는 부르지 않는다."
       },
       "fieldHero": { "name": "선임 중사 브래독 헤일", "title": "헬리온 광구 방위대 돌격대장" }
     }
