@@ -90,6 +90,8 @@ class Program
             Console.WriteLine("  ScxTool layers-check <map.scx>");
             Console.WriteLine("  ScxTool build-layers <poolDir> [--catalog]");
             Console.WriteLine("  ScxTool map-hashes <dir>");
+            Console.WriteLine("  ScxTool resource-stats <dir> [out.csv]");
+            Console.WriteLine("  ScxTool resource-sheet <dir> <names.txt> <out.html>");
             Console.WriteLine("  ScxTool briefing-order-map <poolDir> <baseMap> <outDir> [lines]");
             Console.WriteLine("For tests:");
             Console.WriteLine("  ScxTool briefing-samples [workspaceRoot]");
@@ -531,6 +533,12 @@ class Program
                 string? dDir = args.Length >= 6 ? args[5] : null;
                 MissionSpecBuilder.BuildFromFile(args[1], bmDir, oDir, wDir, dDir);
                 return 0;
+            case "resource-stats":
+                // ScxTool resource-stats <dir> [out.csv] (T118): each map's start-base resources against the standard
+                return MapResourceStats.Run(args[1], args.Length >= 3 ? args[2] : null);
+            case "resource-sheet":
+                // ScxTool resource-sheet <dir> <names.txt> <out.html> (T118): resource minimaps of the listed maps on one page
+                return MapResourceStats.Sheet(args[1], args[2], args[3]);
             default:
                 Console.WriteLine($"Unknown command: {args[0]}");
                 return 1;

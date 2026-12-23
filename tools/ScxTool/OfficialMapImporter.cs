@@ -290,6 +290,9 @@ public static class OfficialMapImporter
             double avg = gas.Average(g => (double)g.ResourceAmount);
             if (avg > MaxAverageStartGas) return $"무한·고자원 맵 (시작 위치 가스 평균 {MaxAverageStartGas:N0} 초과)";
         }
+        // Mains far richer than the standard (T118): only once the user has confirmed the list.
+        if (MapResourceStats.LeaveOutClear && MapResourceStats.Verdict(MapResourceStats.Measure(doc)) is { Level: MapResourceStats.Level.Clear } v)
+            return "무한·고자원 맵 (" + v.Reason + ")";
         // Normal fields, but far too many of them (T037).
         byte[]? dim = doc.GetSectionData("DIM ");
         int w = dim != null && dim.Length >= 4 ? BitConverter.ToUInt16(dim, 0) : 0, h = dim != null && dim.Length >= 4 ? BitConverter.ToUInt16(dim, 2) : 0;
