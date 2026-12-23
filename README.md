@@ -132,7 +132,7 @@ node tests/run.cjs --unit   # 지도·점령 규칙만 (수 초)
 
 각 시나리오의 세계관(`SCENARIO.md`)과 직전 전투 결과를 바탕으로 AI가 미션 제목·설명·인게임 브리핑 대사(한글 자막 + 영어 음성 대본)를 동적으로 생성합니다. AI는 **서버가 제공**하며, 사용자가 환경 설정에서 API 키를 입력하는 항목은 없습니다.
 
-- **온라인(Cloud Run)**: 서버 환경 변수 `SERVER_AI_PROVIDER` / `SERVER_AI_KEY`(Gemini가 아니면 `SERVER_AI_MODEL`, 품질 단계는 `SERVER_AI_QUALITY`)로 설정하며, 유저별·전체 일일 한도(`SERVER_AI_USER_DAILY_LIMIT` / `SERVER_AI_GLOBAL_DAILY_LIMIT`)를 넘으면 시나리오별 내장 템플릿으로 자동 전환됩니다. ([배포 가이드](docs/DEPLOY_GUIDE.md))
+- **온라인(Cloud Run)**: 서버 환경 변수 `SERVER_AI_PROVIDER` / `SERVER_AI_KEY`(Gemini가 아니면 `SERVER_AI_MODEL`, 품질 단계는 `SERVER_AI_QUALITY`)로 설정하며, 온라인은 로그인한 계정만 플레이하고, 계정마다 평생 3번(`SERVER_AI_TRIAL_MISSIONS`) 서버 AI로 미션을 체험합니다. 다 쓰면 본인 API 키가 없는 한 기본 대본으로 만들고, 서버 AI가 하루에 만드는 미션 수는 `SERVER_AI_GLOBAL_DAILY_MISSION_LIMIT`로 묶습니다. ([배포 가이드](docs/DEPLOY_GUIDE.md))
 - **로컬 실행(`StarCraftInfinity.exe`)**: 같은 `SERVER_AI_*` 환경 변수를 지정하거나, `campaign/settings.json`(Git 제외)의 `aiProvider` / `aiModel` / `aiApiKey` / `aiBaseUrl` 값을 직접 입력합니다. 지원 제공자: Google Gemini(모델은 아래 품질 단계 표), OpenAI, Anthropic Claude, Ollama(로컬 LLM).
 - **AI 품질 3단계**(T102, 설정 `aiQuality`, 화면은 요청마다 `X-AI-Quality` 헤더로 보냄, 기본 `high`). 모델 이름은 `tools/ScxTool/AiQuality.cs` 한곳에 있습니다.
   | 단계 | 세계 정세(turn plan) · 지역 미리보기 | 미션 · 브리핑 (재시도 포함) · 연결 확인 |

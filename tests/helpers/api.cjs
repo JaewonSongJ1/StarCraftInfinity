@@ -29,6 +29,16 @@ function newGuestId() {
   return crypto.randomBytes(16).toString("hex");
 }
 
+// T106: online only accounts make missions. The test login (dev-login, on when Supabase Auth is not set up)
+// gives a Bearer token; each name is its own account. Returns { headers, userId }.
+let loginSeq = 0;
+async function login(base, name) {
+  const displayName = name || `tester-${process.pid}-${Date.now()}-${++loginSeq}`;
+  const r = await call(base, "POST", "/api/auth/dev-login", { body: { displayName } });
+  if (r.status !== 200) throw new Error("dev-login failed: " + r.text);
+  return { headers: { Authorization: "Bearer " + r.json.token }, userId: r.json.user.userId };
+}
+
 function clientVersion() {
   const src = fs.readFileSync(path.resolve(__dirname, "..", "..", "client", "version.js"), "utf8");
   return /SCI_VERSION\s*=\s*"([^"]+)"/.exec(src)[1];
@@ -39,4 +49,4 @@ function looksLikeScx(bytes) {
   return bytes.indexOf(Buffer.from([0x4d, 0x50, 0x51, 0x1a])) >= 0;
 }
 
-module.exports = { baseUrl, call, newGuestId, clientVersion, looksLikeScx };
+module.exports = { baseUrl, call, newGuestId, login, clientVersion, looksLikeScx };

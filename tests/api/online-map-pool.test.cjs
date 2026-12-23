@@ -10,7 +10,7 @@ const path = require("node:path");
 const net = require("node:net");
 const { spawn, execFile } = require("node:child_process");
 const { promisify } = require("node:util");
-const { call, newGuestId } = require("../helpers/api.cjs");
+const { call, login } = require("../helpers/api.cjs");
 const { startFakeSupabase } = require("./supabase-fake.cjs");
 
 const ONLINE_WS = process.env.SCI_ONLINE_WS;
@@ -83,17 +83,18 @@ test.after(async () => {
 });
 
 async function mission() {
-  const h = { "X-Guest-Id": newGuestId() };
+  const u = await login(B);   // T106: online only accounts make missions
+  const h = u.headers;
   const r = await call(B, "POST", "/api/start-campaign", { headers: h, body: { scenarioId: SCENARIO, race: "Terran", missionLimit: 10 } });
   assert.equal(r.status, 200, r.text);
   const dl = await call(B, "GET", r.json.downloadUrl, { headers: h, raw: true });
   assert.equal(dl.status, 200);
-  return { ...r.json, guest: h["X-Guest-Id"] };
+  return { ...r.json, user: u };
 }
 
-// The saved world state of a guest's campaign (fake campaign_states table).
-function savedWorld(guestId) {
-  const row = (fake.tables.get("campaign_states") || []).find(x => x.user_id === "guest-" + guestId && x.scenario_id === SCENARIO);
+// The saved world state of an account's campaign (fake campaign_states table).
+function savedWorld(user) {
+  const row = (fake.tables.get("campaign_states") || []).find(x => x.user_id === user.userId && x.scenario_id === SCENARIO);
   assert.ok(row, "no saved campaign state");
   return typeof row.world_state_json === "string" ? JSON.parse(row.world_state_json) : row.world_state_json;
 }
@@ -140,15 +141,15 @@ test("a pool map that cannot be downloaded falls back to an original map", { ski
   // T024: the response, the saved mission and the used-map list name the map really used.
   assert.match(r.baseMap, /^\(\d\)Original_Desert/, "the response still names the map that was not downloaded");
   assert.match(r.baseMapReason, /Pool_Desert_bbbbbb/);
-  const world = savedWorld(r.guest);
+  const world = savedWorld(r.user);
   assert.equal(world.currentMission.baseMap, r.baseMap);
   assert.deepEqual(world.usedMaps, [r.baseMap]);
 
   // The race change remembers the map it really used too, and drops the one it could not get.
-  const sw = await call(B, "POST", "/api/switch-race", { headers: { "X-Guest-Id": r.guest }, body: { scenarioId: SCENARIO, race: "Zerg", missionLimit: 10 } });
+  const sw = await call(B, "POST", "/api/switch-race", { headers: r.user.headers, body: { scenarioId: SCENARIO, race: "Zerg", missionLimit: 10 } });
   assert.equal(sw.status, 200, sw.text);
   assert.match(sw.json.baseMap, /^\(\d\)Original_Desert/);
-  const after = savedWorld(r.guest);
+  const after = savedWorld(r.user);
   assert.equal(after.currentMission.baseMap, sw.json.baseMap);
   assert.ok(!after.usedMaps.includes("(4)Pool_Desert_bbbbbb.scx"), JSON.stringify(after.usedMaps));
   assert.equal(after.usedMaps.at(-1), sw.json.baseMap);
@@ -157,10 +158,10 @@ test("a pool map that cannot be downloaded falls back to an original map", { ski
   // the same stand-in map again while other maps of the tileset remain (6 desert originals).
   const seen = [sw.json.baseMap];
   for (let i = 0; i < 3; i++) {
-    const next = await call(B, "POST", "/api/generate-next-mission", { headers: { "X-Guest-Id": r.guest }, body: { scenarioId: SCENARIO, missionLimit: 10 } });
+    const next = await call(B, "POST", "/api/generate-next-mission", { headers: r.user.headers, body: { scenarioId: SCENARIO, missionLimit: 10 } });
     assert.equal(next.status, 200, next.text);
     assert.match(next.json.baseMap, /^\(\d\)Original_Desert/, "next mission still names the map that was not downloaded");
-    const w = savedWorld(r.guest);
+    const w = savedWorld(r.user);
     assert.equal(w.currentMission.baseMap, next.json.baseMap);
     assert.equal(w.usedMaps.at(-1), next.json.baseMap);
     assert.ok(!w.usedMaps.includes("(4)Pool_Desert_bbbbbb.scx"), JSON.stringify(w.usedMaps));

@@ -351,7 +351,7 @@ public static partial class CampaignServer
             // Generate next Turn's Holistic TurnPlan (1 LLM call per turn!)
             var choices = StrategicMapEngine.LoadChoices(workspaceRoot, scDef.Id, userId);
             var chronicle = StrategicMapEngine.LoadChronicle(workspaceRoot, scDef.Id, userId);
-            var aiResComp = AiRuntimePolicy.Resolve(ctx.Request, settings, userId, consumeQuota: !resolution.EndingReached);
+            var aiResComp = AiRuntimePolicy.Resolve(ctx.Request, settings, userId, resolution.EndingReached ? AiRuntimePolicy.Charge.None : AiRuntimePolicy.Charge.TurnPlan);
             TurnPlan? turnPlan = null;
             if (!resolution.EndingReached)
             {
@@ -398,6 +398,7 @@ public static partial class CampaignServer
 
         if (method == "POST" && path == "/api/generate-next-mission")
         {
+            if (RefuseWithoutLogin(ctx, userId)) return true;
             JsonObject? reqBody = null;
             try
             {
@@ -443,7 +444,7 @@ public static partial class CampaignServer
 
             var choices = StrategicMapEngine.LoadChoices(workspaceRoot, scDef.Id, userId);
             var chronicle = StrategicMapEngine.LoadChronicle(workspaceRoot, scDef.Id, userId);
-            var aiResNext = AiRuntimePolicy.Resolve(ctx.Request, settings, userId, consumeQuota: true);
+            var aiResNext = AiRuntimePolicy.Resolve(ctx.Request, settings, userId, AiRuntimePolicy.Charge.Mission);
             var effNextSettings = aiResNext.Settings;
 
             // Ensure CurrentTurnPlan exists
@@ -526,6 +527,8 @@ public static partial class CampaignServer
             long nextAiCompileMs = swNextStep.ElapsedMilliseconds;
             var spec = compiled.Spec;
             var aiResult = compiled.AiCreative;
+            // T106: a trial mission counts only when the AI made the mission (its script, not the built-in one)
+            aiResNext.FinishMission(aiResult.UsedAi && aiResult.ScriptOutcome != "fallback");
 
             string genSpecDir = Path.Combine(workspaceRoot, "campaign", "generated_specs");
             string scSpecDir = StrategicMapEngine.GetStore(workspaceRoot).GetGeneratedSpecsDir(userId, scDef.Id);
@@ -643,6 +646,8 @@ public static partial class CampaignServer
                 battleLabel = $"{chosenOffer.MissionTypeLabel} · {chosenOffer.ArchetypeLabel}",
                 message = nextMsg,
                 aiMode = aiResNext.Mode,
+                aiSource = aiResNext.AiSource,   // T106
+                trial = aiResNext.Trial,
                 aiQuotaExceeded = aiResNext.QuotaExceeded,
                 aiNotice = aiResNext.Notice,
                 perf = new { totalMs = nextTotalMs, aiCompileMs = nextAiCompileMs, voiceMs = nextVoiceMs, scxBuildMs = nextScxBuildMs },

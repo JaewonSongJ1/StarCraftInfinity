@@ -105,7 +105,7 @@ public static partial class CampaignServer
                 mapReport = MapTopologyAnalyzer.Analyze(sc, world);
                 if (world.CurrentTurnPlan == null && !world.EndingReached)
                 {
-                    var aiResSt = AiRuntimePolicy.Resolve(ctx.Request, settings, userId, consumeQuota: true);
+                    var aiResSt = AiRuntimePolicy.Resolve(ctx.Request, settings, userId, AiRuntimePolicy.Charge.TurnPlan);
                     world.CurrentTurnPlan = TurnDirector.GenerateTurnPlan(workspaceRoot, aiResSt.Settings, sc, world, choices, chronicle);
                     StrategicMapEngine.SaveWorldState(workspaceRoot, world, userId);
                 }
@@ -146,7 +146,7 @@ public static partial class CampaignServer
             sc = StrategicMapEngine.ForWorld(workspaceRoot, sc, world); // T048
             var choices = StrategicMapEngine.LoadChoices(workspaceRoot, scenarioId, userId);
             var chronicle = StrategicMapEngine.LoadChronicle(workspaceRoot, scenarioId, userId);
-            var aiResTp = AiRuntimePolicy.Resolve(ctx.Request, settings, userId, consumeQuota: true);
+            var aiResTp = AiRuntimePolicy.Resolve(ctx.Request, settings, userId, AiRuntimePolicy.Charge.TurnPlan);
             var turnPlan = TurnDirector.GenerateTurnPlan(workspaceRoot, aiResTp.Settings, sc, world, choices, chronicle, mapImageBase64);
             world.CurrentTurnPlan = turnPlan;
             StrategicMapEngine.SaveWorldState(workspaceRoot, world, userId);
@@ -166,6 +166,8 @@ public static partial class CampaignServer
         if (method == "GET" && path == "/api/state")
         {
             var aiInfo = AiRuntimePolicy.DescribeAvailability(settings);
+            // T106: the account's trial missions and what the next mission would be made with (asks, spends nothing)
+            var aiNext = AiRuntimePolicy.Resolve(ctx.Request, settings, userId, AiRuntimePolicy.Charge.None);
             var stateJson = File.Exists(statePath)
                 ? JsonNode.Parse(File.ReadAllText(statePath, Encoding.UTF8))
                 : new JsonObject();
@@ -180,6 +182,9 @@ public static partial class CampaignServer
                 debug = _debugMode,
                 settings = AiRuntimePolicy.RedactForClient(settings),
                 ai = new { available = aiInfo.Available, provider = aiInfo.Provider, sendMapImage = aiInfo.SendMapImage, aiQuality = aiInfo.Quality },
+                trial = aiNext.Trial,
+                aiSource = aiNext.AiSource,
+                loginRequired = IsOnlineCloudMode && !AiRuntimePolicy.IsAccount(userId),
                 defaultSettings = CreateDefaultSettings(),
                 mapsDirExists,
                 installDirExists,

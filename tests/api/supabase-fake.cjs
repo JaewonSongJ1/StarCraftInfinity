@@ -4,12 +4,13 @@
 "use strict";
 
 const http = require("node:http");
+const { scriptFor } = require("../helpers/conference-script.cjs");
 
 function startFakeSupabase({ key = "sb_secret_test" } = {}) {
   const tables = new Map();   // table -> array of rows
   const buckets = new Map();  // bucket id -> { public, objects: Map(path -> Buffer) }
   const rpc = new Map();      // function name -> (args) => result
-  const state = { storageDown: false, dbDown: false, calls: [], aiCalls: 0 };
+  const state = { storageDown: false, dbDown: false, calls: [], aiCalls: 0, aiMissions: false, missionCalls: 0, failRpc: new Set() };
 
   const rows = t => { if (!tables.has(t)) tables.set(t, []); return tables.get(t); };
 
@@ -24,6 +25,16 @@ function startFakeSupabase({ key = "sb_secret_test" } = {}) {
   rpc.set("get_ai_usage", ({ p_day, p_keys }) => rows("ai_usage")
     .filter(x => x.day === p_day && p_keys.includes(x.usage_key))
     .map(x => ({ usage_key: x.usage_key, count: x.count })));
+  // T106: lifetime trial missions (claim_trial: one more while under p_total, else -1)
+  const trialRow = k => rows("trial_usage").find(x => x.usage_key === k);
+  rpc.set("get_trial_usage", ({ p_key }) => trialRow(p_key)?.used ?? 0);
+  rpc.set("claim_trial", ({ p_key, p_total }) => {
+    let r = trialRow(p_key);
+    if (!r) { if (p_total <= 0) return -1; r = { usage_key: p_key, used: 0 }; rows("trial_usage").push(r); }
+    if (r.used >= p_total) return -1;
+    return ++r.used;
+  });
+  rpc.set("refund_trial", ({ p_key }) => { const r = trialRow(p_key); if (!r) return null; r.used = Math.max(0, r.used - 1); return r.used; });
 
   function filtersFrom(url) {
     const f = [];
@@ -52,8 +63,18 @@ function startFakeSupabase({ key = "sb_secret_test" } = {}) {
       const json = () => (body.length ? JSON.parse(body.toString("utf8")) : null);
 
       // ---------------- stand-in AI (Ollama /api/chat): answers region previews only, refuses the rest
+      // T106: a player's own Gemini key (SCI_GEMINI_BASE_URL points here) always fails, so no test reaches Google.
+      if (p.startsWith("/gemini/")) return send(res, 503, { error: { message: "fake Gemini: unavailable" } });
       if (p === "/ai/api/chat") {
-        const prompt = JSON.stringify(json());
+        const body = json() || {};
+        const prompt = JSON.stringify(body);
+        // T106: with state.aiMissions the fake writes the mission briefing too (a script that keeps every rule).
+        if (state.aiMissions && /VIDEO CONFERENCE/.test(prompt)) {
+          state.missionCalls += 1;
+          const user = (body.messages || []).filter(m => m.role === "user").map(m => m.content).join("\n");
+          const s = scriptFor(user);
+          return send(res, 200, { message: { role: "assistant", content: JSON.stringify({ title: s.title, scene: s.scene, events: s.events }) } });
+        }
         if (!/mission overview/i.test(prompt)) return send(res, 503, { error: "fake AI: previews only" });
         state.aiCalls += 1;
         const content = JSON.stringify({ archetypeLabel: "시험 작전", overview: "시험용 AI 전황 분석입니다. 적 방어선이 얇습니다." });
@@ -68,6 +89,7 @@ function startFakeSupabase({ key = "sb_secret_test" } = {}) {
         const name = p.slice("/rest/v1/".length);
         if (name.startsWith("rpc/")) {
           const fn = rpc.get(name.slice(4));
+          if (state.failRpc.has(name.slice(4))) return send(res, 503, { message: "function down" });
           if (!fn) return send(res, 404, { message: "no function" });
           return send(res, 200, fn(json() || {}));
         }
