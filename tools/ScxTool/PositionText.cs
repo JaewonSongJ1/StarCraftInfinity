@@ -12,11 +12,13 @@ public static class PositionText
 {
     // Clock positions: "{P1_CLOCK}" tokens of older specs, "(11시)", "7시 방향의", "5 o'clock".
     private const string Clock = @"\{P\d+_CLOCK\}|\(\s*\d{1,2}\s*시\s*\)|\d{1,2}\s*시\s*방향(?:의|에서|에|으로|쪽)?|\b\d{1,2}\s*o'?clock\b";
-    // Compass sides said as a side: "북서쪽", "동쪽 방향의", "남 방향으로".
-    private const string Side = @"(?:북서|북동|남서|남동|[동서남북]{1,2})\s*(?:쪽|방향)(?:의|에서|에|으로)?";
+    // Compass sides said as a side: "북서쪽", "동쪽 방향의", "남 방향으로". Not inside a word (T067 review): "이동 방향",
+    // "공동 방향" have 동 before 방향 too.
+    private const string Side = @"(?<![가-힣])(?:북서|북동|남서|남동|[동서남북]{1,2})\s*(?:쪽(?:\s*방향)?|방향)(?:의|에서|에|으로)?";
     // A side without 쪽/방향 (T056): "북부", "남방", "동녘". Not "남부끄럽다", "남부럽지"; no "편" ("남편").
     // Scenario place names have them ("남부 정제소", "동녘 대관문"), so these count only outside the place names.
-    private const string Bare = @"(?:북서|북동|남서|남동|[동서남북])(?:부|방|녘)(?!끄|럽)";
+    // Not inside a word either: "행동방침", "이동부대".
+    private const string Bare = @"(?<![가-힣])(?:북서|북동|남서|남동|[동서남북])(?:부|방|녘)(?!끄|럽)";
     private const string English = @"o'?clock|\b(?:north|south|east|west)(?:ern)?\b";
 
     private static readonly Regex Marked = new($"{Clock}|{Side}", RegexOptions.IgnoreCase);

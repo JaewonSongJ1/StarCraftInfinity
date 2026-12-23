@@ -36,9 +36,16 @@ test.before(() => {
     fn(s);
     fs.writeFileSync(f, JSON.stringify(s, null, 2));
   };
-  edit("taros_iv", s => { s.factions.find(f => f.id === "helion_syndicate").fieldHero = { name: "시험 영웅 하나", title: "시험 직함" }; });
-  edit("valkarion_sector", s => { delete s.briefingCast.adjutants.Zerg; });
-  edit("earth_invasion", s => { s.order = 1; });
+  // Whatever the data holds (T072 adds fieldHero and order), the fixture sets what each test needs: a field hero for
+  // one faction and none for another, an order for one scenario and none for the rest (to see the rule without one).
+  edit("taros_iv", s => {
+    s.factions.find(f => f.id === "helion_syndicate").fieldHero = { name: "시험 영웅 하나", title: "시험 직함" };
+    delete s.factions.find(f => f.id === "orin_conclave").fieldHero;
+    delete s.order;
+  });
+  edit("valkarion_sector", s => { delete s.briefingCast.adjutants.Zerg; delete s.order; });
+  edit("three_kingdoms", s => { delete s.order; });
+  edit("earth_invasion", s => { s.order = 0; });
 });
 
 test("the field hero comes from factions[].fieldHero, else \"{faction} 영웅\"; unit and stats stay by race", { skip: !enabled }, () => {
@@ -82,6 +89,8 @@ test("a preview's storyline rule is the player's vs-race directive against the c
 test("the scenario list follows \"order\", else the default scenario, then playable, draft, in development", { skip: !enabled }, () => {
   assert.deepEqual(scxTool("data-values", WS, "taros_iv", "helion_syndicate").order,
     ["earth_invasion", "taros_iv", "valkarion_sector", "three_kingdoms"]);
+  // The real data: by its order where it has one (T072: taros 1, valkarion 2, earth 3, three kingdoms 4), the same
+  // list as the rule without one gives.
   assert.deepEqual(scxTool("data-values", LOCAL_WS, "taros_iv", "helion_syndicate").order,
     ["taros_iv", "valkarion_sector", "earth_invasion", "three_kingdoms"]);
 });
@@ -106,4 +115,13 @@ test("one position-text definition for the checker, the AI prompt and the spec t
   // Spec texts have no place names to tell, so bare sides stay there.
   assert.equal(bare.marked, "남서부 핵심 분지");
   assert.equal(scxTool("position-text", "남편이 남부끄럽다").has, false);
+  // A side inside a word is not a side (T067 review): nothing is cut out of "이동 방향", "공동 방향", "행동방침", "이동부대".
+  for (const t of ["적 수송대의 이동 방향을 차단하라", "공동 방향으로 진군한다", "행동방침을 정한다", "이동부대를 막아라"]) {
+    const r = scxTool("position-text", t);
+    assert.equal(r.has, false, t);
+    assert.equal(r.remove, t);
+    assert.equal(r.marked, t);
+  }
+  // "동쪽 방향의" goes whole.
+  assert.equal(scxTool("position-text", "기지 동쪽 방향의 적").remove, "기지 적");
 });
