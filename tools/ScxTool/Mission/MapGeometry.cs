@@ -47,6 +47,11 @@ public static partial class MissionSpecBuilder
     private const int BaseWaySkipTiles = 4;
     /// <summary>Without terrain layers a wave starting point among buildings moves at most this many tiles to a clear spot (T091).</summary>
     private const int WaveClearTiles = 32;
+    /// <summary>Locations of the patrols' two ends (T119), two each, after the wave starting points (9-12).</summary>
+    public const uint PatrolFirstLoc = 17;
+    private const int PatrolMaxCount = 8, PatrolBoxPx = 64, PatrolMinTiles = 12;
+    /// <summary>The Order action's patrol (0 move, 1 patrol, 2 attack).</summary>
+    private const byte OrderPatrol = 1;
     /// <summary>A commando squad moved out of the far radius starts this far beyond it, its rows included (T109).</summary>
     private const int RouteFarMarginPx = 192;
     /// <summary>Seconds the timed raid keeps the enemy base in sight before the revealers go.</summary>

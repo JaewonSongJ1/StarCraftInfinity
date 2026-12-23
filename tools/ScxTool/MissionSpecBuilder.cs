@@ -669,6 +669,8 @@ public static partial class MissionSpecBuilder
             armyPts.Add((own, x, y)); armyParent.Add(me); armySize.Add(1);
             foreach (int r in linked) { armyParent[r] = me; armySize[me] += armySize[r]; }
         }
+        // T119: patrols (owner, unit, start, the expansion or choke they patrol to), given their locations and orders below
+        var patrols = new List<(int Owner, ushort Uid, (int X, int Y) From, (int X, int Y) To)>();
         foreach (var p in spec.Players.Where(p => p.Deployment != null))
         {
             var dep = p.Deployment!;
@@ -989,7 +991,7 @@ public static partial class MissionSpecBuilder
             // squads
             var fieldSpots = expansionSpots.Where(s => !takenSpots.Contains(s) && cornerPositions.All(c => Dist(c, s) > 12 * 32) && Dist(s, humanPos) >= far)
                 .OrderBy(s => Dist(s, basePos)).ToList();
-            int fieldN = 0;
+            int fieldN = 0, expN = 0, patrolN = 0;
             // Squads at one spot (clusters of the same site, an outpost) stand round it, apart, so they do not run
             // together into one big group (placement.squadLargestMax): toward the player, then 120 degrees either side.
             var atSpot = new Dictionary<(int, int), int>();
@@ -1059,15 +1061,24 @@ public static partial class MissionSpecBuilder
             int nearUsed = 0;
             foreach (var sq in dep.Squads)
             {
+                bool byBase = false;
+                (int X, int Y)? guarding = null;   // the expansion a squad guards: beyond the far radius as that is (T119)
                 (int X, int Y) at = sq.Site switch
                 {
                     "guard" when sq.Index >= 0 && sq.Index < clusterAt.Count => Round(clusterAt[sq.Index], Math.Max(3, Math.Min(7, dep.GuardRadiusTiles - 1))),
                     "outpost" when sq.Index >= 0 && sq.Index + (dep.MainBase ? 1 : 0) < bases.Count => Round(bases[sq.Index + (dep.MainBase ? 1 : 0)], 5),
                     "escort" => Toward(targetPos, humanPos, 2 * 32),
                     "route" => Toward(humanPos, targetPos, Math.Max(safeTiles * 32 + 64, Dist(humanPos, targetPos) * sq.RouteAt)),
-                    _ => Ambush() ?? (fieldN < fieldSpots.Count && fieldN % 2 == 0 ? fieldSpots[fieldN] : Fan(fieldN))
+                    // T119: by its base, facing the way the player comes
+                    "patrol" => Round(Toward(mainHq, humanPos, 6 * 32), 2),
+                    // T119: a reason to stand there: a choke on the way out, a free expansion it guards, the front of its base
+                    _ => Ambush() ?? (expN < fieldSpots.Count ? ExpansionGuard() : dep.MainBase ? BaseFront() : Fan(fieldN))
                 };
+                (int X, int Y) BaseFront() { byBase = true; return Round(Toward(mainHq, humanPos, 10 * 32), 4); }
+                (int X, int Y) ExpansionGuard() { guarding = fieldSpots[expN++]; return Round(guarding.Value, 5); }
                 if (sq.Site == "field") fieldN++;
+                // a squad by its base belongs to the base: beyond the far radius when the base is (T119)
+                if (sq.Site == "patrol") byBase = true;
                 int squadSize = sq.Units.Sum(g => g.Count);
                 if (gauntlet && sq.Site == "route" && Dist(at, humanPos) < far + RouteFarMarginPx && nearUsed + squadSize > nearBudget
                     && Dist(humanPos, targetPos) > far + RouteFarMarginPx)
@@ -1077,6 +1088,8 @@ public static partial class MissionSpecBuilder
                     "guard" when sq.Index >= 0 && sq.Index < clusterAt.Count => clusterAt[sq.Index],
                     "outpost" when sq.Index >= 0 && sq.Index + (dep.MainBase ? 1 : 0) < bases.Count => bases[sq.Index + (dep.MainBase ? 1 : 0)],
                     "escort" => targetPos,
+                    _ when byBase => mainHq,
+                    _ when guarding is { } gs => gs,
                     _ => at
                 };
                 // the squad's spacing: its largest unit's footprint, so its own units do not push each other apart
@@ -1114,6 +1127,13 @@ public static partial class MissionSpecBuilder
                         var put = Put(g.UnitId, owner, at.X + (n % 3 - 1) * sp, at.Y + (n / 3) * sp, at);
                         if (gauntlet && Dist(put, humanPos) < far) nearUsed++;
                     }
+                // T119: the patrol's other end: an expansion of its own or a free one, else a choke on the way out
+                if (sq.Site == "patrol" && sq.Units.Count > 0 && patrols.Count < PatrolMaxCount)
+                {
+                    var ends = bases.Skip(1).Concat(fieldSpots).Concat(wayChokes.Where(w => Dist((w.Choke.XPx, w.Choke.YPx), humanPos) >= far).Select(w => (w.Choke.XPx, w.Choke.YPx)))
+                        .Where(e => Dist(e, at) >= PatrolMinTiles * 32).ToList();
+                    if (ends.Count > 0) patrols.Add((owner, sq.Units[0].UnitId, at, ends[patrolN++ % ends.Count]));
+                }
             }
             enemySafe = null;
             regionNeed = 0;
@@ -1122,6 +1142,17 @@ public static partial class MissionSpecBuilder
 
         // Wave starting points (T052): the corners nobody on the player's side holds, farthest from the player first,
         // a few tiles in from the corner so the units do not appear inside a base.
+        // T119: each patrol's two ends as locations (a small box round its units, the other end)
+        var patrolLocs = new List<(int Owner, ushort Uid, uint From, uint To)>();
+        for (int k = 0; k < patrols.Count; k++)
+        {
+            var (po, pu, pf, pt) = patrols[k];
+            uint lf = PatrolFirstLoc + (uint)(2 * k), lt = lf + 1;
+            SetLoc((int)lf, (uint)Math.Max(0, pf.X - PatrolBoxPx), (uint)Math.Max(0, pf.Y - PatrolBoxPx), (uint)Math.Min(mapPxW, pf.X + PatrolBoxPx), (uint)Math.Min(mapPxH, pf.Y + PatrolBoxPx), $"Patrol_{k + 1}");
+            SetLoc((int)lt, (uint)Math.Max(0, pt.X - 64), (uint)Math.Max(0, pt.Y - 64), (uint)Math.Min(mapPxW, pt.X + 64), (uint)Math.Min(mapPxH, pt.Y + 64), $"Patrol_{k + 1}_End");
+            patrolLocs.Add((po, pu, lf, lt));
+        }
+        if (patrolLocs.Count > 0) doc.SetSectionData("MRGN", mrgn);
         var waveLocs = new List<uint>();
         if (spec.TypeConfig.Waves.Count > 0)
         {
@@ -1409,6 +1440,16 @@ public static partial class MissionSpecBuilder
             th.Actions.Add(TriggerAction.PlayWav((uint)sWavAlert));
             th.Actions.Add(TriggerAction.DisplayText((uint)strx.Add("\x07영웅 후송: \x04치명적인 피해를 입어 후방으로 후송되었습니다. (다음 미션에서 복귀)")));
             triggers.Add(th);
+        }
+
+        // T119: the patrols set off at the start (a patrol order goes back and forth on its own)
+        foreach (var (po, pu, lf, lt) in patrolLocs)
+        {
+            var tp = new ChkTrigger();
+            tp.Conditions.Add(TriggerCondition.ElapsedTimeAtLeast(1));
+            tp.Players[humanSlot] = 1;
+            tp.Actions.Add(TriggerAction.Order((uint)po, pu, lf, lt, OrderPatrol));
+            triggers.Add(tp);
         }
 
         // Scripted waves (T052): at their time, created at their starting point and sent to attack the player's

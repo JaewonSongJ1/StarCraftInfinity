@@ -636,7 +636,8 @@ public sealed class MissionLayers
             var waveLocs = new SortedSet<int>();
             for (int t = 0; t + 2400 <= trig.Length; t += 2400)
                 for (int k = 0; k < 64; k++)
-                    if (trig[t + 320 + k * 32 + 26] == 46) waveLocs.Add((int)BitConverter.ToUInt32(trig, t + 320 + k * 32));
+                    // (a patrol order, T119, is not a wave)
+                    if (trig[t + 320 + k * 32 + 26] == 46 && trig[t + 320 + k * 32 + 27] != 1) waveLocs.Add((int)BitConverter.ToUInt32(trig, t + 320 + k * 32));
             foreach (int loc in waveLocs)
             {
                 int o = (loc - 1) * 20;

@@ -75,6 +75,15 @@ public static class DifficultyRules
         public double T2 { get; set; }
         public double T3 { get; set; }
         public int UpgradeLevel { get; set; }
+        /// <summary>
+        /// T119: the enemy's air units at most this share of its army, no air squad above AirSquadMax, and no more
+        /// than StrongAirMax battlecruisers, carriers and guardians: an early mission has none (the player has
+        /// nothing to shoot them down with yet). From the tier's enemy.airShareMax, airSquadMax and strongAirMax,
+        /// else <see cref="AirDefaults"/>.
+        /// </summary>
+        public double AirShareMax { get; set; }
+        public int AirSquadMax { get; set; }
+        public int StrongAirMax { get; set; }
         public int DefenseRings { get; set; } = 1;
         public int EnemyFactions { get; set; }
         public double[] FactionSplit { get; set; } = { 0.6, 0.4 };
@@ -90,6 +99,15 @@ public static class DifficultyRules
         public int GuardRadiusTiles { get; set; } = 8;
         public Range DensityTowardTarget { get; set; } = new(1, 1);
     }
+
+    /// <summary>T119: air limits by tier when the table does not give them: none at tier 1, a few light ones at 2, strong ones from 3.</summary>
+    public static (double Share, int Squad, int Strong) AirDefaults(int tier) => tier switch
+    {
+        <= 1 => (0.0, 0, 0),
+        2 => (0.1, 2, 0),
+        3 => (0.2, 3, 2),
+        _ => (0.3, 4, 4)
+    };
 
     private static readonly ConcurrentDictionary<string, (DateTime Time, long Length, JsonObject? Root)> Cache = new(StringComparer.OrdinalIgnoreCase);
 
@@ -152,6 +170,10 @@ public static class DifficultyRules
         plan.WorkersPerBase = R(e["workersPerBase"]) ?? new(4, 5);
         plan.T1 = D(e["techMix"]?["t1"], 1); plan.T2 = D(e["techMix"]?["t2"], 0); plan.T3 = D(e["techMix"]?["t3"], 0);
         plan.UpgradeLevel = (int)D(e["upgradeLevel"], 0);
+        var air = AirDefaults(t);
+        plan.AirShareMax = D(e["airShareMax"], air.Share);
+        plan.AirSquadMax = (int)D(e["airSquadMax"], air.Squad);
+        plan.StrongAirMax = (int)D(e["strongAirMax"], air.Strong);
 
         var p = tierDef["player"] as JsonObject ?? new JsonObject();
         plan.Player.Start = p["start"]?.GetValue<string>() ?? "base";

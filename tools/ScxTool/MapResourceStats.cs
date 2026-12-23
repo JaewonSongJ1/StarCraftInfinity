@@ -134,7 +134,14 @@ public static class MapResourceStats
     /// map has them), mineral fields cyan and bigger with more minerals, geysers green, starts yellow with the
     /// main radius drawn round them. At most <paramref name="side"/> pixels on the longer side.
     /// </summary>
-    public static byte[] RenderPng(string scxPath, int side = 256)
+    public static byte[] RenderPng(string scxPath, int side = 256) => RenderPng(scxPath, side, null, false);
+
+    /// <summary>
+    /// The same minimap with the terrain of <paramref name="terrainFrom"/> (a mission's base map: the mission itself has
+    /// no layers file), and with <paramref name="drawUnits"/> the players' units on it (T119): the enemy's ground units red,
+    /// its air units magenta, its buildings dark red, the player's side blue.
+    /// </summary>
+    public static byte[] RenderPng(string scxPath, int side, string? terrainFrom, bool drawUnits)
     {
         var doc = ChkDocument.Parse(MpqArchive.Open(scxPath).ReadFile(@"staredit\scenario.chk"));
         var units = ChkUnit.ParseAll(doc.GetSectionData("UNIT") ?? Array.Empty<byte>());
@@ -143,7 +150,7 @@ public static class MapResourceStats
         double scale = (double)side / Math.Max(tw, th);
         int w = Math.Max(1, (int)(tw * scale)), h = Math.Max(1, (int)(th * scale));
         var rgb = new byte[w * h * 3];
-        var layers = TerrainLayers.LoadFor(scxPath);
+        var layers = TerrainLayers.LoadFor(terrainFrom ?? scxPath);
         var walk = layers?.Get("walk8")?.Data;
         for (int y = 0; y < h; y++)
             for (int x = 0; x < w; x++)
@@ -174,6 +181,21 @@ public static class MapResourceStats
             Dot(m.X, m.Y, Math.Clamp(0.6 + Math.Sqrt(m.ResourceAmount / 1500.0) * 0.9 * scale / 2, 1.2, 8), 0, 230, 255);
         foreach (var g in units.Where(u => u.UnitId == 188)) Dot(g.X, g.Y, Math.Clamp(1.2 * scale, 1.5, 4) * Math.Sqrt(Math.Max(1, g.ResourceAmount) / 5000.0), 40, 255, 60);
         foreach (var st in MissionSpecBuilder.PlayableStarts(units)) Dot(st.X, st.Y, Math.Max(1.5, scale), 255, 220, 0);
+        if (drawUnits)
+        {
+            byte[] ownr = doc.GetSectionData("OWNR") ?? new byte[12];
+            byte[] forc = doc.GetSectionData("FORC") ?? new byte[20];
+            int human = Array.IndexOf(ownr, (byte)6);
+            foreach (var u in units.Where(u => u.Owner < 8 && u.UnitId != 214 && u.UnitId is not (176 or 177 or 178 or 188)))
+            {
+                bool friend = human >= 0 && forc[u.Owner] == forc[human] || ownr[u.Owner] == 6;
+                bool building = MissionSpecBuilder.Footprint(u.UnitId).IsBuilding;
+                if (friend) Dot(u.X, u.Y, building ? 1.8 : 1.2, 60, 120, 255);
+                else if (building) Dot(u.X, u.Y, 1.8, 140, 0, 0);
+                else if (EnemyForces.AirUnits.Contains(u.UnitId)) Dot(u.X, u.Y, 1.6, 255, 0, 255);
+                else Dot(u.X, u.Y, 1.2, 255, 40, 40);
+            }
+        }
         return TerrainLayersTool.Png(w, h, rgb);
     }
 
@@ -183,6 +205,7 @@ public static class MapResourceStats
     /// </summary>
     public static int Sheet(string dir, string listPath, string outPath)
     {
+        bool missions = false;
         static string H(string s) => System.Net.WebUtility.HtmlEncode(s);
         var sb = new StringBuilder("<!DOCTYPE html>\n<html lang=\"ko\"><head><meta charset=\"utf-8\"><title>T118 본진 자원 확인</title><style>"
             + "body{font-family:sans-serif;background:#222;color:#eee;margin:16px}h2{margin:24px 0 8px}.g{display:flex;flex-wrap:wrap;gap:12px}"
@@ -203,9 +226,24 @@ public static class MapResourceStats
                 continue;
             }
             if (!open) { sb.Append("<div class=\"g\">\n"); open = true; }
+            // "mission.scx|base map.scx": a built mission with its units, on its base map's terrain (T119)
+            string? terrain = null;
+            if (line.Contains('|')) { var parts = line.Split('|', 2); line = parts[0].Trim(); terrain = Path.Combine(dir, parts[1].Trim()); missions = true; }
             string path = Path.Combine(dir, line);
             var s = Measure(path);
-            string img = Convert.ToBase64String(RenderPng(path));
+            string img = Convert.ToBase64String(RenderPng(path, 256, terrain, terrain != null));
+            if (terrain != null)
+            {
+                var c = MissionCheck.CountForces(path, DifficultyRules.Load());
+                var all = ChkUnit.ParseAll(ChkDocument.Parse(MpqArchive.Open(path).ReadFile(@"staredit\scenario.chk")).GetSectionData("UNIT") ?? Array.Empty<byte>());
+                sb.Append("<div class=\"m\"><img alt=\"\" src=\"data:image/png;base64,").Append(img).Append("\">")
+                  .Append("<div class=\"n\">").Append(H(line)).Append("</div>")
+                  .Append(H(System.Text.RegularExpressions.Regex.Replace(Path.GetFileNameWithoutExtension(terrain), "_[0-9a-f]{10}$", ""))).Append("<br>")
+                  .Append(H($"적 병력 {c.Army} · 병력군 {c.Squads} (가장 큰 {c.LargestSquad}) · 순찰 {c.Patrols} · 방어 {c.Defense} · 건물 {c.Buildings}"))
+                  .Append("</div>\n");
+                n++;
+                continue;
+            }
             sb.Append("<div class=\"m\"><img alt=\"\" src=\"data:image/png;base64,").Append(img).Append("\">")
               .Append("<div class=\"n\">").Append(H(System.Text.RegularExpressions.Regex.Replace(Path.GetFileNameWithoutExtension(line), "_[0-9a-f]{10}$", ""))).Append("</div>")
               .Append(H($"{s.Width}×{s.Height}, 시작 {s.Starts} · 본진 배율 {s.MainRatio:0.00}")).Append("<br>")
@@ -215,6 +253,7 @@ public static class MapResourceStats
             n++;
         }
         if (open) sb.Append("</div>\n");
+        if (missions) sb.Replace("<p>청록 점", "<p>빨강: 적 지상 병력 · 자홍: 적 공중 병력 · 어두운 빨강: 적 건물 · 파랑: 플레이어 쪽 · 청록 점");
         sb.Append("</body></html>\n");
         File.WriteAllText(outPath, sb.ToString(), new UTF8Encoding(false));
         Console.WriteLine($"[자원 확인] 맵 {n}개를 {outPath}에 모았습니다.");
