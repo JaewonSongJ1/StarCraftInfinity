@@ -210,7 +210,7 @@ public static partial class CampaignServer
             using var reader = new StreamReader(ctx.Request.Body, Encoding.UTF8);
             string body = reader.ReadToEnd();
             // T077: a field changes only when the body has it; every other field keeps its saved value. Before, one
-            // "ai…" field (aiThinkingLevel alone) replaced the whole AI block and wiped the saved API key, and a body
+            // "ai…" field (then aiThinkingLevel alone) replaced the whole AI block and wiped the saved API key, and a body
             // without the folders reset them. The key is cleared only on purpose: "aiApiKey": "" (or null).
             var incoming = MergeSettings(settings, body);
             if (incoming == null)
@@ -224,7 +224,9 @@ public static partial class CampaignServer
             if (string.IsNullOrWhiteSpace(incoming.ReplaysDir)) incoming.ReplaysDir = GetDefaultReplaysDir();
             if (string.IsNullOrWhiteSpace(incoming.DeployFolderName)) incoming.DeployFolderName = "TarosIV_Campaign";
 
-            incoming.AiThinkingLevel = string.IsNullOrWhiteSpace(incoming.AiThinkingLevel) ? "" : AiThinking.Normalize(incoming.AiThinkingLevel);
+            // T102: the quality tier is stored as none | low | high; the old thinking level is dropped from the file.
+            incoming.AiQuality = AiQuality.Normalize(incoming.AiQuality);
+            incoming.AiThinkingLevel = null;
 
             incoming.AiProvider = AiMissionDirector.NormalizeProvider(incoming.AiProvider);
             incoming.AiModel = (incoming.AiModel ?? "").Trim();

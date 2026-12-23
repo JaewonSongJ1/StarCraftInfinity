@@ -47,7 +47,8 @@ HTTPS 주소 하나로 배포되므로 Chrome/Edge의 **`Maps 폴더 연결`(Fil
 | `SCX_ONLINE_MODE` | 자동 (`Dockerfile`) | `true` | 온라인 웹 모드 활성화 (원격 종료 차단 · 웹 UI 최적화) |
 | `SCX_BIND_HOST` | 자동 (`Dockerfile`) | `+` | 컨테이너 외부 요청 수신 바인딩 |
 | `SERVER_AI_PROVIDER` | 권장 | `gemini` | 서버 기본 제공 AI (`gemini` / `openai` / `claude`) |
-| `SERVER_AI_MODEL` | 권장 | `gemini-3.5-flash-lite` | 서버 기본 AI 모델 |
+| `SERVER_AI_MODEL` | Gemini 외 | (Gemini는 쓰지 않음) | Gemini가 아닌 제공자의 모델. Gemini는 AI 품질 단계 표가 모델을 고르므로 이 값을 쓰지 않습니다(T102) |
+| `SERVER_AI_QUALITY` | 선택 | `high` (기본) | 서버 기본 AI의 품질 단계 `none` / `low` / `high`. 화면이 `X-AI-Quality`를 보내면 그 값이 우선합니다. 단계별 모델은 README 4절 |
 | `SERVER_AI_KEY` | 권장 | `AIza...` | 서버 기본 AI API 키 (무료 티어 유저용) |
 | `SERVER_AI_USER_DAILY_LIMIT` | 선택 | `25` | 유저별 일일 서버 AI 호출 한도 (초과 시 무료 내장 폴백) |
 | `SERVER_AI_GLOBAL_DAILY_LIMIT` | 선택 | `500` | 전체 일일 서버 AI 호출 안전 상한 |

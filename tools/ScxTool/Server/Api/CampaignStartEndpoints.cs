@@ -211,8 +211,8 @@ public static partial class CampaignServer
                 debug = _debugMode,
                 simulated = simulateMapBuild,
                 aiUsed = turnPlan.UsedAi || aiResult.UsedAi,
-                aiProvider = turnPlan.UsedAi ? turnPlan.Provider : aiResult.Provider,
-                aiModel = turnPlan.UsedAi ? turnPlan.Model : aiResult.Model,
+                aiProvider = aiResult.UsedAi ? aiResult.Provider : turnPlan.UsedAi ? turnPlan.Provider : aiResult.Provider,   // T102: the mission's model first (the turn plan may use the light one)
+                aiModel = aiResult.UsedAi ? aiResult.Model : turnPlan.UsedAi ? turnPlan.Model : aiResult.Model,
                 aiNote = aiResult.Note,
                 missionId,
                 missionTitle = spec.Title,
@@ -435,8 +435,8 @@ public static partial class CampaignServer
                 debug = _debugMode,
                 simulated = simulateMapBuild,
                 aiUsed = turnPlan.UsedAi || aiResult.UsedAi,
-                aiProvider = turnPlan.UsedAi ? turnPlan.Provider : aiResult.Provider,
-                aiModel = turnPlan.UsedAi ? turnPlan.Model : aiResult.Model,
+                aiProvider = aiResult.UsedAi ? aiResult.Provider : turnPlan.UsedAi ? turnPlan.Provider : aiResult.Provider,   // T102: the mission's model first (the turn plan may use the light one)
+                aiModel = aiResult.UsedAi ? aiResult.Model : turnPlan.UsedAi ? turnPlan.Model : aiResult.Model,
                 missionId,
                 missionTitle = spec.Title,
                 missionType = spec.MissionType,

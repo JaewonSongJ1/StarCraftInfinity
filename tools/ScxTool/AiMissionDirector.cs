@@ -144,13 +144,11 @@ public static class AiMissionDirector
         CampaignServer.ServerSettings settings,
         MissionPromptContext ctx)
     {
-        string provider = NormalizeProvider(settings.AiProvider);
-        if (provider == "none")
+        // T102: the AI quality tier picks the model and the thinking level ("none" = no call)
+        var route = AiQuality.For(settings, AiQuality.Use.Mission);
+        string provider = route.Provider, model = route.Model;
+        if (!route.Calls)
             return new AiGenerationResult(false, "none", "", null, "AI 미사용 (내장 템플릿)");
-
-        string model = string.IsNullOrWhiteSpace(settings.AiModel)
-            ? GetDefaultModel(provider)
-            : settings.AiModel.Trim();
 
         if (provider != "ollama" && string.IsNullOrWhiteSpace(settings.AiApiKey))
             return new AiGenerationResult(false, provider, model, null, "API 키 미설정 — 내장 템플릿 사용");
@@ -167,7 +165,7 @@ public static class AiMissionDirector
             for (int attempt = 1; attempt <= 2 && parsed == null; attempt++)
             {
                 string rawText = CallProviderAsync(provider, model, settings.AiApiKey, settings.AiBaseUrl, systemPrompt, userPrompt, BriefingMaxOutputTokens,
-                    AiThinking.Effective(settings), attempt == 1 ? "mission" : "mission (retry)")
+                    route.Thinking, attempt == 1 ? "mission" : "mission (retry)")
                     .GetAwaiter().GetResult();
                 parsed = TryParseCreative(rawText, out string? why);
                 if (parsed == null) Console.WriteLine($"[AI 경고] 미션 브리핑 응답 {attempt}번째를 읽지 못함({why})" + (attempt == 1 ? " → 한 번 더 요청" : ""));
@@ -279,13 +277,10 @@ public static class AiMissionDirector
         CampaignServer.ServerSettings settings,
         MissionPreviewRequest req)
     {
-        string provider = NormalizeProvider(settings.AiProvider);
-        if (provider == "none")
+        var route = AiQuality.For(settings, AiQuality.Use.Preview);   // T102
+        string provider = route.Provider, model = route.Model;
+        if (!route.Calls)
             return new AiPreviewResult(false, "none", "", null, null, "AI 미사용");
-
-        string model = string.IsNullOrWhiteSpace(settings.AiModel)
-            ? GetDefaultModel(provider)
-            : settings.AiModel.Trim();
 
         if (provider != "ollama" && string.IsNullOrWhiteSpace(settings.AiApiKey))
             return new AiPreviewResult(false, provider, model, null, null, "API 키 미설정");
@@ -346,7 +341,7 @@ public static class AiMissionDirector
             }
 
             string rawText = CallProviderAsync(provider, model, settings.AiApiKey, settings.AiBaseUrl, sysPrompt, sb.ToString(),
-                thinkingLevel: AiThinking.Effective(settings), purpose: "preview")
+                thinkingLevel: route.Thinking, purpose: "preview")
                 .GetAwaiter().GetResult();
 
             string cleaned = ExtractJsonObject(rawText);
@@ -367,13 +362,13 @@ public static class AiMissionDirector
 
     public static AiTestResult TestConnection(CampaignServer.ServerSettings settings)
     {
-        string provider = NormalizeProvider(settings.AiProvider);
-        string model = string.IsNullOrWhiteSpace(settings.AiModel)
-            ? GetDefaultModel(provider)
-            : settings.AiModel.Trim();
-
-        if (provider == "none")
-            return new AiTestResult(false, "none", "", 0, "AI 제공자를 먼저 선택해 주세요.");
+        // T102: the model the tier uses for missions; quality "none" calls nothing
+        var route = AiQuality.For(settings, AiQuality.Use.ConnectionTest);
+        string provider = route.Provider, model = route.Model;
+        if (!route.Calls)
+            return new AiTestResult(false, "none", "", 0, NormalizeProvider(settings.AiProvider) == "none"
+                ? "AI 제공자를 먼저 선택해 주세요."
+                : "AI 품질이 '없음'이라 AI를 부르지 않습니다.");
 
         if (provider != "ollama" && string.IsNullOrWhiteSpace(settings.AiApiKey))
             return new AiTestResult(false, provider, model, 0, "API 키를 입력해 주세요.");
@@ -388,7 +383,7 @@ public static class AiMissionDirector
                 settings.AiBaseUrl,
                 "Reply strictly with valid JSON: {\"status\":\"ok\"}",
                 "Ping test. Return {\"status\":\"ok\"}.",
-                thinkingLevel: AiThinking.Effective(settings), purpose: "connection test").GetAwaiter().GetResult();
+                thinkingLevel: route.Thinking, purpose: "connection test").GetAwaiter().GetResult();
             sw.Stop();
 
             if (string.IsNullOrWhiteSpace(raw))

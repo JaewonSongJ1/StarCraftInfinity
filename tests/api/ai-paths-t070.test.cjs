@@ -1,7 +1,8 @@
 // T070: the AI paths the T062 review checked only by hand, and the Gemini key's way to Google.
 //   - the key goes in the x-goog-api-key header, never in the URL (generateContent and the model list)
-//   - the server's own AI (SERVER_AI_PROVIDER/KEY) thinks at SERVER_AI_THINKING
-//   - a player's own key (BYOK headers) thinks at X-AI-Thinking
+//   - (T102) the server's own AI (SERVER_AI_PROVIDER/KEY) follows the quality tier table (high by default; SERVER_AI_MODEL
+//     is not used with Gemini); X-AI-Quality "none" calls nothing
+//   - a player's own key (BYOK headers) with X-AI-Quality low: every call on flash-lite without thinking
 //   - a scenario in development: a saved campaign goes on; start-campaign and switch-race without a save are refused
 // A fake Gemini (SCI_GEMINI_BASE_URL, an operator-only variable) answers instead of Google: no key, no credits.
 "use strict";
@@ -38,7 +39,7 @@ const readJson = f => JSON.parse(fs.readFileSync(f, "utf8").replace(/^\uFEFF/, "
 async function startServer() {
   const env = { ...process.env, SCI_GEMINI_BASE_URL: `http://127.0.0.1:${fakePort}` };
   for (const k of Object.keys(env)) if (/^(SERVER_AI_|SUPABASE_|SCX_|GEMINI|OPENAI|ANTHROPIC)/i.test(k)) delete env[k];
-  Object.assign(env, { SERVER_AI_PROVIDER: "gemini", SERVER_AI_KEY: SERVER_KEY, SERVER_AI_MODEL: "gemini-4-helium", SERVER_AI_THINKING: "high" });
+  Object.assign(env, { SERVER_AI_PROVIDER: "gemini", SERVER_AI_KEY: SERVER_KEY, SERVER_AI_MODEL: "gemini-4-helium" });
   const port = await freePort();
   const log = fs.openSync(LOG, "a");
   proc = spawn("dotnet", [SCXTOOL, "serve", WS, String(port), "-debug=true"], { cwd: WS, env, stdio: ["ignore", log, log], windowsHide: true });
@@ -63,7 +64,7 @@ test.before(async () => {
     let body = "";
     req.on("data", d => body += d);
     req.on("end", () => {
-      requests.push({ method: req.method, url: req.url, key: req.headers["x-goog-api-key"], body: JSON.parse(body || "{}") });
+      requests.push({ method: req.method, url: req.url, path: new URL(req.url, "http://x").pathname, key: req.headers["x-goog-api-key"], body: JSON.parse(body || "{}") });
       res.writeHead(200, { "Content-Type": "application/json" });
       if (req.method === "GET") {
         res.end(JSON.stringify({ models: [{ name: "models/gemini-4-helium", supportedGenerationMethods: ["generateContent"] }] }));
@@ -103,25 +104,44 @@ function assertKeyOnlyInHeader(key) {
   }
 }
 
-test("the server's own AI thinks at SERVER_AI_THINKING, its key only in the header", { skip: !enabled }, async () => {
+test("the server's own AI follows the tier table (high by default), its key only in the header; quality none calls nothing", { skip: !enabled }, async () => {
   requests.length = 0;
   const r = await call(B, "POST", "/api/start-campaign", { headers: SAVER, body: { scenarioId: "valkarion_sector", race: "Terran", missionLimit: 10, enableVoice: false } });
   assert.equal(r.status, 200, r.text);
   assertKeyOnlyInHeader(SERVER_KEY);
-  for (const q of requests) assert.deepEqual(q.body.generationConfig.thinkingConfig, { thinkingLevel: "high" });
+  const plan = requests.find(q => q.body.generationConfig.maxOutputTokens === 2600);
+  const mission = requests.find(q => /gemini-4-helium/.test(q.path));
+  assert.ok(plan && /gemini-3\.5-flash-lite/.test(plan.path) && plan.body.generationConfig.thinkingConfig === undefined, JSON.stringify(requests.map(q => q.path)));
+  assert.ok(mission, "no mission call on helium");
+  assert.deepEqual(mission.body.generationConfig.thinkingConfig, { thinkingLevel: "low" });
+  // every call but the turn plan is the mission (or its retry, when the fake answer does not read as a script): helium, low
+  for (const q of requests.filter(q => q !== plan)) {
+    assert.match(q.path, /gemini-4-helium/, JSON.stringify(requests.map(q => q.path)));
+    assert.deepEqual(q.body.generationConfig.thinkingConfig, { thinkingLevel: "low" });
+  }
+
+  requests.length = 0;
+  const off = await call(B, "POST", "/api/start-campaign", { headers: { ...SAVER, "X-AI-Quality": "none" }, body: { scenarioId: "valkarion_sector", race: "Terran", missionLimit: 10, enableVoice: false } });
+  assert.equal(off.status, 200, off.text);
+  assert.equal(requests.length, 0, "quality none called the AI");
+  assert.equal(off.json.aiUsed, false);
 });
 
-test("a player's own key (BYOK) thinks at X-AI-Thinking, only in the header", { skip: !enabled }, async () => {
+test("a player's own key (BYOK) with quality low: every call on flash-lite without thinking, the key only in the header", { skip: !enabled }, async () => {
   requests.length = 0;
   const r = await call(B, "POST", "/api/start-campaign", {
-    headers: { "X-User-Id": "paths-byok", "X-AI-Provider": "gemini", "X-AI-Key": BYOK_KEY, "X-AI-Model": "gemini-4-helium", "X-AI-Thinking": "low" },
+    headers: { "X-User-Id": "paths-byok", "X-AI-Provider": "gemini", "X-AI-Key": BYOK_KEY, "X-AI-Model": "gemini-4-helium", "X-AI-Quality": "low" },
     body: { scenarioId: "taros_iv", race: "Zerg", missionLimit: 10, enableVoice: false }
   });
   assert.equal(r.status, 200, r.text);
   assertKeyOnlyInHeader(BYOK_KEY);
-  for (const q of requests) assert.deepEqual(q.body.generationConfig.thinkingConfig, { thinkingLevel: "low" });
+  assert.ok(requests.length >= 2);
+  for (const q of requests) {
+    assert.match(q.path, /gemini-3\.5-flash-lite/);
+    assert.equal(q.body.generationConfig.thinkingConfig, undefined);
+  }
   const maxes = requests.map(q => q.body.generationConfig.maxOutputTokens);
-  assert.ok(maxes.includes(2600 + 2048) && maxes.includes(8192 + 2048), JSON.stringify(maxes));
+  assert.ok(maxes.includes(2600) && maxes.includes(8192), JSON.stringify(maxes));
 });
 
 test("the model list and the connection test send the key in the header, not the URL", { skip: !enabled }, async () => {

@@ -76,7 +76,8 @@ public static partial class CampaignServer
         AiModel = "",
         AiApiKey = "",
         AiBaseUrl = "",
-        AiSendMapImage = true
+        AiSendMapImage = true,
+        AiQuality = AiQuality.Default
     };
 
     private const string MissingBaseMapsError =
