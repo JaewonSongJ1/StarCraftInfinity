@@ -27,6 +27,7 @@ __pycache__/
 
 # OS / Editor / Local scratch inbox & private TODO
 inbox.md
+outbox.md
 TODO_Private.md
 TODO_PRIVATE.md
 *.lnk
