@@ -102,6 +102,7 @@ class Program
             Console.WriteLine("  ScxTool position-text <text> [placeName|placeName...]");
             Console.WriteLine("  ScxTool assault-order <line|line...>");
             Console.WriteLine("  ScxTool register-lines <formal|informal> <line|line...>");
+            Console.WriteLine("  ScxTool time-digits <line|line...>");
             Console.WriteLine("  ScxTool paint-terrain <in.scx> <out.scx> <step>...");
             Console.WriteLine("  ScxTool make-legacy-map <in.scx> <out.scx>");
             return 1;
@@ -281,6 +282,11 @@ class Program
                 // T070 tests: ScxTool register-lines <formal|informal> <line|line|...>: built-in lines in that register
                 Console.OutputEncoding = new UTF8Encoding(false);
                 Console.WriteLine(string.Join("|", args[2].Split('|').Select(l => args[1] == "formal" ? ConferenceDirector.Polite(l) : ConferenceDirector.Plain(l))));
+                return 0;
+            case "time-digits":
+                // T082 tests: ScxTool time-digits <line|line|...>: each line with its times in digits, as the checker leaves it
+                Console.OutputEncoding = new UTF8Encoding(false);
+                Console.WriteLine(string.Join("|", args[1].Split('|').Select(l => KoreanNumbers.Digits(l, out _))));
                 return 0;
             case "position-text":
             {
