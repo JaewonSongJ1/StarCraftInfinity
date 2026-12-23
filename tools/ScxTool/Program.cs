@@ -82,6 +82,11 @@ class Program
             Console.WriteLine("  ScxTool analyze-rep <file.rep> [out.json]");
             Console.WriteLine("  ScxTool count-forces <mission.scx> [tier missionType [role]]");
             Console.WriteLine("  ScxTool placement-grid <map.scx>");
+            Console.WriteLine("  ScxTool layers <map.scx> <outDir>   (terrain layers v2 + PNGs, outDir under work/)");
+            Console.WriteLine("  ScxTool layers-info <map.layers>");
+            Console.WriteLine("  ScxTool layers-check <map.scx>");
+            Console.WriteLine("  ScxTool build-layers <poolDir> [--catalog]");
+            Console.WriteLine("  ScxTool map-hashes <dir>");
             Console.WriteLine("  ScxTool briefing-order-map <poolDir> <baseMap> <outDir> [lines]");
             Console.WriteLine("For tests:");
             Console.WriteLine("  ScxTool briefing-samples [workspaceRoot]");
@@ -355,6 +360,18 @@ class Program
                 Console.WriteLine($"{{\"width\":{grid.Width},\"height\":{grid.Height},\"walkable\":{grid.Count(PlacementGrid.Walk)},\"buildable\":{grid.Count(PlacementGrid.Build)}}}");
                 return 0;
             }
+            case "layers":
+                return TerrainLayersTool.Layers(args[1], args[2]);
+            case "layers-info":
+                return TerrainLayersTool.Info(args[1]);
+            case "layers-check":
+                // ScxTool layers-check <map.scx>: 1 when <map>.layers belongs to this map file (TerrainLayers.LoadFor), else 0
+                Console.WriteLine(TerrainLayers.LoadFor(args[1]) != null ? "1" : "0");
+                return 0;
+            case "build-layers":
+                return TerrainLayersTool.BuildPool(args[1], args.Contains("--catalog"));
+            case "map-hashes":
+                return TerrainLayersTool.Hashes(args[1]);
             case "paint-terrain":
             {
                 // ScxTool paint-terrain <in.scx> <out.scx> <step>...: a copy with test terrain, for tests (T029).
