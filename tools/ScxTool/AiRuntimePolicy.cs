@@ -331,8 +331,6 @@ public static class AiRuntimePolicy
         return c;
     }
 
-    public static void ResetQuotaCountersForTest() => MemoryUsage.Clear();
-
     private static CampaignServer.ServerSettings CloneSettings(CampaignServer.ServerSettings s) => new()
     {
         InstallDir = s.InstallDir,

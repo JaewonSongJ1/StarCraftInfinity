@@ -52,9 +52,6 @@ public static class StrategicMapEngine
     public static string GetScenarioStateDir(string workspaceRoot, string scenarioId, string userId = LocalFileCampaignStore.DefaultLocalUserId) =>
         GetStore(workspaceRoot).GetScenarioDir(userId, scenarioId);
 
-    public static string GetWorldStatePath(string workspaceRoot, string scenarioId, string userId = LocalFileCampaignStore.DefaultLocalUserId) =>
-        Path.Combine(GetScenarioStateDir(workspaceRoot, scenarioId, userId), "world_state.json");
-
     public static string GetChoicesPath(string workspaceRoot, string scenarioId, string userId = LocalFileCampaignStore.DefaultLocalUserId) =>
         Path.Combine(GetScenarioStateDir(workspaceRoot, scenarioId, userId), "player_choices.json");
 

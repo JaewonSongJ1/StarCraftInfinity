@@ -70,11 +70,31 @@ class Program
             Console.WriteLine("  ScxTool import-official-maps <outDir> <list.json> [more lists ...]");
             Console.WriteLine("  ScxTool upload-map-pool [poolDir] [--apply]");
             Console.WriteLine("  ScxTool preview-base-map <file.scx>");
+            Console.WriteLine("  ScxTool check-pool-missions <poolDir> [keepDir]");
+            Console.WriteLine("  ScxTool check-mission <mission.scx> [baseMap.scx]");
+            Console.WriteLine("  ScxTool build-spec <MissionSpec.json> [baseMapsDir] [outputDir] [wavDir] [deployDir]");
+            Console.WriteLine("  ScxTool extract-tilesets <StarCraftDir> [outDir] [CascLib.dll]");
+            Console.WriteLine("Inspection:");
             Console.WriteLine("  ScxTool inspect <file.scx>");
             Console.WriteLine("  ScxTool verify <file.scx>");
             Console.WriteLine("  ScxTool inspect-tiles <file.scx>");
+            Console.WriteLine("  ScxTool dump-chk <file.scx> <out.chk>");
             Console.WriteLine("  ScxTool analyze-rep <file.rep> [out.json]");
-            Console.WriteLine("  ScxTool build-spec <MissionSpec.json> [baseMapsDir] [outputDir] [wavDir] [deployDir]");
+            Console.WriteLine("  ScxTool count-forces <mission.scx> [tier missionType [role]]");
+            Console.WriteLine("  ScxTool placement-grid <map.scx>");
+            Console.WriteLine("  ScxTool briefing-order-map <poolDir> <baseMap> <outDir> [lines]");
+            Console.WriteLine("For tests:");
+            Console.WriteLine("  ScxTool briefing-samples [workspaceRoot]");
+            Console.WriteLine("  ScxTool briefing-data <workspaceRoot> <scenarioId> lore|relation|cast ...");
+            Console.WriteLine("  ScxTool check-conference-script <workspaceRoot> <scenarioId> <factionId> <missionType> <focus|-> <meeting> <relation> <script.json>");
+            Console.WriteLine("  ScxTool pick-base-maps <mapsDir> <times> [missionType] [usedMaps] [tileset] [missionNumber] [missionLimit]");
+            Console.WriteLine("  ScxTool preview-window <second,second,...>");
+            Console.WriteLine("  ScxTool preview-window-pruned <anything>");
+            Console.WriteLine("  ScxTool trigger-action-ids <anything>");
+            Console.WriteLine("  ScxTool remove-scenario-folder <workspaceRoot> <deployDir>");
+            Console.WriteLine("  ScxTool clip-title <text> <maxLen>");
+            Console.WriteLine("  ScxTool paint-terrain <in.scx> <out.scx> <step>...");
+            Console.WriteLine("  ScxTool make-legacy-map <in.scx> <out.scx>");
             return 1;
         }
 

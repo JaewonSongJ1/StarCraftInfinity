@@ -135,49 +135,6 @@ public static class AiMissionDirector
         _ => ""
     };
 
-    public static string GetDefaultBaseUrl(string provider) => NormalizeProvider(provider) switch
-    {
-        "openai" => "https://api.openai.com/v1",
-        "ollama" => "http://localhost:11434",
-        _ => ""
-    };
-
-    public static string GetScenarioDisplayName(string scenarioId) => (scenarioId ?? "").Trim().ToLowerInvariant() switch
-    {
-        "three_kingdoms" => "삼국지: 중원쟁패",
-        "earth_invasion" => "지구 침공",
-        _ => "타로스-IV 전선"
-    };
-
-    public static string GetScenarioFactionName(string scenarioId, string race)
-    {
-        string sc = (scenarioId ?? "taros_iv").Trim().ToLowerInvariant();
-        if (sc == "three_kingdoms")
-        {
-            return race switch
-            {
-                "Terran" => "조조군 (위)",
-                "Protoss" => "손견군 (오)",
-                _ => "유비군 (촉)"
-            };
-        }
-        if (sc == "earth_invasion")
-        {
-            return race switch
-            {
-                "Terran" => "지구 방위 연합",
-                "Protoss" => "황금 집행 함대",
-                _ => "행성 포식 군체"
-            };
-        }
-        return race switch
-        {
-            "Terran" => "헬리온 개척단",
-            "Protoss" => "오린 수호회",
-            _ => "칼락스 군체"
-        };
-    }
-
     public static string GetScenarioCommanderLabel(string scenarioId, string race)
     {
         string sc = (scenarioId ?? "taros_iv").Trim().ToLowerInvariant();
