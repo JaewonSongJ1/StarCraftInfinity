@@ -149,7 +149,8 @@ public static class TurnDirector
 
             string raw = AiMissionDirector.CallProviderRawAsync(
                 provider, model, settings.AiApiKey, settings.AiBaseUrl,
-                systemPrompt, userPrompt, imageToSend, maxOutputTokens: 2600)
+                systemPrompt, userPrompt, imageToSend, maxOutputTokens: 2600,
+                thinkingLevel: AiThinking.Effective(settings), purpose: "turn plan")
                 .GetAwaiter().GetResult();
 
             string cleaned = AiMissionDirector.ExtractJsonObject(raw);

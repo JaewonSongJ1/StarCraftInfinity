@@ -128,7 +128,7 @@ public static class AiMissionDirector
 
     public static string GetDefaultModel(string provider) => NormalizeProvider(provider) switch
     {
-        "gemini" => "gemini-3.5-flash-lite",
+        "gemini" => "gemini-4-helium",   // T062: the user's choice, to see what the app can do
         "openai" => "gpt-4o-mini",
         "claude" => "claude-3-5-haiku-latest",
         "ollama" => "llama3.1",
@@ -264,7 +264,8 @@ public static class AiMissionDirector
             AiMissionCreative? parsed = null;
             for (int attempt = 1; attempt <= 2 && parsed == null; attempt++)
             {
-                string rawText = CallProviderAsync(provider, model, settings.AiApiKey, settings.AiBaseUrl, systemPrompt, userPrompt, BriefingMaxOutputTokens)
+                string rawText = CallProviderAsync(provider, model, settings.AiApiKey, settings.AiBaseUrl, systemPrompt, userPrompt, BriefingMaxOutputTokens,
+                    AiThinking.Effective(settings), attempt == 1 ? "mission" : "mission (retry)")
                     .GetAwaiter().GetResult();
                 parsed = TryParseCreative(rawText, out string? why);
                 if (parsed == null) Console.WriteLine($"[AI 경고] 미션 브리핑 응답 {attempt}번째를 읽지 못함({why})" + (attempt == 1 ? " → 한 번 더 요청" : ""));
@@ -428,7 +429,8 @@ public static class AiMissionDirector
                 sb.AppendLine(lore.Length > 2400 ? lore[..2400] : lore);
             }
 
-            string rawText = CallProviderAsync(provider, model, settings.AiApiKey, settings.AiBaseUrl, sysPrompt, sb.ToString())
+            string rawText = CallProviderAsync(provider, model, settings.AiApiKey, settings.AiBaseUrl, sysPrompt, sb.ToString(),
+                thinkingLevel: AiThinking.Effective(settings), purpose: "preview")
                 .GetAwaiter().GetResult();
 
             string cleaned = ExtractJsonObject(rawText);
@@ -469,7 +471,8 @@ public static class AiMissionDirector
                 settings.AiApiKey,
                 settings.AiBaseUrl,
                 "Reply strictly with valid JSON: {\"status\":\"ok\"}",
-                "Ping test. Return {\"status\":\"ok\"}.").GetAwaiter().GetResult();
+                "Ping test. Return {\"status\":\"ok\"}.",
+                thinkingLevel: AiThinking.Effective(settings), purpose: "connection test").GetAwaiter().GetResult();
             sw.Stop();
 
             if (string.IsNullOrWhiteSpace(raw))
@@ -715,17 +718,35 @@ public static class AiMissionDirector
         string systemPrompt,
         string userPrompt,
         string? mapImageBase64Png = null,
-        int maxOutputTokens = 2200)
+        int maxOutputTokens = 2200,
+        string thinkingLevel = "none",
+        string purpose = "ai")
     {
         string? cleanImg = SanitizeBase64Png(mapImageBase64Png);
-        return provider switch
+        // Every call goes in the server log with its time and tokens (T062); never the key or the prompt.
+        var rec = new AiCallRecord { Purpose = purpose, Provider = provider, Model = model, Thinking = provider == "gemini" ? AiThinking.Normalize(thinkingLevel) : "none" };
+        var sw = Stopwatch.StartNew();
+        try
         {
-            "gemini" => await CallGeminiAsync(model, apiKey.Trim(), systemPrompt, userPrompt, cleanImg, maxOutputTokens),
-            "openai" => await CallOpenAiAsync(model, apiKey.Trim(), baseUrl, systemPrompt, userPrompt, cleanImg, maxOutputTokens),
-            "claude" => await CallClaudeAsync(model, apiKey.Trim(), systemPrompt, userPrompt, cleanImg, maxOutputTokens),
-            "ollama" => await CallOllamaAsync(model, baseUrl, systemPrompt, userPrompt),
-            _ => throw new InvalidOperationException($"Unsupported AI provider: {provider}")
-        };
+            return provider switch
+            {
+                "gemini" => await CallGeminiAsync(model, apiKey.Trim(), systemPrompt, userPrompt, cleanImg, maxOutputTokens, rec),
+                "openai" => await CallOpenAiAsync(model, apiKey.Trim(), baseUrl, systemPrompt, userPrompt, cleanImg, maxOutputTokens, rec),
+                "claude" => await CallClaudeAsync(model, apiKey.Trim(), systemPrompt, userPrompt, cleanImg, maxOutputTokens, rec),
+                "ollama" => await CallOllamaAsync(model, baseUrl, systemPrompt, userPrompt),
+                _ => throw new InvalidOperationException($"Unsupported AI provider: {provider}")
+            };
+        }
+        catch (Exception ex)
+        {
+            rec.Status = "실패: " + (ex.Message.Length > 160 ? ex.Message[..160] : ex.Message);
+            throw;
+        }
+        finally
+        {
+            rec.Ms = sw.ElapsedMilliseconds;
+            AiCallLog.Add(rec);
+        }
     }
 
     private static string? SanitizeBase64Png(string? raw)
@@ -747,10 +768,19 @@ public static class AiMissionDirector
         string? baseUrl,
         string systemPrompt,
         string userPrompt,
-        int maxOutputTokens = 1200)
+        int maxOutputTokens = 1200,
+        string thinkingLevel = "none",
+        string purpose = "ai")
     {
-        return await CallProviderRawAsync(provider, model, apiKey, baseUrl, systemPrompt, userPrompt, null, maxOutputTokens);
+        return await CallProviderRawAsync(provider, model, apiKey, baseUrl, systemPrompt, userPrompt, null, maxOutputTokens, thinkingLevel, purpose);
     }
+
+    /// <summary>
+    /// Where Gemini is reached. Tests point it at a fake with SCI_GEMINI_BASE_URL (an operator's environment only,
+    /// never a setting or a header, so no one can send the server's key elsewhere).
+    /// </summary>
+    private static string GeminiRoot() =>
+        (Environment.GetEnvironmentVariable("SCI_GEMINI_BASE_URL") is { Length: > 0 } u ? u : "https://generativelanguage.googleapis.com").TrimEnd('/');
 
     /// <summary>Room for the briefing answer (T056): 20 to 30 lines in two languages do not fit the old 1,200 tokens.</summary>
     public const int BriefingMaxOutputTokens = 8192;
@@ -761,13 +791,15 @@ public static class AiMissionDirector
         string systemPrompt,
         string userPrompt,
         string? mapImageBase64Png = null,
-        int maxOutputTokens = 1200)
+        int maxOutputTokens = 1200,
+        AiCallRecord? rec = null)
     {
+        rec ??= new AiCallRecord();
         string cleanModel = model.Trim();
         if (cleanModel.StartsWith("models/", StringComparison.OrdinalIgnoreCase))
             cleanModel = cleanModel["models/".Length..];
 
-        string url = $"https://generativelanguage.googleapis.com/v1beta/models/{Uri.EscapeDataString(cleanModel)}:generateContent?key={Uri.EscapeDataString(apiKey)}";
+        string url = $"{GeminiRoot()}/v1beta/models/{Uri.EscapeDataString(cleanModel)}:generateContent?key={Uri.EscapeDataString(apiKey)}";
         var userParts = new JsonArray { new JsonObject { ["text"] = userPrompt } };
         if (!string.IsNullOrWhiteSpace(mapImageBase64Png))
         {
@@ -802,17 +834,43 @@ public static class AiMissionDirector
                 ["maxOutputTokens"] = maxOutputTokens
             }
         };
-
-        using var req = new HttpRequestMessage(HttpMethod.Post, url)
+        // T062: the thinking level, with room for the thoughts on top of the answer's own.
+        string thinking = rec.Thinking;
+        if (thinking != "none")
         {
-            Content = new StringContent(payload.ToJsonString(), Encoding.UTF8, "application/json")
-        };
-        using var res = await Http.SendAsync(req);
-        string body = await res.Content.ReadAsStringAsync();
-        if (!res.IsSuccessStatusCode)
-            throw new HttpRequestException(ExtractErrorSummary("Gemini", (int)res.StatusCode, body));
+            payload["generationConfig"]!["thinkingConfig"] = new JsonObject { ["thinkingLevel"] = thinking };
+            payload["generationConfig"]!["maxOutputTokens"] = maxOutputTokens + AiThinking.Allowance(thinking);
+        }
+
+        async Task<(int Status, string Body)> Send()
+        {
+            using var req = new HttpRequestMessage(HttpMethod.Post, url)
+            {
+                Content = new StringContent(payload.ToJsonString(), Encoding.UTF8, "application/json")
+            };
+            using var res = await Http.SendAsync(req);
+            return ((int)res.StatusCode, await res.Content.ReadAsStringAsync());
+        }
+        var (status, body) = await Send();
+        if (status == 400 && thinking != "none")
+        {
+            // A model that does not think (flash-lite) refuses thinkingConfig: once more without it.
+            Console.WriteLine($"[AI 경고] {cleanModel}이(가) 생각 수준 {thinking}을(를) 거부해(HTTP 400) 생각 없이 다시 부릅니다: {ExtractErrorSummary("Gemini", status, body)}");
+            var gc = payload["generationConfig"]!.AsObject();
+            gc.Remove("thinkingConfig");
+            gc["maxOutputTokens"] = maxOutputTokens;
+            rec.RetriedWithoutThinking = true;
+            (status, body) = await Send();
+        }
+        if (status < 200 || status >= 300)
+            throw new HttpRequestException(ExtractErrorSummary("Gemini", status, body));
 
         var root = JsonNode.Parse(body);
+        var usage = root?["usageMetadata"];
+        rec.InputTokens = (int?)usage?["promptTokenCount"];
+        rec.OutputTokens = (int?)usage?["candidatesTokenCount"];
+        rec.ThoughtTokens = (int?)usage?["thoughtsTokenCount"];
+        rec.FinishReason = (string?)root?["candidates"]?[0]?["finishReason"];
         var parts = root?["candidates"]?[0]?["content"]?["parts"]?.AsArray();
         if (parts != null)
         {
@@ -836,7 +894,8 @@ public static class AiMissionDirector
         string systemPrompt,
         string userPrompt,
         string? mapImageBase64Png = null,
-        int maxOutputTokens = 1200)
+        int maxOutputTokens = 1200,
+        AiCallRecord? rec = null)
     {
         string rootUrl = string.IsNullOrWhiteSpace(baseUrl) ? "https://api.openai.com/v1" : baseUrl.Trim().TrimEnd('/');
         string url = rootUrl.EndsWith("/chat/completions", StringComparison.OrdinalIgnoreCase)
@@ -884,6 +943,12 @@ public static class AiMissionDirector
             throw new HttpRequestException(ExtractErrorSummary("OpenAI", (int)res.StatusCode, body));
 
         var root = JsonNode.Parse(body);
+        if (rec != null)
+        {
+            rec.InputTokens = (int?)root?["usage"]?["prompt_tokens"];
+            rec.OutputTokens = (int?)root?["usage"]?["completion_tokens"];
+            rec.FinishReason = (string?)root?["choices"]?[0]?["finish_reason"];
+        }
         return root?["choices"]?[0]?["message"]?["content"]?.GetValue<string>() ?? "";
     }
 
@@ -893,7 +958,8 @@ public static class AiMissionDirector
         string systemPrompt,
         string userPrompt,
         string? mapImageBase64Png = null,
-        int maxOutputTokens = 1200)
+        int maxOutputTokens = 1200,
+        AiCallRecord? rec = null)
     {
         const string url = "https://api.anthropic.com/v1/messages";
         JsonNode userContent = string.IsNullOrWhiteSpace(mapImageBase64Png)
@@ -938,6 +1004,12 @@ public static class AiMissionDirector
             throw new HttpRequestException(ExtractErrorSummary("Claude", (int)res.StatusCode, body));
 
         var root = JsonNode.Parse(body);
+        if (rec != null)
+        {
+            rec.InputTokens = (int?)root?["usage"]?["input_tokens"];
+            rec.OutputTokens = (int?)root?["usage"]?["output_tokens"];
+            rec.FinishReason = (string?)root?["stop_reason"];
+        }
         return root?["content"]?[0]?["text"]?.GetValue<string>() ?? "";
     }
 

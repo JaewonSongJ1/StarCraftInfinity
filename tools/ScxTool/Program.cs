@@ -521,6 +521,7 @@ class Program
         Console.WriteLine(new System.Text.Json.Nodes.JsonObject
         {
             ["problems"] = System.Text.Json.JsonSerializer.SerializeToNode(problems, Json),
+            ["styleNotes"] = System.Text.Json.JsonSerializer.SerializeToNode(ConferenceDirector.StyleNotes(script, plan), Json),
             ["script"] = System.Text.Json.JsonSerializer.SerializeToNode(script, Json),
             ["steps"] = problems.Count > 0 ? null : System.Text.Json.JsonSerializer.SerializeToNode(
                 ConferenceDirector.ToSteps(script, plan).Select(st => new { st.Action, st.Slot, st.Subtitle, st.Speaker, st.Continued, st.Objective }), Json)

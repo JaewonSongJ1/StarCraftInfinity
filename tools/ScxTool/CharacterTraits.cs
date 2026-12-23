@@ -21,6 +21,8 @@ public static class CharacterTraits
         public string Personality { get; set; } = "";
         public string SpeechStyle { get; set; } = "";
         public string ConversationRole { get; set; } = "";
+        /// <summary>formal | informal: the default register of people with this trait (T063).</summary>
+        public string SpeechRegister { get; set; } = "";
         public List<string> ConflictsWith { get; set; } = new();
     }
 
