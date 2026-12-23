@@ -8,7 +8,8 @@ namespace ScxTool;
 
 /// <summary>
 /// Section 4: Two-phase AI runtime resolver & daily safety rate limiter.
-///   1) BYOK ephemeral request headers (X-AI-Provider, X-AI-Model, X-AI-Key, X-AI-BaseUrl):
+///   1) BYOK ephemeral request headers (X-AI-Provider, X-AI-Key, X-AI-Quality; T107: gemini/claude/openai/deepseek only,
+///      no address or model from the page):
 ///      Never stored on disk/DB, never logged, bypasses server daily quota.
 ///   2) Server-managed default LLM (SERVER_AI_PROVIDER / SERVER_AI_MODEL / SERVER_AI_KEY env vars):
 ///      T106: online only for signed-in accounts, each with a few trial missions for life
@@ -81,6 +82,9 @@ public static class AiRuntimePolicy
         /// <summary>The account's trial missions when the server's AI is set up and the caller is an account; else null.</summary>
         public TrialInfo? Trial { get; set; }
 
+        /// <summary>Why the player's own key made no mission (T107): invalid_key | quota | model_missing | network | error; else null.</summary>
+        public string? AiSourceReason { get; set; }
+
         internal TrialClaim? Claim { get; set; }
 
         /// <summary>
@@ -88,14 +92,19 @@ public static class AiRuntimePolicy
         /// day's mission total, or given back when the AI did not make it. Once per request; later calls do nothing.
         /// A request that ends without calling this gives the trial mission back (the claim is disposed with it).
         /// </summary>
-        public void FinishMission(bool aiMadeMission)
+        public void FinishMission(bool aiMadeMission, string? errorKind = null)
         {
             if (Claim != null && !Claim.Settled)
             {
                 Claim.Settle(aiMadeMission);
                 if (Trial != null) Trial = TrialOf(Claim.Key);
             }
-            if (!aiMadeMission && AiSource is "trial" or "byok" or "local") AiSource = "builtin_ai_failed";
+            // T107: the player's own key refused (wrong, out of credit, no such model): the page says which. No trial
+            // mission stands in for it, so the player learns that the key needs looking at.
+            if (!aiMadeMission && AiSource == "byok") AiSourceReason = string.IsNullOrEmpty(errorKind) ? AiProviderException.Other : errorKind;
+            if (!aiMadeMission && AiSource == "byok" && errorKind is AiProviderException.InvalidKey or AiProviderException.Quota or AiProviderException.ModelNotFound)
+                AiSource = "builtin_byok_" + errorKind;
+            else if (!aiMadeMission && AiSource is "trial" or "byok" or "local") AiSource = "builtin_ai_failed";
         }
     }
 
@@ -171,11 +180,23 @@ public static class AiRuntimePolicy
         return provider != "none" && (provider == "ollama" || !string.IsNullOrWhiteSpace(key));
     }
 
-    private static bool HasByokHeader(HttpRequest req)
+    /// <summary>The providers a player may bring a key for (T107). Ollama is for this PC's own settings only.</summary>
+    public static readonly string[] ByokProviders = { "gemini", "claude", "openai", "deepseek" };
+
+    /// <summary>
+    /// The player's own key from the request headers (T107): X-AI-Provider (one of <see cref="ByokProviders"/>) and
+    /// X-AI-Key. Nothing else is taken from the page: X-AI-BaseUrl and X-AI-Model are not read, so a key goes only to
+    /// its company's official address, with the model the tier table picks. Null when there is none.
+    /// </summary>
+    public static (string Provider, string Key)? ByokFrom(HttpRequest req)
     {
         string provider = AiMissionDirector.NormalizeProvider(req.Headers["X-AI-Provider"].ToString());
-        return provider != "none" && (provider == "ollama" || !string.IsNullOrWhiteSpace(req.Headers["X-AI-Key"].ToString()));
+        string key = req.Headers["X-AI-Key"].ToString().Trim();
+        if (!ByokProviders.Contains(provider) || key.Length == 0 || key.Length > 512) return null;
+        return (provider, key);
     }
+
+    private static bool HasByokHeader(HttpRequest req) => ByokFrom(req) != null;
 
     /// <summary>
     /// The quality tier the page asks for (T102): X-AI-Quality (none | low | high), sent with or without the
@@ -242,13 +263,12 @@ public static class AiRuntimePolicy
         TrialInfo? trial = serverAi && account ? TrialOf(userKey) : null;
 
         // 1) Check ephemeral BYOK headers first (user's own key -> never stored, never logged, no server quota!)
-        string hdrProvider = AiMissionDirector.NormalizeProvider(req.Headers["X-AI-Provider"].ToString());
-        string hdrKey = req.Headers["X-AI-Key"].ToString().Trim();
-        string hdrModel = req.Headers["X-AI-Model"].ToString().Trim();
-        string hdrBaseUrl = req.Headers["X-AI-BaseUrl"].ToString().Trim();
+        var byok = ByokFrom(req);
+        string hdrProvider = byok?.Provider ?? "none";
+        string hdrKey = byok?.Key ?? "";
         string? hdrVision = req.Headers["X-AI-Send-Map-Image"].ToString();
 
-        bool hasByokHeader = hdrProvider != "none" && (hdrProvider == "ollama" || !string.IsNullOrWhiteSpace(hdrKey));
+        bool hasByokHeader = byok != null;
         string? hdrQuality = HeaderQuality(req);
         // T102: quality "none" calls no AI and uses no quota, whoever would pay
         if (hdrQuality == AiQuality.None || (hdrQuality == null && !hasByokHeader && !serverAi && AiQuality.Of(localSettings) == AiQuality.None)
@@ -263,8 +283,8 @@ public static class AiRuntimePolicy
             var cloned = CloneSettings(localSettings);
             cloned.AiProvider = hdrProvider;
             cloned.AiApiKey = hdrKey;
-            cloned.AiModel = string.IsNullOrWhiteSpace(hdrModel) ? AiMissionDirector.GetDefaultModel(hdrProvider) : hdrModel;
-            cloned.AiBaseUrl = hdrBaseUrl;
+            cloned.AiModel = AiMissionDirector.GetDefaultModel(hdrProvider);   // the tier table picks the real models (T107)
+            cloned.AiBaseUrl = "";                                              // official address only (T107)
             // The player's own quality tier with their own key (T102); none sent = the saved one (high by default).
             if (hdrQuality != null) cloned.AiQuality = hdrQuality;
             if (!string.IsNullOrWhiteSpace(hdrVision))

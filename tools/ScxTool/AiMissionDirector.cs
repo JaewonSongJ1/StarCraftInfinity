@@ -117,6 +117,8 @@ public static class AiMissionDirector
         public bool Retried { get; init; }
         /// <summary>What became of the AI script (T105): null = used as it came, "fixed" = used after mending, "fallback" = the built-in script instead.</summary>
         public string? ScriptOutcome { get; init; }
+        /// <summary>Why the AI call failed (T107): <see cref="AiProviderException.Kind"/>, or null.</summary>
+        public string? ErrorKind { get; init; }
     }
 
     public sealed record AiTestResult(
@@ -137,6 +139,7 @@ public static class AiMissionDirector
         "gemini" or "google" => "gemini",
         "openai" or "gpt" => "openai",
         "claude" or "anthropic" => "claude",
+        "deepseek" => "deepseek",   // T107
         "ollama" or "local" => "ollama",
         _ => "none"
     };
@@ -144,8 +147,9 @@ public static class AiMissionDirector
     public static string GetDefaultModel(string provider) => NormalizeProvider(provider) switch
     {
         "gemini" => "gemini-4-helium",   // T062: the user's choice, to see what the app can do
-        "openai" => "gpt-4o-mini",
-        "claude" => "claude-3-5-haiku-latest",
+        "openai" => AiQuality.Table["openai"].Heavy,     // T107: the tier table decides; this is only a fallback name
+        "claude" => AiQuality.Table["claude"].Heavy,
+        "deepseek" => AiQuality.Table["deepseek"].Heavy,
         "ollama" => "llama3.1",
         _ => ""
     };
@@ -207,7 +211,7 @@ public static class AiMissionDirector
         catch (Exception ex)
         {
             Console.WriteLine($"[AI 경고] 미션 브리핑 AI 실패({provider}/{model}) → 내장 템플릿 사용: {ex.Message}");
-            return new AiGenerationResult(false, provider, model, null, $"AI 연결 실패({ex.Message}) — 내장 템플릿 사용");
+            return new AiGenerationResult(false, provider, model, null, $"AI 연결 실패({ex.Message}) — 내장 템플릿 사용") { ErrorKind = (ex as AiProviderException)?.Kind ?? AiProviderException.Other };
         }
     }
 
@@ -437,6 +441,40 @@ public static class AiMissionDirector
         }
     }
 
+    /// <summary>The answer of a key check (T107): result is ok | invalid_key | quota | model_missing | network | error.</summary>
+    public sealed record KeyCheckResult(string Result, string Provider, string Model, long Ms, string Message);
+
+    /// <summary>
+    /// Checks a player's own key with one very small call to the model the tier uses for missions (T107). Never says
+    /// the key; a provider's message is passed on only with the key taken out.
+    /// </summary>
+    public static KeyCheckResult CheckKey(string provider, string apiKey, string quality)
+    {
+        var settings = new CampaignServer.ServerSettings { AiProvider = provider, AiApiKey = apiKey, AiQuality = quality == AiQuality.None ? AiQuality.High : quality };
+        var route = AiQuality.For(settings, AiQuality.Use.ConnectionTest);
+        var sw = Stopwatch.StartNew();
+        try
+        {
+            CallProviderRawAsync(route.Provider, route.Model, apiKey, null,
+                "Reply strictly with valid JSON: {\"status\":\"ok\"}", "Ping test. Return {\"status\":\"ok\"}.",
+                maxOutputTokens: 64, thinkingLevel: route.Thinking, purpose: "key check").GetAwaiter().GetResult();
+            return new KeyCheckResult("ok", route.Provider, route.Model, sw.ElapsedMilliseconds, $"연결됨 ({route.Provider} / {route.Model})");
+        }
+        catch (Exception ex)
+        {
+            var e = AiProviderException.From(ex, apiKey);
+            string msg = e.Kind switch
+            {
+                AiProviderException.InvalidKey => "키가 맞지 않습니다. 키를 다시 확인해 주세요.",
+                AiProviderException.Quota => "크레딧이 부족하거나 사용 한도에 걸렸습니다. 제공자 계정을 확인해 주세요.",
+                AiProviderException.ModelNotFound => $"이 키로는 {route.Model} 모델을 쓸 수 없습니다.",
+                AiProviderException.Network => "제공자에 연결하지 못했습니다. 잠시 뒤 다시 시도해 주세요.",
+                _ => "확인하지 못했습니다: " + (e.Message.Length > 200 ? e.Message[..200] : e.Message)
+            };
+            return new KeyCheckResult(e.Kind, route.Provider, route.Model, sw.ElapsedMilliseconds, msg);
+        }
+    }
+
     public static AiModelsResult ListModels(CampaignServer.ServerSettings settings)
     {
         string provider = NormalizeProvider(settings.AiProvider);
@@ -452,7 +490,7 @@ public static class AiMissionDirector
                 "gemini" => ListGeminiModelsAsync(settings.AiApiKey.Trim()).GetAwaiter().GetResult(),
                 "openai" => ListOpenAiModelsAsync(settings.AiApiKey.Trim(), settings.AiBaseUrl).GetAwaiter().GetResult(),
                 "ollama" => ListOllamaModelsAsync(settings.AiBaseUrl).GetAwaiter().GetResult(),
-                "claude" => new List<string> { "claude-3-5-haiku-latest", "claude-3-7-sonnet-latest", "claude-sonnet-4-0" },
+                "claude" or "deepseek" => new List<string> { AiQuality.Table[provider].Light, AiQuality.Table[provider].Heavy },
                 _ => new List<string>()
             };
 
@@ -475,7 +513,7 @@ public static class AiMissionDirector
         using var res = await Http.SendAsync(req);
         string body = await res.Content.ReadAsStringAsync();
         if (!res.IsSuccessStatusCode)
-            throw new HttpRequestException(ExtractErrorSummary("Gemini", (int)res.StatusCode, body));
+            throw ProviderError("Gemini", (int)res.StatusCode, body);
 
         var list = new List<string>();
         var root = JsonNode.Parse(body);
@@ -513,7 +551,7 @@ public static class AiMissionDirector
         using var res = await Http.SendAsync(req);
         string body = await res.Content.ReadAsStringAsync();
         if (!res.IsSuccessStatusCode)
-            throw new HttpRequestException(ExtractErrorSummary("OpenAI", (int)res.StatusCode, body));
+            throw ProviderError("OpenAI", (int)res.StatusCode, body);
 
         var list = new List<string>();
         var root = JsonNode.Parse(body);
@@ -534,7 +572,7 @@ public static class AiMissionDirector
         using var res = await Http.GetAsync($"{rootUrl}/api/tags");
         string body = await res.Content.ReadAsStringAsync();
         if (!res.IsSuccessStatusCode)
-            throw new HttpRequestException(ExtractErrorSummary("Ollama", (int)res.StatusCode, body));
+            throw ProviderError("Ollama", (int)res.StatusCode, body);
 
         var list = new List<string>();
         var root = JsonNode.Parse(body);
@@ -666,7 +704,7 @@ public static class AiMissionDirector
     {
         string? cleanImg = SanitizeBase64Png(mapImageBase64Png);
         // Every call goes in the server log with its time and tokens (T062); never the key or the prompt.
-        var rec = new AiCallRecord { Purpose = purpose, Provider = provider, Model = model, Thinking = provider == "gemini" ? AiThinking.Normalize(thinkingLevel) : "none" };
+        var rec = new AiCallRecord { Purpose = purpose, Provider = provider, Model = model, Thinking = provider == "ollama" ? "none" : AiThinking.Normalize(thinkingLevel) };
         var sw = Stopwatch.StartNew();
         try
         {
@@ -675,14 +713,17 @@ public static class AiMissionDirector
                 "gemini" => await CallGeminiAsync(model, apiKey.Trim(), systemPrompt, userPrompt, cleanImg, maxOutputTokens, rec),
                 "openai" => await CallOpenAiAsync(model, apiKey.Trim(), baseUrl, systemPrompt, userPrompt, cleanImg, maxOutputTokens, rec),
                 "claude" => await CallClaudeAsync(model, apiKey.Trim(), systemPrompt, userPrompt, cleanImg, maxOutputTokens, rec),
+                "deepseek" => await CallOpenAiAsync(model, apiKey.Trim(), null, systemPrompt, userPrompt, null, maxOutputTokens, rec, deepSeek: true),
                 "ollama" => await CallOllamaAsync(model, baseUrl, systemPrompt, userPrompt),
                 _ => throw new InvalidOperationException($"Unsupported AI provider: {provider}")
             };
         }
         catch (Exception ex)
         {
-            rec.Status = "실패: " + (ex.Message.Length > 160 ? ex.Message[..160] : ex.Message);
-            throw;
+            // T107: sorted and without the key, for the log, the error answer and the page
+            var safe = AiProviderException.From(ex, apiKey);
+            rec.Status = "실패: " + (safe.Message.Length > 160 ? safe.Message[..160] : safe.Message);
+            throw safe;
         }
         finally
         {
@@ -806,7 +847,7 @@ public static class AiMissionDirector
             (status, body) = await Send();
         }
         if (status < 200 || status >= 300)
-            throw new HttpRequestException(ExtractErrorSummary("Gemini", status, body));
+            throw ProviderError("Gemini", status, body);
 
         var root = JsonNode.Parse(body);
         var usage = root?["usageMetadata"];
@@ -830,6 +871,42 @@ public static class AiMissionDirector
         return "";
     }
 
+    /// <summary>
+    /// Where OpenAI is reached: the local settings' address on this PC (an OpenAI-compatible server), else the official
+    /// one. A player's own key online never has an address (X-AI-BaseUrl is not read, T107). Tests point it at a fake
+    /// with SCI_OPENAI_BASE_URL (an operator's environment only).
+    /// </summary>
+    private static string OpenAiRoot(string? baseUrl)
+    {
+        string root = !string.IsNullOrWhiteSpace(baseUrl) ? baseUrl.Trim()
+            : Environment.GetEnvironmentVariable("SCI_OPENAI_BASE_URL") is { Length: > 0 } u ? u : "https://api.openai.com/v1";
+        root = root.TrimEnd('/');
+        return root.EndsWith("/chat/completions", StringComparison.OrdinalIgnoreCase) ? root[..^"/chat/completions".Length] : root;
+    }
+
+    /// <summary>DeepSeek's official address only (T107); SCI_DEEPSEEK_BASE_URL for tests.</summary>
+    private static string DeepSeekRoot() =>
+        (Environment.GetEnvironmentVariable("SCI_DEEPSEEK_BASE_URL") is { Length: > 0 } u ? u : "https://api.deepseek.com").TrimEnd('/');
+
+    /// <summary>Anthropic's official address only; SCI_ANTHROPIC_BASE_URL for tests.</summary>
+    private static string ClaudeRoot() =>
+        (Environment.GetEnvironmentVariable("SCI_ANTHROPIC_BASE_URL") is { Length: > 0 } u ? u : "https://api.anthropic.com").TrimEnd('/');
+
+    /// <summary>A provider's error answer as a sorted, key-free failure (T107).</summary>
+    private static AiProviderException ProviderError(string provider, int status, string body)
+    {
+        string summary = ExtractErrorSummary(provider, status, body);
+        return new AiProviderException(AiProviderException.Classify(status, summary), status, summary);
+    }
+
+    /// <summary>
+    /// OpenAI and DeepSeek (T107), both on the Chat Completions format. JSON mode (response_format json_object) for
+    /// both; no temperature (the reasoning models take only the default).
+    ///   OpenAI:   reasoning_effort "none" (light) or "low" (heavy), max_completion_tokens.
+    ///   DeepSeek: thinking {type: disabled | enabled}, with reasoning_effort "low" when enabled; max_tokens.
+    /// A server that refuses one of these settings (HTTP 400 naming it) is asked once more without it, so an
+    /// OpenAI-compatible local server and a model that takes fewer settings still answer.
+    /// </summary>
     private static async Task<string> CallOpenAiAsync(
         string model,
         string apiKey,
@@ -838,14 +915,15 @@ public static class AiMissionDirector
         string userPrompt,
         string? mapImageBase64Png = null,
         int maxOutputTokens = 1200,
-        AiCallRecord? rec = null)
+        AiCallRecord? rec = null,
+        bool deepSeek = false)
     {
-        string rootUrl = string.IsNullOrWhiteSpace(baseUrl) ? "https://api.openai.com/v1" : baseUrl.Trim().TrimEnd('/');
-        string url = rootUrl.EndsWith("/chat/completions", StringComparison.OrdinalIgnoreCase)
-            ? rootUrl
-            : $"{rootUrl}/chat/completions";
+        rec ??= new AiCallRecord();
+        string providerName = deepSeek ? "DeepSeek" : "OpenAI";
+        string url = (deepSeek ? DeepSeekRoot() : OpenAiRoot(baseUrl)) + "/chat/completions";
+        string thinking = rec.Thinking;
 
-        JsonNode userContent = string.IsNullOrWhiteSpace(mapImageBase64Png)
+        JsonNode userContent = string.IsNullOrWhiteSpace(mapImageBase64Png) || deepSeek
             ? JsonValue.Create(userPrompt)!
             : new JsonArray
             {
@@ -861,11 +939,10 @@ public static class AiMissionDirector
                 }
             };
 
+        int room = maxOutputTokens + AiThinking.Allowance(thinking);
         var payload = new JsonObject
         {
             ["model"] = model,
-            ["temperature"] = 0.8,
-            ["max_tokens"] = maxOutputTokens,
             ["response_format"] = new JsonObject { ["type"] = "json_object" },
             ["messages"] = new JsonArray
             {
@@ -873,28 +950,58 @@ public static class AiMissionDirector
                 new JsonObject { ["role"] = "user", ["content"] = userContent }
             }
         };
-
-        using var req = new HttpRequestMessage(HttpMethod.Post, url)
+        if (deepSeek)
         {
-            Content = new StringContent(payload.ToJsonString(), Encoding.UTF8, "application/json")
-        };
-        req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", apiKey);
+            payload["max_tokens"] = room;
+            payload["thinking"] = new JsonObject { ["type"] = thinking == "none" ? "disabled" : "enabled" };
+            if (thinking != "none") payload["reasoning_effort"] = thinking;
+        }
+        else
+        {
+            payload["max_completion_tokens"] = room;
+            payload["reasoning_effort"] = thinking;   // "none" on the light model, "low" on the heavy one
+        }
 
-        using var res = await Http.SendAsync(req);
-        string body = await res.Content.ReadAsStringAsync();
-        if (!res.IsSuccessStatusCode)
-            throw new HttpRequestException(ExtractErrorSummary("OpenAI", (int)res.StatusCode, body));
+        async Task<(int Status, string Body)> Send()
+        {
+            using var req = new HttpRequestMessage(HttpMethod.Post, url)
+            {
+                Content = new StringContent(payload.ToJsonString(), Encoding.UTF8, "application/json")
+            };
+            req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", apiKey);
+            using var res = await Http.SendAsync(req);
+            return ((int)res.StatusCode, await res.Content.ReadAsStringAsync());
+        }
+        var (status, body) = await Send();
+        // One retry without the settings a server refused by name (a local OpenAI-compatible server, an older model).
+        for (int i = 0; i < 2 && status == 400; i++)
+        {
+            string lower = body.ToLowerInvariant();
+            string? drop = new[] { "reasoning_effort", "thinking", "response_format", "max_completion_tokens" }.FirstOrDefault(k => payload.ContainsKey(k) && lower.Contains(k));
+            if (drop == null) break;
+            Console.WriteLine($"[AI 경고] {providerName} {model}이(가) {drop} 설정을 받지 않아(HTTP 400) 빼고 다시 부릅니다.");
+            payload.Remove(drop);
+            if (drop == "max_completion_tokens") payload["max_tokens"] = room;
+            if (drop is "reasoning_effort" or "thinking") rec.RetriedWithoutThinking = true;
+            (status, body) = await Send();
+        }
+        if (status < 200 || status >= 300)
+            throw ProviderError(providerName, status, body);
 
         var root = JsonNode.Parse(body);
-        if (rec != null)
-        {
-            rec.InputTokens = (int?)root?["usage"]?["prompt_tokens"];
-            rec.OutputTokens = (int?)root?["usage"]?["completion_tokens"];
-            rec.FinishReason = (string?)root?["choices"]?[0]?["finish_reason"];
-        }
+        var usage = root?["usage"];
+        rec.InputTokens = (int?)usage?["prompt_tokens"];
+        rec.OutputTokens = (int?)usage?["completion_tokens"];
+        rec.ThoughtTokens = (int?)usage?["completion_tokens_details"]?["reasoning_tokens"];
+        rec.FinishReason = (string?)root?["choices"]?[0]?["finish_reason"];
         return root?["choices"]?[0]?["message"]?["content"]?.GetValue<string>() ?? "";
     }
 
+    /// <summary>
+    /// Claude (T107: the current models). Thinking "none" turns it off (the light Haiku); "low" leaves adaptive
+    /// thinking on with effort low (the heavy Sonnet, which cannot turn it off). No temperature (the current models take
+    /// only the default) and no prefill; the answer is the text blocks, after any thinking block. A refusal is a failure.
+    /// </summary>
     private static async Task<string> CallClaudeAsync(
         string model,
         string apiKey,
@@ -904,7 +1011,9 @@ public static class AiMissionDirector
         int maxOutputTokens = 1200,
         AiCallRecord? rec = null)
     {
-        const string url = "https://api.anthropic.com/v1/messages";
+        rec ??= new AiCallRecord();
+        string url = ClaudeRoot() + "/v1/messages";
+        string thinking = rec.Thinking;
         JsonNode userContent = string.IsNullOrWhiteSpace(mapImageBase64Png)
             ? JsonValue.Create(userPrompt)!
             : new JsonArray
@@ -925,35 +1034,38 @@ public static class AiMissionDirector
         var payload = new JsonObject
         {
             ["model"] = model,
-            ["max_tokens"] = Math.Max(700, maxOutputTokens),
-            ["temperature"] = 0.8,
+            ["max_tokens"] = Math.Max(700, maxOutputTokens) + AiThinking.Allowance(thinking),
             ["system"] = systemPrompt,
+            ["output_config"] = new JsonObject { ["effort"] = "low" },
             ["messages"] = new JsonArray
             {
                 new JsonObject { ["role"] = "user", ["content"] = userContent }
             }
         };
+        if (thinking == "none") payload["thinking"] = new JsonObject { ["type"] = "disabled" };
 
         using var req = new HttpRequestMessage(HttpMethod.Post, url)
         {
             Content = new StringContent(payload.ToJsonString(), Encoding.UTF8, "application/json")
         };
         req.Headers.Add("x-api-key", apiKey);
-        req.Headers.Add("anthropic-version", "2023-06-01");
+        req.Headers.Add("anthropic-version", "2026-10-21");
 
         using var res = await Http.SendAsync(req);
         string body = await res.Content.ReadAsStringAsync();
         if (!res.IsSuccessStatusCode)
-            throw new HttpRequestException(ExtractErrorSummary("Claude", (int)res.StatusCode, body));
+            throw ProviderError("Claude", (int)res.StatusCode, body);
 
         var root = JsonNode.Parse(body);
-        if (rec != null)
-        {
-            rec.InputTokens = (int?)root?["usage"]?["input_tokens"];
-            rec.OutputTokens = (int?)root?["usage"]?["output_tokens"];
-            rec.FinishReason = (string?)root?["stop_reason"];
-        }
-        return root?["content"]?[0]?["text"]?.GetValue<string>() ?? "";
+        rec.InputTokens = (int?)root?["usage"]?["input_tokens"];
+        rec.OutputTokens = (int?)root?["usage"]?["output_tokens"];
+        rec.FinishReason = (string?)root?["stop_reason"];
+        if (rec.FinishReason == "refusal")
+            throw new AiProviderException(AiProviderException.Other, 200, "Claude가 요청을 거절함(refusal)");
+        var sb = new StringBuilder();
+        foreach (var block in root?["content"]?.AsArray() ?? new JsonArray())
+            if ((string?)block?["type"] == "text") sb.Append((string?)block?["text"]);
+        return sb.ToString();
     }
 
     private static async Task<string> CallOllamaAsync(string model, string? baseUrl, string systemPrompt, string userPrompt)
@@ -981,7 +1093,7 @@ public static class AiMissionDirector
         using var res = await Http.SendAsync(req);
         string body = await res.Content.ReadAsStringAsync();
         if (!res.IsSuccessStatusCode)
-            throw new HttpRequestException(ExtractErrorSummary("Ollama", (int)res.StatusCode, body));
+            throw ProviderError("Ollama", (int)res.StatusCode, body);
 
         var root = JsonNode.Parse(body);
         return root?["message"]?["content"]?.GetValue<string>() ?? "";

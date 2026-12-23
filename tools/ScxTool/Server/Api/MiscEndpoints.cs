@@ -64,6 +64,31 @@ public static partial class CampaignServer
             return true;
         }
 
+        // T107: checks a player's own key (X-AI-Provider, X-AI-Key, X-AI-Quality headers) with one very small call.
+        // Answers result ok | invalid_key | quota | model_missing | network | error (never the key), and
+        // missing_key / too_many. At most SERVER_AI_KEY_CHECK_PER_MINUTE (5) a minute per account or address, so the
+        // server is no tool for trying keys.
+        if (method == "POST" && path == "/api/ai/check-key")
+        {
+            var byok = AiRuntimePolicy.ByokFrom(ctx.Request);
+            if (byok == null)
+            {
+                WriteJson(ctx.Response, 400, new { ok = false, result = "missing_key", message = "제공자(gemini, claude, openai, deepseek)와 키를 보내 주세요." });
+                return true;
+            }
+            string who = "keycheck:" + (AiRuntimePolicy.IsAccount(userId) ? "u:" + LocalFileCampaignStore.SanitizeUserId(userId) : "ip:" + AiRuntimePolicy.GetClientIp(ctx.Request));
+            int perMinute = AiRuntimePolicy.GetEnvInt("SERVER_AI_KEY_CHECK_PER_MINUTE", 5);
+            if (AiRuntimePolicy.CountPreviewInLastMinute(who, DateTime.UtcNow.Ticks) > perMinute)
+            {
+                WriteJson(ctx.Response, 429, new { ok = false, result = "too_many", message = $"연결 확인은 1분에 {perMinute}번까지입니다. 잠시 뒤 다시 눌러 주세요." });
+                return true;
+            }
+            string quality = AiQuality.Normalize(ctx.Request.Headers["X-AI-Quality"].ToString());
+            var check = AiMissionDirector.CheckKey(byok.Value.Provider, byok.Value.Key, quality);
+            WriteJson(ctx.Response, 200, new { ok = check.Result == "ok", result = check.Result, provider = check.Provider, model = check.Model, ms = check.Ms, message = check.Message });
+            return true;
+        }
+
         if (method == "POST" && path == "/api/shutdown")
         {
             if (IsOnlineCloudMode)

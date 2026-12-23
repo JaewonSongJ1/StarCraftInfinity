@@ -127,7 +127,7 @@ public static partial class CampaignServer
             var spec = compiled.Spec;
             var aiResult = compiled.AiCreative;
             // T106: a trial mission counts only when the AI made the mission (its script, not the built-in one)
-            aiResStart.FinishMission(aiResult.UsedAi && aiResult.ScriptOutcome != "fallback");
+            aiResStart.FinishMission(aiResult.UsedAi && aiResult.ScriptOutcome != "fallback", aiResult.ErrorKind);
 
             string genSpecDir = Path.Combine(workspaceRoot, "campaign", "generated_specs");
             string scSpecDir = StrategicMapEngine.GetStore(workspaceRoot).GetGeneratedSpecsDir(userId, scenarioId);
@@ -250,6 +250,7 @@ public static partial class CampaignServer
                 message = startMsg,
                 aiMode = aiResStart.Mode,
                 aiSource = aiResStart.AiSource,   // T106
+                aiSourceReason = aiResStart.AiSourceReason,   // T107
                 trial = aiResStart.Trial,
                 aiQuotaExceeded = aiResStart.QuotaExceeded,
                 aiNotice = aiResStart.Notice,
@@ -367,7 +368,7 @@ public static partial class CampaignServer
             var spec = compiled.Spec;
             var aiResult = compiled.AiCreative;
             // T106: a trial mission counts only when the AI made the mission (its script, not the built-in one)
-            aiResSw.FinishMission(aiResult.UsedAi && aiResult.ScriptOutcome != "fallback");
+            aiResSw.FinishMission(aiResult.UsedAi && aiResult.ScriptOutcome != "fallback", aiResult.ErrorKind);
 
             string genSpecDir = Path.Combine(workspaceRoot, "campaign", "generated_specs");
             string scSpecDir = StrategicMapEngine.GetStore(workspaceRoot).GetGeneratedSpecsDir(userId, scenarioId);
@@ -457,6 +458,7 @@ public static partial class CampaignServer
                 aiProvider = aiResult.UsedAi ? aiResult.Provider : turnPlan.UsedAi ? turnPlan.Provider : aiResult.Provider,   // T102: the mission's model first (the turn plan may use the light one)
                 aiModel = aiResult.UsedAi ? aiResult.Model : turnPlan.UsedAi ? turnPlan.Model : aiResult.Model,
                 aiSource = aiResSw.AiSource,   // T106
+                aiSourceReason = aiResSw.AiSourceReason,   // T107
                 trial = aiResSw.Trial,
                 missionId,
                 missionTitle = spec.Title,
