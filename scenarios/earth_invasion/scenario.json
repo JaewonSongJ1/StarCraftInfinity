@@ -339,6 +339,164 @@
       }
     }
   ],
+  "traitorFactions": [
+    {
+      "id": "earth_iron_crown",
+      "race": "Terran",
+      "splitFrom": "earth_un",
+      "kind": "rebel",
+      "name": "강철 왕관 군벌",
+      "nameEn": "Iron Crown Warlords",
+      "color": "#ef4444",
+      "emblem": "총열로 엮은 왕관",
+      "summary": "침공의 혼란을 틈타 지구 방위 연합에 반기를 든 군벌이다. 무너진 도시의 물자와 피난민을 약탈해 세력을 키운다.",
+      "summaryEn": "Warlords who turned on the Earth Defense Alliance in the chaos of the invasion, growing strong by looting ruined cities and refugees.",
+      "motive": "연합의 보급 창고와 피난 도시를 빼앗아 자기 왕국을 세우려 한다.",
+      "alliesWith": [],
+      "allianceNote": "누구와도 손잡지 않는다. 동족 1:1이나 1:1:1에만 나온다.",
+      "earliestPhase": "mid",
+      "leader": {
+        "id": "basil_gromov",
+        "name": "군벌 총수 바실 그로모프",
+        "title": "강철 왕관 군벌 총수",
+        "isLeader": true,
+        "portraitUnitId": 3,
+        "portraitUnit": "Goliath",
+        "speechStyle": "거만하고 위협적인 말투. 연합을 무능한 늙은이들이라 부른다",
+        "traits": [
+          "arrogant_conqueror",
+          "greedy_profiteer"
+        ],
+        "speechRegister": "informal"
+      }
+    },
+    {
+      "id": "earth_spore_militia",
+      "race": "Terran",
+      "splitFrom": "earth_un",
+      "kind": "brainwashed",
+      "name": "포자 감염 민병대",
+      "nameEn": "Spore-Bound Militia",
+      "color": "#78716c",
+      "emblem": "점막에 덮인 연합 휘장",
+      "summary": "포자에 오래 노출돼 군체의 신호에 정신이 묶인 연합 민병대다. 사람의 말을 하지만 군체의 뜻대로 움직인다.",
+      "summaryEn": "Alliance militia whose minds were bound to the swarm after long spore exposure. They still speak like people, but move as the swarm wills.",
+      "motive": "군체가 가리키는 연합 방어선과 피난 도시를 안에서부터 무너뜨린다.",
+      "alliesWith": [
+        "zerg_swarm"
+      ],
+      "allianceNote": "동맹이 아니라 조종이다. 행성 포식 군체가 민병대를 앞세워 함께 공격한다(군체의 무외교 원칙과 어긋나지 않는다).",
+      "earliestPhase": "mid",
+      "leader": {
+        "id": "lee_seonwoo",
+        "name": "감염 대위 이선우",
+        "title": "포자 감염 민병대 지휘관",
+        "isLeader": true,
+        "portraitUnitId": 34,
+        "portraitUnit": "Medic",
+        "speechStyle": "예전 말투와 군체의 속삭임이 뒤섞인다. 옛 동료의 이름을 부르며 항복을 권한다",
+        "traits": [
+          "cold_machine",
+          "sadistic_tormentor"
+        ],
+        "speechRegister": "informal"
+      }
+    },
+    {
+      "id": "earth_bound_brood",
+      "race": "Zerg",
+      "splitFrom": "zerg_swarm",
+      "kind": "brainwashed",
+      "name": "속박된 무리",
+      "nameEn": "Bound Brood",
+      "color": "#84cc16",
+      "emblem": "황금 족쇄를 찬 갑각",
+      "summary": "황금 집행 함대가 사이오닉 족쇄로 붙잡아 길들인 군체의 한 갈래다. 함대의 명령대로 옛 군체를 공격한다.",
+      "summaryEn": "A strand of the swarm captured and tamed by the Golden Enforcer Fleet with psionic shackles. It attacks its old swarm on the fleet's orders.",
+      "motive": "족쇄가 명령하는 대로 행성 포식 군체의 번식지를 정화 함대보다 먼저 친다.",
+      "alliesWith": [
+        "protoss_exped"
+      ],
+      "allianceNote": "황금 집행 함대가 속박된 무리를 앞세워 함께 공격한다.",
+      "earliestPhase": "mid",
+      "leader": {
+        "id": "ikar",
+        "name": "속박 여왕 이카르",
+        "title": "속박된 무리 우두머리",
+        "isLeader": true,
+        "portraitUnitId": 45,
+        "portraitUnit": "Queen",
+        "speechStyle": "억눌린 목소리의 짧은 존댓말. 족쇄를 원망하면서도 명령을 되풀이한다",
+        "traits": [
+          "cold_machine",
+          "battle_weary"
+        ],
+        "speechRegister": "formal"
+      }
+    },
+    {
+      "id": "earth_covenant_defectors",
+      "race": "Protoss",
+      "splitFrom": "protoss_exped",
+      "kind": "rebel",
+      "name": "맹약 이탈단",
+      "nameEn": "Covenant Defectors",
+      "color": "#06b6d4",
+      "emblem": "푸른 손바닥 문양",
+      "summary": "함대의 정화 작전이 인류까지 해친다며 집행관의 명령을 거부하고 떠난 기사들이다. 인류를 지키겠다는 맹약을 내세운다.",
+      "summaryEn": "Knights who refused the Executor's orders, saying the purge harms humanity too, and left the fleet under an oath to protect humans.",
+      "motive": "정화 함대의 작전 거점을 끊어 인류 도시를 정화로부터 지키려 한다.",
+      "alliesWith": [
+        "earth_un"
+      ],
+      "allianceNote": "지구 방위 연합과 손잡고 정화 함대에 맞선다.",
+      "earliestPhase": "mid",
+      "leader": {
+        "id": "asel",
+        "name": "이탈 기사 아셀",
+        "title": "맹약 이탈단 기사",
+        "isLeader": true,
+        "portraitUnitId": 65,
+        "portraitUnit": "Zealot",
+        "speechStyle": "곧고 단정한 존댓말. 옛 형제들에게 명예를 묻는다",
+        "traits": [
+          "idealist_righteous",
+          "honor_bound"
+        ],
+        "speechRegister": "formal"
+      }
+    },
+    {
+      "id": "earth_white_flame",
+      "race": "Protoss",
+      "splitFrom": "protoss_exped",
+      "kind": "cult",
+      "name": "백열 정화단",
+      "nameEn": "White Flame Purgers",
+      "color": "#ec4899",
+      "emblem": "흰 불꽃 속의 눈",
+      "summary": "지구는 인류째 불태워야 정화된다고 믿는 함대 안의 광신도 집단이다. 지구를 돌려주겠다는 함대의 약속을 배신이라 부른다.",
+      "summaryEn": "Zealots in the fleet who believe Earth can only be cleansed by burning it, humans and all, and call the promise to return Earth a betrayal.",
+      "motive": "함대의 지휘부를 무너뜨리고 지구 전역을 불태우려 한다.",
+      "alliesWith": [],
+      "allianceNote": "누구와도 손잡지 않는다. 동족 1:1이나 1:1:1에만 나온다.",
+      "earliestPhase": "mid",
+      "leader": {
+        "id": "korben",
+        "name": "정화 사제 코르벤",
+        "title": "백열 정화단 사제",
+        "isLeader": true,
+        "portraitUnitId": 67,
+        "portraitUnit": "High Templar",
+        "speechStyle": "불길한 설교조의 존댓말. 모든 것을 불태워야 한다고 되풀이한다",
+        "traits": [
+          "zealous_believer",
+          "sadistic_tormentor"
+        ],
+        "speechRegister": "formal"
+      }
+    }
+  ],
   "territoryMap": {
     "wld_001": "earth_un",
     "wld_002": "earth_un",
