@@ -174,7 +174,7 @@ public static partial class StrategicMapEngine
         {
             var lastStand = world.Nodes.Last();
             lastStand.Owner = newFac.Id;
-            lastStand.LossReason = null;
+            lastStand.LossReason = null; lastStand.RebelTraitorId = null;
             RebuildTerritoryMapBasic(sc, world);
             var defNode = sc.Nodes.FirstOrDefault(x => x.Id == lastStand.Id);
             contextNote = $"{newFac.Name}의 최후 잔당이 {defNode?.Name ?? lastStand.Id}에서 대역전 반격을 개시합니다.";

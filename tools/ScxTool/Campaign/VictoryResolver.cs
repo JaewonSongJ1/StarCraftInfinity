@@ -89,7 +89,7 @@ public static partial class StrategicMapEngine
             {
                 n.Owner = world.PlayerFactionId;
                 n.Flashpoint = false;
-                n.LossReason = null;
+                n.LossReason = null; n.RebelTraitorId = null;
                 n.IsDeepStrike = false;
                 n.DeepStrikeKind = null;
             }
@@ -188,7 +188,7 @@ public static partial class StrategicMapEngine
                 string rescuedFacId = world.CurrentMission.DiplomacyTargetFactionId!;
                 if (fp.Owner.Equals(rescuedFacId, StringComparison.OrdinalIgnoreCase))
                 {
-                    fp.LossReason = null;
+                    fp.LossReason = null; fp.RebelTraitorId = null;
                     res.WorldEvents.Add($"{GetFaction(sc, rescuedFacId).Name}의 {defById[fp.Id].Name} 거점을 성공적으로 구원했습니다!");
                     var adj = BuildAdjacency(sc);
                     var aggressorNode = world.Nodes.FirstOrDefault(n =>
@@ -209,7 +209,7 @@ public static partial class StrategicMapEngine
                         if (!aggIsHeldBoss)
                         {
                             aggressorNode.Owner = world.PlayerFactionId;
-                            aggressorNode.LossReason = null;
+                            aggressorNode.LossReason = null; aggressorNode.RebelTraitorId = null;
                             res.CapturedNodeIds.Add(aggressorNode.Id);
                             res.CapturedNodeNames.Add(defById[aggressorNode.Id].Name);
                             // Re-target cascade strictly to the aggressor faction, NEVER the rescued ally!
@@ -223,7 +223,7 @@ public static partial class StrategicMapEngine
                 else if (canCapturePrimary)
                 {
                     fp.Owner = world.PlayerFactionId;
-                    fp.LossReason = null;
+                    fp.LossReason = null; fp.RebelTraitorId = null;
                     res.CapturedNodeIds.Add(fp.Id);
                     res.CapturedNodeNames.Add(defById[fp.Id].Name);
                     primaryCaptured = true;
@@ -234,7 +234,7 @@ public static partial class StrategicMapEngine
                 if (canCapturePrimary && rng.NextDouble() < 0.35)
                 {
                     fp.Owner = world.PlayerFactionId;
-                    fp.LossReason = null;
+                    fp.LossReason = null; fp.RebelTraitorId = null;
                     res.CapturedNodeIds.Add(fp.Id);
                     res.CapturedNodeNames.Add(defById[fp.Id].Name);
                     primaryCaptured = true;
@@ -243,7 +243,7 @@ public static partial class StrategicMapEngine
             else if (canCapturePrimary)
             {
                 fp.Owner = world.PlayerFactionId;
-                fp.LossReason = null;
+                fp.LossReason = null; fp.RebelTraitorId = null;
                 res.CapturedNodeIds.Add(fp.Id);
                 res.CapturedNodeNames.Add(defById[fp.Id].Name);
                 primaryCaptured = true;
@@ -310,7 +310,7 @@ public static partial class StrategicMapEngine
                         var c = sameFactionPool[i];
                         c.Owner = world.PlayerFactionId;
                         c.Flashpoint = false;
-                        c.LossReason = null;
+                        c.LossReason = null; c.RebelTraitorId = null;
                         res.CapturedNodeIds.Add(c.Id);
                         res.CapturedNodeNames.Add(defById[c.Id].Name);
                     }
@@ -355,7 +355,13 @@ public static partial class StrategicMapEngine
                             var rivalFac = GetFaction(sc, rivalId);
                             bool isSameRace = rivalFac.Race.Equals(world.PlayerRace, StringComparison.OrdinalIgnoreCase);
                             lost.Owner = rivalId;
-                            lost.LossReason = isSameRace
+                            // T121: a rebellion is raised by a turncoat faction of the player's race, backed by the
+                            // neighbouring enemy; retaking the city is fought against that traitor.
+                            var rebel = evType == "rebellion" && !isSameRace ? MissionComposition.RebelOf(sc, world, rng) : null;
+                            lost.RebelTraitorId = rebel?.Id;
+                            lost.LossReason = rebel != null
+                                ? $"{rebel.Name}의 반란이 일어나 상실했습니다 ({rivalFac.Name}이(가) 뒤를 봐줍니다). 다시 제압해야 합니다."
+                                : isSameRace
                                 ? $"{rivalFac.Name}의 반란이 일어나 상실했습니다. 다시 제압해야 합니다."
                                 : $"{rivalFac.Name}의 기습으로 탈환당했습니다. 다시 확보해야 합니다.";
                             res.WorldEvents.Add($"{defById[lost.Id].Name}: {lost.LossReason}");
@@ -402,7 +408,7 @@ public static partial class StrategicMapEngine
                         var winFac = GetFaction(sc, winner.Owner);
                         var loseFac = GetFaction(sc, loser.Owner);
                         string nodeTitle = defById[loser.Id].Name;
-                        loser.Owner = winner.Owner;
+                        loser.Owner = winner.Owner; loser.RebelTraitorId = null;
                         loser.LossReason = $"최근 {AiMissionDirector.KoJosa(winFac.Name, "이/가")} {loseFac.Name}에게서 점령했습니다.";
                         string aiLog = $"{AiMissionDirector.KoJosa(winFac.Name, "이/가")} {loseFac.Name}의 {AiMissionDirector.KoJosa(nodeTitle, "을/를")} 침공해 점령했습니다.";
                         res.AiWarEvents.Add(aiLog);
@@ -429,7 +435,7 @@ public static partial class StrategicMapEngine
                         {
                             if (n.Owner.Equals(abs.From, StringComparison.OrdinalIgnoreCase))
                             {
-                                n.Owner = abs.To;
+                                n.Owner = abs.To; n.RebelTraitorId = null;
                                 changed = true;
                             }
                         }
@@ -450,7 +456,7 @@ public static partial class StrategicMapEngine
                             if (cand != null)
                             {
                                 cand.Owner = arr.FactionId;
-                                cand.LossReason = null;
+                                cand.LossReason = null; cand.RebelTraitorId = null;
                                 spawned.Add(cand.Id);
                             }
                         }
@@ -460,7 +466,7 @@ public static partial class StrategicMapEngine
                             {
                                 if (spawned.Count >= maxSpawn) break;
                                 cand.Owner = arr.FactionId;
-                                cand.LossReason = null;
+                                cand.LossReason = null; cand.RebelTraitorId = null;
                                 spawned.Add(cand.Id);
                             }
                         }

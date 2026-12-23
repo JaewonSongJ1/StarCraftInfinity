@@ -483,6 +483,11 @@ public static partial class CampaignServer
             }
             string? debugPattern = _debugMode ? (reqBody?["debugBriefingPattern"]?.GetValue<string>() ?? QueryValue(ctx, "debugBriefingPattern")) : null;
             if (!string.IsNullOrWhiteSpace(debugPattern)) chosenOffer.DebugBriefingPattern = debugPattern.Trim();
+            // Debug server only (tests): who the player fights in the chosen city (T121): vs_other, mirror, ffa or coalition.
+            string? debugComposition = _debugMode ? (reqBody?["debugComposition"]?.GetValue<string>() ?? QueryValue(ctx, "debugComposition")) : null;
+            if (!string.IsNullOrWhiteSpace(debugComposition)) MissionComposition.Force(scDef, world, chosenOffer, debugComposition.Trim().ToLowerInvariant(), DifficultyRules.Load(workspaceRoot));
+            else if (!string.IsNullOrWhiteSpace(debugType)) MissionComposition.Redecide(scDef, world, chosenOffer, DifficultyRules.Load(workspaceRoot));
+            world.LastMissionComposition = chosenOffer.Composition;
 
             world.SelectedNodeId = chosenOffer.NodeId;
             foreach (var n in world.Nodes) n.Flashpoint = n.Id.Equals(chosenOffer.NodeId, StringComparison.OrdinalIgnoreCase);
