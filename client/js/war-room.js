@@ -32,7 +32,15 @@ function renderTurnSituationBanner(sc) {
     return;
   }
 
+  // The banner slides in with the other war room panels (mech-from-top). When it only appears after
+  // the panels have docked (the turn plan arrives late), it drops in on its own (T097).
+  const appearsLate = banner.hidden && !!banner.closest(".mech-screen.mech-in");
   banner.hidden = false;
+  banner.classList.remove("tsb-drop-in");
+  if (appearsLate) {
+    void banner.offsetWidth;
+    banner.classList.add("tsb-drop-in");
+  }
   banner.classList.remove("theme-zerg", "theme-terran", "theme-protoss", "theme-neutral");
   banner.classList.add(`theme-${plan.worldSituationTheme || "neutral"}`);
 

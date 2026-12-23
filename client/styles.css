@@ -3322,6 +3322,23 @@ body {
   display: none;
 }
 
+/* T097: the banner shown after the war room panels have docked drops in on its own,
+   with the same curve as the panel slide. */
+@keyframes tsbDropIn {
+  from { transform: translate3d(0, -120vh, 0); }
+  to { transform: translate3d(0, 0, 0); }
+}
+
+.mech-screen.mech-in .turn-situation-banner.tsb-drop-in {
+  animation: tsbDropIn 0.48s cubic-bezier(0.18, 0.96, 0.24, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mech-screen.mech-in .turn-situation-banner.tsb-drop-in {
+    animation: none;
+  }
+}
+
 .turn-situation-banner.theme-zerg {
   border-left-color: #c084fc;
   background: linear-gradient(90deg, rgba(48, 16, 62, 0.65), rgba(14, 10, 20, 0.88));
