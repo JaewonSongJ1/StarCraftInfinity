@@ -1110,6 +1110,7 @@ const INITIAL_SCENARIO_SNAPSHOTS = {};
 });
 
 function resetScenarioMapData(sc, raceOverride) {
+  useBaseScenarioMap(sc); // back to the scenario's own map if a continent map was drawn (T049)
   const snap = INITIAL_SCENARIO_SNAPSHOTS[sc.id];
   if (!snap) return;
   if (snap.territoryMap) sc.territoryMap = JSON.parse(JSON.stringify(snap.territoryMap));
@@ -3603,10 +3604,118 @@ function captureMapSnapshotPng(sc) {
   }
 }
 
+// ---- One map per continent (P013/T049) ----
+// A scenario with several continents (Valkarion: sectorPlanets[].continents) draws the continent the
+// campaign is on: GET /api/scenarios/{id}/continents/{index} gives its nodes, routes, territoryMap and
+// geojson, in the same shape as the scenario's own. Each continent is asked for once per page; if it
+// cannot be had, the scenario's own map is drawn, as before. Other scenarios never ask.
+const continentMapCache = new Map(); // "scId|index" -> data, or null when it could not be had
+const continentMapPending = new Map(); // "scId|index" -> Promise
+
+function scenarioHasContinentMaps(sc) {
+  return !!(sc && Array.isArray(sc.sectorPlanets)
+    && sc.sectorPlanets.some(p => p && Array.isArray(p.continents) && p.continents.length));
+}
+
+function isValidContinentMap(data) {
+  return !!(data && typeof data === "object"
+    && Array.isArray(data.nodes) && data.nodes.length > 0
+    && Array.isArray(data.routes)
+    && data.territoryMap && typeof data.territoryMap === "object"
+    && data.geojson && data.geojson.type === "FeatureCollection" && Array.isArray(data.geojson.features)
+    && data.geojson.features.length > 0);
+}
+
+// The scenario's own map, kept the first time a continent map replaces it.
+function keepBaseScenarioMap(sc) {
+  if (sc._baseMap) return sc._baseMap;
+  sc._baseMap = {
+    nodes: JSON.parse(JSON.stringify(sc.nodes || [])),
+    routes: JSON.parse(JSON.stringify(sc.routes || [])),
+    territoryMap: sc.territoryMap ? JSON.parse(JSON.stringify(sc.territoryMap)) : null,
+    geoKey: sc.mapBackdrop ? sc.mapBackdrop.geoKey : ""
+  };
+  return sc._baseMap;
+}
+
+function useContinentMap(sc, index, data) {
+  if (sc._continentIndex === index) return;
+  const base = keepBaseScenarioMap(sc);
+  const geoKey = `${base.geoKey}__continent${index}`;
+  window.MAP_GEOJSON = window.MAP_GEOJSON || {};
+  // MAP_GEOJSON entries are plain feature arrays ({ id, name, geometry }), so the file's features go in.
+  window.MAP_GEOJSON[geoKey] = data.geojson.features;
+  sc.nodes = JSON.parse(JSON.stringify(data.nodes));
+  sc.routes = JSON.parse(JSON.stringify(data.routes));
+  sc.territoryMap = JSON.parse(JSON.stringify(data.territoryMap));
+  sc.mapBackdrop = { ...sc.mapBackdrop, geoKey };
+  sc._continentIndex = index;
+}
+
+function useBaseScenarioMap(sc) {
+  if (!sc || sc._continentIndex === undefined || !sc._baseMap) return;
+  const base = sc._baseMap;
+  sc.nodes = JSON.parse(JSON.stringify(base.nodes));
+  sc.routes = JSON.parse(JSON.stringify(base.routes));
+  sc.territoryMap = base.territoryMap ? JSON.parse(JSON.stringify(base.territoryMap)) : null;
+  sc.mapBackdrop = { ...sc.mapBackdrop, geoKey: base.geoKey };
+  delete sc._continentIndex;
+}
+
+async function fetchContinentMap(scId, index) {
+  const key = `${scId}|${index}`;
+  if (continentMapCache.has(key)) return continentMapCache.get(key);
+  if (continentMapPending.has(key)) return continentMapPending.get(key);
+  const p = (async () => {
+    let data = null;
+    try {
+      const res = await fetch(`/api/scenarios/${encodeURIComponent(scId)}/continents/${index}`, {
+        headers: getAuthRequestHeaders()
+      });
+      if (res.ok) {
+        const body = await res.json();
+        if (isValidContinentMap(body)) data = body;
+      }
+    } catch {}
+    continentMapCache.set(key, data);
+    continentMapPending.delete(key);
+    return data;
+  })();
+  continentMapPending.set(key, p);
+  return p;
+}
+
+// Puts the continent the campaign is on in place, if its map is already here. Returns false when it
+// still has to be fetched (the caller applies the state again once it arrives).
+function syncContinentMap(sc, ws) {
+  if (!scenarioHasContinentMaps(sc)) return true;
+  const index = Number.isInteger(ws?.currentContinentIndex) ? ws.currentContinentIndex : null;
+  if (index === null || location.protocol === "file:") {
+    useBaseScenarioMap(sc);
+    return true;
+  }
+  const key = `${sc.id}|${index}`;
+  if (!continentMapCache.has(key)) return false;
+  const data = continentMapCache.get(key);
+  if (data) useContinentMap(sc, index, data);
+  else useBaseScenarioMap(sc);
+  return true;
+}
+
 function applyServerScenarioState(sc, payload) {
   if (!sc || !payload) return false;
   rememberDeployFolder(sc.id, payload.deployFolder);
   const ws = payload.worldState;
+  if (ws && !syncContinentMap(sc, ws)) {
+    // Draw what we have now; once the continent's map is here, apply this state again on top of it.
+    const index = ws.currentContinentIndex;
+    fetchContinentMap(sc.id, index).then(() => {
+      const latest = getServerScenarioBundle(sc.id)?.worldState;
+      if (latest && latest.currentContinentIndex !== index) return; // moved on meanwhile
+      applyServerScenarioState(sc, payload);
+      if (activeScenarioId === sc.id && activeScreen === "warroom") renderWarRoom(sc);
+    });
+  }
   const bundle = {
     worldState: ws || getServerScenarioBundle(sc.id)?.worldState || null,
     choices: payload.choices || getServerScenarioBundle(sc.id)?.choices || null,
