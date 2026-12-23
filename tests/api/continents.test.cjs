@@ -230,3 +230,43 @@ test("the online server serves the continent files (T048)", { skip: !process.env
   assert.equal(r.json.index, 1);
   assert.equal((await call(ON, "GET", `/api/scenarios/${SC}/continents/99`)).status, 404);
 });
+
+// T052 item 7 (from the T048 review): the continent move and the ending of another account are saved to that
+// account, so the default user's save files (campaign/scenarios/{id}/, the single-user local mode) stay as they are.
+test("another account's continent move and ending leave the default user's save files as they are (T052)", { skip: !enabled }, async () => {
+  // The default user: no X-User-Id.
+  await call(B, "POST", "/api/reset-campaign", { body: { scenarioId: SC } });
+  const r = await call(B, "POST", "/api/start-campaign", { body: { scenarioId: SC, race: "Terran", missionLimit: "infinite", enableVoice: false } });
+  assert.equal(r.status, 200, r.text);
+  const dir = path.join(WS, "campaign", "scenarios", SC);
+  const snapshot = () => Object.fromEntries(fs.readdirSync(dir).filter(f => f.endsWith(".json")).sort().map(f => [f, fs.readFileSync(path.join(dir, f), "utf8")]));
+  const before = snapshot();
+  assert.ok(before["world_state.json"], `no default save in ${dir}: ${Object.keys(before)}`);
+
+  // Another account moves to the next continent ...
+  await start("contOther");
+  const { after } = await clearContinent("contOther");
+  assert.equal(after.currentContinentIndex, 1);
+
+  // ... and another sees the ending of a three-mission campaign.
+  const user = "contEnding";
+  await call(B, "POST", "/api/reset-campaign", { headers: as(user), body: { scenarioId: SC } });
+  const s = await call(B, "POST", "/api/start-campaign", { headers: as(user), body: { scenarioId: SC, race: "Terran", missionLimit: 3, enableVoice: false } });
+  assert.equal(s.status, 200, s.text);
+  let ended = false;
+  for (let i = 0; i < 6 && !ended; i++) {
+    const qs = new URLSearchParams({ scenarioId: SC, debugWin: "true", missionLimit: "3" });
+    const w = await call(B, "POST", `/api/complete-mission?${qs}`, { headers: as(user), body: { scenarioId: SC, outcome: "victory", mode: "analyze", missionLimit: 3 } });
+    assert.equal(w.status, 200, w.text);
+    const st = await state(user);
+    if (st.endingReached) { ended = true; break; }
+    const n = await call(B, "POST", "/api/generate-next-mission", { headers: as(user), body: { scenarioId: SC, nodeId: st.selectedNodeId, missionLimit: 3, enableVoice: false } });
+    assert.equal(n.status, 200, n.text);
+  }
+  assert.ok(ended, `${user}: no ending in a three-mission campaign`);
+
+  // The default user's files: the same files, byte for byte.
+  const now = snapshot();
+  assert.deepEqual(Object.keys(now), Object.keys(before));
+  for (const f of Object.keys(before)) assert.equal(now[f], before[f], `${f} of the default user changed`);
+});

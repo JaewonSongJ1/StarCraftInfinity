@@ -73,6 +73,50 @@ public static class TurnDirector
         public string? TargetHeroLabel { get; set; }
     }
 
+    private static readonly Dictionary<char, char> TitleBrackets = new()
+    {
+        ['('] = ')', ['['] = ']', ['{'] = '}', ['<'] = '>', ['「'] = '」', ['『'] = '』', ['《'] = '》', ['〈'] = '〉', ['【'] = '】', ['“'] = '”', ['‘'] = '’'
+    };
+
+    /// <summary>
+    /// A world-situation title of at most maxLen characters (T052 item 8, from T053): a longer one is cut before a
+    /// bracket that would be left open, else at the last space when there is one in its second half, and ends with "…".
+    /// </summary>
+    internal static string ClipTitle(string title, int maxLen)
+    {
+        string s = title.Trim();
+        if (s.Length <= maxLen || maxLen < 2) return s;
+        string cut = s[..(maxLen - 1)];
+        var open = new Stack<(char Close, int At)>();
+        for (int i = 0; i < cut.Length; i++)
+        {
+            if (TitleBrackets.TryGetValue(cut[i], out char close)) open.Push((close, i));
+            else if (open.Count > 0 && cut[i] == open.Peek().Close) open.Pop();
+        }
+        string tail = "";
+        var outer = open.Count > 0 ? open.MinBy(o => o.At) : default;
+        if (open.Count > 0 && outer.At > 0) cut = cut[..outer.At];
+        else
+        {
+            if (open.Count > 0)
+            {
+                // the whole title is in brackets: it keeps its closing bracket after the ellipsis, and a bracket
+                // opened inside it is cut before
+                tail = outer.Close.ToString();
+                cut = cut[..^1];
+                var inner = open.Where(o => o.At > 0 && o.At < cut.Length).Select(o => o.At).ToList();
+                if (inner.Count > 0) cut = cut[..inner.Min()];
+            }
+            if (tail.Length == 0 || !open.Any(o => o.At > 0))
+            {
+                int space = cut.LastIndexOf(' ');
+                if (space >= maxLen / 2) cut = cut[..space];
+            }
+        }
+        cut = cut.TrimEnd(' ', ',', '·', ':', '-', '—', '/');
+        return cut + "…" + tail;
+    }
+
     public static TurnPlan GenerateTurnPlan(
         string workspaceRoot,
         CampaignServer.ServerSettings settings,
@@ -341,7 +385,7 @@ public static class TurnDirector
             Provider = provider,
             Model = model,
             UsedVision = usedVision,
-            WorldSituationTitle = SanitizeKoreanText(AiMissionDirector.CleanSingleLine(llm.WorldSituationTitle, 38) ?? fallback.WorldSituationTitle),
+            WorldSituationTitle = SanitizeKoreanText(AiMissionDirector.CleanSingleLine(llm.WorldSituationTitle, 400) is { } aiTitle ? ClipTitle(aiTitle, 38) : fallback.WorldSituationTitle),
             WorldSituationSummary = SanitizeKoreanText(AiMissionDirector.CleanSingleLine(llm.WorldSituationSummary, 280) ?? fallback.WorldSituationSummary),
             WorldSituationTheme = NormalizeTheme(llm.WorldSituationTheme, fallback.WorldSituationTheme),
             IsMajorEvent = llm.IsMajorEvent || fallback.IsMajorEvent,
@@ -478,7 +522,7 @@ public static class TurnDirector
 
         if (!string.IsNullOrWhiteSpace(majorEventHint))
         {
-            sitTitle = majorEventHint.Length > 34 ? majorEventHint[..34] : majorEventHint;
+            sitTitle = ClipTitle(majorEventHint, 34);
             sitSummary = $"{majorEventHint} 전선의 힘의 균형이 급격히 요동치고 있습니다. 새로운 세력 구도에 맞춰 이번 턴의 작전 목표를 신중하게 선택하십시오.";
             sitTheme = majorEventHint.Contains("프로토스") || majorEventHint.Contains("함대") ? "protoss" : sitTheme;
             isMajor = true;

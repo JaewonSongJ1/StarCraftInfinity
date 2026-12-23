@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Text.Json.Nodes;
 
 namespace ScxTool;
 
@@ -343,7 +344,13 @@ public static class MissionCheck
             {
                 human = Array.FindIndex(t.Players, p => p);
                 if (!locations.TryGetValue(c.Location, out var zone)) { problems.Add($"기습 목표 로케이션 {c.Location}이 비어 있음"); continue; }
-                var mine = units.Where(u => u.Owner == c.Group && IsBuilding(u.UnitId)).ToList();
+                // The main base only (T052): buildings within the raid radius of its main HQ (the HQ in the location
+                // nearest that player's start; else the start itself); outposts are not the target.
+                var ownStart = units.FirstOrDefault(u => u.Owner == c.Group && u.UnitId == MissionSpecBuilder.UNIT_START_LOCATION);
+                var start = (ownStart == null ? null : units.Where(u => u.Owner == c.Group && HqIds.Contains(u.UnitId) && zone.Contains(u.X, u.Y))
+                                .OrderBy(u => Math.Abs(u.X - ownStart.X) + Math.Abs(u.Y - ownStart.Y)).FirstOrDefault()) ?? ownStart;
+                var mine = units.Where(u => u.Owner == c.Group && IsBuilding(u.UnitId)
+                    && (start == null || Math.Abs(u.X - start.X) + Math.Abs(u.Y - start.Y) <= MissionSpecBuilder.RaidMainRadius)).ToList();
                 if (mine.Count == 0) problems.Add($"기습 목표 P{c.Group + 1}의 건물이 없음 (시작하자마자 승리)");
                 int outside = mine.Count(u => !zone.Contains(u.X, u.Y));
                 if (outside > 0) problems.Add($"기습 목표 P{c.Group + 1}의 건물 {outside}개가 본진 로케이션 밖에 있음");
@@ -391,6 +398,225 @@ public static class MissionCheck
             spec.TypeConfig.AllyProtectLabel = "동맹 기지";
         }
         return spec;
+    }
+
+    /// <summary>What a mission's enemy computers start with, counted from the map (T052).</summary>
+    public sealed class ForceCount
+    {
+        public int Buildings { get; set; }
+        public int Defense { get; set; }
+        public int Army { get; set; }
+        public int Bases { get; set; }
+        public int Workers { get; set; }
+        public int Squads { get; set; }
+        public int LargestSquad { get; set; }
+        public double FarShare { get; set; }
+        public int FarTiles { get; set; }
+        public double NearestTiles { get; set; }
+        public double NearestDefenseTiles { get; set; }
+        public int EnemyFactions { get; set; }
+        public int PlayerArmy { get; set; }
+        public int PlayerWorkers { get; set; }
+        public int PlayerDefense { get; set; }
+        public int Waves { get; set; }
+        /// <summary>Enemy HQ buildings, every one (Bases counts the places: HQs within 12 tiles of each other are one base).</summary>
+        public int Hqs { get; set; }
+        /// <summary>The enemy computers' races, by slot (Zerg/Terran/Protoss).</summary>
+        public string EnemyRaces { get; set; } = "";
+        /// <summary>Enemy protoss buildings outside every power field of their owner's pylons (8 by 5 tiles).</summary>
+        public int Unpowered { get; set; }
+        /// <summary>The nearest wave starting point (its location's centre) to the player's start, in tiles (999 without waves).</summary>
+        public double NearestWaveTiles { get; set; } = 999;
+        /// <summary>Wave orders that are not attack (order 2).</summary>
+        public int WaveOrdersNotAttack { get; set; }
+        public override string ToString() =>
+            $"건물 {Buildings} · 방어 {Defense} · 병력 {Army} (무리 {Squads}, 최대 {LargestSquad}) · 본부 {Bases} · {FarTiles}타일 밖 {FarShare:P0} · 가장 가까운 적 {NearestTiles:F0}타일";
+    }
+
+    private static readonly HashSet<ushort> HqIds = new() { 106, 131, 132, 133, 154 };
+
+    /// <summary>
+    /// The far radius capped by the nearest enemy main base (DifficultyRules.FarTilesFor), as the builder had it:
+    /// the enemy HQ nearest that enemy's start, or the start itself when it has none.
+    /// </summary>
+    private static int EnemyStartFar(List<ChkUnit> units, byte[] ownr, byte[] forc, int shortSide, int farTiles)
+    {
+        int human = Array.IndexOf(ownr, (byte)6);
+        var hs = units.FirstOrDefault(u => u.UnitId == MissionSpecBuilder.UNIT_START_LOCATION && u.Owner == human);
+        if (hs == null) return farTiles;
+        var es = units.Where(u => u.UnitId == MissionSpecBuilder.UNIT_START_LOCATION && u.Owner < 8 && ownr[u.Owner] == 5 && forc[u.Owner] != forc[human]).ToList();
+        if (es.Count == 0) return farTiles;
+        double Dist(ChkUnit a, ChkUnit b) => Math.Sqrt(Math.Pow(a.X - b.X, 2) + Math.Pow(a.Y - b.Y, 2));
+        double d = es.Min(s => Dist(units.Where(u => u.Owner == s.Owner && HqIds.Contains(u.UnitId)).OrderBy(u => Dist(u, s)).FirstOrDefault() ?? s, hs)) / 32.0;
+        return DifficultyRules.FarTilesFor(48, 24, shortSide, d) is int f && f < farTiles ? f : farTiles;
+    }
+
+    /// <summary>Counts the enemy forces of a built mission: the computers not on the human's force.</summary>
+    public static ForceCount CountForces(string scxPath, JsonObject? rules, int farTiles = 0, bool enemyStartFar = true)
+    {
+        var doc = ChkDocument.Parse(MpqArchive.Open(scxPath).ReadFile(@"staredit\scenario.chk"));
+        var units = ChkUnit.ParseAll(doc.GetSectionData("UNIT") ?? Array.Empty<byte>());
+        byte[] dim = doc.GetSectionData("DIM ") ?? new byte[] { 128, 0, 128, 0 };
+        int shortSide = Math.Min(BitConverter.ToUInt16(dim, 0), BitConverter.ToUInt16(dim, 2));
+        if (farTiles <= 0) farTiles = DifficultyRules.FarTiles(48, 24, shortSide);
+        byte[] ownr = doc.GetSectionData("OWNR") ?? new byte[12];
+        byte[] side = doc.GetSectionData("SIDE") ?? new byte[12];
+        byte[] forc = doc.GetSectionData("FORC") ?? new byte[20];
+        if (enemyStartFar) farTiles = Math.Min(farTiles, EnemyStartFar(units, ownr, forc, shortSide, farTiles));
+        int human = Array.IndexOf(ownr, (byte)6);
+        var enemies = Enumerable.Range(0, 8).Where(s => ownr[s] == 5 && forc[s] != forc[Math.Max(0, human)]).ToHashSet();
+        string RaceOf(int s) => side[s] switch { 0 => "Zerg", 2 => "Protoss", _ => "Terran" };
+        var armyIds = new Dictionary<int, HashSet<int>>();
+        foreach (int s in enemies.Append(Math.Max(0, human)))
+            armyIds[s] = new[] { "t1", "t2", "t3" }.SelectMany(t => DifficultyRules.TechUnits(rules, RaceOf(s), t)).ToHashSet();
+        var start = units.FirstOrDefault(u => u.UnitId == 214 && u.Owner == human);
+        (int X, int Y) hp = start != null ? (start.X, start.Y) : (0, 0);
+        double Tiles(ChkUnit u) => Math.Sqrt(Math.Pow(u.X - hp.X, 2) + Math.Pow(u.Y - hp.Y, 2)) / 32.0;
+
+        var mine = units.Where(u => enemies.Contains(u.Owner) && u.UnitId != 214).ToList();
+        var c = new ForceCount { EnemyFactions = enemies.Count, EnemyRaces = string.Join("/", enemies.OrderBy(s => s).Select(RaceOf)) };
+        var army = new List<ChkUnit>();
+        foreach (var u in mine)
+        {
+            if (MissionSpecBuilder.Footprint(u.UnitId).IsBuilding)
+            {
+                if (EnemyForces.IsDefense(u.UnitId)) c.Defense++; else c.Buildings++;
+                if (HqIds.Contains(u.UnitId)) c.Hqs++;
+                if (MissionSpecBuilder.NeedsPower(u.UnitId) && !mine.Any(q => q.Owner == u.Owner && q.UnitId == EnemyForces.Pylon
+                        && MissionSpecBuilder.InPowerField(u.X, u.Y, q.X, q.Y, MissionSpecBuilder.PowerCheckRx, MissionSpecBuilder.PowerCheckRy)))
+                    c.Unpowered++;
+            }
+            else if (u.UnitId is 7 or 41 or 64) c.Workers++;
+            else if (armyIds[u.Owner].Contains(u.UnitId)) { c.Army++; army.Add(u); }
+        }
+        // bases: the places with an HQ (a zerg base has more hatcheries than one)
+        var hqs = mine.Where(u => HqIds.Contains(u.UnitId)).ToList();
+        var hqSeen = new HashSet<ChkUnit>();
+        foreach (var h in hqs)
+        {
+            if (!hqSeen.Add(h)) continue;
+            c.Bases++;
+            var q = new Queue<ChkUnit>(new[] { h });
+            while (q.Count > 0)
+            {
+                var x = q.Dequeue();
+                foreach (var y in hqs.Where(y => y.Owner == x.Owner && !hqSeen.Contains(y) && Math.Abs(y.X - x.X) <= 12 * 32 && Math.Abs(y.Y - x.Y) <= 12 * 32))
+                { hqSeen.Add(y); q.Enqueue(y); }
+            }
+        }
+        var placed = mine.Where(u => u.UnitId is not (7 or 41 or 64)).ToList();
+        c.FarShare = placed.Count == 0 ? 1 : placed.Count(u => Tiles(u) > farTiles) / (double)placed.Count;
+        c.FarTiles = farTiles;
+        c.NearestTiles = placed.Count == 0 ? 999 : placed.Min(Tiles);
+        var defs = mine.Where(u => EnemyForces.IsDefense(u.UnitId)).ToList();
+        c.NearestDefenseTiles = defs.Count == 0 ? 999 : defs.Min(Tiles);
+        // squads: combat units of a slot linked within 6 tiles, three or more
+        var seen = new HashSet<ChkUnit>();
+        foreach (var u in army)
+        {
+            if (!seen.Add(u)) continue;
+            var queue = new Queue<ChkUnit>(new[] { u });
+            int size = 0;
+            while (queue.Count > 0)
+            {
+                var x = queue.Dequeue(); size++;
+                foreach (var y in army.Where(y => y.Owner == x.Owner && !seen.Contains(y) && Math.Abs(y.X - x.X) <= 192 && Math.Abs(y.Y - x.Y) <= 192))
+                { seen.Add(y); queue.Enqueue(y); }
+            }
+            if (size >= 3) { c.Squads++; c.LargestSquad = Math.Max(c.LargestSquad, size); }
+        }
+        if (human >= 0)
+            foreach (var u in units.Where(u => u.Owner == human))
+            {
+                if (EnemyForces.IsDefense(u.UnitId)) c.PlayerDefense++;
+                else if (u.UnitId is 7 or 41 or 64) c.PlayerWorkers++;
+                else if (armyIds[human].Contains(u.UnitId)) c.PlayerArmy++;
+            }
+        byte[] trig = doc.GetSectionData("TRIG") ?? Array.Empty<byte>();
+        byte[] mrgn = doc.GetSectionData("MRGN") ?? Array.Empty<byte>();
+        for (int t = 0; t + 2400 <= trig.Length; t += 2400)
+        {
+            bool wave = false;
+            for (int k = 0; k < 64; k++)
+            {
+                int a = t + 320 + k * 32;
+                if (trig[a + 26] != 46) continue;
+                wave = true;
+                if (trig[a + 27] != 2) c.WaveOrdersNotAttack++;
+                // its starting point: the order's source location (1-based)
+                int loc = (int)BitConverter.ToUInt32(trig, a);
+                int o = (loc - 1) * 20;
+                if (loc >= 1 && o + 16 <= mrgn.Length && start != null)
+                {
+                    double cx = (BitConverter.ToUInt32(mrgn, o) + BitConverter.ToUInt32(mrgn, o + 8)) / 2.0;
+                    double cy = (BitConverter.ToUInt32(mrgn, o + 4) + BitConverter.ToUInt32(mrgn, o + 12)) / 2.0;
+                    c.NearestWaveTiles = Math.Min(c.NearestWaveTiles, Math.Sqrt(Math.Pow(cx - hp.X, 2) + Math.Pow(cy - hp.Y, 2)) / 32.0);
+                }
+            }
+            if (wave) c.Waves++;
+        }
+        return c;
+    }
+
+    /// <summary>
+    /// The rule table's checks of a built mission (T052): enemy buildings, defense and army inside the plan's
+    /// ranges, a base for every enemy faction, nothing of the enemy within the safe radius of the player's start,
+    /// and at least the far share of it beyond the far radius.
+    /// </summary>
+    public static List<string> DeploymentProblems(string scxPath, DifficultyRules.Plan plan, JsonObject? rules, int mapShortSideTiles = 0)
+    {
+        if (mapShortSideTiles <= 0)
+        {
+            var d = ChkDocument.Parse(MpqArchive.Open(scxPath).ReadFile(@"staredit\scenario.chk")).GetSectionData("DIM ") ?? new byte[] { 128, 0, 128, 0 };
+            mapShortSideTiles = Math.Min(BitConverter.ToUInt16(d, 0), BitConverter.ToUInt16(d, 2));
+        }
+        var p = new List<string>();
+        var c = CountForces(scxPath, rules, DifficultyRules.FarTiles(plan.FarRadiusTiles, plan.SafeRadiusTiles, mapShortSideTiles));
+        bool commando = plan.Layout == "route_gauntlet";
+        void InRange(string what, int value, DifficultyRules.Range r, int minFloor = 0)
+        {
+            var (lo, hi) = r.Rounded;
+            lo = Math.Max(lo, minFloor);
+            if (value < lo || value > Math.Max(lo, hi)) p.Add($"배치 규모: {what} {value} (규칙 {lo}~{Math.Max(lo, hi)})");
+        }
+        InRange("건물", c.Buildings, plan.Buildings, commando ? 1 : 0);
+        InRange("방어", c.Defense, plan.Defense);
+        InRange("병력", c.Army, plan.Army);
+        if (!commando && c.Bases < c.EnemyFactions) p.Add($"배치 규모: 적 세력 {c.EnemyFactions}에 본부 {c.Bases}");
+        int safe = DifficultyRules.SafeTiles(plan.SafeRadiusTiles, mapShortSideTiles);
+        if (c.NearestTiles < safe) p.Add($"배치: 플레이어 시작점 {c.NearestTiles:F0}타일 안에 적 (안전 반경 {safe})");
+        if (c.NearestDefenseTiles < safe + MissionSpecBuilder.DefenseExtraSafeTiles) p.Add($"배치: 플레이어 본진 곁 {c.NearestDefenseTiles:F0}타일에 적 방어 건물");
+        // a squad is the combat units linked within 6 tiles (placement.squadLinkTiles)
+        if (plan.SquadLargestMax > 0 && c.LargestSquad > plan.SquadLargestMax) p.Add($"배치: 한데 뭉친 적 병력 {c.LargestSquad}기 (최대 {plan.SquadLargestMax})");
+        if (c.Unpowered > 0) p.Add($"배치: 파일런 전원 밖 프로토스 건물 {c.Unpowered}개");
+        if (c.NearestWaveTiles < safe) p.Add($"배치: 웨이브 출발점이 플레이어 시작점 {c.NearestWaveTiles:F0}타일 안 (안전 반경 {safe})");
+        if (c.WaveOrdersNotAttack > 0) p.Add($"배치: 공격이 아닌 웨이브 명령 {c.WaveOrdersNotAttack}개");
+        if (c.FarShare < plan.FarShareMin) p.Add($"배치: {c.FarTiles}타일 밖 적 {c.FarShare:P0} (최소 {plan.FarShareMin:P0})");
+        return p;
+    }
+
+    private static readonly (string Race, string Ai)[] PoolEnemyRaces = { ("Zerg", "ZMCx"), ("Terran", "TMCx"), ("Protoss", "PMCx") };
+
+    /// <summary>More "no room" notes than this share of the missions fail check-pool-missions all the same (T052).</summary>
+    public const double NoteShareMax = 0.01;
+
+    /// <summary>A range problem with the count below the range (what a full map gives), not above.</summary>
+    private static bool ShortOfRange(string problem)
+    {
+        var m = System.Text.RegularExpressions.Regex.Match(problem, @" (\d+) \(규칙 (\d+)~");
+        return m.Success && int.Parse(m.Groups[1].Value) < int.Parse(m.Groups[2].Value);
+    }
+
+    /// <summary>The share of a map's tiles that can be built on (1 without the tileset files: nothing is known).</summary>
+    public static double BuildableShare(string mapPath)
+    {
+        try
+        {
+            var chk = ChkDocument.Parse(MpqArchive.Open(mapPath).ReadFile(@"staredit\scenario.chk"));
+            var grid = PlacementGrid.Compute(chk, PlacementGrid.TilesetDir());
+            return grid == null || grid.Width * grid.Height == 0 ? 1 : grid.Count(PlacementGrid.Build) / (double)(grid.Width * grid.Height);
+        }
+        catch { return 1; }
     }
 
     /// <summary>The built-in three-way conference for a scenario without a briefing cast, as briefing steps.</summary>
@@ -455,12 +681,22 @@ public static class MissionCheck
                    ?? Directory.GetFiles(poolDir, "*.scx").Select(Path.GetFileName).Cast<string>().ToList();
         string outDir = keepDir ?? Path.Combine(Path.GetTempPath(), "sci-pool-check-" + Guid.NewGuid().ToString("N"));
         int built = 0, failed = 0;
+        var rules = DifficultyRules.Load();
+        if (rules == null) Console.WriteLine("[미션 점검] 난이도 규칙표가 없어 적 배치 규모는 점검하지 않습니다.");
         var failedMaps = new SortedSet<string>(StringComparer.OrdinalIgnoreCase);
+        var notes = new List<string>();
+        // SCI_POOL_COUNTS=file.csv: every mission's enemy and player counts, for the rule table's tuning (T052)
+        string? countsPath = Environment.GetEnvironmentVariable("SCI_POOL_COUNTS");
+        using var counts = string.IsNullOrEmpty(countsPath) ? null : new StreamWriter(countsPath, false, new System.Text.UTF8Encoding(true));
+        counts?.WriteLine("tier,race,type,map,buildings,defense,army,bases,workers,squads,largestSquad,waves,playerArmy,playerWorkers,playerDefense,ruleBuildings,ruleDefense,ruleArmy");
         var savedOut = Console.Out;
         try
         {
             foreach (string map in maps)
             {
+                // SCI_POOL_ONLY=part of a file name: only those maps, each mission keeping its number (tier and seed) of a full run
+                string? only = Environment.GetEnvironmentVariable("SCI_POOL_ONLY");
+                if (!string.IsNullOrEmpty(only) && !map.Contains(only, StringComparison.OrdinalIgnoreCase)) { built += CheckedTypes.Length; continue; }
                 foreach (string type in CheckedTypes)
                 {
                     string outName = $"CHECK_{type}_{built:D4}.scx";
@@ -468,9 +704,47 @@ public static class MissionCheck
                     Console.SetOut(TextWriter.Null); // the builder prints a line per mission
                     try
                     {
-                        var (path, _) = MissionSpecBuilder.BuildFromSpec(SampleSpec(map, type, outName), poolDir, outDir, randomizeCorners: true);
+                        // Enemy forces by the rule table (T052), the tiers in turn over the maps and types.
+                        var spec = SampleSpec(map, type, outName);
+                        // the enemy's race in turn, so the protoss (power) and terran paths are checked too
+                        var (eRace, eAi) = PoolEnemyRaces[built % PoolEnemyRaces.Length];
+                        foreach (var ep in spec.Players.Where(p => p.Slot == 1)) { ep.Race = eRace; ep.AiScript = eAi; }
+                        var entry = catalog?.Maps.FirstOrDefault(m => string.Equals(m.File, map, StringComparison.OrdinalIgnoreCase));
+                        int tiles = entry != null && entry.Width > 0 ? entry.Width * entry.Height : CampaignServer.BaseMapTiles(poolDir, map);
+                        // tiers 3-4 come from the middle of the campaign on, when narrow maps are not picked (T052)
+                        int tier = built % 4 + 1;
+                        if (entry != null && entry.Width > 0 && BaseMapCatalog.ShortSide(entry) < BaseMapCatalog.MinShortSideFromMid) tier = Math.Min(tier, 2);
+                        var plan = EnemyForces.ApplyToSpec(spec, rules, tier, null, tiles > 0 ? tiles : 16384, 0, new Random(built));
+                        var (path, _) = MissionSpecBuilder.BuildFromSpec(spec, poolDir, outDir, randomizeCorners: true, cornerRng: new Random(built));
                         Console.SetOut(savedOut);
                         problems = Problems(path, Path.Combine(poolDir, map));
+                        if (plan != null)
+                        {
+                            var deployProblems = DeploymentProblems(path, plan, rules);
+                            if (counts != null)
+                            {
+                                var c = CountForces(path, rules);
+                                static string R(DifficultyRules.Range r) => $"{r.Min:0}-{r.Max:0}";
+                                counts.WriteLine(string.Join(",", tier, eRace, type, "\"" + map.Replace("\"", "") + "\"", c.Buildings, c.Defense, c.Army, c.Bases, c.Workers, c.Squads, c.LargestSquad, c.Waves,
+                                    c.PlayerArmy, c.PlayerWorkers, c.PlayerDefense, R(plan.Buildings), R(plan.Defense), R(plan.Army)));
+                            }
+                            // The map has no room left (the builder searched all of it): units it could not place, or
+                            // squads it could not set apart (islands, small platforms), are a note, not a problem, when
+                            // that is all that is wrong. Too many notes still fail the check (NoteShareMax).
+                            int leftOut = spec.Players.Sum(p => p.Deployment?.LeftOut ?? 0);
+                            int crowded = spec.Players.Sum(p => p.Deployment?.Crowded ?? 0);
+                            int farLost = spec.Players.Sum(p => p.Deployment?.FarLost ?? 0);
+                            bool roomOnly = deployProblems.Count > 0 && deployProblems.All(d =>
+                                (leftOut > 0 && d.StartsWith("배치 규모:") && ShortOfRange(d)) || (farLost > 0 && d.Contains("타일 밖 적")));
+                            // (a squad above placement.squadLargestMax is always a problem: the builder leaves out what does not fit)
+                            if (roomOnly)
+                            {
+                                double share = BuildableShare(Path.Combine(poolDir, map));
+                                notes.Add($"[미션 점검] 참고: {map} / {type}: 자리가 모자람 (짓는 땅 {share:P0}, 못 놓은 적 {leftOut}, 떨어뜨리지 못한 병력군 {crowded}, 멀리 두지 못한 병력군 {farLost}): {string.Join(", ", deployProblems)}");
+                                deployProblems.Clear();
+                            }
+                            problems.AddRange(deployProblems);
+                        }
                         if (type == "timed_raid" && !HasRaidVictory(path)) problems.Add("기습: 본진 건물 승리 조건(로케이션) 없음");
                         if (keepDir == null) File.Delete(path);
                     }
@@ -492,10 +766,13 @@ public static class MissionCheck
             Console.SetOut(savedOut);
             if (keepDir == null) try { Directory.Delete(outDir, recursive: true); } catch { /* temp */ }
         }
+        foreach (string n in notes) Console.WriteLine(n);
+        bool tooManyNotes = built > 0 && notes.Count > built * NoteShareMax;
+        if (tooManyNotes) Console.WriteLine($"[미션 점검] 자리 모자람 참고가 {notes.Count}개로 {NoteShareMax:P0}를 넘음: 배치기 고장일 수 있음");
         Console.WriteLine(PlacementGrid.TilesetDir() == null
             ? "[미션 점검] 타일셋 파일이 없어 지형 배치는 점검하지 않았습니다 (SCI_TILESET_DIR 또는 work/tilesets)."
             : "[미션 점검] 지형 배치 점검 포함");
-        Console.WriteLine($"[미션 점검] 맵 {maps.Count}개 × 미션 {CheckedTypes.Length}종 = {built}개 중 문제 {failed}개 (맵 {failedMaps.Count}개)");
-        return failed == 0 && maps.Count > 0 ? 0 : 1;
+        Console.WriteLine($"[미션 점검] 맵 {maps.Count}개 × 미션 {CheckedTypes.Length}종 = {built}개 중 문제 {failed}개 (맵 {failedMaps.Count}개)" + (string.IsNullOrEmpty(Environment.GetEnvironmentVariable("SCI_POOL_ONLY")) ? "" : " (SCI_POOL_ONLY: 일부 맵만)"));
+        return failed == 0 && !tooManyNotes && maps.Count > 0 ? 0 : 1;
     }
 }

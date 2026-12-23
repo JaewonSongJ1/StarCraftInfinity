@@ -153,6 +153,14 @@ public static class BaseMapCatalog
 
     public static int MapSize(Entry m) => Math.Max(m.Width, m.Height);
 
+    /// <summary>
+    /// From the middle of the campaign on (size step 1 and up) the enemy starts with a larger base (T052, rule
+    /// table tiers 3-4): maps narrower than this (short side, tiles) have no room for it and are left out when
+    /// enough others are left.
+    /// </summary>
+    public const int MinShortSideFromMid = 96;
+    public static int ShortSide(Entry m) => Math.Min(m.Width, m.Height);
+
     public sealed record PickResult(string File, string Reason);
 
     private static readonly JsonSerializerOptions JsonOpts = new()
@@ -405,6 +413,15 @@ public static class BaseMapCatalog
             {
                 candidates = fit;
                 sizeNote = $"맵 크기 {SizeSteps[step]} 이하";
+            }
+            if (step >= 1)
+            {
+                var roomy = candidates.Where(m => m.Width <= 0 || ShortSide(m) >= MinShortSideFromMid).ToList();
+                if (roomy.Count >= MinSizeCandidates && roomy.Count < candidates.Count)
+                {
+                    candidates = roomy;
+                    sizeNote = (sizeNote == null ? "" : sizeNote + ", ") + $"짧은 변 {MinShortSideFromMid} 이상";
+                }
             }
         }
 

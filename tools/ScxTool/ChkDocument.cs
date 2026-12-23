@@ -446,6 +446,9 @@ public struct TriggerAction
         => new() { FirstGroup = targetPlayer, UnitType = status, ActionType = 57 };
     public static TriggerAction CreateUnits(uint player, ushort unitType, byte count, uint loc1Based)
         => new() { SourceLocation = loc1Based, FirstGroup = player, UnitType = unitType, ActionType = 44, Number = count };
+    /// <summary>Order (46): the player's units of a type at one location go to another; order 0 move, 1 patrol, 2 attack (T052 waves).</summary>
+    public static TriggerAction Order(uint player, ushort unitType, uint fromLoc1Based, uint toLoc1Based, byte order = 2)
+        => new() { SourceLocation = fromLoc1Based, FirstGroup = player, UnitType = unitType, SecondGroup = toLoc1Based, ActionType = 46, Number = order };
     public static TriggerAction MinimapPing(uint loc1Based)
         => new() { SourceLocation = loc1Based, ActionType = 28 };
     public static TriggerAction SetCountdownTimer(uint seconds, byte modifier = 7 /* SetTo */)
