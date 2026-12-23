@@ -1231,7 +1231,7 @@
       "endingTitle": "{planet} {continent} 포식 완료",
       "endingDesc": "심연 포식 군체가 {planet}의 {continent}에서 생체 자원을 모두 흡수했습니다. 궤도 포자는 이미 다음 대륙을 향해 퍼지고 있습니다.",
       "endingTitleEn": "{planet} ({continent}) Consumed!",
-      "endingDescEn": "The Abyssal Devourer Swarm has absorbed every living resource of {continent} on {planet}. Its orbital spores are already drifting toward the next continent."
+      "endingDescEn": "The Abyssal Devourer Swarm has absorbed every living resource of the {continent} on {planet}. Its orbital spores are already drifting toward the next continent."
     },
     "Terran": {
       "goalShort": "13개 행성 항로 거점 확보 및 발카리온 섹터 패권 구축",
@@ -1239,7 +1239,7 @@
       "endingTitle": "{planet} {continent} 평정 완료",
       "endingDesc": "발카리온 성간 함대가 {planet}의 {continent}에서 항로 거점과 자원 지대를 모두 확보했습니다. 함대는 보급을 마치는 대로 다음 대륙으로 강하합니다.",
       "endingTitleEn": "{planet} ({continent}) Pacified!",
-      "endingDescEn": "The Valkarion Interstellar Fleet holds every route outpost and resource field of {continent} on {planet}. Once resupplied, the fleet drops onto the next continent."
+      "endingDescEn": "The Valkarion Interstellar Fleet holds every route outpost and resource field of the {continent} on {planet}. Once resupplied, the fleet drops onto the next continent."
     },
     "Protoss": {
       "goalShort": "고대 성간 관문망 장악 및 발카리온 섹터 질서 확립",
@@ -1247,7 +1247,7 @@
       "endingTitle": "{planet} {continent} 관문 수복 완료",
       "endingDesc": "아스트라 성단 원정대가 {planet}의 {continent}에서 고대 관문을 모두 되찾았습니다. 되살아난 관문이 다음 대륙으로 가는 길을 엽니다.",
       "endingTitleEn": "{planet} ({continent}) Gates Restored!",
-      "endingDescEn": "The Astra Cluster Expedition has reclaimed every ancient gate of {continent} on {planet}. The reawakened gates open the way to the next continent."
+      "endingDescEn": "The Astra Cluster Expedition has reclaimed every ancient gate of the {continent} on {planet}. The reawakened gates open the way to the next continent."
     }
   },
   "diplomacyDefaults": [
@@ -1274,7 +1274,9 @@
     }
   ],
   "sectorName": "발카리온 섹터 (Valkarion Sector)",
+  "sectorNameEn": "Valkarion Sector",
   "planetName": "오리온-IX",
+  "planetNameEn": "Orion-IX",
   "continents": [
     "여명 협곡 대륙",
     "백금 고원 대륙",
@@ -1282,30 +1284,52 @@
     "흑암 화구 대륙",
     "북극 수정 대륙"
   ],
+  "continentsEn": [
+    "Dawn Canyon Continent",
+    "Platinum Plateau Continent",
+    "Storm Trench Continent",
+    "Black Crater Continent",
+    "Arctic Crystal Continent"
+  ],
   "sectorPlanets": [
     {
       "id": "orion_ix",
       "name": "오리온-IX",
+      "nameEn": "Orion-IX",
       "continents": [
         "여명 협곡 대륙",
         "백금 고원 대륙",
         "폭풍 해구 대륙",
         "흑암 화구 대륙",
         "북극 수정 대륙"
+      ],
+      "continentsEn": [
+        "Dawn Canyon Continent",
+        "Platinum Plateau Continent",
+        "Storm Trench Continent",
+        "Black Crater Continent",
+        "Arctic Crystal Continent"
       ]
     },
     {
       "id": "caldera_ix",
       "name": "칼데라-IX",
+      "nameEn": "Caldera-IX",
       "continents": [
         "적열 화구 대륙",
         "용암 회랑 대륙",
         "현무암 군도"
+      ],
+      "continentsEn": [
+        "Red-Hot Crater Continent",
+        "Lava Corridor Continent",
+        "Basalt Archipelago"
       ]
     },
     {
       "id": "veloria",
       "name": "벨로리아",
+      "nameEn": "Veloria",
       "continents": [
         "비취 수림 대륙",
         "포자 분지 대륙",
@@ -1313,11 +1337,20 @@
         "운무 고원 대륙",
         "남방 습지 대륙",
         "태고 밀림섬"
+      ],
+      "continentsEn": [
+        "Jade Forest Continent",
+        "Spore Basin Continent",
+        "Vine Coast Continent",
+        "Mist Highland Continent",
+        "Southern Marsh Continent",
+        "Primeval Jungle Isle"
       ]
     },
     {
       "id": "arkon_prime",
       "name": "아르콘 프라임",
+      "nameEn": "Arkon Prime",
       "continents": [
         "중앙 제국 대륙",
         "북방 방벽 대륙",
@@ -1327,38 +1360,67 @@
         "남해 군도",
         "철벽 고지대",
         "서리 변경"
+      ],
+      "continentsEn": [
+        "Central Imperial Continent",
+        "Northern Rampart Continent",
+        "Western Harbor Continent",
+        "Eastern Plains Continent",
+        "Golden Delta",
+        "Southern Sea Archipelago",
+        "Ironwall Highlands",
+        "Frost March"
       ]
     },
     {
       "id": "kryos_iii",
       "name": "크리오스-III",
+      "nameEn": "Kryos-III",
       "continents": [
         "백빙 평원 대륙",
         "동토 요새 대륙",
         "오로라 단애 대륙",
         "심빙 해협"
+      ],
+      "continentsEn": [
+        "White Ice Plains Continent",
+        "Permafrost Fortress Continent",
+        "Aurora Cliffs Continent",
+        "Deep Ice Strait"
       ]
     },
     {
       "id": "solaris",
       "name": "소라리스",
+      "nameEn": "Solaris",
       "continents": [
         "황사 분지 대륙",
         "흑암 오아시스 대륙"
+      ],
+      "continentsEn": [
+        "Yellow Dust Basin Continent",
+        "Dark Oasis Continent"
       ]
     },
     {
       "id": "nyx_vii",
       "name": "닉스-VII",
+      "nameEn": "Nyx-VII",
       "continents": [
         "박명 경계 대륙",
         "암흑 협곡 대륙",
         "여명 고원 대륙"
+      ],
+      "continentsEn": [
+        "Twilight Border Continent",
+        "Dark Canyon Continent",
+        "Dawn Highland Continent"
       ]
     },
     {
       "id": "orbis",
       "name": "오르비스",
+      "nameEn": "Orbis",
       "continents": [
         "제1항만 대륙",
         "진주 환초 대륙",
@@ -1367,39 +1429,68 @@
         "동방 조선 대륙",
         "남부 산호 대륙",
         "외해 요새섬"
+      ],
+      "continentsEn": [
+        "First Harbor Continent",
+        "Pearl Atoll Continent",
+        "Storm Strait Continent",
+        "Lighthouse Plateau",
+        "Eastern Shipyard Continent",
+        "Southern Coral Continent",
+        "Outer Sea Fortress Isle"
       ]
     },
     {
       "id": "drakos",
       "name": "드라코스",
+      "nameEn": "Drakos",
       "continents": [
         "적색 협곡 대륙",
         "풍식 고원 대륙",
         "단층 요새 대륙",
         "모래 폭풍 평원"
+      ],
+      "continentsEn": [
+        "Red Canyon Continent",
+        "Wind-Carved Plateau Continent",
+        "Faultline Fortress Continent",
+        "Sandstorm Plains"
       ]
     },
     {
       "id": "aetheria",
       "name": "에테리아",
+      "nameEn": "Aetheria",
       "continents": [
         "수정 첨탑 대륙",
         "공명 분지 대륙",
         "침묵의 고원",
         "성소 군도",
         "별빛 단애"
+      ],
+      "continentsEn": [
+        "Crystal Spire Continent",
+        "Resonance Basin Continent",
+        "Silent Plateau",
+        "Sanctum Archipelago",
+        "Starlight Cliffs"
       ]
     },
     {
       "id": "volkan_v",
       "name": "볼칸-V",
+      "nameEn": "Volkan-V",
       "continents": [
         "흑철 단일 초대륙"
+      ],
+      "continentsEn": [
+        "Black Iron Supercontinent"
       ]
     },
     {
       "id": "zephyr_ii",
       "name": "제피르-II",
+      "nameEn": "Zephyr-II",
       "continents": [
         "질풍 고원 대륙",
         "구름 협곡 대륙",
@@ -1407,16 +1498,31 @@
         "천공 회랑",
         "서풍 분지",
         "동부 절벽 대륙"
+      ],
+      "continentsEn": [
+        "Gale Plateau Continent",
+        "Cloud Canyon Continent",
+        "Chalk Cliffs Continent",
+        "Sky Corridor",
+        "West Wind Basin",
+        "Eastern Cliffs Continent"
       ]
     },
     {
       "id": "omega_haven",
       "name": "오메가 헤이븐",
+      "nameEn": "Omega Haven",
       "continents": [
         "관문 중추 대륙",
         "유적 평원 대륙",
         "외곽 방어선",
         "최외곽 보루"
+      ],
+      "continentsEn": [
+        "Gate Nexus Continent",
+        "Ruin Plains Continent",
+        "Outer Defense Line",
+        "Outermost Bastion"
       ]
     }
   ]

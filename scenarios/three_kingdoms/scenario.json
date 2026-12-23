@@ -3324,23 +3324,23 @@
     "Terran": {
       "goalShort": "조조군(위)의 패권으로 중원·천하 통일",
       "endingTitle": "천하 통일 완료",
-      "endingDesc": "{faction}의 기치 아래 난세가 종식되고 천하가 하나로 통일되었습니다.",
+      "endingDesc": "위나라의 기치 아래 난세가 종식되고 천하가 하나로 통일되었습니다.",
       "endingTitleEn": "China Unified!",
-      "endingDescEn": "Under {faction}, the chaos ends and China is united."
+      "endingDescEn": "Under the banner of Wei, the chaos ends and China is united."
     },
     "Zerg": {
       "goalShort": "유비군(촉)의 대의로 한실 부흥 및 천하 통일",
       "endingTitle": "천하 통일 완료",
-      "endingDesc": "{faction}의 기치 아래 난세가 종식되고 천하가 하나로 통일되었습니다.",
+      "endingDesc": "촉나라의 기치 아래 난세가 종식되고 천하가 하나로 통일되었습니다.",
       "endingTitleEn": "China Unified!",
-      "endingDescEn": "Under {faction}, the chaos ends and China is united."
+      "endingDescEn": "Under the banner of Shu, the chaos ends and China is united."
     },
     "Protoss": {
       "goalShort": "손견군(오)의 강동 패업으로 천하 통일",
       "endingTitle": "천하 통일 완료",
-      "endingDesc": "{faction}의 기치 아래 난세가 종식되고 천하가 하나로 통일되었습니다.",
+      "endingDesc": "오나라의 기치 아래 난세가 종식되고 천하가 하나로 통일되었습니다.",
       "endingTitleEn": "China Unified!",
-      "endingDescEn": "Under {faction}, the chaos ends and China is united."
+      "endingDescEn": "Under the banner of Wu, the chaos ends and China is united."
     }
   },
   "diplomacyDefaults": [

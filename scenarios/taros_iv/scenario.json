@@ -1229,21 +1229,21 @@
       "endingTitle": "{planet} {continent} 정복 완료",
       "endingDesc": "칼락스 군체가 {planet}의 {continent} 전역을 완전히 장악하며 대륙 전쟁을 종결지었습니다.",
       "endingTitleEn": "{planet} ({continent}) Conquered!",
-      "endingDescEn": "The Kalax Brood has secured total dominance over {continent} on {planet}."
+      "endingDescEn": "The Kalax Brood has secured total dominance over the {continent} on {planet}."
     },
     "Terran": {
       "goalShort": "혼합 광맥 독점 및 타로스-IV 대륙 장악",
       "endingTitle": "{planet} {continent} 정복 완료",
       "endingDesc": "헬리온 개척단이 {planet}의 {continent} 전역을 완전히 장악하며 대륙 전쟁을 종결지었습니다.",
       "endingTitleEn": "{planet} ({continent}) Conquered!",
-      "endingDescEn": "The Helion Syndicate has secured total dominance over {continent} on {planet}."
+      "endingDescEn": "The Helion Syndicate has secured total dominance over the {continent} on {planet}."
     },
     "Protoss": {
       "goalShort": "고대 균열 봉인 및 타로스-IV 대륙 정화 완료",
       "endingTitle": "{planet} {continent} 정복 완료",
       "endingDesc": "오린 수호회가 {planet}의 {continent} 전역을 완전히 장악하며 대륙 전쟁을 종결지었습니다.",
       "endingTitleEn": "{planet} ({continent}) Conquered!",
-      "endingDescEn": "The Orin Conclave has secured total dominance over {continent} on {planet}."
+      "endingDescEn": "The Orin Conclave has secured total dominance over the {continent} on {planet}."
     }
   },
   "diplomacyDefaults": [
@@ -1270,8 +1270,13 @@
     }
   ],
   "sectorName": "변방 항성계",
+  "sectorNameEn": "Frontier System",
   "planetName": "타로스-IV",
+  "planetNameEn": "Taros-IV",
   "continents": [
     "황혼 균열 대륙"
+  ],
+  "continentsEn": [
+    "Twilight Rift Continent"
   ]
 }

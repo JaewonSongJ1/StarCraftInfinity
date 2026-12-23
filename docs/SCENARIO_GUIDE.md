@@ -42,7 +42,8 @@ scenarios/<scenario_id>/
 | `missionCountOptions` | 고를 수 있는 미션 수. ⑩절. | 서버·화면 |
 | `bonuses` | 선택 화면의 특징 목록 (문장 2~3개). | 서버 |
 | `sectorName`, `planetName`, `continents` | SF 시나리오의 항성계·행성·대륙 이름. 엔딩 문구의 `{planet}`, `{continent}`에 들어간다. | 서버·화면 |
-| `sectorPlanets` *(발카리온)* | 행성 목록 `[{ id, name, continents: [...] }]`. 서버가 대륙을 하나 정복할 때마다 다음 대륙·행성으로 넘어간다. | 서버·화면 |
+| `sectorNameEn`, `planetNameEn`, `continentsEn` | 같은 이름의 영어. `continentsEn`은 `continents`와 같은 순서·같은 개수다. 영어 엔딩의 `{planet}`, `{continent}`에 들어간다(T076). | 화면 |
+| `sectorPlanets` *(발카리온)* | 행성 목록 `[{ id, name, nameEn, continents: [...], continentsEn: [...] }]`. 서버가 대륙을 하나 정복할 때마다 다음 대륙·행성으로 넘어간다. `nameEn`·`continentsEn`은 영어 이름이고, `continentsEn`은 `continents`와 같은 순서다. 첫 행성은 최상위 `planetName`·`continents`와 같다. | 서버·화면 |
 
 **`status` (T064)**
 - `in_development`이면 선택 화면에 "(개발중)"이 붙고 새로 시작할 수 없습니다. 저장된 진행이 있으면 이어 하기는 됩니다.
@@ -61,7 +62,7 @@ scenarios/<scenario_id>/
 | `playable`, `minor` *(삼국지)* | 플레이어가 고를 수 있는 세력 / 작은 군웅. 종족에 세력이 여럿이면 `playable: true`가 플레이어 세력이다. | 서버·화면 |
 | `noDiplomacy` *(선택)* | `true`면 어떤 세력과도 외교하지 않는다 (지구 침공 저그). [GLOBAL_CAMPAIGN_RULES.md](GLOBAL_CAMPAIGN_RULES.md) 1-4. | 서버 |
 | `playerCharacter` | 플레이어가 이 세력을 고를 때 되는 인물. ⑪절. | 아직 없음 |
-| `fieldHero` | 미션에 데리고 가는 야전 영웅의 이름과 직함. `{ "name": "선임 중사 브래독 헤일", "title": "헬리온 광구 방위대 돌격대장" }`. 플레이어가 고를 수 있는 세력마다 둔다. 없으면 "헬리온 개척단 영웅"처럼 나온다. 영웅 유닛과 능력치는 종족으로 정해진다(테란 마린, 프로토스 드라군, 저그 히드라리스크 영웅). 플레이어 본인(`playerCharacter`)과 다른 인물이고 플레이어 휘하다. 그래서 세력 지도자(`leader`)를 쓰지 않고, 직함이 플레이어 직함(사령관, 정신체, 집정관)과 겹치지 않게 한다. 원작 인물과 같은 이름은 쓰지 않는다. | 서버 |
+| `fieldHero` | 미션에 데리고 가는 야전 영웅의 이름과 직함. `{ "name": "선임 중사 브래독 헤일", "title": "헬리온 광구 방위대 돌격대장" }`. 플레이어가 고를 수 있는 세력마다 둔다. 없으면 "헬리온 개척단 영웅"처럼 나온다. 영웅 유닛과 능력치는 종족으로 정해진다(테란 마린, 프로토스 드라군, 저그 히드라리스크 영웅). 플레이어 본인(`playerCharacter`)과 다른 인물이고 플레이어 휘하다. 그래서 세력 지도자(`leader`)를 쓰지 않고, 직함이 플레이어 직함(사령관, 정신체, 집정관)과 겹치지 않게 한다. 원작 인물과 같은 이름은 쓰지 않는다. 화면도 서버 영웅이 오기 전 기본 영웅으로 읽는다(T069). | 서버·화면 |
 | `eras` *(선택)* | 연도에 따라 바뀌는 세력 이름·주군·부관. ⑪절. | 아직 없음 |
 
 `playerFactionId`는 기본 플레이어 세력입니다(종족을 고르기 전 값).
@@ -108,7 +109,8 @@ scenarios/<scenario_id>/
 엔딩 문구에는 자리표시자를 쓸 수 있습니다. 화면이 채웁니다(T069).
 - `{planet}`: 지금 행성 이름 (서버 `currentPlanetName`, 없으면 `planetName`)
 - `{continent}`: 지금 대륙 이름 (서버 `currentContinentName`, 없으면 `continents[0]`)
-- `{faction}`: 플레이어 세력의 표시 이름 (삼국지처럼 시대마다 이름이 바뀌는 세력)
+- 영어 문구에서는 같은 행성·대륙의 영어 이름이 들어간다. 행성은 `sectorPlanets`에서 `name`이 같은 항목의 `nameEn`, 없으면 `planetNameEn`이다. 대륙은 그 행성의 `continents`에서 같은 이름의 자리를 찾아 `continentsEn`의 같은 자리를 쓴다. 영어 문구에 한국어 이름이 들어가지 않게 한다.
+- `{faction}`: 플레이어 세력의 표시 이름 (`factions[].name`). 이름에 괄호가 있거나("조조군 (위)") 시대마다 바뀌는 세력이면 자리표시자 대신 문장에 이름을 직접 쓴다. 삼국지는 "위나라의 기치 아래 …"처럼 쓴다.
 - 한국어에서는 자리표시자 바로 뒤에 받침에 따라 바뀌는 조사(이/가, 을/를, 은/는, 과/와, 으로/로)를 붙이지 않습니다. `의`, `에서`처럼 바뀌지 않는 말만 붙입니다. 세력 이름은 종족마다 정해져 있으면 그대로 적습니다(예: "칼락스 군체가").
 
 **연표**
@@ -317,15 +319,18 @@ scenarios/<scenario_id>/
       "endingTitle": "{planet} {continent} 정복 완료",
       "endingDesc": "헬리온 개척단이 {planet}의 {continent} 전역을 완전히 장악하며 대륙 전쟁을 종결지었습니다.",
       "endingTitleEn": "{planet} ({continent}) Conquered!",
-      "endingDescEn": "The Helion Syndicate has secured total dominance over {continent} on {planet}."
+      "endingDescEn": "The Helion Syndicate has secured total dominance over the {continent} on {planet}."
     }
   },
   "diplomacyDefaults": [
     { "factionA": "helion_syndicate", "factionB": "orin_conclave", "trust": -15, "status": "Tense", "note": "케이다린 광맥 채굴권과 봉인 정책을 두고 대립" }
   ],
   "sectorName": "변방 항성계",
+  "sectorNameEn": "Frontier System",
   "planetName": "타로스-IV",
-  "continents": ["황혼 균열 대륙"]
+  "planetNameEn": "Taros-IV",
+  "continents": ["황혼 균열 대륙"],
+  "continentsEn": ["Twilight Rift Continent"]
 }
 ```
 

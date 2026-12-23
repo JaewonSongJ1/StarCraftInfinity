@@ -140,15 +140,28 @@ function getScenarioWinCount(sc) {
 
 // Fills an ending text from the scenario data (T069; docs/SCENARIO_GUIDE.md, raceStorylines): {planet} is
 // the server's current planet, else planetName; {continent} the current continent, else continents[0];
-// {faction} the player faction's name. A text that names a value nobody knows counts as missing.
+// {faction} the player faction's name; {sector} the sector's name. A text that names a value nobody knows
+// counts as missing.
 function fillEndingText(text, vars) {
   if (!text) return "";
   let missing = false;
-  const out = String(text).replace(/\{(planet|continent|faction)\}/g, (m, k) => {
+  const out = String(text).replace(/\{(planet|continent|faction|sector)\}/g, (m, k) => {
     if (!vars[k]) missing = true;
     return vars[k] || "";
   });
   return missing ? "" : out;
+}
+
+// English names for a planet and continent the server names in Korean (T076 data, T078): the planet's
+// sectorPlanets[] entry (nameEn, continentsEn), else the scenario's planetNameEn / continentsEn. A
+// continent is matched by its place in the Korean list. A name with no English form comes back "".
+function getPlaceNamesEn(sc, planet, continent) {
+  const p = (sc.sectorPlanets || []).find(x => x && x.name === planet);
+  const planetEn = p ? p.nameEn : (planet === sc.planetName ? sc.planetNameEn : "");
+  const ko = (p ? p.continents : sc.continents) || [];
+  const enNames = (p ? p.continentsEn : sc.continentsEn) || [];
+  const i = ko.indexOf(continent);
+  return { planet: planetEn || "", continent: i >= 0 ? (enNames[i] || "") : "" };
 }
 
 // The ending banner: raceStorylines[race].endingTitle / endingDesc (endingTitleEn / endingDescEn in
@@ -164,13 +177,15 @@ function getScenarioEndingInfo(sc) {
   const slKey = Object.keys(storylines).find(k => k.toLowerCase() === String(race).toLowerCase());
   const sl = slKey ? storylines[slKey] : null;
   const ws = getServerScenarioBundle(sc.id)?.worldState;
-  const vars = {
-    planet: ws?.currentPlanetName || sc.planetName || "",
-    continent: ws?.currentContinentName || (Array.isArray(sc.continents) ? sc.continents[0] : "") || "",
-    faction: (fac && fac.name) || ""
-  };
+  const planet = ws?.currentPlanetName || sc.planetName || "";
+  const continent = ws?.currentContinentName || (Array.isArray(sc.continents) ? sc.continents[0] : "") || "";
+  // In English every name comes from an English field (T078): one without it leaves the text unused
+  // rather than showing a Korean name.
+  const vars = en
+    ? { ...getPlaceNamesEn(sc, planet, continent), faction: (fac && fac.nameEn) || "", sector: sc.sectorNameEn || "" }
+    : { planet, continent, faction: (fac && fac.name) || "", sector: sc.sectorName || "" };
   const headline = fillEndingText(sl && (en ? sl.endingTitleEn : sl.endingTitle), vars)
-    || (en ? `${sc.name} Conquered!` : `${sc.name} 정복 완료`);
+    || (en ? `${sc.nameEn || sc.name} Conquered!` : `${sc.name} 정복 완료`);
   const desc = fillEndingText(sl && (en ? sl.endingDescEn : sl.endingDesc), vars);
   const head = `${headline} (${t("ending_missions_won", { n: target })})`;
   return { headline, desc, fullBanner: desc ? `${head}\n${desc}` : head };
