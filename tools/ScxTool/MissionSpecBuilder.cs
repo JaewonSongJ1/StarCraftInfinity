@@ -76,13 +76,16 @@ public static class MissionSpecBuilder
 
     public class BriefingSpec
     {
-        public string OpeningPattern { get; set; } = "player_first"; // player_first | council
+        /// <summary>The conference's meeting type (T039; T033 patterns in specs saved before).</summary>
+        public string OpeningPattern { get; set; } = "player_first";
+        /// <summary>The conference script the steps were made from (T039), for checks and later reading.</summary>
+        public ConferenceDirector.Script? Script { get; set; }
         public List<BriefingStep> Steps { get; set; } = new();
     }
 
     public class BriefingStep
     {
-        public string Action { get; set; } = "speak"; // show | hide | speak | wait
+        public string Action { get; set; } = "speak"; // show | hide | speak | wait | narrate
         public uint Slot { get; set; }
         public ushort UnitId { get; set; }
         public uint DurationMs { get; set; } = 4500;
@@ -93,6 +96,10 @@ public static class MissionSpecBuilder
         public string? Race { get; set; }
         /// <summary>English line for the voice (TTS); not written into the map.</summary>
         public string? VoiceText { get; set; }
+        /// <summary>The second half of a line split in two (T039): no voice and no sound of its own.</summary>
+        public bool Continued { get; set; }
+        /// <summary>The line tells the mission goal (T039).</summary>
+        public bool Objective { get; set; }
     }
 
     public class TypeConfigSpec
@@ -781,9 +788,15 @@ public static class MissionSpecBuilder
                 case "wait":
                     briefing.Actions.Add(TriggerAction.BriefingWait(step.DurationMs));
                     break;
+                case "narrate":
+                    // A line with no one speaking (T039): the scene, the end of the conference.
+                    briefing.Actions.Add(TriggerAction.BriefingTextMessage((uint)strx.Add(step.Subtitle ?? ""), step.DurationMs + 300));
+                    briefing.Actions.Add(TriggerAction.BriefingWait(step.DurationMs + 300));
+                    break;
                 case "speak":
                     int sLine = strx.Add(step.Subtitle ?? "");
-                    if (!string.IsNullOrEmpty(step.WavFile) && !string.IsNullOrEmpty(wavDir))
+                    if (step.Continued) { }
+                    else if (!string.IsNullOrEmpty(step.WavFile) && !string.IsNullOrEmpty(wavDir))
                     {
                         string diskWav = Path.Combine(wavDir, step.WavFile);
                         if (File.Exists(diskWav))

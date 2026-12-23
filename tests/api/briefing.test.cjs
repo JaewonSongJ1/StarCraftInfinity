@@ -1,9 +1,11 @@
-// T033: mission briefings that fit the mission type, with enemy leaders speaking and several patterns.
-//   - "ScxTool briefing-samples" gives, for every mission type and briefing pattern, the AI prompt and the built-in
-//     lines: survival, resource and rescue briefings never order an assault, enemy leaders speak in the enemy
-//     patterns, three factions talk in the three-way pattern, 3-6 lines that fit the briefing box
-//   - missions the server builds use several patterns over a campaign and pass check-mission (briefing checks)
-//   - check-mission reports a portrait that talks without being on screen
+// T039: mission briefings as a video conference (T033's types and patterns absorbed).
+//   - "ScxTool briefing-samples" gives, for every scenario, race, mission type and meeting type, the AI prompt part,
+//     the built-in script and the briefing steps: the adjutant enters first and calls the player, a notice comes before
+//     any guest, nobody speaks off screen, at most four on screen, enemies leave before the goal, the script ends with
+//     the goal and everyone leaves, lines fit the box, no base positions, survival/resource/rescue never order an assault
+//   - "ScxTool check-conference-script" catches scripts (as the AI sends them) that break those rules
+//   - missions the server builds use several meeting types over a campaign and pass check-mission (briefing checks)
+//   - check-mission reports a portrait that talks without being on screen, or one left on screen at the end
 "use strict";
 
 const test = require("node:test");
@@ -20,10 +22,12 @@ const DIR = path.join(LOCAL_WS, "..", "briefing");
 const USER_ID = "briefingtest";
 const USER = { "X-User-Id": USER_ID };
 
-// Words of an assault order; a survival, resource or rescue briefing must not use them.
+// Words of an assault order; a survival, resource or rescue briefing must not use them (outside enemy lines).
 const ASSAULT = /섬멸|쓸어|박살|궤멸|전멸|초토화|파괴|분쇄|압살|무너뜨리/;
 const POSITION = /\{P\d+_CLOCK\}|\d\s*시\s*방향|\(\s*\d{1,2}\s*시\s*\)|o'?clock|(북서|북동|남서|남동)(쪽|방향)/i;
-const PATTERNS = ["hq_hero", "intel_order", "enemy_taunt", "intercepted", "three_way"];
+const MEETINGS = ["superior_order", "ally_proposal", "enemy_taunt", "intercepted", "three_way"];
+const TYPES = ["annihilation", "survival", "resource_quota", "ally_rescue_defense", "timed_raid", "assassination", "three_way_choice", "commando"];
+const SCENARIOS = ["taros_iv", "valkarion_sector", "three_kingdoms", "earth_invasion"];
 
 function scxTool(...args) {
   const r = spawnSync("dotnet", [SCXTOOL, ...args], { encoding: "latin1", maxBuffer: 64 * 1024 * 1024 });
@@ -31,92 +35,246 @@ function scxTool(...args) {
 }
 
 const plain = s => (s || "").replace(/[\x00-\x1f]/g, "");
-// The spoken line inside `<color>Name: <color>"line"`.
-const lineOf = s => { const m = /^[^:]+: "(.*)"$/s.exec(plain(s)); return m ? m[1] : plain(s); };
+// The spoken line inside `<color>Name: <color>line`.
+const lineOf = s => { const m = /^[^:]+: (.*)$/s.exec(plain(s)); return m ? m[1] : plain(s); };
 
-let samples;
+let all, samples;
 test.before(() => {
   fs.rmSync(DIR, { recursive: true, force: true });
   fs.mkdirSync(DIR, { recursive: true });
-  const r = scxTool("briefing-samples");
+  const r = scxTool("briefing-samples", LOCAL_WS);
   assert.equal(r.status, 0, r.out);
-  samples = JSON.parse(r.out);
+  all = JSON.parse(r.out);
+  samples = all.samples;
 });
 
 test.after(async () => {
   for (const scenarioId of ["taros_iv", "earth_invasion"]) await call(B, "POST", "/api/reset-campaign", { headers: USER, body: { scenarioId } });
 });
 
-test("every mission type has built-in briefings in every pattern, 3-6 lines that fit the box", () => {
-  const types = new Set(samples.map(s => s.type));
-  assert.equal(types.size, 8, [...types].join(", "));
-  for (const t of types) for (const p of PATTERNS) assert.ok(samples.some(s => s.type === t && s.pattern === p), `${t} ${p}`);
-  for (const s of samples) {
-    const speak = s.steps.filter(x => x.action === "speak");
-    assert.ok(speak.length >= 3 && speak.length <= 6, `${s.type}/${s.pattern}: ${speak.length} lines`);
-    const shown = new Set();
-    for (const x of s.steps) {
-      if (x.action === "show") shown.add(x.slot);
-      if (x.action === "hide") shown.delete(x.slot);
-      if (x.action !== "speak") continue;
-      assert.ok(shown.has(x.slot), `${s.type}/${s.pattern}: slot ${x.slot} speaks off screen`);
-      const line = lineOf(x.subtitle);
-      assert.ok(line.length > 0 && line.length <= 95, `${s.type}/${s.pattern}: ${line.length} chars: ${line}`);
-      assert.doesNotMatch(line, /[{}]|\((을|를|이|가|은|는|과|와)\)|을\(를\)|이\(가\)/, line);
-      assert.doesNotMatch(line, POSITION, line);
-      assert.ok(x.voice && x.voice.length <= 160, `${s.type}/${s.pattern}: voice line`);
+const id = s => `${s.scenario}/${s.race}/${s.type}${s.focus ? ":" + s.focus : ""}/${s.meeting}`;
+const sideOf = (s, who) => (s.cast.find(c => c.id === who) || {}).side;
+
+/** The conference rules, checked again here from the script alone (not trusting ConferenceDirector.Check). */
+function scriptProblems(s, script) {
+  const out = [];
+  const ev = script.events;
+  const adj = s.cast.find(c => c.side === "adjutant").id;
+  const present = new Set(), entered = new Set();
+  let noticed = false, lastObjective = -1, speech = 0;
+  ev.forEach((e, i) => { if (e.objective) lastObjective = i; });
+  if (ev[0]?.type !== "enter" || ev[0].who !== adj) out.push("adjutant does not enter first");
+  const firstSay = ev.find(e => e.type === "say" || e.type === "notice");
+  if (!firstSay || firstSay.who !== adj || !firstSay.ko.startsWith(s.playerAddress)) out.push("the adjutant's first line does not call the player");
+  ev.forEach((e, i) => {
+    const side = sideOf(s, e.who);
+    if (!side) out.push(`unknown ${e.who}`);
+    if (e.type === "enter") {
+      if (e.who !== adj && !noticed) out.push(`${e.who} enters before the notice`);
+      if (entered.has(e.who)) out.push(`${e.who} enters twice`);
+      entered.add(e.who); present.add(e.who);
+      if (present.size > 4) out.push("more than four on screen");
+    } else if (e.type === "leave") {
+      if (!present.has(e.who)) out.push(`${e.who} leaves without being there`);
+      present.delete(e.who);
+    } else {
+      speech++;
+      if (!present.has(e.who)) out.push(`${e.who} speaks off screen`);
+      if (e.type === "notice") { if (e.who !== adj) out.push("notice by a guest"); noticed = true; }
+      if (!e.ko || e.ko.length > 95) out.push(`${e.ko?.length} chars`);
+      if (POSITION.test(e.ko)) out.push(`position: ${e.ko}`);
+      if (e.objective) {
+        if (side === "enemy") out.push("an enemy tells the goal");
+        if ([...present].some(w => sideOf(s, w) === "enemy")) out.push("goal told with an enemy present");
+      }
+      if (i > lastObjective) out.push("a line after the last goal");
+      if (["survival", "resource_quota", "ally_rescue_defense"].includes(s.type) && side !== "enemy" && ASSAULT.test(e.ko)) out.push(`assault: ${e.ko}`);
     }
-    // The last line is HQ's order.
-    assert.equal(speak[speak.length - 1].speaker, "hq", `${s.type}/${s.pattern}`);
+  });
+  if (lastObjective < 0) out.push("no goal");
+  if (present.size) out.push(`still on screen: ${[...present]}`);
+  const leaves = ev.filter(e => e.type === "leave");
+  if (leaves[leaves.length - 1]?.who !== adj) out.push("the adjutant does not leave last");
+  if (speech > 12) out.push(`${speech} lines`);
+  return out;
+}
+
+test("every scenario and race has built-in conferences of every meeting type for every mission type", () => {
+  for (const sc of SCENARIOS) {
+    const races = new Set(samples.filter(s => s.scenario === sc).map(s => s.race));
+    assert.equal(races.size, 3, `${sc}: ${[...races]}`);
+    for (const race of races) for (const m of MEETINGS) assert.ok(samples.some(s => s.scenario === sc && s.race === race && s.meeting === m), `${sc}/${race}/${m}`);
+  }
+  for (const t of TYPES) assert.ok(samples.some(s => s.type === t), t);
+  for (const s of samples) {
+    assert.deepEqual(s.problems, [], id(s));
+    assert.ok(s.cast.length <= 4, `${id(s)}: ${s.cast.length} in the conference`);
   }
 });
 
-test("survival, resource and rescue briefings never order an assault, and the prompt says so", () => {
+test("built-in scripts keep the conference rules", () => {
+  for (const s of samples) {
+    assert.deepEqual(scriptProblems(s, s.script), [], id(s));
+    assert.ok(s.script.scene.length > 0 && s.script.scene.length <= 95, `${id(s)}: scene`);
+    assert.ok(s.actions <= 64, `${id(s)}: ${s.actions} actions`);
+  }
+});
+
+function stepProblems(steps) {
+  const out = [];
+  const shown = new Map();
+  for (const x of steps) {
+    if (x.action === "show") {
+      if (x.slot < 0 || x.slot > 3) out.push(`slot ${x.slot}`);
+      if (shown.has(x.slot)) out.push(`slot ${x.slot} taken`);
+      shown.set(x.slot, x.speaker);
+    }
+    if (x.action === "hide") { if (!shown.has(x.slot)) out.push(`hide ${x.slot}`); shown.delete(x.slot); }
+    if (x.action === "narrate" && plain(x.subtitle).length > 95) out.push(`narrate: ${x.subtitle}`);
+    if (x.action !== "speak") continue;
+    if (!shown.has(x.slot)) out.push(`slot ${x.slot} speaks off screen`);
+    const line = lineOf(x.subtitle);
+    if (!(line.length > 0 && line.length <= 95)) out.push(`${line.length} chars: ${line}`);
+  }
+  if (shown.size) out.push(`left on screen: ${[...shown.keys()]}`);
+  return out;
+}
+
+test("briefing steps: portraits shown before they talk, one per slot, all hidden at the end, lines fit the box", () => {
+  for (const s of samples) {
+    assert.deepEqual(stepProblems(s.steps), [], id(s));
+    const speak = s.steps.filter(x => x.action === "speak");
+    assert.ok(speak.length >= 3, id(s));
+    for (const x of speak) {
+      assert.doesNotMatch(lineOf(x.subtitle), /[{}]|\((을|를|이|가|은|는|과|와)\)|을\(를\)|이\(가\)/, x.subtitle);
+      if (!x.continued) assert.ok(x.voice && x.voice.length <= 160, `${id(s)}: voice line`);
+    }
+    // The adjutant sits in slot 0; the last step closes the conference.
+    assert.equal(s.steps.find(x => x.action === "show").slot, 0);
+    assert.equal(plain(s.steps[s.steps.length - 1].subtitle), "화상 회의가 종료되었습니다.");
+  }
+});
+
+// ---- scripts as the AI sends them ----
+
+function checkScript(s, script) {
+  const f = path.join(DIR, `script-${process.hrtime.bigint()}.json`);
+  fs.writeFileSync(f, JSON.stringify(script));
+  const r = scxTool("check-conference-script", LOCAL_WS, s.scenario, s.faction, s.type, s.focus || "-", s.meeting, s.relation, f);
+  assert.equal(r.status, 0, r.out);
+  return JSON.parse(r.out);
+}
+
+const find = (sc, race, type, meeting) => samples.find(s => s.scenario === sc && s.race === race && s.type === type && s.meeting === meeting);
+const copy = s => JSON.parse(JSON.stringify(s.script));
+
+test("a line longer than the box is split in two briefing lines; one longer than two is refused", () => {
+  const s = find("taros_iv", "Terran", "survival", "enemy_taunt");
+  const script = copy(s);
+  const say = script.events.find(e => e.type === "say" && sideOf(s, e.who) === "enemy");
+  const long = "가".repeat(55) + ". " + "나".repeat(60) + ".";
+  say.ko = long;
+  const ok = checkScript(s, script);
+  assert.deepEqual(ok.problems, []);
+  assert.deepEqual(stepProblems(ok.steps), []);
+  const parts = ok.steps.filter(x => x.action === "speak" && /[가나]{50}/.test(x.subtitle));
+  assert.equal(parts.length, 2, JSON.stringify(parts));
+  assert.equal(parts[0].continued, false);
+  assert.equal(parts[1].continued, true);
+  assert.equal(parts.map(x => lineOf(x.subtitle)).join(" "), long);
+  say.ko = "다".repeat(200);
+  assert.ok(checkScript(s, script).problems.some(p => /190/.test(p)));
+});
+
+test("check-conference-script passes the built-in scripts and catches each broken rule", () => {
+  const taunt = find("taros_iv", "Terran", "survival", "enemy_taunt");
+  const order = find("earth_invasion", "Zerg", "annihilation", "superior_order");
+  for (const s of [taunt, order]) assert.deepEqual(checkScript(s, s.script).problems, [], id(s));
+  const enemy = taunt.cast.find(c => c.side === "enemy").id;
+  const adj = taunt.cast.find(c => c.side === "adjutant").id;
+  const cases = {
+    "speaks before entering": s => { const i = s.events.findIndex(e => e.type === "enter" && e.who === enemy); s.events.splice(i, 0, { type: "say", who: enemy, ko: "미리 말한다.", en: "x" }); },
+    "speaks after leaving": s => { const i = s.events.findIndex(e => e.type === "leave" && e.who === enemy); s.events.splice(i + 1, 0, { type: "say", who: enemy, ko: "아직 안 끝났다.", en: "x" }); },
+    "goal with an enemy present": s => { const i = s.events.findIndex(e => e.type === "leave" && e.who === enemy); const [l] = s.events.splice(i, 1); s.events.splice(s.events.length - 1, 0, l); },
+    "nobody leaves": s => { s.events = s.events.filter(e => e.type !== "leave"); },
+    "the adjutant leaves first": s => { const i = s.events.findIndex(e => e.type === "leave" && e.who === adj); const [l] = s.events.splice(i, 1); s.events.splice(s.events.findIndex(e => e.type === "leave"), 0, l); },
+    "no notice": s => { s.events = s.events.filter(e => e.type !== "notice"); },
+    "position": s => { s.events.find(e => e.objective).ko = "적 기지는 5시 방향에 있습니다. 20분 동안 버티십시오."; },
+    "assault in survival": s => { s.events.find(e => e.objective).ko = "적을 섬멸하십시오. 20분 동안 버티십시오."; },
+    "an enemy tells the goal": s => { s.events.find(e => e.type === "say" && e.who === enemy).objective = true; },
+    "no goal": s => { for (const e of s.events) e.objective = false; },
+    "unknown speaker": s => { s.events.find(e => e.type === "say" && e.who === enemy).who = "someone_else"; },
+    "adjutant not first": s => { const [a] = s.events.splice(0, 1); s.events.splice(1, 0, a); },
+    "first line without the address": s => { s.events.find(e => e.type === "say").ko = "보고드립니다. 기지가 포위되었습니다."; },
+    "too many lines": s => { const i = s.events.findIndex(e => e.objective); for (let k = 0; k < 12; k++) s.events.splice(i, 0, { type: "say", who: adj, ko: "버텨야 합니다.", en: "Hold." }); },
+    "a guest says nothing": s => { s.events = s.events.filter(e => !(e.type === "say" && e.who === enemy)); },
+  };
+  for (const [name, mutate] of Object.entries(cases)) {
+    const script = copy(taunt);
+    mutate(script);
+    assert.notDeepEqual(checkScript(taunt, script).problems, [], name);
+  }
+  // Lines after the last goal are dropped (only leaves stay), and a speaker's name at the start of a line is dropped.
+  const named = copy(order);
+  const say = named.events.find(e => e.type === "say" && e.who !== order.cast[0].id);
+  const name = order.cast.find(c => c.id === say.who).name;
+  const original = say.ko;
+  say.ko = `${name}: ${original}`;
+  named.events.splice(named.events.findLastIndex(e => e.objective) + 1, 0, { type: "say", who: order.cast[0].id, ko: "덧붙이자면...", en: "x" });
+  const tidy = checkScript(order, named);
+  assert.deepEqual(tidy.problems, []);
+  assert.ok(tidy.script.events.some(e => e.ko === original), JSON.stringify(tidy.script.events));
+  assert.ok(!tidy.script.events.some(e => e.ko === "덧붙이자면..."));
+});
+
+test("the AI prompt names the cast, the rules and the script format", () => {
+  assert.match(all.systemPrompt, /"events"/);
+  assert.match(all.systemPrompt, /"objective": true/);
+  assert.doesNotMatch(all.systemPrompt, /briefingLinesKo/);
+  for (const s of samples) {
+    for (const c of s.cast) assert.ok(s.prompt.includes(`"${c.id}"`), `${id(s)}: ${c.id}`);
+    assert.ok(s.prompt.includes(`"${s.playerAddress},"`), id(s));
+    assert.match(s.prompt, /Enemies leave BEFORE any concrete plan or mission goal/);
+    assert.match(s.prompt, /Never say where any base is/);
+  }
+});
+
+test("survival, resource and rescue conferences never order an assault, and the prompt says so", () => {
   for (const s of samples.filter(s => ["survival", "resource_quota", "ally_rescue_defense"].includes(s.type))) {
-    for (const x of s.steps.filter(x => x.action === "speak")) assert.doesNotMatch(lineOf(x.subtitle), ASSAULT, `${s.type}/${s.pattern}: ${plain(x.subtitle)}`);
-    assert.match(s.prompt, /NEVER order the player to annihilate/, s.type);
+    assert.match(s.prompt, /NEVER order the player to annihilate/, id(s));
   }
   for (const s of samples.filter(s => s.type === "survival")) {
-    const all = s.steps.map(x => plain(x.subtitle)).join(" ");
-    assert.match(all, /20분/, `${s.pattern}: no hold time`);
+    assert.match(s.script.events.filter(e => e.objective).map(e => e.ko).join(" "), /20분/, `${id(s)}: no hold time in the goal`);
     assert.match(s.prompt, /SURVIVAL[\s\S]*hold out for 20 minutes[\s\S]*surrounded/);
   }
   // An annihilation briefing still is one.
-  assert.ok(samples.filter(s => s.type === "annihilation").every(s => ASSAULT.test(s.steps.map(x => plain(x.subtitle)).join(" "))));
+  for (const s of samples.filter(s => s.type === "annihilation")) assert.match(s.script.events.filter(e => e.objective).map(e => e.ko).join(" "), ASSAULT, id(s));
 });
 
-test("resource briefings say why minerals, gas or both are needed, after a setback too", () => {
+test("resource conferences say how much of what is needed", () => {
   const want = { minerals: /미네랄 10,000/, gas: /가스 5,000/, both: /미네랄 10,000과 가스 5,000/ };
-  // The first line (HQ's situation report) gives the reason, before the goal is named.
-  const reason = { minerals: /^(?!.*가스).*미네랄/, gas: /^(?!.*미네랄).*가스/, both: /미네랄.*가스/ };
   for (const s of samples.filter(s => s.type === "resource_quota")) {
-    const all = s.steps.map(x => plain(x.subtitle)).join(" ");
-    assert.match(all, want[s.focus], `${s.focus}/${s.pattern}`);
-    if (["hq_hero", "intel_order", "three_way"].includes(s.pattern)) assert.match(lineOf(s.steps.find(x => x.action === "speak").subtitle), reason[s.focus], `${s.focus}/${s.pattern}: no reason`);
+    assert.match(s.script.events.map(e => e.ko || "").join(" "), want[s.focus], id(s));
     assert.match(s.prompt, s.focus === "gas" ? /gather 5,000 vespene gas/ : s.focus === "both" ? /10,000 minerals AND 5,000 vespene gas/ : /gather 10,000 minerals/);
   }
-  const first = (focus, setback) => plain(samples.find(s => s.type === "resource_quota" && s.focus === focus && s.setback === setback && s.pattern === "hq_hero").steps.find(x => x.action === "speak").subtitle);
-  for (const focus of ["minerals", "gas", "both"]) assert.notEqual(first(focus, true), first(focus, false), focus);
 });
 
-test("enemy leaders speak in the enemy patterns, and three factions talk in the three-way pattern", () => {
+test("enemies talk in the enemy meetings, three factions in the three-way, allies in the others", () => {
   for (const s of samples) {
-    const speakers = s.steps.filter(x => x.action === "speak").map(x => x.speaker);
-    if (["enemy_taunt", "intercepted", "three_way"].includes(s.pattern)) assert.ok(speakers.includes("enemy1"), `${s.type}/${s.pattern}`);
-    else assert.ok(!speakers.includes("enemy1"), `${s.type}/${s.pattern}`);
-    if (s.pattern === "three_way") {
-      assert.ok(speakers.includes("enemy2"), `${s.type}: no second enemy`);
-      assert.ok(s.steps.some(x => x.action === "show" && x.slot === 3));
-      assert.match(s.prompt, s.relation === "allied" ? /are allied in this battle/ : /are hostile to each other/);
+    const sides = s.script.events.filter(e => e.type === "say").map(e => sideOf(s, e.who));
+    if (["enemy_taunt", "intercepted", "three_way"].includes(s.meeting)) assert.ok(sides.includes("enemy"), id(s));
+    else assert.ok(!sides.includes("enemy") && sides.includes("ally"), id(s));
+    if (s.meeting === "ally_proposal") assert.equal(s.cast.filter(c => c.side === "ally").length, 2, id(s));
+    if (s.meeting === "three_way") {
+      const factions = new Set(s.script.events.filter(e => e.type === "say" && sideOf(s, e.who) === "enemy").map(e => s.cast.find(c => c.id === e.who).factionId));
+      assert.equal(factions.size, 2, `${id(s)}: enemy factions ${[...factions]}`);
+      assert.match(s.prompt, s.relation === "allied" ? /are allied this time/ : /are hostile to each other/);
     }
-    // Enemy portraits are not the player's.
-    for (const x of s.steps.filter(x => x.action === "speak" && /^enemy/.test(x.speaker))) assert.ok(x.slot === 2 || x.slot === 3);
+    if (s.meeting === "intercepted") assert.match(s.script.events.find(e => e.type === "notice").ko, /가로챘/, id(s));
+    else assert.match(s.script.events.find(e => e.type === "notice").ko, /통신이 들어왔습니다/, id(s));
   }
-  const allied = samples.find(s => s.pattern === "three_way" && s.relation === "allied").steps.map(x => plain(x.subtitle)).join(" ");
-  const hostile = samples.find(s => s.pattern === "three_way" && s.relation === "hostile").steps.map(x => plain(x.subtitle)).join(" ");
-  assert.notEqual(allied, hostile);
-  // A faction that never negotiates gets no truce talk.
-  assert.ok(samples.filter(s => s.setback).every(s => /never negotiates/.test(s.prompt)));
+  const text = (relation) => samples.find(s => s.meeting === "three_way" && s.relation === relation).script.events.map(e => e.ko || "").join(" ");
+  assert.notEqual(text("allied"), text("hostile"));
 });
 
 // ---- missions the server builds ----
@@ -178,7 +336,7 @@ async function winAndNext(scenarioId, extra = {}) {
   return r.json;
 }
 
-function specPattern(scenarioId, file) {
+function specBriefing(scenarioId, file) {
   const found = [];
   const walk = d => { for (const e of fs.readdirSync(d, { withFileTypes: true })) { const f = path.join(d, e.name); if (e.isDirectory()) walk(f); else if (e.name === file && f.includes(USER_ID) && f.includes(scenarioId)) found.push(f); } };
   walk(path.join(LOCAL_WS, "campaign"));
@@ -186,12 +344,19 @@ function specPattern(scenarioId, file) {
   return JSON.parse(fs.readFileSync(found[0], "utf8")).briefing;
 }
 
-test("a campaign's missions use several briefing patterns and pass check-mission", async () => {
-  const patterns = [];
+const castNames = (scenarioId, factionPred) => {
+  const scenario = JSON.parse(fs.readFileSync(path.join(LOCAL_WS, "scenarios", scenarioId, "scenario.json"), "utf8"));
+  return Object.entries(scenario.briefingCast.factionMembers)
+    .filter(([fid]) => factionPred(scenario.factions.find(f => f.id === fid)))
+    .flatMap(([, ms]) => ms.map(m => m.name));
+};
+
+test("a campaign's missions use several meeting types and pass check-mission", async () => {
+  const meetings = [];
   const first = await start("taros_iv", "Terran");
   const scx1 = await download(first, "m1.scx");
   assert.equal(scxTool("check-mission", scx1).status, 0);
-  patterns.push(specPattern("taros_iv", "EP01_M01_Terran.json").openingPattern);
+  meetings.push(specBriefing("taros_iv", "EP01_M01_Terran.json").openingPattern);
   for (let n = 2; n <= 5; n++) {
     const next = await winAndNext("taros_iv");
     if (!next) break;
@@ -199,58 +364,63 @@ test("a campaign's missions use several briefing patterns and pass check-mission
     const check = scxTool("check-mission", scx);
     assert.equal(check.status, 0, check.out);
     const lines = briefingLines(scx);
-    assert.ok(lines.length >= 3 && lines.length <= 6, lines.join(" | "));
-    patterns.push(specPattern("taros_iv", `EP02_M0${n}_Terran.json`).openingPattern);
+    assert.ok(lines.length >= 5 && lines.length <= 28, lines.join(" | "));
+    assert.equal(lines[lines.length - 1], "화상 회의가 종료되었습니다.");
+    const b = specBriefing("taros_iv", `EP02_M0${n}_Terran.json`);
+    meetings.push(b.openingPattern);
+    assert.equal(b.script.meetingType, b.openingPattern);
+    assert.equal(b.script.source, "builtin");   // no AI key in tests
   }
-  assert.ok(patterns.every(p => PATTERNS.includes(p)), patterns.join(", "));
-  assert.ok(new Set(patterns).size >= 3, `patterns: ${patterns.join(", ")}`);
+  assert.ok(meetings.every(p => MEETINGS.includes(p)), meetings.join(", "));
+  assert.ok(new Set(meetings).size >= 3, `meetings: ${meetings.join(", ")}`);
 });
 
-test("a survival mission's briefing holds out instead of attacking, and an enemy leader can taunt", async () => {
+test("a survival mission's conference holds out instead of attacking, with an enemy taunting first", async () => {
   await start("earth_invasion", "Terran");
   const built = await winAndNext("earth_invasion", { debugMissionType: "survival", debugBriefingPattern: "enemy_taunt" });
   const scx = await download(built, "survival.scx");
   assert.equal(scxTool("check-mission", scx).status, 0);
   const lines = briefingLines(scx);
-  assert.equal(lines.length, 4, lines.join(" | "));
-  for (const l of lines) assert.doesNotMatch(l, ASSAULT, l);
-  assert.match(lines.join(" "), /20분/);
-  // The first speaker is a leader of the enemy faction, from scenario.json.
-  const scenario = JSON.parse(fs.readFileSync(path.join(LOCAL_WS, "scenarios", "earth_invasion", "scenario.json"), "utf8"));
-  const leaders = scenario.factions.filter(f => f.race !== "Terran").flatMap(f => f.leader.split("/").map(x => x.trim()));
-  assert.ok(leaders.some(n => lines[0].startsWith(n + ":")), `${lines[0]} / ${leaders}`);
+  const enemies = castNames("earth_invasion", f => f.race !== "Terran");
+  const speakers = lines.map(l => l.split(":")[0]);
+  const lastEnemy = speakers.map(s => enemies.includes(s)).lastIndexOf(true);
+  assert.ok(lastEnemy > 0, `no enemy among ${speakers}`);
+  for (const [i, l] of lines.entries()) if (!enemies.includes(speakers[i])) assert.doesNotMatch(l, ASSAULT, l);
+  // The goal (20 minutes) comes after the enemy has gone.
+  assert.ok(lines.slice(lastEnemy + 1).some(l => /20분/.test(l)), lines.join(" | "));
+  assert.equal(specBriefing("earth_invasion", "EP02_M02_Terran.json").openingPattern, "enemy_taunt");
 });
 
-test("a three-way mission's briefing has both enemy leaders talking", async () => {
+test("a three-way mission's conference has both enemy factions talking", async () => {
   await start("taros_iv", "Protoss");
   const built = await winAndNext("taros_iv", { debugMissionType: "three_way_choice", debugBriefingPattern: "three_way" });
   const scx = await download(built, "threeway.scx");
   assert.equal(scxTool("check-mission", scx).status, 0);
-  const lines = briefingLines(scx);
-  assert.equal(lines.length, 6, lines.join(" | "));
-  const scenario = JSON.parse(fs.readFileSync(path.join(LOCAL_WS, "scenarios", "taros_iv", "scenario.json"), "utf8"));
-  const speakers = lines.map(l => l.split(":")[0]);
+  const speakers = briefingLines(scx).map(l => l.split(":")[0]);
   for (const race of ["Zerg", "Terran"]) {
-    const names = scenario.factions.filter(f => f.race === race).flatMap(f => f.leader.split("/").map(x => x.trim()));
-    assert.ok(speakers.some(s => names.includes(s)), `no ${race} leader among ${speakers}`);
+    const names = castNames("taros_iv", f => f.race === race);
+    assert.ok(speakers.some(s => names.includes(s)), `no ${race} speaker among ${speakers}`);
   }
 });
 
-test("check-mission reports a portrait that talks without being on screen", () => {
-  const good = path.join(DIR, "survival.scx");
-  const bad = path.join(DIR, "no-portrait.scx");
+function mutateMbrf(good, bad, from, to) {
   const buf = fs.readFileSync(good);
   const mbrf = sections(chkOf(good))["MBRF"].data;
   const at = buf.indexOf(mbrf);
   assert.ok(at > 0, "MBRF not stored as is");
-  let changed = 0;
-  for (let i = 0; i < 64; i++) {
-    const a = at + 320 + i * 32;
-    if (buf.readUInt8(a + 26) === 5) { buf.writeUInt8(1, a + 26); changed++; } // show portrait -> wait
-  }
-  assert.ok(changed > 0);
+  let n = 0;
+  for (let i = 0; i < 64; i++) { const a = at + 320 + i * 32; if (buf.readUInt8(a + 26) === from) { buf.writeUInt8(to, a + 26); n++; } }
+  assert.ok(n > 0);
   fs.writeFileSync(bad, buf);
-  const r = scxTool("check-mission", bad);
+  return scxTool("check-mission", bad);
+}
+
+test("check-mission reports a portrait that talks off screen, or stays on screen at the end", () => {
+  const good = path.join(DIR, "survival.scx");
+  let r = mutateMbrf(good, path.join(DIR, "no-portrait.scx"), 5, 1);   // show portrait -> wait
   assert.notEqual(r.status, 0, r.out);
   assert.match(r.out, /화면에 없는 초상화/);
+  r = mutateMbrf(good, path.join(DIR, "no-hide.scx"), 6, 1);           // hide portrait -> wait
+  assert.notEqual(r.status, 0, r.out);
+  assert.match(r.out, /끝날 때 초상화/);
 });
