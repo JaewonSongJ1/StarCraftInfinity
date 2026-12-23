@@ -1,6 +1,49 @@
 {
   "id": "three_kingdoms",
   "kind": "generative",
+  "chronicleCalendar": {
+    "era": "서기",
+    "startYear": 184,
+    "yearStep": 2
+  },
+  "campaignYears": {
+    "anchors": [
+      [
+        0,
+        184
+      ],
+      [
+        0.18,
+        194
+      ],
+      [
+        0.36,
+        200
+      ],
+      [
+        0.52,
+        208
+      ],
+      [
+        0.68,
+        215
+      ],
+      [
+        0.8,
+        222
+      ],
+      [
+        0.92,
+        228
+      ],
+      [
+        1,
+        234
+      ]
+    ],
+    "infiniteStep": 3,
+    "infiniteCycle": 18
+  },
   "eliminationSummary": false,
   "author": "Jaewon Song · Co-developed with Gemini",
   "originalWork": "나관중 《삼국지연의》 / 진수 《삼국지》",

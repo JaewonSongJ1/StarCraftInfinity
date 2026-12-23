@@ -265,3 +265,47 @@ test("the preview's \"X is gone, only Y is left\" line follows eliminationSummar
   assert.doesNotMatch(overview(), /완전히 정리/, "the scenario turned the line off");
   assert.equal(app.run(`window.SCENARIOS.find(s => s.id === "three_kingdoms").eliminationSummary`), false);
 });
+
+// T080: the chronicle date, the campaign year and the storyline's preview rules come from the data.
+test("the chronicle's fallback date follows chronicleCalendar, dated or yearly", () => {
+  const app = loadApp();
+  const date = (cal, turn) => app.run(`formatFallbackChronicleDate({ chronicleCalendar: ${JSON.stringify(cal)} }, ${JSON.stringify(turn)})`);
+  assert.equal(date({ era: "신력", startDate: "3000-12-30", stepDays: 3 }, { turn: 1 }), "신력 3001년 1월 2일");
+  assert.equal(date({ era: "서기", startYear: 1000, yearStep: 5 }, { turn: 2 }), "서기 1010년 1월 2일");
+  assert.equal(date({ era: "서기", startYear: 1000, yearStep: 5 }, { turn: 2, historicalYear: 999 }), "서기 999년 1월 2일");
+  assert.equal(date(null, { turn: 0 }), "성력 2514년 4월 8일", "no calendar: the default");
+  assert.equal(date({ era: "x", startDate: "2000-01-01", stepDays: 1 }, { turn: 4, inGameDate: "given" }), "given");
+});
+
+test("the campaign year runs through campaignYears; a scenario without it has none", () => {
+  const app = loadApp();
+  open(app, "taros_iv", "Terran");
+  assert.equal(app.run("getScenarioCampaignYear(getScenario())"), null);
+  app.run(`getScenario().campaignYears = { anchors: [[0, 100], [1, 200]], infiniteStep: 10, infiniteCycle: 3 }; getScenario().missionCountOptions = [10, "infinite"]`);
+  app.run(`campaignCfgMap[getScenario().id] = { limit: "10", completed: 5 }`);
+  assert.equal(app.run("getScenarioCampaignYear(getScenario())"), 150);
+  app.run(`campaignCfgMap[getScenario().id] = { limit: "infinite", completed: 4 }`);
+  assert.equal(app.run("getScenarioCampaignYear(getScenario())"), 110);
+});
+
+test("a storyline's preview rules work for any scenario: motive, alliance, casus, early foothold", () => {
+  const app = loadApp();
+  open(app, "taros_iv", "Terran");
+  const target = `getScenario().nodes.find(n => n.owner !== getPlayerFactionId(getScenario()) && !n.lossReason)`;
+  const preview = () => JSON.parse(app.run(`JSON.stringify(buildNodeMissionPreview(getScenario(), ${target}))`));
+  const sl = `getScenario().raceStorylines.Terran`;
+  const before = preview();
+  app.run(`${sl}.previewMotives = [{ ownerRace: "Nobody", motive: "never" }, { motive: "{node:을/를} 노린다", alliance: { label: "시험 연합" } }]`);
+  let p = preview();
+  assert.ok(p.missionOverview.endsWith(` ${app.run(`koJosa(${target}.name, "을/를")`)} 노린다`), p.missionOverview);
+  assert.equal(p.allianceInfo && p.allianceInfo.label, "시험 연합");
+  app.run(`${sl}.previewMotives = [{ casus: [{ id: "c1", label: "시험 명분", overview: "{node} 명분" }] }]`);
+  p = preview();
+  assert.deepEqual([p.archetypeId, p.archetypeLabel, p.tone], ["c1", "시험 명분", "warn"]);
+  assert.equal(p.missionOverview, `${app.run(`${target}.name`)} 명분`);
+  app.run(`${sl}.previewMotives = []; ${sl}.earlyFoothold = { beforeWins: 99, maxNodes: 999, archetypeId: "f1", archetypeLabel: "시험 교두보", tone: "info", overviews: [{ texts: ["{player} 교두보"] }] }`);
+  p = preview();
+  assert.deepEqual([p.archetypeId, p.missionOverview], ["f1", `${app.run("getFaction(getScenario(), getPlayerFactionId(getScenario())).name")} 교두보`]);
+  app.run(`delete ${sl}.earlyFoothold`);
+  assert.deepEqual(preview(), before, "without the rules the preview is as before");
+});
