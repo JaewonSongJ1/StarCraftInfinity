@@ -205,7 +205,6 @@ test("check-conference-script passes the built-in scripts and catches each broke
     "compass side": [taunt, s => { goal(s).ko = "적은 북쪽 고원 끝에 있습니다. 20분 동안 버티십시오."; }, /위치 표현/],
     // A compass side without 쪽/방향 (T056) outside a place name.
     "bare compass side": [taunt, s => { goal(s).ko = "적은 북부 능선에 진을 쳤습니다. 20분 동안 버티십시오."; }, /위치 표현/],
-    "compass side in the scene": [taunt, s => { s.scene = "남동쪽 능선 너머로 포성이 들립니다."; }, /장면 설명에 위치 표현/],
     "assault in survival": [taunt, s => { goal(s).ko = "적을 섬멸하십시오. 20분 동안 버티십시오."; }, /섬멸 지시/],
     "assault in survival, spaced": [taunt, s => { goal(s).ko = "적을 쓸어 버리십시오. 20분 동안 버티십시오."; }, /섬멸 지시/],
     "assault in survival, all of them": [taunt, s => { goal(s).ko = "적을 전부 처치하십시오. 20분 동안 버티십시오."; }, /섬멸 지시/],

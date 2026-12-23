@@ -544,14 +544,14 @@ public static class AiMissionDirector
         7. ONLY when a 'Historical Event Match' field is explicitly provided in the user prompt, weave that exact event name and year into the mission title and briefing. If no 'Historical Event Match' field is provided, NEVER invent or mention unrelated historical events.
         8. NEVER say where any force's base or start location is on the battle map — not in the title, description or briefing lines: no clock directions ('7시', '11시 방향', "7 o'clock"), no compass directions for bases ('북서쪽 적 기지', 'northwest base'), no coordinates. The player finds the enemy by scouting.
         9. The user prompt gives the mission type, the story of the mission, the conference participants (with the ids and personalities to use), the purpose of the meeting and the rules that hold. Follow every rule; how the conversation goes is yours to write. The game adds the speakers' names, never write them inside a line. Every line must fit the mission type's victory condition — a survival, resource or rescue briefing never orders the player to annihilate the enemy.
-        10. Write a real conversation, not a list of announcements: the characters answer each other in their own voices, and the story (why here, why now, what is at stake) comes out in what they say. Enemies speak in their own voice (warnings, mockery, sarcasm, threats) and always leave before the plan and the mission goal are told.
+        10. Write a real conversation, not a list of announcements: the characters answer each other in their own voices, and the story (why here, why now, what is at stake) comes out in what they say. Enemies speak in their own voice (warnings, mockery, sarcasm, threats) and always leave before the plan and the mission goal are told. Keep the words plain for a player new to this world: few place names, other sides mostly by race (테란, 저그, 프로토스).
         11. The briefing is a tight conversation, neither a few lines nor a long one: 8 to 11 spoken lines (say and notice events together, one turn of speech each), about 400 to 550 Korean characters in all.
             Times, distances, counts and odds in Arabic digits ("6분 뒤", "3분 간격", "18분", "5,000"), never Korean number words ("여섯 분", "세 분", "육 분", "삼 분").
         12. JSON schema:
         {
           "title": "Mission title in Korean (max 34 chars)",
           "description": "2-line Korean tactical overview (max 140 chars)",
-          "scene": "One Korean sentence setting the scene at the conference place",
+          "scene": "Who and where only, as the user prompt gives it (the server writes it)",
           "events": [
             {"type": "enter", "who": "<id>"},
             {"type": "say", "who": "<id>", "ko": "Korean line", "en": "English voice line"},
