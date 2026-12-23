@@ -549,8 +549,12 @@ public static class ConferenceDirector
     {
         if (string.IsNullOrWhiteSpace(text) || !AssaultWords.IsMatch(text)) return false;
         if (objective) return true;
-        return Regex.Split(text, @"(?<=[.!?…])\s+").Any(s => AssaultWords.IsMatch(s) && OrderEnding.IsMatch(s.Trim()));
+        return Regex.Split(text, @"(?<=[.!?…])\s+").Any(s => AssaultWords.Matches(s).Any(m => !Negated(s, m.Index + m.Length)) && OrderEnding.IsMatch(s.Trim()));
     }
+
+    // "전멸시킬 필요는 없다", "섬멸하지 말고", "박살 내지 않아도": the assault word is denied, not ordered (T062 samples).
+    private static readonly Regex Denial = new(@"^[^,.!?]{0,8}?(필요\s*(는|가)?\s*없|지\s*(않|말|마)|말고|마라|없다)");
+    private static bool Negated(string s, int after) => Denial.IsMatch(s[after..]);
 
     /// <summary>
     /// Tidies a script (trims lines, drops a speaker name the line starts with, drops lines after the last goal line
@@ -561,8 +565,17 @@ public static class ConferenceDirector
     /// a survival), required guests speak, the briefing fits one trigger; in person, no words of calls.
     /// </summary>
     // Sentence endings (T062): polite (…니다, …요, …십시오) and plain (…다, …냐, …라, …자, …군, …지, …나).
-    private static readonly Regex FormalEnding = new(@"(니다|니까|십시오|시오|요|죠)\s*[.!?…~]*$");
-    private static readonly Regex PlainEnding = new(@"([^니]다|냐|느냐|라|자|군|구나|지|나|가|어|아|해|마)\s*[.!?…~]*$");
+    private static readonly Regex FormalEnding = new(@"(십시오|시오|요|죠)\s*[.!?…~]*$");
+    private static readonly Regex NidaEnding = new(@"([가-힣])니(다|까)\s*[.!?…~]*$");
+
+    /// <summary>Polite: …요, …죠, …십시오, or …ㅂ니다 / …ㅂ니까 (습니다, 합니까); "…테니까" is plain.</summary>
+    private static bool IsFormal(string sentence)
+    {
+        if (FormalEnding.IsMatch(sentence)) return true;
+        var m = NidaEnding.Match(sentence);
+        return m.Success && (m.Groups[1].Value[0] - 0xAC00) % 28 == 17;
+    }
+    private static readonly Regex PlainEnding = new(@"([^니]다|냐|느냐|라|자|군|구나|지|나|가|까|어|아|해|마)\s*[.!?…~]*$");
 
     /// <summary>
     /// What the script does with feelings and registers (T062), for the record only (never a reason to drop it):
@@ -586,7 +599,7 @@ public static class ConferenceDirector
             if (who == null || string.IsNullOrWhiteSpace(who.SpeechRegister) || !string.IsNullOrWhiteSpace(who.RegisterNote)) continue;
             foreach (var sentence in Regex.Split(e.Ko!.Trim(), @"(?<=[.!?…])\s+").Select(x => x.Trim()).Where(x => x.Length > 1))
             {
-                bool formal = FormalEnding.IsMatch(sentence), plain = !formal && PlainEnding.IsMatch(sentence);
+                bool formal = IsFormal(sentence), plain = !formal && PlainEnding.IsMatch(sentence);
                 if (who.SpeechRegister == "formal" && plain) notes.Add($"말투: 존댓말 인물 {who.Name}이(가) 반말 — \"{sentence}\"");
                 else if (who.SpeechRegister == "informal" && formal) notes.Add($"말투: 반말 인물 {who.Name}이(가) 존댓말 — \"{sentence}\"");
             }

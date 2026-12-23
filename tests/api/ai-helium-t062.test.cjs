@@ -202,12 +202,20 @@ test("the prompt names the player, the world's words, registers, reacting lines 
   assert.deepEqual(check(setFirst("놈들이 오면 모조리 짓밟아 주겠습니다!")).problems, []);
   assert.ok(check(setFirst("적 기지를 모조리 쓸어버리십시오.")).problems.some(p => /섬멸 지시/.test(p)));
   assert.ok(check(setFirst("적을 섬멸하라!")).problems.some(p => /섬멸 지시/.test(p)));
+  // A denied wipe-out is not an order (the third samples' rescue line).
+  assert.deepEqual(check(setFirst("적을 전멸시킬 필요는 없습니다, 거점 사수에만 집중하십시오!")).problems, []);
   // Line endings and register slips are recorded, never refused.
   const notes = check(setFirst("이 정도면 버틴다. 걱정 마라."));
   assert.deepEqual(notes.problems, []);
   assert.match(notes.styleNotes[0], /^줄 끝: 마침표 \d+ · 느낌표 \d+ · 물음표 \d+/);
   const formal = survival.cast.find(c => c.side === "adjutant");
   const adjDef = Object.values(taros.briefingCast.adjutants).find(a => a.id === formal.id);
-  if (adjDef && adjDef.speechRegister === "formal" && !adjDef.registerNote)
+  if (adjDef && adjDef.speechRegister === "formal" && !adjDef.registerNote) {
     assert.ok(notes.styleNotes.some(n => /말투: 존댓말 인물 .* 반말/.test(n)), JSON.stringify(notes.styleNotes));
+    // …습니다 and …ㅂ니까 are polite, …테니까 is not: a polite line by the formal adjutant is no slip.
+    const ok = check(setFirst("버틸 수 있습니까? 버텨야 합니다!"));
+    assert.ok(!ok.styleNotes.some(n => /있습니까|합니다/.test(n)), JSON.stringify(ok.styleNotes));
+    const slip = check(setFirst("곧 끝날 테니까."));
+    assert.ok(slip.styleNotes.some(n => n.startsWith(`말투: 존댓말 인물 ${formal.name}`) && n.includes("테니까")), JSON.stringify(slip.styleNotes));
+  }
 });
