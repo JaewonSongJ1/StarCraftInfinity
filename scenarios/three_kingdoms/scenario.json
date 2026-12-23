@@ -850,6 +850,466 @@
       "kills": 0
     }
   ],
+  "briefingCast": {
+    "note": "브리핑 화상 회의 등장 인물. adjutants는 플레이어 종족별 부관, factionMembers는 세력별 회의 인물(플레이어 세력이면 아군, 아니면 적). 설명은 SCENARIO.md와 docs/SCENARIO_GUIDE.md ⑪절.",
+    "adjutants": {
+      "Terran": {
+        "id": "caocao",
+        "name": "조조",
+        "title": "조조군 군주",
+        "factionId": "wei",
+        "relation": "superior",
+        "playerTitle": "장군",
+        "playerAddress": "장군",
+        "speechStyle": "호방하고 날카로운 군주의 말투. 시원하게 웃고 짧게 명한다",
+        "portraitUnitId": 1,
+        "portraitUnit": "Ghost",
+        "hqScene": "조조군 본영 군막"
+      },
+      "Zerg": {
+        "id": "sun_qian",
+        "name": "손건",
+        "title": "유비군 종사",
+        "factionId": "shu",
+        "relation": "subordinate",
+        "playerTitle": "장군",
+        "playerAddress": "장군님",
+        "speechStyle": "온화하고 공손한 문관의 말투. 백성과 대의를 자주 말한다",
+        "portraitUnitId": 42,
+        "portraitUnit": "Overlord",
+        "hqScene": "유비군 군막"
+      },
+      "Protoss": {
+        "id": "zhou_yu",
+        "name": "주유",
+        "title": "손견군 도독",
+        "factionId": "wu",
+        "relation": "superior",
+        "playerTitle": "장군",
+        "playerAddress": "장군",
+        "speechStyle": "자신만만하고 우아한 지휘관의 말투. 수군과 화공을 즐겨 말한다",
+        "portraitUnitId": 67,
+        "portraitUnit": "High Templar",
+        "hqScene": "손견군 장강 수채 군막"
+      }
+    },
+    "factionMembers": {
+      "wei": [
+        {
+          "id": "caocao",
+          "name": "조조",
+          "title": "조조군 군주",
+          "isLeader": true,
+          "portraitUnitId": 1,
+          "portraitUnit": "Ghost",
+          "speechStyle": "호방하고 날카로운 군주",
+          "personality": "냉소, 상대를 시세 모르는 자로 비웃음"
+        },
+        {
+          "id": "xiahou_dun",
+          "name": "하후돈",
+          "title": "조조군 장수",
+          "isLeader": false,
+          "portraitUnitId": 32,
+          "portraitUnit": "Firebat",
+          "speechStyle": "거칠고 직선적인 무장",
+          "personality": "호전적, 일전 요구"
+        },
+        {
+          "id": "xun_yu",
+          "name": "순욱",
+          "title": "조조군 모사",
+          "isLeader": false,
+          "portraitUnitId": 9,
+          "portraitUnit": "Science Vessel",
+          "speechStyle": "차분하고 논리적인 문관",
+          "personality": "명분을 내세운 냉정한 지적"
+        },
+        {
+          "id": "zhang_liao",
+          "name": "장료",
+          "title": "조조군 장수",
+          "isLeader": false,
+          "portraitUnitId": 0,
+          "portraitUnit": "Marine",
+          "speechStyle": "짧고 결연한 무장의 말",
+          "personality": "자신감, 기습 예고"
+        }
+      ],
+      "shu": [
+        {
+          "id": "liu_bei",
+          "name": "유비",
+          "title": "유비군 군주",
+          "isLeader": true,
+          "portraitUnitId": 45,
+          "portraitUnit": "Queen",
+          "speechStyle": "인자하고 겸손한 말투",
+          "personality": "대의명분, 한실을 내세운 꾸짖음"
+        },
+        {
+          "id": "guan_yu",
+          "name": "관우",
+          "title": "유비군 장수",
+          "isLeader": true,
+          "portraitUnitId": 39,
+          "portraitUnit": "Ultralisk",
+          "speechStyle": "위엄 있고 느린 말투",
+          "personality": "자부심, 상대를 소인배로 봄"
+        },
+        {
+          "id": "zhang_fei",
+          "name": "장비",
+          "title": "유비군 장수",
+          "isLeader": true,
+          "portraitUnitId": 38,
+          "portraitUnit": "Hydralisk",
+          "speechStyle": "우렁차고 다혈질인 말투",
+          "personality": "분노, 고함과 도발"
+        },
+        {
+          "id": "zhuge_liang",
+          "name": "제갈량",
+          "title": "유비군 군사",
+          "isLeader": false,
+          "portraitUnitId": 46,
+          "portraitUnit": "Defiler",
+          "speechStyle": "침착하고 깊은 책사의 말투",
+          "personality": "여유로운 냉소, 계략 암시"
+        }
+      ],
+      "wu": [
+        {
+          "id": "sun_jian",
+          "name": "손견",
+          "title": "손견군 군주",
+          "isLeader": true,
+          "portraitUnitId": 66,
+          "portraitUnit": "Dragoon",
+          "speechStyle": "용맹하고 호쾌한 말투",
+          "personality": "자부심, 강동의 호랑이라는 위세"
+        },
+        {
+          "id": "sun_quan",
+          "name": "손권",
+          "title": "손견군 후계자",
+          "isLeader": true,
+          "portraitUnitId": 71,
+          "portraitUnit": "Arbiter",
+          "speechStyle": "신중하고 무게 있는 말투",
+          "personality": "냉정한 계산, 강동 수성 의지"
+        },
+        {
+          "id": "zhou_yu",
+          "name": "주유",
+          "title": "손견군 도독",
+          "isLeader": true,
+          "portraitUnitId": 67,
+          "portraitUnit": "High Templar",
+          "speechStyle": "자신만만하고 우아한 말투",
+          "personality": "오만, 화공으로 태워 버리겠다는 위협"
+        },
+        {
+          "id": "huang_gai",
+          "name": "황개",
+          "title": "손견군 노장",
+          "isLeader": false,
+          "portraitUnitId": 65,
+          "portraitUnit": "Zealot",
+          "speechStyle": "투박하고 충직한 노장",
+          "personality": "고집, 몸을 던지는 각오"
+        }
+      ],
+      "yellow_turbans": [
+        {
+          "id": "zhang_jiao",
+          "name": "장각",
+          "title": "황건적 대현량사",
+          "isLeader": true,
+          "portraitUnitId": 46,
+          "portraitUnit": "Defiler",
+          "speechStyle": "주술 같은 예언조 말투",
+          "personality": "광신, 창천이 죽었다는 선언"
+        },
+        {
+          "id": "zhang_bao",
+          "name": "장보",
+          "title": "황건적 지공장군",
+          "isLeader": false,
+          "portraitUnitId": 45,
+          "portraitUnit": "Queen",
+          "speechStyle": "음산한 위협",
+          "personality": "광신, 요술 과시"
+        },
+        {
+          "id": "zhang_liang",
+          "name": "장량",
+          "title": "황건적 인공장군",
+          "isLeader": false,
+          "portraitUnitId": 38,
+          "portraitUnit": "Hydralisk",
+          "speechStyle": "거칠고 성급한 말투",
+          "personality": "분노, 무리의 숫자 과시"
+        }
+      ],
+      "dong_zhuo": [
+        {
+          "id": "dong_zhuo",
+          "name": "동탁",
+          "title": "동탁군 상국",
+          "isLeader": true,
+          "portraitUnitId": 12,
+          "portraitUnit": "Battlecruiser",
+          "speechStyle": "탐욕스럽고 거만한 권신",
+          "personality": "오만, 황제를 손에 쥔 자의 협박"
+        },
+        {
+          "id": "li_ru",
+          "name": "이유",
+          "title": "동탁군 모사",
+          "isLeader": false,
+          "portraitUnitId": 1,
+          "portraitUnit": "Ghost",
+          "speechStyle": "음험하고 차가운 말투",
+          "personality": "냉소, 독계 암시"
+        },
+        {
+          "id": "hua_xiong",
+          "name": "화웅",
+          "title": "동탁군 장수",
+          "isLeader": false,
+          "portraitUnitId": 32,
+          "portraitUnit": "Firebat",
+          "speechStyle": "거칠고 자만한 무장",
+          "personality": "도발, 목을 베겠다는 큰소리"
+        }
+      ],
+      "yuan_shao": [
+        {
+          "id": "yuan_shao",
+          "name": "원소",
+          "title": "원소군 맹주",
+          "isLeader": true,
+          "portraitUnitId": 12,
+          "portraitUnit": "Battlecruiser",
+          "speechStyle": "명문가 출신의 점잖고 거만한 말투",
+          "personality": "오만, 가문과 대군 과시"
+        },
+        {
+          "id": "tian_feng",
+          "name": "전풍",
+          "title": "원소군 모사",
+          "isLeader": false,
+          "portraitUnitId": 9,
+          "portraitUnit": "Science Vessel",
+          "speechStyle": "고지식하고 직언하는 말투",
+          "personality": "냉정한 경고"
+        },
+        {
+          "id": "yan_liang",
+          "name": "안량",
+          "title": "원소군 장수",
+          "isLeader": false,
+          "portraitUnitId": 3,
+          "portraitUnit": "Goliath",
+          "speechStyle": "자신만만한 무장",
+          "personality": "호전적 도발"
+        }
+      ],
+      "gongsun_zan": [
+        {
+          "id": "gongsun_zan",
+          "name": "공손찬",
+          "title": "공손찬군 북평 태수",
+          "isLeader": true,
+          "portraitUnitId": 2,
+          "portraitUnit": "Vulture",
+          "speechStyle": "날래고 자부심 강한 기병 장수",
+          "personality": "오만, 백마 기병 과시"
+        },
+        {
+          "id": "tian_kai",
+          "name": "전해",
+          "title": "공손찬군 청주 자사",
+          "isLeader": false,
+          "portraitUnitId": 0,
+          "portraitUnit": "Marine",
+          "speechStyle": "충직하고 딱딱한 말투",
+          "personality": "완고한 경고"
+        },
+        {
+          "id": "yan_gang",
+          "name": "엄강",
+          "title": "공손찬군 장수",
+          "isLeader": false,
+          "portraitUnitId": 58,
+          "portraitUnit": "Valkyrie",
+          "speechStyle": "짧고 성급한 무장의 말",
+          "personality": "도발"
+        }
+      ],
+      "yuan_shu": [
+        {
+          "id": "yuan_shu",
+          "name": "원술",
+          "title": "원술군 군주",
+          "isLeader": true,
+          "portraitUnitId": 72,
+          "portraitUnit": "Carrier",
+          "speechStyle": "허세 가득한 귀족 말투",
+          "personality": "오만, 스스로 천명을 받았다는 망상"
+        },
+        {
+          "id": "ji_ling",
+          "name": "기령",
+          "title": "원술군 장수",
+          "isLeader": false,
+          "portraitUnitId": 65,
+          "portraitUnit": "Zealot",
+          "speechStyle": "우직한 무장",
+          "personality": "고집스러운 위협"
+        },
+        {
+          "id": "zhang_xun",
+          "name": "장훈",
+          "title": "원술군 장수",
+          "isLeader": false,
+          "portraitUnitId": 66,
+          "portraitUnit": "Dragoon",
+          "speechStyle": "아첨 섞인 말투",
+          "personality": "비굴한 허세"
+        }
+      ],
+      "lu_bu": [
+        {
+          "id": "lu_bu",
+          "name": "여포",
+          "title": "여포군 군주",
+          "isLeader": true,
+          "portraitUnitId": 3,
+          "portraitUnit": "Goliath",
+          "speechStyle": "오만하고 짧은 무인의 말",
+          "personality": "천하무적을 자부하는 오만, 조롱"
+        },
+        {
+          "id": "chen_gong",
+          "name": "진궁",
+          "title": "여포군 모사",
+          "isLeader": false,
+          "portraitUnitId": 1,
+          "portraitUnit": "Ghost",
+          "speechStyle": "냉정하고 날 선 책사의 말투",
+          "personality": "냉소, 배신자를 꾸짖음"
+        },
+        {
+          "id": "gao_shun",
+          "name": "고순",
+          "title": "여포군 함진영 장수",
+          "isLeader": false,
+          "portraitUnitId": 0,
+          "portraitUnit": "Marine",
+          "speechStyle": "말수 적고 단호한 말투",
+          "personality": "묵직한 경고"
+        }
+      ],
+      "liu_biao": [
+        {
+          "id": "liu_biao",
+          "name": "유표",
+          "title": "유표군 형주 목",
+          "isLeader": true,
+          "portraitUnitId": 67,
+          "portraitUnit": "High Templar",
+          "speechStyle": "점잖고 우유부단한 말투",
+          "personality": "형주의 부와 명망을 내세운 훈계"
+        },
+        {
+          "id": "cai_mao",
+          "name": "채모",
+          "title": "유표군 수군 도독",
+          "isLeader": false,
+          "portraitUnitId": 70,
+          "portraitUnit": "Scout",
+          "speechStyle": "교만하고 계산적인 말투",
+          "personality": "오만, 수군 과시"
+        },
+        {
+          "id": "kuai_yue",
+          "name": "괴월",
+          "title": "유표군 모사",
+          "isLeader": false,
+          "portraitUnitId": 71,
+          "portraitUnit": "Arbiter",
+          "speechStyle": "신중하고 차분한 말투",
+          "personality": "냉정한 계산"
+        }
+      ],
+      "liu_zhang": [
+        {
+          "id": "liu_zhang",
+          "name": "유장",
+          "title": "유장군 익주 목",
+          "isLeader": true,
+          "portraitUnitId": 45,
+          "portraitUnit": "Queen",
+          "speechStyle": "유약하고 조심스러운 말투",
+          "personality": "험지를 믿는 허세"
+        },
+        {
+          "id": "huang_quan",
+          "name": "황권",
+          "title": "유장군 모사",
+          "isLeader": false,
+          "portraitUnitId": 46,
+          "portraitUnit": "Defiler",
+          "speechStyle": "강직한 직언",
+          "personality": "냉정한 경고, 촉도의 험난함 강조"
+        },
+        {
+          "id": "yan_yan",
+          "name": "엄안",
+          "title": "유장군 노장",
+          "isLeader": false,
+          "portraitUnitId": 38,
+          "portraitUnit": "Hydralisk",
+          "speechStyle": "꼿꼿한 노장의 말투",
+          "personality": "목을 내놓을지언정 항복하지 않는 고집"
+        }
+      ],
+      "ma_teng": [
+        {
+          "id": "ma_teng",
+          "name": "마등",
+          "title": "마등군 서량 태수",
+          "isLeader": true,
+          "portraitUnitId": 1,
+          "portraitUnit": "Ghost",
+          "speechStyle": "강직하고 거친 서량 무인",
+          "personality": "한실 충신을 자처한 꾸짖음"
+        },
+        {
+          "id": "ma_chao",
+          "name": "마초",
+          "title": "마등군 장수",
+          "isLeader": false,
+          "portraitUnitId": 2,
+          "portraitUnit": "Vulture",
+          "speechStyle": "젊고 혈기 넘치는 말투",
+          "personality": "분노, 복수 선언"
+        },
+        {
+          "id": "pang_de",
+          "name": "방덕",
+          "title": "마등군 장수",
+          "isLeader": false,
+          "portraitUnitId": 32,
+          "portraitUnit": "Firebat",
+          "speechStyle": "결연하고 짧은 말",
+          "personality": "죽음을 각오한 도발"
+        }
+      ]
+    }
+  },
   "bonuses": [
     "관도·업 장악 시: 하북 자원 보너스",
     "형주(양양/강릉) 장악 시: 중원·강동 동시 진격로 개방",

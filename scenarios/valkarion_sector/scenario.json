@@ -121,6 +121,148 @@
       "avatar": "A"
     }
   ],
+  "briefingCast": {
+    "note": "브리핑 화상 회의 등장 인물. adjutants는 플레이어 종족별 부관, factionMembers는 세력별 회의 인물(플레이어 세력이면 아군, 아니면 적). 설명은 SCENARIO.md와 docs/SCENARIO_GUIDE.md ⑪절.",
+    "adjutants": {
+      "Terran": {
+        "id": "ria_morel",
+        "name": "리아 모렐 중위",
+        "title": "발카리온 성간 함대 함교 부관",
+        "factionId": "valk_terran",
+        "relation": "subordinate",
+        "playerTitle": "사령관",
+        "playerAddress": "사령관님",
+        "speechStyle": "빠르고 또렷한 군대식 보고. 새 행성 정보에 들떠 있다",
+        "portraitUnitId": 34,
+        "portraitUnit": "Medic",
+        "hqScene": "발카리온 성간 함대 기함 함교"
+      },
+      "Zerg": {
+        "id": "orcus",
+        "name": "정신체 오르쿠스",
+        "title": "심연 포식 군체 상위 정신체",
+        "factionId": "valk_zerg",
+        "relation": "superior",
+        "playerTitle": "정신체",
+        "playerAddress": "정신체",
+        "speechStyle": "오만하고 느린 명령조. 다음 대륙과 다음 행성을 탐낸다",
+        "portraitUnitId": 151,
+        "portraitUnit": "Cerebrate",
+        "hqScene": "궤도 포자 둥지"
+      },
+      "Protoss": {
+        "id": "asterion",
+        "name": "고위 기사 아스테리온",
+        "title": "아스트라 성단 원정대 고위 기사",
+        "factionId": "valk_protoss",
+        "relation": "superior",
+        "playerTitle": "집정관",
+        "playerAddress": "집정관",
+        "speechStyle": "근엄하고 오래된 말투. 고대 관문의 의미를 일깨운다",
+        "portraitUnitId": 67,
+        "portraitUnit": "High Templar",
+        "hqScene": "아스트라 원정대 차원 관문 성소"
+      }
+    },
+    "factionMembers": {
+      "valk_terran": [
+        {
+          "id": "cross",
+          "name": "제독 이안 크로스",
+          "title": "발카리온 성간 함대 제독",
+          "isLeader": true,
+          "portraitUnitId": 12,
+          "portraitUnit": "Battlecruiser",
+          "speechStyle": "여유 있고 노련한 함대 지휘관",
+          "personality": "자신만만함, 함포로 협박"
+        },
+        {
+          "id": "ria_morel",
+          "name": "리아 모렐 중위",
+          "title": "발카리온 성간 함대 함교 부관",
+          "isLeader": false,
+          "portraitUnitId": 34,
+          "portraitUnit": "Medic",
+          "speechStyle": "빠르고 또렷한 보고",
+          "personality": "당돌함, 맞받아치기"
+        },
+        {
+          "id": "dan_cooper",
+          "name": "궤도 포격 지휘관 댄 쿠퍼",
+          "title": "발카리온 성간 함대 궤도 포격대장",
+          "isLeader": false,
+          "portraitUnitId": 5,
+          "portraitUnit": "Siege Tank",
+          "speechStyle": "투박하고 직설적인 포병 말투",
+          "personality": "호전적, 포격 위협"
+        }
+      ],
+      "valk_zerg": [
+        {
+          "id": "araknis",
+          "name": "여왕 아라크니스",
+          "title": "심연 포식 군체 모체",
+          "isLeader": true,
+          "portraitUnitId": 45,
+          "portraitUnit": "Queen",
+          "speechStyle": "속삭이듯 탐욕스러운 말투",
+          "personality": "조롱, 모든 생명을 먹이로 봄"
+        },
+        {
+          "id": "orcus",
+          "name": "정신체 오르쿠스",
+          "title": "심연 포식 군체 상위 정신체",
+          "isLeader": false,
+          "portraitUnitId": 151,
+          "portraitUnit": "Cerebrate",
+          "speechStyle": "오만하고 느린 명령조",
+          "personality": "오만함, 섹터 전체를 삼키겠다는 선언"
+        },
+        {
+          "id": "gruz",
+          "name": "포자 살포체 그루즈",
+          "title": "심연 포식 군체 궤도 포자 살포 개체",
+          "isLeader": false,
+          "portraitUnitId": 62,
+          "portraitUnit": "Devourer",
+          "speechStyle": "짧고 끈적한 위협",
+          "personality": "본능적 적의"
+        }
+      ],
+      "valk_protoss": [
+        {
+          "id": "zeradis",
+          "name": "집행관 제라디스",
+          "title": "아스트라 성단 원정대 원정 지휘관",
+          "isLeader": true,
+          "portraitUnitId": 68,
+          "portraitUnit": "Archon",
+          "speechStyle": "웅장하고 단호한 선언",
+          "personality": "질서를 내세운 위압"
+        },
+        {
+          "id": "asterion",
+          "name": "고위 기사 아스테리온",
+          "title": "아스트라 성단 원정대 고위 기사",
+          "isLeader": false,
+          "portraitUnitId": 67,
+          "portraitUnit": "High Templar",
+          "speechStyle": "근엄하고 오래된 말투",
+          "personality": "고대 유산의 주인이라는 오만"
+        },
+        {
+          "id": "elion",
+          "name": "관문 수호자 엘리온",
+          "title": "아스트라 성단 원정대 관문 수호자",
+          "isLeader": false,
+          "portraitUnitId": 71,
+          "portraitUnit": "Arbiter",
+          "speechStyle": "차분하고 경계하는 말투",
+          "personality": "냉정한 경고, 침입자 취급"
+        }
+      ]
+    }
+  },
   "bonuses": [
     "승리 시에만 다음 미션 진행 (패배 시 재도전)",
     "일반/야전 영웅 전사 시 미션 계속 진행",
