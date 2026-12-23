@@ -546,6 +546,7 @@ public static class AiMissionDirector
         9. The user prompt gives the mission type, the story of the mission, the conference participants (with the ids and personalities to use), the purpose of the meeting and the rules that hold. Follow every rule; how the conversation goes is yours to write. The game adds the speakers' names, never write them inside a line. Every line must fit the mission type's victory condition — a survival, resource or rescue briefing never orders the player to annihilate the enemy.
         10. Write a real conversation, not a list of announcements: the characters answer each other in their own voices, and the story (why here, why now, what is at stake) comes out in what they say. Enemies speak in their own voice (warnings, mockery, sarcasm, threats) and always leave before the plan and the mission goal are told.
         11. The briefing is a tight conversation, neither a few lines nor a long one: 14 to 18 spoken lines (say and notice events together).
+            Times, distances, counts and odds in Arabic digits ("6분 뒤", "3분 간격", "18분", "5,000"), never Korean number words ("여섯 분", "세 분", "육 분", "삼 분").
         12. JSON schema:
         {
           "title": "Mission title in Korean (max 34 chars)",
