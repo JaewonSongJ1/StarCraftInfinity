@@ -42,3 +42,5 @@ campaign/campaign_state.json
 # Per-task handoff files shared by all agent worktrees (local only)
 handoff/
 campaign/deployed_missions.json
+# Terrain layers sit next to maps and are rebuilt (T057)
+*.layers
