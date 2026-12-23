@@ -223,6 +223,7 @@ test("the prompt names the player, the world's words, registers, reacting lines 
   const notes = check(setFirst("이 정도면 버틴다. 걱정 마라."));
   assert.deepEqual(notes.problems, []);
   assert.match(notes.styleNotes[0], /^줄 끝: 마침표 \d+ · 느낌표 \d+ · 물음표 \d+/);
+  assert.match(notes.styleNotes[1], /^분량: 대사와 알림 \d+줄, \d+자 \(요청 8~11줄, 400~550자\)$/);   // T086
   const formal = survival.cast.find(c => c.side === "adjutant");
   const adjDef = Object.values(taros.briefingCast.adjutants).find(a => a.id === formal.id);
   if (adjDef && adjDef.speechRegister === "formal" && !adjDef.registerNote) {

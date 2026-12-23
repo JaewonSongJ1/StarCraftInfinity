@@ -19,12 +19,27 @@ public static class ConferenceDirector
     public static readonly string[] MeetingTypes = { "superior_order", "ally_proposal", "enemy_taunt", "intercepted", "three_way" };
 
     public const int MaxPresent = 4;
-    /// <summary>Most lines (say and notice) a script may have (T056: 30; T075: 20, briefings were too long).</summary>
-    public const int MaxSpeechEvents = 20;
-    /// <summary>Lines the AI is asked for: a conversation, not a line each (T056: 20 to 28; T075: 70% of that, 14 to 18).</summary>
-    public const int WantSpeechMin = 14, WantSpeechMax = 18;
-    /// <summary>Longest briefing line, speaker name not counted (T033); longer lines become two.</summary>
-    public const int MaxLineChars = BriefingDirector.MaxLineChars;
+    /// <summary>
+    /// Most lines (say and notice) a script may have, counted after a speaker's lines in a row are joined
+    /// (<see cref="JoinSameSpeaker"/>): one line is one transmission (T056: 30; T075: 20; T086: 12, still too long in the game).
+    /// </summary>
+    public const int MaxSpeechEvents = 12;
+    /// <summary>Lines the AI is asked for: a conversation, not a line each (T056: 20 to 28; T075: 14 to 18; T086: 60% of that, 8 to 11).</summary>
+    public const int WantSpeechMin = 8, WantSpeechMax = 11;
+    /// <summary>
+    /// Korean characters of all lines together the AI is asked for (T086). The T075 scripts had about 800; with fewer
+    /// lines the AI wrote longer ones and kept about 750, so the budget asks for 60% of 800 outright.
+    /// </summary>
+    public const int WantTotalCharsMin = 400, WantTotalCharsMax = 550;
+    /// <summary>
+    /// Longest spoken line, speaker name not counted (T086). The transmission box scrolls, so one speaker's turn stays in
+    /// one line of several sentences. 250 characters take 20 seconds to read at the T083 pace (2.5 s + 70 ms a
+    /// character, <see cref="BriefingTiming.MaxMs"/>): about 2.6 lines of the box without scrolling (95 each,
+    /// <see cref="BriefingDirector.MaxLineChars"/>). A longer line is split in two transmissions.
+    /// </summary>
+    public const int MaxLineChars = 250;
+    /// <summary>Longest scene line: a narration line the box shows without scrolling (T033).</summary>
+    public const int SceneLineChars = BriefingDirector.MaxLineChars;
     /// <summary>StarCraft runs at most 64 actions in a trigger; the briefing is one trigger.</summary>
     public const int MaxBriefingActions = 64;
     /// <summary>Actions the builder puts before the first step: mission objectives and a short wait.</summary>
@@ -360,11 +375,12 @@ public static class ConferenceDirector
         string N(int i) => i < g.Count ? g[i].Name : "";
         return plan.MeetingType switch
         {
-            "superior_order" => $"at least 10 lines of real discussion with {N(0)} (questions, doubts, pushback) before the order stands, then the goal.",
-            "ally_proposal" => $"{N(0)}'s plan and {N(1)}'s objections take at least 12 lines of back and forth before the decision.",
-            "intercepted" => $"{N(0)}'s words take 5 to 7 lines in a row; nobody of the player's side speaks while {N(0)} is present (they only listen). After that, at least 10 lines of the player's side planning the counter-move.",
-            "three_way" => $"{N(0)} and {N(1)} each speak at least 4 times before they leave; after they leave, at least 8 lines of the player's side settling the plan.",
-            _ => $"{N(0)} speaks at least 4 times and each is answered by the player's side; after {N(0)} leaves, at least 8 lines of the player's side working out the plan."
+            // T086: about 60% of the T075 shapes, a line being one turn of speech.
+            "superior_order" => $"about 6 lines of real discussion with {N(0)} (questions, doubts, pushback) before the order stands, then the goal.",
+            "ally_proposal" => $"{N(0)}'s plan and {N(1)}'s objections take about 6 lines of back and forth before the decision.",
+            "intercepted" => $"{N(0)}'s words are ONE long line of several sentences (they talk on without being answered); nobody of the player's side speaks while {N(0)} is present (they only listen). After that, about 5 lines of the player's side planning the counter-move.",
+            "three_way" => $"{N(0)} and {N(1)} each speak 2 times before they leave; after they leave, about 4 lines of the player's side settling the plan.",
+            _ => $"{N(0)} speaks 2 or 3 times and each is answered by the player's side; after {N(0)} leaves, about 4 lines of the player's side working out the plan."
         };
     }
 
@@ -393,7 +409,7 @@ public static class ConferenceDirector
             ? $"The briefing is a MEETING IN PERSON at {plan.Scene}: people come to the camp and talk face to face. This is an age without radios or screens."
             : $"The briefing is a VIDEO CONFERENCE held at {plan.Scene}.";
         sb.AppendLine(medium + " Write it as a script (fields \"scene\" and \"events\").");
-        sb.AppendLine($"\"scene\" is ONE Korean sentence (max {MaxLineChars} chars) setting the mood at that place, from the war so far.");
+        sb.AppendLine($"\"scene\" is ONE Korean sentence (max {SceneLineChars} chars) setting the mood at that place, from the war so far.");
         if (c.Player != null && !string.IsNullOrWhiteSpace(c.Player.Name))
         {
             // T062: the player is a person of this world, always present and never speaking.
@@ -438,7 +454,7 @@ public static class ConferenceDirector
         sb.AppendLine("  3. Never say where anything is on the map — not in the title, the scene or any line: no compass words at all (북쪽, 동쪽, 남서쪽, 북부, 남부, 동방 ...), no clock directions, no coordinates. A place name given above may be said as it is.");
         sb.AppendLine("  4. While an enemy is present, never tell the mission goal or the plan.");
         sb.AppendLine("  5. The last spoken line gives the mission goal, said by the adjutant or an ally, marked \"objective\": true. After it only \"leave\" events.");
-        sb.AppendLine($"  6. Write AT LEAST {WantSpeechMin} and at most {WantSpeechMax} say/notice events (never more than {MaxSpeechEvents}); count them before you answer: eight or ten lines are too few, more than {WantSpeechMax} too long. Keep it tight: leave out long enemy threats and repeated agreement; keep the reactions, the feelings and each speaker's register. Each Korean line one or two short sentences, at most {MaxLineChars} chars (a longer line takes two briefing lines and uses up the briefing's room); never write the speaker's name inside a line. Each line has \"ko\" and \"en\" (short English voice line, max 130 chars).");
+        sb.AppendLine($"  6. Write AT LEAST {WantSpeechMin} and at most {WantSpeechMax} say/notice events (never more than {MaxSpeechEvents}); count them before you answer: five or six lines are too few, more than {WantSpeechMax} too long. ALL LINES TOGETHER are {WantTotalCharsMin} to {WantTotalCharsMax} Korean characters: most lines one or two short sentences (about 30 to 60 characters); only a character who talks on writes a longer line. Fewer lines must not mean longer lines. Keep it tight: leave out a run of enemy threats, repeated agreement and background said twice; keep the reactions, the feelings and each speaker's register. ONE LINE IS ONE TURN: when a character keeps talking, write it as one \"say\" with several sentences (at most {MaxLineChars} chars; the briefing box scrolls), never two \"say\" events in a row by the same character; an announcement (\"notice\") and the goal line stay lines of their own. Never write the speaker's name inside a line. Each line has \"ko\" and \"en\" (short English voice line, max 200 chars).");
         sb.AppendLine("  7. Correct standard Korean spelling and grammar; no made-up words. Every \"who\" is one of the ids above. Write times, distances, counts and odds in Arabic digits (\"6분 뒤\", \"3분 간격\", \"18분\", \"5,000\"), never as Korean number words (\"여섯 분\", \"세 분\", \"육 분\", \"삼 분\": the voice reads \"세 분\" as three people).");
         if (plan.InPerson)
             sb.AppendLine("  8. No words of calls or devices anywhere: never 통신, 연결, 채널, 화상, 교신, 무전, 송신, 수신, 신호, 회선. People come in person, messengers ride, spies report.");
@@ -605,11 +621,15 @@ public static class ConferenceDirector
             if (last == '!') bang++; else if (last == '?') ask++; else if (last == '.') dot++; else other++;
         }
         notes.Add($"줄 끝: 마침표 {dot} · 느낌표 {bang} · 물음표 {ask}{(other > 0 ? $" · 그 밖 {other}" : "")} (대사 {lines.Count}줄)");
+        // T086: the length of the whole script, for the record (the AI is asked for WantTotalChars).
+        int total = s.Events.Where(e => e.Type is "say" or "notice").Sum(e => (e.Ko ?? "").Trim().Length);
+        notes.Add($"분량: 대사와 알림 {s.Events.Count(e => e.Type is "say" or "notice")}줄, {total}자 (요청 {WantSpeechMin}~{WantSpeechMax}줄, {WantTotalCharsMin}~{WantTotalCharsMax}자)");
         foreach (var e in lines)
         {
             var who = plan.Find(e.Who);
             if (who == null || string.IsNullOrWhiteSpace(who.SpeechRegister) || !string.IsNullOrWhiteSpace(who.RegisterNote)) continue;
-            foreach (var sentence in Regex.Split(e.Ko!.Trim(), @"(?<=[.!?…])\s+").Select(x => x.Trim()).Where(x => x.Length > 1))
+            // an interjection ("아!", "흠.", "네?") has no register (T086 sample: "아!" was noted as 반말)
+            foreach (var sentence in Regex.Split(e.Ko!.Trim(), @"(?<=[.!?…])\s+").Select(x => x.Trim()).Where(x => x.TrimEnd('.', '!', '?', '…', '~').Length > 2))
             {
                 bool formal = IsFormal(sentence), plain = !formal && PlainEnding.IsMatch(sentence);
                 if (who.SpeechRegister == "formal" && plain) notes.Add($"말투: 존댓말 인물 {who.Name}이(가) 반말 — \"{sentence}\"");
@@ -629,17 +649,19 @@ public static class ConferenceDirector
             // The AI sometimes writes the role for the adjutant's id (T035).
             if (plan.Find(e.Who) == null && e.Who.ToLowerInvariant() is "adjutant" or "부관" or "hq") e.Who = plan.Cast.Adjutant.Id;
             if (e.Ko != null) e.Ko = TidyLine(e.Ko, plan.Find(e.Who)?.Name);
-            if (e.En != null) e.En = AiMissionDirector.CleanSingleLine(e.En, 160)?.Trim('"');
+            if (e.En != null) e.En = AiMissionDirector.CleanSingleLine(e.En, 260)?.Trim('"');
         }
         s.Scene = TidyLine(s.Scene ?? "", null);
         int lastGoal = s.Events.FindLastIndex(e => e.Objective && e.Type is "say" or "notice");
         if (lastGoal >= 0)
             s.Events = s.Events.Where((e, i) => i <= lastGoal || e.Type == "leave").ToList();
+        // One speaker's lines in a row become one transmission (T086) before the lines are counted.
+        s.Events = JoinSameSpeaker(s.Events);
 
         if (string.IsNullOrWhiteSpace(s.Scene)) problems.Add("장면 설명 없음");
         if (HasPosition(s.Scene, plan.PlaceNames)) problems.Add("장면 설명에 위치 표현");
         if (plan.InPerson && HasCallWords(s.Scene)) problems.Add("대면 회의의 장면 설명에 통신 말");
-        if (s.Scene.Length > 2 * MaxLineChars) problems.Add($"장면 설명이 {s.Scene.Length}자 (최대 {2 * MaxLineChars}자)");
+        if (s.Scene.Length > 2 * SceneLineChars) problems.Add($"장면 설명이 {s.Scene.Length}자 (최대 {2 * SceneLineChars}자)");
         if (s.Events.Count == 0) { problems.Add("사건 없음"); return problems; }
 
         var present = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -666,8 +688,8 @@ public static class ConferenceDirector
                     spoke.Add(who.Id);
                     if (!present.Contains(who.Id)) problems.Add($"사건 {i + 1}: 들어오지 않은 {who.Name}이(가) 말함");
                     if (string.IsNullOrWhiteSpace(e.Ko)) problems.Add($"사건 {i + 1}: 빈 대사");
-                    // A line longer than one briefing line is split in two; longer than two does not fit.
-                    else if (e.Ko.Length > 2 * MaxLineChars) problems.Add($"사건 {i + 1}: 대사가 {e.Ko.Length}자 (최대 {2 * MaxLineChars}자)");
+                    // One turn is one transmission of at most MaxLineChars (T086); the box scrolls.
+                    else if (e.Ko.Length > MaxLineChars) problems.Add($"사건 {i + 1}: 대사가 {e.Ko.Length}자 (최대 {MaxLineChars}자)");
                     if (HasPosition(e.Ko, plan.PlaceNames)) problems.Add($"사건 {i + 1}: 위치 표현");
                     if (KoreanNumbers.HasWordTime(e.Ko ?? "")) problems.Add($"사건 {i + 1}: 시간을 한글 수사로 씀");
                     if (plan.InPerson && HasCallWords(e.Ko)) problems.Add($"사건 {i + 1}: 대면 회의에 통신 말");
@@ -701,6 +723,35 @@ public static class ConferenceDirector
     }
 
     private static bool Same(string? a, string? b) => string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// The events with each run of "say" lines by one speaker joined into one line of several sentences (T086: the
+    /// transmission box scrolls, and a speaker cut into short lines read badly in the game). An announcement
+    /// ("notice") and the goal line stay lines of their own, and a join stops before the line would pass
+    /// <see cref="MaxLineChars"/>. The events given are not changed.
+    /// </summary>
+    public static List<Event> JoinSameSpeaker(IEnumerable<Event> events)
+    {
+        var joined = new List<Event>();
+        foreach (var e in events)
+        {
+            var last = joined.Count > 0 ? joined[^1] : null;
+            if (last != null && Same(last.Type, "say") && Same(e.Type, "say") && !last.Objective && !e.Objective
+                && Same(last.Who, e.Who) && !string.IsNullOrWhiteSpace(last.Ko) && !string.IsNullOrWhiteSpace(e.Ko)
+                && last.Ko!.Trim().Length + 1 + e.Ko!.Trim().Length <= MaxLineChars)
+            {
+                joined[^1] = new Event
+                {
+                    Type = last.Type,
+                    Who = last.Who,
+                    Ko = last.Ko.Trim() + " " + e.Ko.Trim(),
+                    En = string.Join(" ", new[] { last.En, e.En }.Where(x => !string.IsNullOrWhiteSpace(x)).Select(x => x!.Trim())) is { Length: > 0 } en ? en : null
+                };
+            }
+            else joined.Add(e);
+        }
+        return joined;
+    }
 
     /// <summary>
     /// A line as the briefing box shows it: one line, no colour or control codes the AI may have written (T035),
@@ -949,17 +1000,17 @@ public static class ConferenceDirector
 
     /// <summary>
     /// The briefing steps of a script: the scene as a narration line, enter = show the portrait, leave = hide it,
-    /// a line = the talking portrait of that slot with the subtitle (two steps when it is longer than a line), and
-    /// a closing narration. The adjutant has slot 0; the others take the lowest free slot when they enter.
+    /// a line = the talking portrait of that slot with the subtitle (one speaker's lines in a row joined into one,
+    /// T086; two steps when it is longer than <see cref="MaxLineChars"/>), and a closing narration. The adjutant has slot 0; the others take the lowest free slot when they enter.
     /// </summary>
     public static List<MissionSpecBuilder.BriefingStep> ToSteps(Script s, Plan plan)
     {
         var steps = new List<MissionSpecBuilder.BriefingStep>();
         var slotOf = new Dictionary<string, uint>(StringComparer.OrdinalIgnoreCase);
         var used = new HashSet<uint>();
-        foreach (string part in SplitLine(s.Scene))
+        foreach (string part in SplitLine(s.Scene, SceneLineChars))
             steps.Add(Narrate($"\x06{part}"));
-        foreach (var e in s.Events)
+        foreach (var e in JoinSameSpeaker(s.Events))
         {
             var m = plan.Find(e.Who);
             if (m == null) continue;
@@ -984,7 +1035,7 @@ public static class ConferenceDirector
                 default:
                 {
                     if (!slotOf.TryGetValue(m.Id, out uint slot)) continue;
-                    var parts = SplitLine(e.Ko ?? "");
+                    var parts = SplitLine(e.Ko ?? "", MaxLineChars);
                     for (int i = 0; i < parts.Count; i++)
                     {
                         steps.Add(new()
@@ -1020,11 +1071,14 @@ public static class ConferenceDirector
         _ => 0
     });
 
-    /// <summary>A line as at most two briefing lines of <see cref="MaxLineChars"/>: split at a sentence end, else a space, near the middle.</summary>
-    public static List<string> SplitLine(string line)
+    /// <summary>
+    /// A line as at most two lines of <paramref name="max"/> characters: split at a sentence end, else a space, near
+    /// the middle. The scene is split at <see cref="SceneLineChars"/>, a spoken line at <see cref="MaxLineChars"/> (T086).
+    /// </summary>
+    public static List<string> SplitLine(string line, int max)
     {
         string v = (line ?? "").Trim();
-        if (v.Length <= MaxLineChars) return new List<string> { v };
+        if (v.Length <= max) return new List<string> { v };
         int best = -1;
         double bestScore = double.MaxValue;
         for (int i = 1; i < v.Length - 1; i++)
@@ -1033,13 +1087,13 @@ public static class ConferenceDirector
             bool space = v[i] == ' ';
             if (!space) continue;
             int left = i, right = v.Length - i - 1;
-            if (left > MaxLineChars || right > MaxLineChars) continue;
+            if (left > max || right > max) continue;
             double score = Math.Abs(left - right) - (sentence ? 40 : 0);
             if (score < bestScore) { bestScore = score; best = i; }
         }
-        if (best < 0) best = Math.Min(MaxLineChars, v.Length / 2);
+        if (best < 0) best = Math.Min(max, v.Length / 2);
         string a = v[..best].Trim(), b = v[best..].Trim();
-        if (b.Length > MaxLineChars) b = b[..(MaxLineChars - 1)] + "…";
+        if (b.Length > max) b = b[..(max - 1)] + "…";
         return new List<string> { a, b };
     }
 }
