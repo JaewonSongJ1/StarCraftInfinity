@@ -333,7 +333,7 @@ function isLoginRequiredReply(res, data) {
   return !!res && res.status === 401 && !!data && data.error === "login_required";
 }
 
-function openLoginRequiredModal() {
+function showLoginRequiredModal() {
   const modal = document.getElementById("modalLoginRequired");
   if (modal) modal.hidden = false;
   // The server says this browser has no account (an expired sign-in, a sign-out elsewhere): ask the
@@ -341,6 +341,25 @@ function openLoginRequiredModal() {
   if (window.AuthClient && typeof window.AuthClient.refreshMe === "function") {
     try { window.AuthClient.refreshMe(); } catch {}
   }
+}
+
+// The server answered 401 login_required, or a guest tried to play online. A signed-in player whose
+// access token only ran out gets it refreshed (T112) and is asked to press again; anyone else gets
+// the sign-in note.
+function openLoginRequiredModal() {
+  const auth = window.AuthClient;
+  if (!auth || typeof auth.recoverSession !== "function" || !auth.getState().authenticated) {
+    showLoginRequiredModal();
+    return Promise.resolve(false);
+  }
+  return auth.recoverSession().then(ok => {
+    if (ok) {
+      toast(t("auth_refreshed_retry"));
+      return true;
+    }
+    showLoginRequiredModal();
+    return false;
+  }, () => { showLoginRequiredModal(); return false; });
 }
 
 // True when the player may go on; otherwise the sign-in note is shown.
@@ -399,6 +418,10 @@ function closeTrialUsedModal(answer) {
 
 // Before a mission is made online: true to go on (with AI, or knowingly without it).
 async function confirmAiForNextMission() {
+  // A token about to run out is refreshed before the mission request goes (T112).
+  if (window.AuthClient && typeof window.AuthClient.ensureFresh === "function") {
+    try { await window.AuthClient.ensureFresh(); } catch {}
+  }
   if (!isOnlineSignedIn() || getActiveAiKey()) return true;
   // A count the server could not read is not a used-up trial: nothing to ask.
   if (!serverTrialInfo || serverTrialInfo.unknown || serverTrialInfo.remaining > 0) return true;
@@ -628,6 +651,10 @@ function recheckAccountOnReturn() {
 function initAiKeyUi() {
   if (window.AuthClient && typeof window.AuthClient.onChange === "function") {
     window.AuthClient.onChange(onAiKeyAccountChange);
+    // Supabase refused the refresh token: the player is a guest now and is told why (T112).
+    if (typeof window.AuthClient.onSessionExpired === "function") {
+      window.AuthClient.onSessionExpired(() => showInfo(t("auth_session_expired_title"), t("auth_session_expired_text")));
+    }
   }
   if (typeof document.addEventListener === "function") {
     document.addEventListener("visibilitychange", recheckAccountOnReturn);

@@ -566,7 +566,9 @@ test("a key kept before T110 (no owner) is dropped", async () => {
 });
 
 test("a sign-in change in another tab makes this tab ask again and reload the account", async () => {
-  const app = await loadReady();
+  let meReply = { ok: true, authenticated: false };
+  const app = await loadReady({ routes: { "/api/auth/me": () => ({ status: 200, body: meReply }) } });
+  meReply = { ok: true, authenticated: true, user: { authenticated: true, userId: "user-9" } };
   const handlers = app.winListeners.storage || [];
   assert.ok(handlers.length >= 1, "a storage listener is installed");
   const before = app.calls.length;
@@ -599,7 +601,7 @@ test("page CSP: only this site's scripts and connections, set before anything lo
   assert.ok(m, "CSP meta present");
   const policy = Object.fromEntries(m[1].split(";").map(p => p.trim()).filter(Boolean).map(p => { const [k, ...v] = p.split(/\s+/); return [k, v]; }));
   assert.deepEqual(policy["script-src"], ["'self'"]);
-  assert.deepEqual(policy["connect-src"], ["'self'"]);
+  assert.deepEqual(policy["connect-src"], ["'self'", "https://*.supabase.co"], "this site, and Supabase Auth for the token refresh (T112)");
   assert.deepEqual(policy["object-src"], ["'none'"]);
   assert.deepEqual(policy["base-uri"], ["'self'"]);
   assert.ok(!m[1].includes("unsafe-eval"));
@@ -625,4 +627,20 @@ test("trial.unknown (count unreadable, T106 review) shows as unavailable, not us
   assert.equal(app.run(`aiSourceLabel("builtin_unavailable")`), "기본 대본");
   app.run(`applyLanguage("en")`);
   assert.equal(app.el("wrAiTrial").textContent, "AI trial count unavailable right now");
+});
+
+test("a token renewed in another tab for the same account is taken quietly (no reload)", async () => {
+  const me = { ok: true, authenticated: true, user: { authenticated: true, userId: "user-1" } };
+  const app = await loadReady({ routes: { "/api/auth/me": () => ({ status: 200, body: me }) } });
+  app.local.setItem("sc_infinity_auth_token_v1", "first-token");
+  for (const fn of app.winListeners.storage) fn({ key: "sc_infinity_auth_token_v1" });
+  await new Promise(r => setTimeout(r, 30));
+  const before = app.calls.length;
+  app.local.setItem("sc_infinity_auth_token_v1", "renewed-token");
+  for (const fn of app.winListeners.storage) fn({ key: "sc_infinity_auth_token_v1" });
+  await new Promise(r => setTimeout(r, 30));
+  const urls = app.calls.slice(before).map(c => c.url);
+  assert.ok(urls.includes("/api/auth/me"));
+  assert.equal(urls.some(u => u.startsWith("/api/scenarios")), false, "same account: campaigns not reloaded");
+  assert.equal(app.run("AuthClient.getAuthHeaders().Authorization"), "Bearer renewed-token");
 });
