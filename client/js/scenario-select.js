@@ -375,7 +375,7 @@ async function applySwitchRaceConfirmed() {
         openLoginRequiredModal();
       } else {
         if (data && data.trial) applyTrialInfo(data.trial);
-        showInfo(t("info_title"), `${data.error || t("toast_server_fail")}\n(HTTP ${res.status})`);
+        showInfo(t("info_title"), `${serverReplyErrorText(res, data, t("toast_server_fail"))}\n(HTTP ${res.status})`);
       }
     } catch {
       showInfo(t("info_title"), t("toast_server_fail"));

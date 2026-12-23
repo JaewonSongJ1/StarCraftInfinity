@@ -307,6 +307,8 @@ async function fetchAiMissionPreviewIfEnabled(sc, node, basePreview) {
     });
     if (reqSeq !== aiPreviewReqSeq) return; // User clicked another city in the meantime
     if (!res.ok) {
+      await noteIfAuthUnavailable(res);
+      if (reqSeq !== aiPreviewReqSeq) return;
       renderInspectorHtml(sc, node, basePreview, "none");
       return;
     }

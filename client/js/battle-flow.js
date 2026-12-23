@@ -114,7 +114,7 @@ async function onUpdateBattlefield(uploadedReplay = null) {
         document.getElementById("inputUploadReplay")?.click();
         return;
       }
-      toast(data.error || t("toast_analyze_fail"));
+      toast(serverReplyErrorText(res, data, t("toast_analyze_fail")));
       return;
     }
 
@@ -289,7 +289,7 @@ async function onNextMission() {
         toast(t("toast_next_scenario_missing", { id: sc.id }));
         return;
       }
-      toast(data.error || t("toast_analyze_fail"));
+      toast(serverReplyErrorText(res, data, t("toast_analyze_fail")));
       return;
     }
     if (data.worldState) applyServerScenarioState(sc, data);

@@ -51,7 +51,8 @@ function getAiKeyAccount() {
   const auth = window.AuthClient;
   if (!auth) return "unknown";
   const st = auth.getState();
-  if (!st || !st.initialized) return "unknown";
+  // Not known yet, or the server could not say whose the token is (T114/T115): keep the key, use none.
+  if (!st || !st.initialized || st.authPending) return "unknown";
   if (!st.authenticated || !st.user) return "";
   const id = st.user.userId || st.user.id || st.user.email || "";
   return id ? `acct:${id}` : "";
@@ -333,6 +334,39 @@ function isLoginRequiredReply(res, data) {
   return !!res && res.status === 401 && !!data && data.error === "login_required";
 }
 
+// The server could not reach the sign-in service to check who this is (T114: 503 auth_unavailable).
+// Nothing is wrong with the sign-in: the session and the key stay, and the player is asked to try
+// again shortly instead of being shown a raw error.
+function isAuthUnavailableReply(res, data) {
+  return !!res && res.status === 503 && !!data && data.error === "auth_unavailable";
+}
+
+// The text for a failed reply: the sign-in server note for auth_unavailable, else the server's error.
+function serverReplyErrorText(res, data, fallback) {
+  if (isAuthUnavailableReply(res, data)) return t("auth_unavailable_text");
+  return (data && data.error) || fallback;
+}
+
+// For calls the page makes on its own (lists, state): one note now and then, not one per call.
+const AUTH_UNAVAILABLE_NOTE_GAP_MS = 10000;
+let lastAuthUnavailableNoteAt = 0;
+function noteAuthUnavailable() {
+  const now = Date.now();
+  if (now - lastAuthUnavailableNoteAt < AUTH_UNAVAILABLE_NOTE_GAP_MS) return;
+  lastAuthUnavailableNoteAt = now;
+  toast(t("auth_unavailable_text"));
+}
+
+// For a reply whose body has not been read: notes auth_unavailable. true when it was that.
+async function noteIfAuthUnavailable(res) {
+  if (!res || res.status !== 503) return false;
+  let data = null;
+  try { data = await res.json(); } catch {}
+  if (!isAuthUnavailableReply(res, data)) return false;
+  noteAuthUnavailable();
+  return true;
+}
+
 function showLoginRequiredModal() {
   const modal = document.getElementById("modalLoginRequired");
   if (modal) modal.hidden = false;
@@ -363,8 +397,16 @@ function openLoginRequiredModal() {
 }
 
 // True when the player may go on; otherwise the sign-in note is shown.
+// A sign-in the server could not check yet (authPending, T114) is not a guest: no sign-in note, the
+// player is told to try again and the check is asked once more.
 function ensureSignedInForOnlinePlay() {
   if (!isOnlineGuest()) return true;
+  const st = window.AuthClient ? window.AuthClient.getState() : null;
+  if (st && st.authPending && !serverLoginRequired) {
+    noteAuthUnavailable();
+    try { window.AuthClient.refreshMe(); } catch {}
+    return false;
+  }
   openLoginRequiredModal();
   return false;
 }
@@ -579,6 +621,7 @@ async function checkAiKeyConnection(provider, key) {
     let data = null;
     try { data = await res.json(); } catch {}
     if (isLoginRequiredReply(res, data)) return { result: "login_required" };
+    if (isAuthUnavailableReply(res, data)) return { result: "auth_unavailable" };
     if (res.status === 404 || res.status === 405) return { result: "not_ready" };
     const result = data && typeof data.result === "string" ? data.result.toLowerCase() : "";
     if (data && data.ok && (!result || result === "ok")) return { result: "ok", model: data.model || "" };
@@ -603,6 +646,7 @@ const AI_KEY_CHECK_MESSAGES = {
   network_client: ["ai_key_check_network_client", "error"],
   timeout: ["ai_key_check_timeout", "error"],
   login_required: ["ai_key_check_login", "error"],
+  auth_unavailable: ["auth_unavailable_text", "warn"],
   not_ready: ["ai_key_check_not_ready", "warn"],
   unknown: ["ai_key_check_unknown", "error"]
 };

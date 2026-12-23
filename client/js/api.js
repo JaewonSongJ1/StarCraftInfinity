@@ -300,7 +300,7 @@ async function fetchServerScenarioState(scenarioId) {
     const res = await fetch(`/api/scenario-state?scenarioId=${encodeURIComponent(scenarioId)}`, {
       headers: { ...getAuthRequestHeaders(), ...getByokRequestHeaders() }
     });
-    if (!res.ok) return false;
+    if (!res.ok) { await noteIfAuthUnavailable(res); return false; }
     const data = await res.json();
     if (data.ok) rememberDeployFolder(scenarioId, data.deployFolder);
     if (!data.ok || !data.hasProgress || !data.worldState) return false;
@@ -319,7 +319,7 @@ async function syncServerScenariosSummary(refresh = false) {
     const res = await fetch(`/api/scenarios${qs}`, {
       headers: getAuthRequestHeaders()
     });
-    if (!res.ok) return false;
+    if (!res.ok) { await noteIfAuthUnavailable(res); return false; }
     const data = await res.json();
     if (!data.ok || !Array.isArray(data.scenarios)) return false;
 
@@ -378,7 +378,7 @@ async function syncState() {
   if (location.protocol === "file:") return;
   try {
     const res = await fetch("/api/state", { headers: getAuthRequestHeaders() });
-    if (!res.ok) return;
+    if (!res.ok) { await noteIfAuthUnavailable(res); return; }
     const data = await res.json();
     if (data.ok) {
       isDebugMode = !!data.debug;
@@ -460,7 +460,7 @@ async function onDebugWin() {
     const data = await res.json();
     if (data && data.perf) console.info("[StarCraft Infinity PERF] generate-next-mission", data.perf);
     if (!res.ok || !data.ok) {
-      toast(data.error || t("toast_server_fail"));
+      toast(serverReplyErrorText(res, data, t("toast_server_fail")));
       return;
     }
     toast(data.message || "승리 결과가 기록되었습니다. '전장 상황 업데이트'를 눌러주세요.");
@@ -475,7 +475,13 @@ async function onDebugWin() {
 // a plain <a href> link would arrive without them and the server could not find the file.
 async function downloadMissionFile(url, fileName) {
   const res = await fetch(url, { headers: getAuthRequestHeaders() });
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  if (!res.ok) {
+    // The sign-in service could not be reached (T114): say so rather than "HTTP 503".
+    let data = null;
+    try { data = await res.json(); } catch {}
+    if (isAuthUnavailableReply(res, data)) throw new Error(t("auth_unavailable_text"));
+    throw new Error(`HTTP ${res.status}`);
+  }
   const blobUrl = URL.createObjectURL(await res.blob());
   const a = document.createElement("a");
   a.href = blobUrl;
