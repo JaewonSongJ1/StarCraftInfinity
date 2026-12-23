@@ -1,81 +1,141 @@
 # 시나리오 작성 규약 (SCENARIO GUIDE)
 
-**StarCraft Infinity**에서 새로운 시나리오를 추가하거나, 기존 시나리오를 바탕으로 미션을 연속 생성할 때 따르는 공식 작성 규약입니다.
+**StarCraft Infinity**에서 새 시나리오를 추가하거나 기존 시나리오를 고칠 때 따르는 작성 규약입니다.
 
-핵심 원칙은 **서사 가이드(`SCENARIO.md`)**와 **엔진·생성기용 정형 데이터(`scenario.json`)**의 **2층 분리**입니다.
+시나리오는 두 층으로 나눕니다.
+- **서사 가이드(`SCENARIO.md`)**: 사람과 AI가 읽는 세계관, 분위기, 인물, 금기 사항.
+- **정형 데이터(`scenario.json`)**: 서버(전략 지도 엔진, 미션 생성기, 브리핑)가 읽는 값.
 
 ```text
 scenarios/<scenario_id>/
-├─ SCENARIO.md      # 세계관 배경, 분위기, 챕터 전개, 인물 성격, 금기 사항 (서사 가이드)
-├─ scenario.json    # 세력·인물·시대/챕터·지역·관계 규칙 (생성기가 읽는 정형 데이터)
-└─ map.geojson      # 영토/지역 경계 데이터 (오프라인 로컬 포함)
+├─ SCENARIO.md      # 서사 가이드. AI에는 앞부분 약 3,200자만 들어가므로 중요한 것을 앞에 둔다
+├─ scenario.json    # 정형 데이터 (이 문서 1절의 필드)
+└─ map.geojson      # 지역 경계 (nodes[].regionId와 이어짐)
 ```
+
+화면은 `scenario.json`을 직접 읽지 않고 `client/data/scenarios.js`의 사본을 읽습니다(지도는 `client/data/maps.js`, 삼국지 군 경계는 `han_china_map.js`).
+그래서 화면이 쓰는 필드는 **두 파일에 같은 값으로** 적어야 합니다. 아래 표의 "읽는 곳" 칸이 그 필드를 누가 읽는지 알려 줍니다.
+- `서버`: `scenario.json`에만 있으면 된다.
+- `화면`: `client/data/scenarios.js`에 꼭 있어야 한다(서버는 읽지 않음).
+- `서버·화면`: 두 파일에 같은 값으로 적는다.
+- `아직 없음`: 데이터만 있고 읽는 코드가 아직 없다.
+두 파일을 하나로 합치는 일은 계획 P002에서 합니다.
 
 ---
 
-## 1. 필수 규약 8대 항목
+## 1. `scenario.json` 필드
 
-### ① 메타 & 톤 (`meta`, `tone`, `constraints`)
-- **`id`**: 영문 소문자 스네이크 케이스 (예: `taros_iv`, `three_kingdoms`, `earth_invasion`)
-- **`author`**: `SCENARIO.md` 문서 상단에 저작자를 **반드시** 표시합니다. *(실제 게임 클라이언트 화면 UI에 표시할 필요는 없음)* (예: `Jaewon Song · Co-developed with Gemini`)
-- **`originalWork`** *(선택)*: 원작이 있는 시나리오의 경우 `SCENARIO.md`에 원작명·원저작자를 함께 병기합니다. (예: `나관중 《삼국지연의》 / 진수 《삼국지》`)
-- **`kind`**:
-  - `generative` — 플레이어 선택·리플레이 결과에 따라 다음 `.scx` 미션을 동적 생성
-  - `fixed` — 제작자가 준비한 미션 목록을 순서대로 진행
-- **`tone`**: 브리핑 문체와 대사 분위기 (예: 건조한 군사 SF, 사극 군웅할거, 절망적 생존전)
-- **`constraints`**:
-  - 공식 스타크래프트 정사 유명 인물(레이너, 케리건, 제라툴, 피닉스, 태사다르, 알다리스 등) **이름 및 초상화 금지** *(정사 기반 특수 시나리오만 예외)*
-  - 목표 창 최대 **6줄 이내** ([BRIEFING_GUIDE.md](BRIEFING_GUIDE.md))
-  - 아군 총 킬수 기반 자원 보너스/알림 미사용
+실제 시나리오 네 개(`taros_iv`, `valkarion_sector`, `three_kingdoms`, `earth_invasion`)가 쓰는 필드입니다. 전체 모양은 2절 템플릿을 봅니다.
+서버는 모르는 필드를 무시하므로 새 필드를 넣어도 깨지지 않지만, 읽는 코드가 생기기 전에는 아무 효과가 없습니다.
 
-### ② 세력 정의 & 교리 (`factions`)
-- 각 세력은 `Terran` / `Zerg` / `Protoss` 중 하나에 대응합니다.
-- **교리(`doctrine`)**: AI 성향, 병력 구성, 브리핑 전술 어조를 결정합니다. (예: 확장·물량 / 공성·방어 / 정예·기습)
-- **관계 상태(`relations`)**:
-  - `allied` — 동맹 / 공동 작전
-  - `tense` — **임시 동맹 또는 잠재적 갈등** (협력과 충돌이 교차하는 시나리오용)
-  - `rival` — 주도권 경쟁 / 교전 가능
-  - `hostile` — 상시 적대
+### ① 메타
 
-### ③ 인물 로스터 (`roster`)
-미션마다 이름을 즉석에서 생성하면 서사가 붕괴하므로, 미리 정의된 인물 풀에서 **세력 + 등장 구간(`era`) + 생존 상태**로 추출합니다.
+| 필드 | 설명 | 읽는 곳 |
+|---|---|---|
+| `id` | 영문 소문자 스네이크 케이스. 폴더 이름과 같다 (예: `taros_iv`). | 서버·화면 |
+| `kind` | `generative`(선택·리플레이 결과로 다음 미션을 만듦). 지금 시나리오는 모두 이것이다. | 서버·화면 |
+| `author` | 저작자 (예: `Jaewon Song · Co-developed with Gemini`). `SCENARIO.md` 위에도 적는다. 화면에 보일 필요는 없다. | 서버·화면 |
+| `originalWork` *(선택)* | 원작이 있으면 원작명과 원저작자 (예: `나관중 《삼국지연의》 / 진수 《삼국지》`). | 화면 |
+| `name`, `subtitle`, `badge`, `arc`, `description` | 선택 화면에 보이는 이름과 소개 글. | 서버·화면 |
+| `status` | `"active"`(정식), `"draft"`(시험판), `"in_development"`(개발 중). 아래 설명. | 화면 |
+| `missionCountOptions` | 고를 수 있는 미션 수. ⑩절. | 서버·화면 |
+| `bonuses` | 선택 화면의 특징 목록 (문장 2~3개). | 서버 |
+| `sectorName`, `planetName`, `continents` | SF 시나리오의 항성계·행성·대륙 이름. 엔딩 문구의 `{planet}`, `{continent}`에 들어간다. | 서버·화면 |
+| `sectorPlanets` *(발카리온)* | 행성 목록 `[{ id, name, continents: [...] }]`. 서버가 대륙을 하나 정복할 때마다 다음 대륙·행성으로 넘어간다. | 서버·화면 |
 
-| 필드 | 설명 |
-| :--- | :--- |
-| `id` | 고유 식별자 |
-| `name` | 표시 이름 (예: `사령관 마르쿠스 반`, `관우`, `강유진`) |
-| `factionId` | 소속 세력 ID |
-| `role` | `ruler`(군주) / `commander`(지휘관) / `hero`(야전 영웅) / `strategist`(책사) / `boss`(적 보스) |
-| `era` | 등장 진행률 구간 `[min, max]` (`0.0 ~ 1.0`, 또는 연도) |
-| `status` | `alive` / `kia` / `captured` / `unjoined` |
-| `unitId` | 인게임 유닛 ID (영웅 성장 `UNIx` 대상) |
-| `portraitUnitId` | 브리핑 초상화 **일반 유닛 ID** (유명 정사 인물 초상화 금지) |
-| `voicePreset` | `tools/voice/generate_voice.py` 프리셋 (`terran_adjutant`, `terran_radio`, `zerg_queen`, `zerg_brute`, `zerg_hunter`, `protoss_hero`) |
-| `toneTag` | 말투 키워드 (예: `냉철함`, `호탕함`, `권위적`, `절박함`) |
+**`status` (T064)**
+- `in_development`이면 선택 화면에 "(개발중)"이 붙고 새로 시작할 수 없습니다. 저장된 진행이 있으면 이어 하기는 됩니다.
+- 이 값은 **`scenario.json`과 `client/data/scenarios.js` 두 곳에 같이** 적습니다. 막는 처리는 화면(`client/app.js`의 `isScenarioInDevelopment`)이 `scenarios.js` 값으로 합니다. 지금은 서버가 이 값을 보지 않습니다.
+- 현재 값: 타로스·발카리온 `active`, 지구 침공 `draft`, 삼국지 `in_development`.
 
-### ④ 지역·거점 사전 (`regions`)
-- 지도(`map.geojson`)의 각 노드와 실제 미션 목표·브리핑 대사를 1:1로 일치시킵니다.
-- `id`, 표시명, 전략적 역할(`capital` / `chokepoint` / `resource` / `fortress` / `outpost`), 연결 경로(`routes`), 어울리는 미션 유형(`preferredMissionTypes`)을 포함합니다.
+### ② 세력 (`factions`, `playerFactionId`)
 
-### ⑤ 시대 / 챕터 타임라인 (`arcs`)
-사용자가 선택한 미션 수(`10` / `20` / `무한`)와 무관하게 진행률 `p (0.0 → 1.0)`에 따라 기승전결을 유지합니다.
-- 각 챕터(`arc`)는 `progressRange`, `title`, `summary`, `featuredFactions`, `recommendedMissionTypes`, `unlockRosterTags`를 정의합니다.
-- 난이도 커브는 [MISSION_TYPES.md](MISSION_TYPES.md)의 규칙을 따릅니다:
-  - **M1 고정**: `입문 (손풀기)` — 적 1개 세력, Tier 1 전초기지
-  - **M2 이후**: `보통` / `어려움` / `극한` **3단 균등 분배**
+| 필드 | 설명 | 읽는 곳 |
+|---|---|---|
+| `id`, `name`, `color` | 세력 id, 표시 이름, 지도 색. | 서버·화면 |
+| `race` | `Terran` / `Zerg` / `Protoss`. 종족마다 플레이어가 고를 수 있는 세력이 하나다. | 서버·화면 |
+| `power`, `status`, `leader` | 처음 세력력, 처음 상황 한 줄, 지도자 이름. `leader`에 적힌 인물은 `briefingCast`에서 `isLeader: true`다. | 서버 |
+| `doctrine` | 교리: AI 성향과 병력 구성, 브리핑 어조를 한 문장으로 (예: "공성·방어·채굴 — …"). | 서버 |
+| `finalGoal` | 이 세력이 바라는 끝. | 서버 |
+| `playable`, `minor` *(삼국지)* | 플레이어가 고를 수 있는 세력 / 작은 군웅. 종족에 세력이 여럿이면 `playable: true`가 플레이어 세력이다. | 서버·화면 |
+| `noDiplomacy` *(선택)* | `true`면 어떤 세력과도 외교하지 않는다 (지구 침공 저그). [GLOBAL_CAMPAIGN_RULES.md](GLOBAL_CAMPAIGN_RULES.md) 1-4. | 서버 |
+| `playerCharacter` | 플레이어가 이 세력을 고를 때 되는 인물. ⑪절. | 아직 없음 |
+| `eras` *(선택)* | 연도에 따라 바뀌는 세력 이름·주군·부관. ⑪절. | 아직 없음 |
 
-### ⑥ 동적 외교·상태 변수 (`variables`, `diplomacyEvents`)
-- 시나리오당 1~2개의 핵심 상태 변수만 둬서 과도한 복잡도 없이 분기감을 만듭니다.
-  - 예: `taros_iv` → 세력력(`power`) 기반 주도권 역전
-  - 예: `three_kingdoms` → `unification`(천하통일도) & 연도(`year`)
-  - 예: `earth_invasion` → `trust`(테란↔프로토스 신뢰도)
-- 이벤트 조건에 따라 동맹 전환, 반란, 기습 상실, 3파전(`three_way_choice`) 미션을 발생시킵니다.
+`playerFactionId`는 기본 플레이어 세력입니다(종족을 고르기 전 값).
 
-### ⑦ 미션 생성 규칙 (`missionRules`)
-- 허용 미션 유형(`allowedMissionTypes`): `annihilation`, `resource_quota`, `commando`, `assassination`, `survival`, `escort`, `capture_hold`, `timed_raid`, `three_way_choice`, `boss_citadel`
-- 브리핑 오프닝 패턴: `player_first`(플레이어 선등장 후 수신 연결) 또는 `council`(전원 동시 회담) — [BRIEFING_GUIDE.md](BRIEFING_GUIDE.md) 준수
+관계는 세력 안이 아니라 `diplomacyDefaults`에 둡니다(⑥).
 
-### ⑧ 그래프 기반 지도 정복 알고리즘 (`client/territory-engine.js`)
+### ③ 지도 (`nodes`, `routes`, `territoryMap`, `mapBackdrop`)
+
+| 필드 | 설명 | 읽는 곳 |
+|---|---|---|
+| `nodes[]` | 도시(지도 위 점). `id`, `regionId`(속한 지역, `map.geojson`의 지역 id), `name`, `lon`·`lat`(지도 좌표), `owner`(처음 주인 세력), `tileset`(미션 맵을 고를 때 쓰는 타일셋), `mission`·`strength`(표시용 짧은 말), `brief`(지역 설명 2문장), `isIsland`, `strategicTags`, `flashpoint`(선택, 첫 격전지), `file`(선택, 옛 고정 미션 파일 이름). | 서버·화면 |
+| `strategicTags` | `capital`(본거지), `choke`(요충지), `resource`(자원), `port`(항구), `island`(섬). 지형 분석과 미션 종류 선택에 쓴다. | 서버 |
+| `routes` | 도시 id 두 개짜리 목록 `[["a","b"], ...]`. 침공 경로(그래프의 간선). | 서버·화면 |
+| `territoryMap` | 지역 id → 처음 주인 세력 id. | 서버·화면 |
+| `mapBackdrop` | 전쟁 지도 배경. ⑩절. | 화면 |
+| `previewImage` *(선택)* | 선택 화면 미니맵 이미지. ⑩절. | 화면 |
+| `initialLayoutsByRace` *(지구 침공)* | 종족별 처음 배치. `{ "Zerg": { "nodeOwners": {...}, "flashpointId": "beijing" }, ... }`. | 서버·화면 |
+| `compactFootholdFactions` *(지구 침공)* | 처음에 도시 1~2개로 좁게 시작하는 세력. | 서버·화면 |
+| `finalBossFactionId` *(지구 침공)* | 마지막 미션의 적으로 남길 세력. | 서버·화면 |
+
+도시와 지역의 관계, 정복 규칙은 ⑧절입니다.
+
+### ④ 영웅 (`heroes`)
+
+| 필드 | 설명 | 읽는 곳 |
+|---|---|---|
+| `heroes[]` | 처음 영웅 목록. 화면이 개수를 센다. `id`, `name`, `title`, `race`, `status`(`Alive`), `level`, `xp`, `nextXp`, `hp`, `armor`, `damage`, `avatar`(한 글자), `kills`(선택). | 화면 |
+
+- 지금 미션에 나오는 영웅의 이름과 초상화는 서버 코드(`AiMissionDirector.GetScenarioHeroDefaults`)가 정합니다. 이 목록에서는 개수와 처음 값만 쓰입니다. 데이터로 옮기는 일은 T065 조사 표 4번 #3에 있습니다.
+- 정사 영웅 이름은 쓰지 않습니다(⑨).
+
+### ⑤ 이야기와 진행 (`raceStorylines`, `historicalEvents`, `historicalBattles`, `timeline`, `history`)
+
+**`raceStorylines`** — 플레이어 종족마다 하나. 플레이어가 고를 수 있는 종족은 모두 있어야 합니다.
+
+| 필드 | 설명 | 읽는 곳 |
+|---|---|---|
+| `goalShort` | 이 종족의 최종 목표 한 줄. | 서버 |
+| `missionDirective` *(선택)* | 미션 생성 AI에 주는 작전 방향 한 문장. | 서버 |
+| `vsTerranDirective`, `vsZergDirective` *(선택)* | 상대 종족에 따라 바뀌는 작전 방향 (지구 침공 프로토스). | 서버·화면 |
+| `endingTitle`, `endingDesc` | 정복을 끝냈을 때 엔딩 배너의 제목과 설명 (한국어). | 화면 |
+| `endingTitleEn`, `endingDescEn` | 같은 내용의 영어. | 화면 |
+
+엔딩 문구에는 자리표시자를 쓸 수 있습니다. 화면이 채웁니다(T069).
+- `{planet}`: 지금 행성 이름 (서버 `currentPlanetName`, 없으면 `planetName`)
+- `{continent}`: 지금 대륙 이름 (서버 `currentContinentName`, 없으면 `continents[0]`)
+- `{faction}`: 플레이어 세력의 표시 이름 (삼국지처럼 시대마다 이름이 바뀌는 세력)
+- 한국어에서는 자리표시자 바로 뒤에 받침에 따라 바뀌는 조사(이/가, 을/를, 은/는, 과/와, 으로/로)를 붙이지 않습니다. `의`, `에서`처럼 바뀌지 않는 말만 붙입니다. 세력 이름은 종족마다 정해져 있으면 그대로 적습니다(예: "칼락스 군체가").
+
+**연표**
+
+| 필드 | 설명 | 읽는 곳 |
+|---|---|---|
+| `historicalEvents[]` | 진행도에 맞춰 일어나는 사건. `id`, `minProgress`(0~1), `title`, `year`(선택), `absorptions`(`[{from, to}]`, 세력 흡수), `arrivals`(`[{factionId, preferredNodes, count}]`, 늦게 도착하는 세력). 플레이어 도시는 연표 사건으로 잃지 않는다. | 서버·화면 |
+| `historicalBattles[]` *(삼국지)* | 역사 전투. `id`, `year`, `yearRange`, `title`, `nodeIds`, `factions`, `summary`. 비슷한 상황의 미션에 이름과 배경을 붙인다. | 서버·화면 |
+| `timeline`, `timelineInfinite`, `timelineNote` *(삼국지)* | 캠페인 연도. ⑪절. | 아직 없음 |
+| `history` | 처음 전쟁 기록. 보통 빈 목록. | 화면 |
+
+진행도는 끝낸 미션 수 ÷ 미션 수 한도입니다.
+
+### ⑥ 외교 (`diplomacyDefaults`, `enemyAlliances`)
+
+| 필드 | 설명 | 읽는 곳 |
+|---|---|---|
+| `diplomacyDefaults[]` | 세력 둘 사이의 처음 관계. `factionA`, `factionB`, `trust`(-100~100), `status`(`Hostile` / `Tense` / `Neutral` 등), `note`(한 줄). 모든 세력 쌍을 적는다. | 서버 |
+| `enemyAlliances` *(선택)* | 삼파전에서 두 적 세력을 동맹으로 둘 수 있는 조합. ⑪절. | 서버 |
+
+### ⑦ 미션 종류
+
+미션 종류는 시나리오 데이터에 적지 않습니다. 서버(`TurnDirector`)가 전황과 지형을 보고 아래 **8종** 중에서 고릅니다. 설명은 [MISSION_TYPES.md](MISSION_TYPES.md)와 [GLOBAL_CAMPAIGN_RULES.md](GLOBAL_CAMPAIGN_RULES.md) 3절에 있습니다.
+
+`annihilation`, `ally_rescue_defense`, `timed_raid`, `survival`, `resource_quota`, `assassination`, `three_way_choice`, `commando`
+
+브리핑의 진행 방식(회의 종류)도 서버가 고르므로 시나리오에 적지 않습니다. 시나리오가 정하는 것은 등장 인물과 대면 방식뿐입니다(⑪절).
+
+### ⑧ 그래프 기반 지도 정복 알고리즘 (서버 `StrategicMapEngine.cs`, 오프라인은 `client/territory-engine.js`)
 모든 시나리오의 전략 지도는 **도시를 정점($V$), 침공 경로를 간선($E$)으로 모델링한 무방향 전략 그래프 $G=(V, E)$**(`StrategicGraph`) 기반으로 동작합니다:
 - **용어 통일 (`도시` / `지역`)**: 지도 위의 정점(`node`)은 주요 거점을 뜻하는 **`도시`**, 그 도시가 속한 폴리곤 영역은 **`지역`**으로 부릅니다.
 - **동일 종족 유도 부분그래프 BFS 확장 (타 종족 침범 절대 금지)**:
@@ -98,12 +158,15 @@ scenarios/<scenario_id>/
   - 삼국지처럼 다수의 초기 군웅이 난립하는 시나리오는 초반에 다양한 색상으로 시작하되, 진행률(`p`)에 따라 핵심 역사 사건(예: 관도대전, 적벽대전, 익주 평정)이 **플레이어 전선과 병행 발생**해 NPC 세력들이 점차 주요 3대 세력으로 압축되도록 구성합니다. *(플레이어가 이미 확보한 도시는 연표 이벤트로 강제 상실되지 않음)*
 
 ### ⑨ 일관성 검증 체크리스트
-새 시나리오를 추가하거나 미션을 생성할 때 아래를 확인합니다.
-- [ ] `SCENARIO.md`와 `scenario.json`의 세력·지역·인물 ID가 일치하는가?
-- [ ] 유명 정사 인물 이름 및 초상화(`20`, `16`, `75`, `77`, `79`, `87`, `151` 등)를 쓰지 않았는가?
-- [ ] 모든 브리핑 등장 인물에 퇴장(`HidePortrait`) 규율이 적용되는가?
-- [ ] M1 손풀기 이후 `보통 / 어려움 / 극한` 3단 난이도가 유지되는가?
-- [ ] 시작 시 모든 종족의 여유 인구수가 충분히 확보되는가?
+새 시나리오를 추가하거나 고칠 때 아래를 확인합니다.
+- [ ] `SCENARIO.md`와 `scenario.json`의 세력·지역·인물 id가 일치하는가?
+- [ ] "읽는 곳"이 `화면`이나 `서버·화면`인 필드(`status`, `missionCountOptions`, `raceStorylines`의 엔딩 문구 등)를 `client/data/scenarios.js`에도 같은 값으로 적었는가?
+- [ ] 공식 정사 유명 인물 이름과 초상화(`16`, `20`, `75`, `77`, `79`, `87`, `151` 등)를 쓰지 않았는가? ([GLOBAL_CAMPAIGN_RULES.md](GLOBAL_CAMPAIGN_RULES.md) 1-1)
+- [ ] 새로 지은 이름이 원작 인물 이름과 똑같지 않은가? (비슷한 느낌은 괜찮다)
+- [ ] 플레이어가 고를 수 있는 종족마다 `raceStorylines`, `briefingCast.adjutants`, 세력의 `playerCharacter`가 있는가?
+- [ ] 모든 세력에 `briefingCast.factionMembers`가 있고, `diplomacyDefaults`가 모든 세력 쌍을 덮는가?
+- [ ] `nodes[].regionId`가 `map.geojson`의 지역에 있고, `routes`의 도시 id가 모두 `nodes`에 있는가?
+- [ ] `scenario.json`이 파싱되고 `node tests/run.cjs`가 통과하는가?
 
 ### ⑩ 시나리오 선택 화면 표시 (`missionCountOptions`, `mapBackdrop`, `previewImage`)
 이 세 필드는 `scenario.json`과 `client/data/scenarios.js` 두 곳에 같은 값으로 적습니다.
@@ -117,7 +180,9 @@ scenarios/<scenario_id>/
 한 대륙 지도로 보여 주기 어려운 시나리오(여러 행성으로 확장되는 발카리온 섹터 등)는 `previewImage`를 씁니다.
 
 ### ⑪ 브리핑 등장 인물 (`briefingCast`)
-미션 브리핑은 회의입니다. SF 시나리오는 화상 회의(부관이 "○○로부터 화상 통신이 들어왔습니다"라고 알리면 회의 인물이 접속), 역사 시나리오는 인물이 직접 찾아와 대면하는 회의입니다(시나리오의 `briefingMedium`).
+미션 브리핑은 회의입니다. SF 시나리오는 화상 회의(회의 인물이 통신으로 접속), 역사 시나리오는 인물이 직접 찾아와 대면하는 회의입니다(시나리오의 `briefingMedium`).
+부관이 "○○로부터 화상 통신이 들어왔습니다"처럼 접속을 알리는 말은 넣어도 되고 빼도 됩니다(T056부터 선택).
+회의 종류(상관의 명령, 동맹 제안, 적의 도발, 감청, 삼파전)와 대본 길이(20~28줄, 최대 30줄)는 서버가 정합니다([BRIEFING_GUIDE.md](BRIEFING_GUIDE.md)).
 적 인물은 경고·조롱·협박을 하고 아군과 말싸움을 한 뒤 나가며, 구체적인 작전과 목표는 적이 나간 뒤에 말합니다.
 등장 인물은 플레이어를 빼고 최대 4명(브리핑 초상화 칸 4개)입니다.
 이 데이터는 서버만 읽으므로 `scenario.json`에만 넣고 `client/data/scenarios.js`에는 넣지 않습니다.
@@ -173,62 +238,94 @@ scenarios/<scenario_id>/
 | `factions[].eras` | 선택. 연도에 따라 바뀌는 세력의 시대 목록. 항목: `fromYear`(이 해부터), `name`(세력 이름), `leader`·`leaderId`(주군 이름과 회의 인물 id), `playerTitle`·`playerAddress`(플레이어 직함과 부관·아군이 부르는 말, 플레이어가 고를 수 있는 세력만), `adjutantId`(선택, 그 시대 부관의 회의 인물 id, 없으면 `adjutants`의 부관), `successionNote`(바뀐 일 한 문장, 브리핑에서 한 번 말함). 첫 항목의 이름·주군은 세력의 `name`·`leader`와 같게 둔다. 플레이어는 자기 세력의 그 시대 주군이다. |
 | `timeline` | 선택. 캠페인의 현재 연도. `[{ "minProgress": 0, "year": 184 }, ...]`. 진행도는 끝낸 미션 수 ÷ 미션 수 한도(`historicalEvents`의 `minProgress`와 같은 축)이고, 점 사이는 직선으로 잇는다. `timelineInfinite`(`startYear`, `yearsPerMission`, `endYear`, `afterEnd: "hold"`)는 무한 모드의 규칙이다. 인물의 `activeYears`와 세력의 `eras`가 이 연도를 쓴다. |
 
+`traits`, `activeYears`, `briefingMedium`, `enemyAlliances`는 서버가 읽습니다. `speechRegister`, `registerNote`, `playerCharacter`, `vocabulary`, `eras`, `timeline`은 데이터만 있고 서버가 아직 읽지 않습니다.
+
+대사 음성은 인물마다 정하지 않고 서버가 종족과 역할로 고릅니다(`CampaignServer.cs`의 음성 생성). 프리셋은 `tools/voice/generate_voice.py`에 있습니다: `terran_adjutant`, `terran_radio`, `zerg_queen`, `zerg_brute`, `zerg_hunter`, `zerg_cerebrate`, `protoss_hero`, `protoss_psi`.
+
 종족별 부관은 시나리오마다 섞어서 정합니다. 테란은 AI·인간 부하·상관, 저그는 부하·상관 정신체(`46` Defiler 초상화)·최상위 의지(`148` Overmind 초상화), 프로토스는 부하·고위 기사.
 
 ---
 
-## 2. `scenario.json` 표준 템플릿
+## 2. `scenario.json` 템플릿
+
+`taros_iv`를 줄인 모양입니다. 목록은 항목 하나만 보이고, 긴 문장은 줄였습니다. 실제 값은 `scenarios/taros_iv/scenario.json`을 봅니다.
 
 ```json
 {
-  "id": "example_scenario",
+  "id": "taros_iv",
   "kind": "generative",
-  "title": "예시 시나리오",
-  "tone": "건조한 군사 SF",
-  "constraints": {
-    "forbidCanonHeroes": true,
-    "forbidCanonPortraits": [16, 20, 75, 77, 79, 87],
-    "maxObjectiveLines": 6
-  },
-  "variables": {
-    "tension": { "initial": 50, "min": 0, "max": 100 }
-  },
+  "author": "Jaewon Song · Co-developed with Gemini",
+  "name": "타로스-IV 대륙 전선",
+  "subtitle": "",
+  "badge": "",
+  "status": "active",
+  "arc": "단일 대륙 미니 시나리오 · 황혼 균열 대륙",
+  "missionCountOptions": [5, 10, 15, 20],
+  "description": "외곽 변방 행성 타로스-IV의 단일 대륙을 무대로 …",
+  "playerFactionId": "kalax_brood",
   "factions": [
     {
-      "id": "faction_a",
-      "name": "세력 A",
-      "race": "Terran",
-      "color": "#ef4444",
-      "doctrine": "공성·방어",
-      "relations": { "faction_b": "hostile", "faction_c": "tense" }
+      "id": "helion_syndicate", "name": "헬리온 개척단", "race": "Terran", "color": "#3b82f6",
+      "power": 50, "status": "북서부 장악", "leader": "사령관 마르쿠스 반",
+      "doctrine": "공성·방어·채굴 — …",
+      "finalGoal": "칼락스 군체와 오린 수호회를 축출하고 타로스-IV 산업 패권 확립",
+      "playerCharacter": {
+        "id": "player_hardin", "name": "레오 하딘", "title": "사령관",
+        "identity": "닉 헬리온 3세가 광맥 지대를 지키라고 고용한 광구 방위 사령관",
+        "portraitUnitId": 1, "portraitUnit": "Ghost",
+        "addressForms": ["하딘 사령관", "사령관", "하딘"],
+        "addressNote": "존댓말을 쓰는 인물은 직책이나 이름 뒤에 \"님\"을 붙인다. …"
+      }
     }
   ],
-  "roster": [
+  "territoryMap": { "north_basin": "helion_syndicate" },
+  "heroes": [
+    { "id": "krakk", "name": "추적자 크라크", "title": "선봉 돌격대장 (Hunter Killer)", "race": "Zerg",
+      "status": "Alive", "level": 1, "xp": 0, "nextXp": 120, "hp": 160, "armor": 1, "damage": 20, "avatar": "H" }
+  ],
+  "briefingMedium": "video",
+  "vocabulary": {
+    "note": "브리핑 대사에 쓰는 세계관 어휘. …",
+    "use": ["광구", "채굴권", "정제소", "…"],
+    "avoid": ["목을 베다", "군막", "장수", "…"]
+  },
+  "briefingCast": {
+    "note": "…",
+    "adjutants": { "Terran": { "id": "…", "factionId": "helion_syndicate", "relation": "superior", "…": "⑪절" } },
+    "factionMembers": { "helion_syndicate": [ { "id": "nick_helion_3", "name": "닉 헬리온 3세", "…": "⑪절" } ] }
+  },
+  "bonuses": ["승리 시에만 다음 미션 진행 (패배 시 재도전)", "…"],
+  "routes": [["kalax_core", "kalax_core_b"]],
+  "nodes": [
     {
-      "id": "cmdr_a",
-      "name": "오리지널 지휘관",
-      "factionId": "faction_a",
-      "role": "commander",
-      "era": [0.0, 1.0],
-      "unitId": 0,
-      "portraitUnitId": 0,
-      "voicePreset": "terran_radio",
-      "toneTag": "냉철함"
+      "id": "north_basin", "regionId": "north_basin", "name": "북부 황혼 분지",
+      "lon": 24.9, "lat": 45.8, "owner": "helion_syndicate", "flashpoint": true,
+      "tileset": "Twilight", "mission": "EP01 M01", "strength": "중간",
+      "brief": "평탄한 고원과 안정적인 대기층을 지닌 북서부 대표 강하 평원입니다. …",
+      "isIsland": false, "strategicTags": ["choke"]
     }
   ],
-  "arcs": [
-    {
-      "id": "arc_1",
-      "title": "제1장: 서막",
-      "progressRange": [0.0, 0.3],
-      "summary": "전선 형성 및 초기 충돌",
-      "recommendedMissionTypes": ["annihilation", "survival"]
+  "mapBackdrop": { "type": "geojson", "geoKey": "taros", "bounds": { "minLon": 2, "maxLon": 96, "minLat": 2, "maxLat": 58 } },
+  "history": [],
+  "raceStorylines": {
+    "Terran": {
+      "goalShort": "혼합 광맥 독점 및 타로스-IV 대륙 장악",
+      "endingTitle": "{planet} {continent} 정복 완료",
+      "endingDesc": "헬리온 개척단이 {planet}의 {continent} 전역을 완전히 장악하며 대륙 전쟁을 종결지었습니다.",
+      "endingTitleEn": "{planet} ({continent}) Conquered!",
+      "endingDescEn": "The Helion Syndicate has secured total dominance over {continent} on {planet}."
     }
+  },
+  "diplomacyDefaults": [
+    { "factionA": "helion_syndicate", "factionB": "orin_conclave", "trust": -15, "status": "Tense", "note": "케이다린 광맥 채굴권과 봉인 정책을 두고 대립" }
   ],
-  "diplomacyEvents": [],
-  "missionRules": {
-    "allowedMissionTypes": ["annihilation", "survival", "assassination", "three_way_choice"],
-    "defaultBriefingPattern": "player_first"
-  }
+  "sectorName": "변방 항성계",
+  "planetName": "타로스-IV",
+  "continents": ["황혼 균열 대륙"]
 }
 ```
+
+다른 시나리오에만 있는 필드:
+- 발카리온: `previewImage`, `sectorPlanets`, `raceStorylines`의 `missionDirective`, 대륙별 지도(`scenarios/valkarion_sector/continents/`).
+- 삼국지: `originalWork`, 세력의 `playable`·`minor`·`eras`, `historicalEvents`, `historicalBattles`, `timeline`, `timelineInfinite`, `timelineNote`, `enemyAlliances`, 회의 인물의 `activeYears`.
+- 지구 침공: `historicalEvents`의 `arrivals`, `initialLayoutsByRace`, `compactFootholdFactions`, `finalBossFactionId`, 세력의 `noDiplomacy`, `raceStorylines`의 `missionDirective`·`vsTerranDirective`·`vsZergDirective`.

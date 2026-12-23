@@ -19,6 +19,32 @@ window.SCENARIOS = [
     missionCountOptions: [5, 10, 15, 20],
     description: "외곽 변방 행성 타로스-IV의 단일 대륙(황혼 균열 대륙)을 무대로 펼쳐지는 단기 집중 정복 시나리오입니다. 베스핀-케이다린 광맥을 둘러싸고 칼락스 군체(저그), 헬리온 개척단(테란), 오린 수호회(프로토스)가 한 대륙의 패권을 놓고 격돌합니다.",
     playerFactionId: "kalax_brood",
+    sectorName: "변방 항성계",
+    planetName: "타로스-IV",
+    continents: ["황혼 균열 대륙"],
+    raceStorylines: {
+      Zerg: {
+        goalShort: "타로스-IV 대륙 침식 및 발카리온 성역 군체 패권 확립",
+        endingTitle: "{planet} {continent} 정복 완료",
+        endingDesc: "칼락스 군체가 {planet}의 {continent} 전역을 완전히 장악하며 대륙 전쟁을 종결지었습니다.",
+        endingTitleEn: "{planet} ({continent}) Conquered!",
+        endingDescEn: "The Kalax Brood has secured total dominance over {continent} on {planet}."
+      },
+      Terran: {
+        goalShort: "혼합 광맥 독점 및 타로스-IV 대륙 장악",
+        endingTitle: "{planet} {continent} 정복 완료",
+        endingDesc: "헬리온 개척단이 {planet}의 {continent} 전역을 완전히 장악하며 대륙 전쟁을 종결지었습니다.",
+        endingTitleEn: "{planet} ({continent}) Conquered!",
+        endingDescEn: "The Helion Syndicate has secured total dominance over {continent} on {planet}."
+      },
+      Protoss: {
+        goalShort: "고대 균열 봉인 및 타로스-IV 대륙 정화 완료",
+        endingTitle: "{planet} {continent} 정복 완료",
+        endingDesc: "오린 수호회가 {planet}의 {continent} 전역을 완전히 장악하며 대륙 전쟁을 종결지었습니다.",
+        endingTitleEn: "{planet} ({continent}) Conquered!",
+        endingDescEn: "The Orin Conclave has secured total dominance over {continent} on {planet}."
+      }
+    },
     factions: [
       { id: "kalax_brood", name: "칼락스 군체", race: "Zerg", color: "#a855f7", power: 30, status: "상륙 완료", leader: "여왕 비라쉬 / 추적자 크라크" },
       { id: "helion_syndicate", name: "헬리온 개척단", race: "Terran", color: "#3b82f6", power: 50, status: "북서부 장악", leader: "사령관 마르쿠스 반" },
@@ -1046,20 +1072,26 @@ window.SCENARIOS = [
       "Zerg": {
         "goalShort": "발카리온 섹터 13개 행성 포식 및 심연 군체 번식",
         "missionDirective": "한 대륙의 생체 자원을 모두 흡수한 뒤 궤도 포자로 다음 대륙과 다음 행성에 번식해, 발카리온 섹터 13개 행성 전체를 심연 포식 군체의 둥지로 만드는 끝없는 포식 원정입니다.",
-        "endingTitle": "대륙 포식 완료",
-        "endingDesc": "심연 포식 군체가 이 대륙의 생체 자원을 모두 흡수했습니다. 궤도 포자는 이미 다음 대륙을 향해 퍼지고 있습니다."
+        "endingTitle": "{planet} {continent} 포식 완료",
+        "endingDesc": "심연 포식 군체가 {planet}의 {continent}에서 생체 자원을 모두 흡수했습니다. 궤도 포자는 이미 다음 대륙을 향해 퍼지고 있습니다.",
+        "endingTitleEn": "{planet} ({continent}) Consumed!",
+        "endingDescEn": "The Abyssal Devourer Swarm has absorbed every living resource of {continent} on {planet}. Its orbital spores are already drifting toward the next continent."
       },
       "Terran": {
         "goalShort": "13개 행성 항로 거점 확보 및 발카리온 섹터 패권 구축",
         "missionDirective": "기함 함대의 궤도 포격과 병참선을 앞세워 대륙마다 항로 거점과 자원 지대를 확보하고, 오리온-IX에서 오메가 헤이븐까지 발카리온 섹터 13개 행성을 차례로 평정하는 성간 정복 작전입니다.",
-        "endingTitle": "대륙 평정 완료",
-        "endingDesc": "발카리온 성간 함대가 이 대륙의 항로 거점과 자원 지대를 모두 확보했습니다. 함대는 보급을 마치는 대로 다음 대륙으로 강하합니다."
+        "endingTitle": "{planet} {continent} 평정 완료",
+        "endingDesc": "발카리온 성간 함대가 {planet}의 {continent}에서 항로 거점과 자원 지대를 모두 확보했습니다. 함대는 보급을 마치는 대로 다음 대륙으로 강하합니다.",
+        "endingTitleEn": "{planet} ({continent}) Pacified!",
+        "endingDescEn": "The Valkarion Interstellar Fleet holds every route outpost and resource field of {continent} on {planet}. Once resupplied, the fleet drops onto the next continent."
       },
       "Protoss": {
         "goalShort": "고대 성간 관문망 장악 및 발카리온 섹터 질서 확립",
         "missionDirective": "발카리온 섹터 전역에 흩어진 고대 성간 관문을 하나씩 되찾고, 관문을 더럽히는 저그와 유적을 약탈하는 테란을 몰아내 13개 행성에 성단의 질서를 세우는 원정입니다.",
-        "endingTitle": "대륙 관문 수복 완료",
-        "endingDesc": "아스트라 성단 원정대가 이 대륙의 고대 관문을 모두 되찾았습니다. 되살아난 관문이 다음 대륙으로 가는 길을 엽니다."
+        "endingTitle": "{planet} {continent} 관문 수복 완료",
+        "endingDesc": "아스트라 성단 원정대가 {planet}의 {continent}에서 고대 관문을 모두 되찾았습니다. 되살아난 관문이 다음 대륙으로 가는 길을 엽니다.",
+        "endingTitleEn": "{planet} ({continent}) Gates Restored!",
+        "endingDescEn": "The Astra Cluster Expedition has reclaimed every ancient gate of {continent} on {planet}. The reawakened gates open the way to the next continent."
       }
     },
     "diplomacyDefaults": [
@@ -1247,6 +1279,29 @@ window.SCENARIOS = [
     missionCountOptions: [5, 10, 15, 20, "infinite"],
     description: "후한 13주·군 지도 위에서 황건적의 난과 군웅할거로 시작해, 관도·적벽·입촉 등 역사 연표와 병행하며 조조(테란)·유비(저그)·손견(프로토스) 3국으로 압축되어 천하통일까지 격돌한다.",
     playerFactionId: "wei",
+    raceStorylines: {
+      Terran: {
+        goalShort: "조조군(위)의 패권으로 중원·천하 통일",
+        endingTitle: "천하 통일 완료",
+        endingDesc: "{faction}의 기치 아래 난세가 종식되고 천하가 하나로 통일되었습니다.",
+        endingTitleEn: "China Unified!",
+        endingDescEn: "Under {faction}, the chaos ends and China is united."
+      },
+      Zerg: {
+        goalShort: "유비군(촉)의 대의로 한실 부흥 및 천하 통일",
+        endingTitle: "천하 통일 완료",
+        endingDesc: "{faction}의 기치 아래 난세가 종식되고 천하가 하나로 통일되었습니다.",
+        endingTitleEn: "China Unified!",
+        endingDescEn: "Under {faction}, the chaos ends and China is united."
+      },
+      Protoss: {
+        goalShort: "손견군(오)의 강동 패업으로 천하 통일",
+        endingTitle: "천하 통일 완료",
+        endingDesc: "{faction}의 기치 아래 난세가 종식되고 천하가 하나로 통일되었습니다.",
+        endingTitleEn: "China Unified!",
+        endingDescEn: "Under {faction}, the chaos ends and China is united."
+      }
+    },
     factions: [
       { id: "wei", name: "조조군 (위)", race: "Terran", color: "#3b82f6", power: 20, status: "연주·예주 거병", leader: "조조", playable: true },
       { id: "shu", name: "유비군 (촉)", race: "Zerg", color: "#a855f7", power: 15, status: "탁군·평원 의병", leader: "유비", playable: true },
@@ -1628,13 +1683,17 @@ window.SCENARIOS = [
         goalShort: "테란·프로토스 전멸 및 지구 정복",
         missionDirective: "인류 방위 연합과 프로토스 원정 함대를 모두 전멸시키고 지구 전역을 군체의 영토로 정복하는 침식 공세입니다.",
         endingTitle: "지구 정복 완료",
-        endingDesc: "인류 방위 연합과 프로토스 원정 함대를 모두 궤멸시켰습니다. 푸른 행성 지구는 이제 완전히 행성 포식 군체의 영토가 되었습니다."
+        endingDesc: "인류 방위 연합과 프로토스 원정 함대를 모두 궤멸시켰습니다. 푸른 행성 지구는 이제 완전히 행성 포식 군체의 영토가 되었습니다.",
+        endingTitleEn: "Earth Conquered!",
+        endingDescEn: "The human defense coalition and the Protoss expedition fleet are wiped out, and Earth is fully conquered."
       },
       Terran: {
         goalShort: "외계 종족 축출 및 지구 해방",
         missionDirective: "지구를 침략한 저그 군체와 프로토스 외계 함대를 모두 몰아내고 인류의 고향 지구를 해방하는 반격 작전입니다.",
         endingTitle: "지구 해방 완료",
-        endingDesc: "저그 군체와 프로토스 외계 함대를 모두 지구에서 몰아냈습니다. 인류는 스스로의 힘으로 고향 지구의 주권과 자유를 되찾았습니다."
+        endingDesc: "저그 군체와 프로토스 외계 함대를 모두 지구에서 몰아냈습니다. 인류는 스스로의 힘으로 고향 지구의 주권과 자유를 되찾았습니다.",
+        endingTitleEn: "Earth Liberated!",
+        endingDescEn: "The Zerg and Protoss invaders are driven off Earth, and humanity's homeworld is free again."
       },
       Protoss: {
         goalShort: "저그 박멸 · 적대 테란 병합 후 지구 반환",
@@ -1642,7 +1701,9 @@ window.SCENARIOS = [
         vsTerranDirective: "프로토스의 구원 의도를 불신하며 적대하는 테란 거점을 제압해 임시 보호령으로 병합해야 합니다. 저그 박멸 사명을 완수하면 지구는 온전히 인류에게 반환될 것입니다.",
         vsZergDirective: "인류에게 깨끗한 지구를 되돌려주기 위해 행성을 오염시키는 저그 군체를 뿌리째 박멸하는 정화 작전입니다.",
         endingTitle: "저그 박멸 완료",
-        endingDesc: "지구 전역의 저그 군체를 남김없이 박멸하고 적대하던 테란 세력까지 모두 제압·병합하여 평화를 되찾았습니다. 사명을 완수한 황금 집행 함대는 정화된 지구를 인류에게 돌려주고 성간 너머로 귀환합니다."
+        endingDesc: "지구 전역의 저그 군체를 남김없이 박멸하고 적대하던 테란 세력까지 모두 제압·병합하여 평화를 되찾았습니다. 사명을 완수한 황금 집행 함대는 정화된 지구를 인류에게 돌려주고 성간 너머로 귀환합니다.",
+        endingTitleEn: "Zerg Eradicated!",
+        endingDescEn: "The Zerg are purged from Earth and the hostile Terrans brought to order; Earth is handed back to humanity."
       }
     },
     // Keep small foothold factions (1-2 cities) compact on the world map so Zerg/Protoss start as authentic beachheads
