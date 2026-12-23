@@ -235,9 +235,9 @@ class Program
                 return 1;
             }
             case "briefing-order-map":
-                // T056: ScxTool briefing-order-map <poolDir> <baseMap> <outDir> [lines]: a 30-line numbered briefing to play
+                // T056: ScxTool briefing-order-map <poolDir> <baseMap> <outDir> [lines]: a numbered briefing of the most lines (20 since T075) to play
                 if (args.Length < 4) return 1;
-                return MissionCheck.BriefingOrderMapCommand(args[1], args[2], args[3], args.Length >= 5 ? int.Parse(args[4]) : 30);
+                return MissionCheck.BriefingOrderMapCommand(args[1], args[2], args[3], args.Length >= 5 ? int.Parse(args[4]) : ConferenceDirector.MaxSpeechEvents);
             case "check-mission":
             {
                 // ScxTool check-mission <mission.scx> [baseMap.scx]: what a player would miss (victory, briefing, texts)

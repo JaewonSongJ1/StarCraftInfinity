@@ -258,6 +258,9 @@ public static partial class CampaignServer
             ".wav" => "audio/wav",
             _ => "application/octet-stream"
         };
+        // T074: the page and its code are checked with the server on every load, so a page cached before a web
+        // update never asks for a script that is gone (client/app.js after the T066 split). Pictures and sounds as before.
+        if (ext is ".html" or ".js" or ".css" or ".json") ctx.Response.Headers.Append("Cache-Control", "no-cache");
         byte[] bytes = File.ReadAllBytes(fullPath);
         ctx.Response.ContentLength = bytes.Length;
         ctx.Response.Body.Write(bytes, 0, bytes.Length);

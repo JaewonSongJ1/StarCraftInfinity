@@ -1,7 +1,7 @@
 // T056: the briefing as a free conversation with story and characters.
-//   - a 30-line conference fits the one briefing trigger: one transmission action a line, the lines in order,
+//   - a 20-line conference (the most lines since T075) fits the one briefing trigger: one transmission action a line, the lines in order,
 //     split lines one after the other with a silent sound, everyone speaking on screen, check-mission passes
-//   - the prompt carries the story, the meeting's purpose (not an order), the characters' traits and 20-28 lines
+//   - the prompt carries the story, the meeting's purpose (not an order), the characters' traits and 14-18 lines (20-28 before T075)
 //   - a scenario that meets in person (the Three Kingdoms) never uses call words, and the checker refuses them
 //   - a compass side inside a scenario's place name is that place's name; outside one it is a position
 //   - two enemies the scenario does not let ally stay hostile; only people active in the campaign year take part
@@ -47,9 +47,11 @@ function sections(b) {
   return out;
 }
 
-test("a 30-line conference is one briefing trigger of at most 64 actions, its lines in order", { skip: !enabled }, () => {
+// T075: the most lines a script may have is 20 (was 30).
+const N = 20;
+test(`a ${N}-line conference is one briefing trigger of at most 64 actions, its lines in order`, { skip: !enabled }, () => {
   const pool = path.join(LOCAL_WS, "base_maps", "original");
-  const r = scxTool("briefing-order-map", pool, "(4)Original_Twilight_Corners128.scx", DIR, "30");
+  const r = scxTool("briefing-order-map", pool, "(4)Original_Twilight_Corners128.scx", DIR, String(N));
   assert.equal(r.status, 0, r.out);
   const scx = r.out.trim().split(/\r?\n/)[0].trim();
   const chk = path.join(DIR, "order.chk");
@@ -83,15 +85,16 @@ test("a 30-line conference is one briefing trigger of at most 64 actions, its li
   // Each line is spoken in its speaker's slot: everyone shown on screen speaks in their own slot (T056 review).
   const speaking = new Set(acts.filter(a => a.type === 8).map(a => a.slot));
   for (const slot of new Set(acts.filter(a => a.type === 5).map(a => a.slot))) assert.ok(speaking.has(slot), `slot ${slot} is shown but never speaks`);
-  // [1/30] … [30/30] in order; a line split in two: its second half follows at once, with the silent sound.
-  const numbers = lines.map(l => (l.text.match(/\[(\d+)\/30\]/) || [])[1]).filter(Boolean).map(Number);
-  assert.deepEqual(numbers, Array.from({ length: 30 }, (_, i) => i + 1));
+  // [1/N] … [N/N] in order; a line split in two: its second half follows at once, with the silent sound.
+  const mark = new RegExp(`\\[(\\d+)\\/${N}\\]`);
+  const numbers = lines.map(l => (l.text.match(mark) || [])[1]).filter(Boolean).map(Number);
+  assert.deepEqual(numbers, Array.from({ length: N }, (_, i) => i + 1));
   lines.forEach((l, i) => {
-    if (/\[\d+\/30\]/.test(l.text)) return;
-    assert.ok(i > 0 && /\[\d+\/30\]/.test(lines[i - 1].text), `a second half not after its first: ${l.text}`);
+    if (mark.test(l.text)) return;
+    assert.ok(i > 0 && mark.test(lines[i - 1].text), `a second half not after its first: ${l.text}`);
     assert.match(l.wav, /sci_silence\.wav$/i);
   });
-  assert.ok(lines.length > 30, "no line was long enough to split");
+  assert.ok(lines.length > N, "no line was long enough to split");
   assert.equal(scxTool("check-mission", scx).status, 0);
 });
 
@@ -101,7 +104,7 @@ test("the prompt carries the story, the meeting's purpose, the characters' trait
   for (const s of samples) {
     assert.match(s.prompt, /STORY OF THIS MISSION/, s.scenario);
     assert.match(s.prompt, /PURPOSE OF THIS MEETING/);
-    assert.match(s.prompt, /Write AT LEAST 20 and at most 28 say\/notice events \(never more than 30\)/);
+    assert.match(s.prompt, /Write AT LEAST 14 and at most 18 say\/notice events \(never more than 20\)/);
     assert.match(s.prompt, /LENGTH: .*at least \d+/);
     assert.doesNotMatch(s.prompt, /First event: enter of/);   // the fixed order is gone
   }
