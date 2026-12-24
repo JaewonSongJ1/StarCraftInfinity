@@ -53,7 +53,7 @@ function triggers(trig, str) {
     }
     for (let a = 0; a < 64; a++) {
       const o = t + 320 + a * 32, type = trig[o + 26];
-      if (type) acts.push({ type, text: str[trig.readUInt32LE(o + 4)], time: trig.readUInt32LE(o + 12), g2: trig.readUInt32LE(o + 20), n: trig[o + 27] });
+      if (type) acts.push({ type, text: str[trig.readUInt32LE(o + 4)], time: trig.readUInt32LE(o + 12), g2: trig.readUInt32LE(o + 20), n: trig[o + 27], u: trig.readUInt16LE(o + 24) });
     }
     out.push({ conds, acts, players: [...trig.subarray(t + 2372, t + 2380)] });
   }
@@ -78,9 +78,9 @@ test("a crushed computer types gg under its id in its colour, the announcer call
   const built = m.trig.find(t => t.acts.some(a => a.type === 13 && a.g2 === BUILT && a.n === 4));
   assert.ok(built, "no built switch");
   assert.deepEqual(built.conds.map(c => [c.type, c.grp, c.u, c.amt, c.cmp]), [[2, 1, 7, 12, 0], [2, 1, BUILDINGS, 5, 0]]);
-  // two ways to the gg, both the player's triggers and both only before the gg
+  // the ways to the gg (T146 two, T156 three more after a fallen main), all the player's triggers and only before the gg
   const wins = victory(m);
-  assert.equal(wins.length, 2, "the victory comes only through the gg");
+  assert.equal(wins.length, 5, "the victory comes only through the gg");
   for (const t of wins) {
     assert.equal(t.players[0], 1);
     assert.ok(sw(t, GG, false) && setsGg(t), "the gg shows once: it needs and sets the switch");
@@ -103,7 +103,7 @@ test("a crushed computer types gg under its id in its colour, the announcer call
   // no defeat after the gg, and no trigger base after it
   const defeat = m.trig.find(t => t.acts.some(a => a.type === 2));
   assert.ok(sw(defeat, GG, false), "the player can lose after the gg");
-  const bases = m.trig.filter(t => t.acts.some(a => a.type === 44));
+  const bases = m.trig.filter(t => t.acts.some(a => a.type === 44 && a.u === 106));   // T156: attack groups make units too
   assert.ok(bases.length >= 1 && bases.every(t => sw(t, GG, false)), "a base can come after the gg");
   // nor to a crushed computer: it needs more SCVs than the gg allows
   assert.ok(bases.every(t => t.conds.some(x => x.type === 2 && x.grp === 1 && x.u === 7 && x.cmp === 0 && x.amt === 3)), "a crushed computer gets a base");

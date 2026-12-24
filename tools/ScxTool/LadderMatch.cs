@@ -54,6 +54,7 @@ public static class LadderMatch
         int light = s.Level switch { <= 3 => 0, 4 => 2, 5 => 3, 6 => 3, 7 => 4, _ => 5 };
         int heavy = s.Level switch { <= 5 => 0, 8 => 2, _ => 1 };
         if (light == 0) return waves;
+        if (race == "Zerg") return ZergAirWaves(s);
         var (l, h) = race switch { "Zerg" => ((ushort)43, (ushort)44), "Protoss" => ((ushort)70, (ushort)70), _ => ((ushort)8, (ushort)12) };
         foreach (uint at in s.AttackAt)
         {
@@ -65,6 +66,134 @@ public static class LadderMatch
             }
         }
         return waves;
+    }
+
+    /// <summary>
+    /// T156: zerg on an island map gets no drop (overlords without their speed upgrade, which no stock trigger gives,
+    /// would take minutes to cross), so its air waves are the mixed attack: Mutalisks with Scourge from level 6, and from
+    /// 15:00 Guardians with Devourers. All of one time are made together and fly together.
+    /// </summary>
+    public static List<MissionSpecBuilder.AirWaveSpec> ZergAirWaves(Strength s)
+    {
+        var waves = new List<MissionSpecBuilder.AirWaveSpec>();
+        int muta = s.Level switch { <= 3 => 0, 4 => 4, 5 => 5, 6 => 6, 7 => 7, _ => 8 };
+        int scourge = s.Level >= 6 ? 2 : 0;
+        int guardian = s.Level switch { <= 5 => 0, 6 => 2, 7 => 3, _ => 4 };
+        int devourer = s.Level switch { <= 5 => 0, 6 => 1, _ => 2 };
+        foreach (uint at in s.AttackAt)
+        {
+            double early = at < EarlyAttackSeconds ? 0.5 : 1;
+            void Add(ushort uid, int n) { int c = (int)Math.Ceiling(n * early); if (c > 0) waves.Add(new() { AtSeconds = at, UnitId = uid, Count = c }); }
+            Add(43, muta);
+            Add(47, scourge);
+            if (at >= LateAttackSeconds) { Add(44, guardian); Add(62, devourer); }
+        }
+        return waves;
+    }
+
+    /// <summary>T156: attacks before this second are early (a rush): half the group.</summary>
+    public const uint EarlyAttackSeconds = 420;
+    /// <summary>T156: attacks from this second are late: the heavy units come along.</summary>
+    public const uint LateAttackSeconds = 900;
+
+    /// <summary>
+    /// T156: the mixed group of a ground-map attack, by level: front (Marine, Zergling, Zealot), firepower (Siege Tank,
+    /// Hydralisk, Dragoon), support (Medic; zerg Lurkers; protoss none), and from 15:00 a heavy unit (Goliath,
+    /// Ultralisk, Archon). Levels 1-3 have no timed attacks, so none. An early (rush) attack brings half.
+    /// </summary>
+    public static (int Front, int Fire, int Support, int Heavy) SquadSize(int level, string race) => race switch
+    {
+        "Zerg" => level switch { <= 3 => (0, 0, 0, 0), 4 => (8, 4, 0, 0), 5 => (10, 6, 0, 0), 6 => (12, 6, 2, 2), 7 => (14, 8, 2, 3), _ => (16, 10, 3, 4) },
+        "Protoss" => level switch { <= 3 => (0, 0, 0, 0), 4 => (3, 3, 0, 0), 5 => (4, 4, 0, 0), 6 => (5, 5, 0, 1), 7 => (6, 6, 0, 2), _ => (8, 7, 0, 3) },
+        _ => level switch { <= 3 => (0, 0, 0, 0), 4 => (6, 1, 2, 0), 5 => (8, 2, 2, 0), 6 => (10, 2, 3, 2), 7 => (12, 3, 3, 3), _ => (14, 4, 4, 4) },
+    };
+
+    /// <summary>T156: the unit ids of a race's front, firepower, support and heavy unit.</summary>
+    public static (ushort Front, ushort Fire, ushort Support, ushort Heavy) SquadUnits(string race) => race switch
+    {
+        "Zerg" => (37, 38, 103, 39),
+        "Protoss" => (65, 66, 0, 68),
+        _ => (0, 5, 34, 3),
+    };
+
+    /// <summary>T156: the mixed group at each attack time on a ground map.</summary>
+    public static List<MissionSpecBuilder.SquadSpec> Squads(Strength s, string race)
+    {
+        var list = new List<MissionSpecBuilder.SquadSpec>();
+        var (f, fi, su, he) = SquadSize(s.Level, race);
+        var (uf, ufi, usu, uhe) = SquadUnits(race);
+        if (f + fi + su == 0) return list;
+        foreach (uint at in s.AttackAt)
+        {
+            double k = at < EarlyAttackSeconds ? 0.5 : 1;
+            var sq = new MissionSpecBuilder.SquadSpec { AtSeconds = at };
+            void Add(ushort uid, int n) { int c = (int)Math.Ceiling(n * k); if (c > 0) sq.Units.Add(new() { UnitId = uid, Count = c }); }
+            Add(uf, f);
+            Add(ufi, fi);
+            if (usu != 0) Add(usu, su);
+            if (at >= LateAttackSeconds) Add(uhe, he);
+            list.Add(sq);
+        }
+        return list;
+    }
+
+    /// <summary>T156: transports of an island drop by level (Dropships, Shuttles): one more from 15:00 on levels 6-8,
+    /// half (at least one) for an early attack. Zerg: none (its air waves are its attack).</summary>
+    public static int DropTransports(int level, uint at)
+    {
+        int n = level switch { <= 3 => 0, 4 => 2, 5 => 2, 6 => 3, 7 => 3, _ => 4 };
+        if (n == 0) return 0;
+        if (at >= LateAttackSeconds && level >= 6) n++;
+        if (at < EarlyAttackSeconds) n = Math.Max(1, n / 2);
+        return n;
+    }
+
+    /// <summary>
+    /// T156: the island drops at the attack times, each transport a full load (8 slots). Terran: 6 Marines and 2 Medics,
+    /// then a Siege Tank with 2 Marines and 2 Medics, in turn. Protoss: 4 Zealots, then 2 Dragoons; from 15:00 an
+    /// Archon with 2 Zealots instead of the Dragoons.
+    /// </summary>
+    public static List<MissionSpecBuilder.DropSpec> Drops(Strength s, string race)
+    {
+        var list = new List<MissionSpecBuilder.DropSpec>();
+        if (race == "Zerg") return list;
+        foreach (uint at in s.AttackAt)
+        {
+            int n = DropTransports(s.Level, at);
+            if (n == 0) continue;
+            var d = new MissionSpecBuilder.DropSpec { AtSeconds = at, Transport = race == "Protoss" ? (ushort)69 : (ushort)11 };
+            for (int i = 0; i < n; i++)
+                d.Loads.Add(race == "Protoss"
+                    ? (i % 2 == 0 ? new() { new() { UnitId = 65, Count = 4 } }
+                       : at >= LateAttackSeconds ? new() { new() { UnitId = 68, Count = 1 }, new() { UnitId = 65, Count = 2 } }
+                       : new() { new() { UnitId = 66, Count = 2 } })
+                    : (i % 2 == 0 ? new() { new() { UnitId = 0, Count = 6 }, new() { UnitId = 34, Count = 2 } }
+                       : new() { new() { UnitId = 5, Count = 1 }, new() { UnitId = 0, Count = 2 }, new() { UnitId = 34, Count = 2 } }));
+            list.Add(d);
+        }
+        return list;
+    }
+
+    /// <summary>T156: the second of the early drop with the transports a computer starts with.</summary>
+    public const uint OpeningDropSeconds = 330;
+
+    /// <summary>
+    /// T156: the early drop with start transports (Dropships, Shuttles): each brings a small load the player can hold,
+    /// 3 Marines and a Medic, or 2 Zealots. The ground-map AI scripts never load transports, so without it the start
+    /// transports would stay at home; on an island map the melee script may use them first. Null without transports.
+    /// </summary>
+    public static MissionSpecBuilder.DropSpec? OpeningDrop(IReadOnlyList<(ushort UnitId, int Count)>? start)
+    {
+        if (start == null) return null;
+        foreach (var (uid, count) in start)
+        {
+            if (uid is not (11 or 69) || count <= 0) continue;
+            var d = new MissionSpecBuilder.DropSpec { AtSeconds = OpeningDropSeconds, Transport = uid, OwnTransports = true };
+            for (int i = 0; i < Math.Min(count, 4); i++)
+                d.Loads.Add(uid == 69 ? new() { new() { UnitId = 65, Count = 2 } } : new() { new() { UnitId = 0, Count = 3 }, new() { UnitId = 34, Count = 1 } });
+            return d;
+        }
+        return null;
     }
 
     /// <summary>T146: the gg ending of a match, or null without the computer's name.</summary>
@@ -101,15 +230,18 @@ public static class LadderMatch
                   "결승 1: 인세인 AI + 더 많은 분당 자원 + 후반까지 총공격 + 확장 3곳"),
             7 => (insane, 400u, 160u, new uint[] { 450, 690, 930, 1170, 1410, 1650, 1890 }, new uint[] { 240, 540, 900 },
                   "결승 2: 인세인 AI + 더 많은 분당 자원 + 후반까지 잦은 총공격 + 확장 3곳"),
-            _ => (insane, 450u, 200u, new uint[] { 420, 630, 840, 1050, 1260, 1470, 1680, 1890, 2100 }, new uint[] { 210, 510, 840, 1200 },
+            // T156: every 4 minutes rather than 3.5: each attack now brings a mixed group, so fewer and bigger
+            _ => (insane, 450u, 200u, new uint[] { 420, 660, 900, 1140, 1380, 1620, 1860, 2100 }, new uint[] { 210, 510, 840, 1200 },
                   "결승 3: 인세인 AI + 가장 많은 분당 자원 + 끝까지 잦은 총공격 + 확장 4곳"),
         };
         var ex = expands.ToList();
         var at = attacks.ToList();
         if (style == "rush")
         {
-            // early pressure: two attacks before the usual ones
-            at.InsertRange(0, new uint[] { 270, 420 });
+            // early pressure: attacks at 4:30 and 7:00 before the usual ones; T156: not within 2:30 of another attack,
+            // which made two small attacks in a row
+            foreach (uint early in new uint[] { 270, 420 })
+                if (at.All(t => Math.Abs((int)t - (int)early) >= RushGapSeconds)) at.Add(early);
             note += ", 초반 공격 성향";
         }
         else if (style == "macro")
@@ -122,6 +254,9 @@ public static class LadderMatch
         }
         return new Strength(level, script, ore, gas, at.Distinct().OrderBy(s => s).ToList(), ex, note);
     }
+
+    /// <summary>T156: a rush attack is left out within this many seconds of another attack.</summary>
+    public const int RushGapSeconds = 150;
 
     /// <summary>The main building and worker of a race (unit ids), and whether it starts with an overlord.</summary>
     private static (ushort Hq, ushort Worker) StartUnits(string race) => MissionSpecBuilder.RaceTownUnits(race);
@@ -139,8 +274,11 @@ public static class LadderMatch
     }
 
     /// <summary>A match spec: the human against one computer of the given level and style.</summary>
+    /// <remarks>T156: startUnits are the computer's extra units at its start (the match data's strength.startUnits);
+    /// transports among them also make the opening drop.</remarks>
     public static MissionSpecBuilder.MissionSpec Spec(string baseMap, string outputFile, string title,
-        string humanRace, string humanCorner, string aiRace, string aiCorner, int level, string? style, Players? who = null)
+        string humanRace, string humanCorner, string aiRace, string aiCorner, int level, string? style, Players? who = null,
+        IReadOnlyList<(ushort UnitId, int Count)>? startUnits = null)
     {
         var gg = GgFor(who);
         var s = For(level, aiRace, style);
@@ -152,6 +290,11 @@ public static class LadderMatch
         ai.ExpandAtSeconds = s.ExpandAt.ToList();
         ai.IslandAiScript = IslandScript(aiRace);
         ai.IslandAirWaves = AirWaves(s, aiRace);
+        ai.AttackSquads = Squads(s, aiRace);
+        ai.IslandDrops = Drops(s, aiRace);
+        foreach (var (uid, count) in startUnits ?? Array.Empty<(ushort, int)>())
+            if (count > 0) ai.Units.Add(new() { UnitId = uid, Count = Math.Min(count, 12) });
+        ai.OpeningDrop = OpeningDrop(startUnits);
         return new MissionSpecBuilder.MissionSpec
         {
             MissionId = Path.GetFileNameWithoutExtension(outputFile),
@@ -172,13 +315,27 @@ public static class LadderMatch
 
     /// <summary>
     /// ScxTool build-ladder-match &lt;mapsDir&gt; &lt;baseMap&gt; &lt;outDir&gt; &lt;outFile&gt; &lt;humanRace&gt; &lt;humanCorner&gt;
-    /// &lt;aiRace&gt; &lt;aiCorner&gt; &lt;level 1-8&gt; [style] [title] [--ai-name=..] [--ai-id=..] [--player-name=..] [--final]:
-    /// builds a match and prints its path and the computer's settings. The options give the gg ending (T146).
+    /// &lt;aiRace&gt; &lt;aiCorner&gt; &lt;level 1-8&gt; [style] [title] [--ai-name=..] [--ai-id=..] [--player-name=..] [--final]
+    /// [--start-units=11x2]: builds a match and prints its path and the computer's settings. The name options give the gg
+    /// ending (T146); --start-units the computer's extra start units, unit id x count (T156).
     /// Corners are the map's start locations by corner (SW, NW, NE, SE), as the mission builder names them.
     /// </summary>
+    /// <summary>T156: "--start-units=11x2,8x1" (unit id x count) for the command line.</summary>
+    public static List<(ushort UnitId, int Count)> ParseStartUnits(string? text)
+    {
+        var list = new List<(ushort, int)>();
+        foreach (var part in (text ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            var xy = part.Split('x');
+            if (ushort.TryParse(xy[0], out ushort uid) && (xy.Length < 2 || int.TryParse(xy[1], out _)))
+                list.Add((uid, xy.Length < 2 ? 1 : int.Parse(xy[1])));
+        }
+        return list;
+    }
+
     public static int Command(string[] a)
     {
-        if (a.Length < 10) { Console.WriteLine("usage: build-ladder-match <mapsDir> <baseMap> <outDir> <outFile> <humanRace> <humanCorner> <aiRace> <aiCorner> <level> [style] [title]"); return 2; }
+        if (a.Length < 10) { Console.WriteLine("usage: build-ladder-match <mapsDir> <baseMap> <outDir> <outFile> <humanRace> <humanCorner> <aiRace> <aiCorner> <level> [style] [title] [--ai-name=..] [--ai-id=..] [--player-name=..] [--final] [--start-units=11x2]"); return 2; }
         int level = int.TryParse(a[9], out int l) ? l : 1;
         var opts = a.Skip(10).Where(x => x.StartsWith("--")).ToList();
         var rest = a.Skip(10).Where(x => !x.StartsWith("--")).ToList();
@@ -186,13 +343,14 @@ public static class LadderMatch
         string? style = rest.Count > 0 ? rest[0] : null;
         string title = rest.Count > 1 ? rest[1] : Path.GetFileNameWithoutExtension(a[4]);
         var who = new Players(Opt("ai-name"), Opt("ai-id"), Opt("player-name"), opts.Contains("--final"));
-        var spec = Spec(a[2], a[4], title, a[5], a[6], a[7], a[8], level, style, who);
+        var start = ParseStartUnits(Opt("start-units"));
+        var spec = Spec(a[2], a[4], title, a[5], a[6], a[7], a[8], level, style, who, start);
         var saved = Console.Out;
         string path;
         var log = new StringWriter();
         try { Console.SetOut(log); (path, _) = MissionSpecBuilder.BuildFromSpec(spec, a[1], a[3], randomizeCorners: false); }
         finally { Console.SetOut(saved); }
-        foreach (var line in log.ToString().Split('\n').Where(x => x.Contains("[확장]") || x.Contains("[섬]"))) Console.WriteLine(line.Trim());
+        foreach (var line in log.ToString().Split('\n').Where(x => x.Contains("[확장]") || x.Contains("[섬]") || x.Contains("[드랍]") || x.Contains("[조합]"))) Console.WriteLine(line.Trim());
         var s = For(level, a[7], style);
         static string Times(IReadOnlyList<uint> t) => t.Count == 0 ? "없음" : string.Join(" ", t.Select(x => $"{x / 60}:{x % 60:D2}"));
         Console.WriteLine(path);

@@ -60,7 +60,8 @@ function build(name, args) {
   return { out: r.out, s, trig: triggers(s.TRIG), all: units(s.UNIT) };
 }
 
-const expansions = m => m.trig.filter(t => t.acts.some(a => a.type === 44));
+// T156: attack groups also make units; a base is the trigger that runs Area Town
+const expansions = m => m.trig.filter(t => t.acts.some(a => a.type === 16 && /^[TZP]ARx$/.test(a.script)));
 
 test("a computer gets its natural and later bases by trigger, only where and when it fits (T142)", { skip: !enabled }, () => {
   const m = build("T142_l8.scx", ["Zerg", "SW", "Terran", "NE", "8"]);

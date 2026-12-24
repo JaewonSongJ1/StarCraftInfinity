@@ -246,7 +246,9 @@ public static partial class CampaignServer
         {
             // T146: the computer types gg with the opponent's in-game id (its name when the data has none); the last match decides the title
             var who = new LadderMatch.Players(match.Opponent.Name, GameIdOrNull(def, match.Opponent.Name), route.Player, route.Matches[^1].Id == match.Id);
-            var spec = LadderMatch.Spec(found!.Value.File, fileName, title, state.Race, match.Start.Player, match.Opponent.Race, match.Start.Opponent, builtLevel, match.Strength.Style, who);
+            // T156: the computer's extra start units from the match data (e.g. two Dropships)
+            var startUnits = match.Strength.StartUnits.Where(u => u.UnitId is >= 0 and < 228 && u.Count > 0).Select(u => ((ushort)u.UnitId, u.Count)).ToList();
+            var spec = LadderMatch.Spec(found!.Value.File, fileName, title, state.Race, match.Start.Player, match.Opponent.Race, match.Start.Opponent, builtLevel, match.Strength.Style, who, startUnits);
             spec.Briefing.Steps = TournamentBriefing.ToSteps(def, match, ai.Briefing);
             string? deployDir = null;
             if (!IsOnlineCloudMode)

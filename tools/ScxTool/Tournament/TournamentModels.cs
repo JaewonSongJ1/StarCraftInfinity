@@ -211,6 +211,17 @@ public sealed class TournamentStrength
 {
     public int Tier { get; set; } = 1;
     public string? Style { get; set; }
+    /// <summary>T156: the computer's extra units at its start (e.g. two Dropships); transports also make an early drop.</summary>
+    public List<TournamentStartUnit> StartUnits { get; set; } = new();
+}
+
+/// <summary>T156: so many units of a type (StarCraft unit id) the computer has at its start.</summary>
+public sealed class TournamentStartUnit
+{
+    public int UnitId { get; set; }
+    public int Count { get; set; } = 1;
+    /// <summary>For people reading the data: what the unit is.</summary>
+    public string? Note { get; set; }
 }
 
 public sealed class TournamentMatchHistory
