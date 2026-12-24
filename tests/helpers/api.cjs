@@ -25,6 +25,17 @@ async function call(base, method, urlPath, { headers = {}, body, raw = false } =
   return { status: res.status, json, text };
 }
 
+// T138: the node of an offer a debug force can shape: no allied computer player (an ally rescue, or an offer that keeps
+// its allied partner keeps its old form by the T121 rule, so debugComposition does not apply to it). The selected
+// node when it is one; which offers have an ally depends on the start layout, drawn anew each campaign since T133.
+function forceableNode(world) {
+  const offers = (world.currentTurnPlan && world.currentTurnPlan.missionOffers) || [];
+  const ok = o => o.missionType !== "ally_rescue_defense" && !o.alliedCpuRace;
+  const pick = offers.find(o => o.nodeId === world.selectedNodeId && ok(o)) || offers.find(ok);
+  if (!pick) throw new Error("no offer without an allied computer player: " + JSON.stringify(offers.map(o => [o.nodeId, o.missionType, o.alliedCpuRace])));
+  return pick.nodeId;
+}
+
 function newGuestId() {
   return crypto.randomBytes(16).toString("hex");
 }
@@ -49,4 +60,4 @@ function looksLikeScx(bytes) {
   return bytes.indexOf(Buffer.from([0x4d, 0x50, 0x51, 0x1a])) >= 0;
 }
 
-module.exports = { baseUrl, call, newGuestId, login, clientVersion, looksLikeScx };
+module.exports = { baseUrl, call, newGuestId, login, clientVersion, looksLikeScx, forceableNode };

@@ -13,7 +13,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const { execFileSync } = require("node:child_process");
-const { baseUrl, call } = require("../helpers/api.cjs");
+const { baseUrl, call, forceableNode } = require("../helpers/api.cjs");
 const { checkPoolInParts } = require("./pool-parts.cjs");
 
 const LOCAL_WS = process.env.SCI_LOCAL_WS;
@@ -134,7 +134,7 @@ async function nextMission(comp, type) {
   const w = await call(B, "POST", `/api/complete-mission?${qs}`, { headers: USER, body: { scenarioId: SC, outcome: "victory", mode: "analyze", missionLimit: 10 } });
   assert.equal(w.status, 200, w.text);
   const ws = (await call(B, "GET", `/api/scenario-state?scenarioId=${SC}`, { headers: USER })).json.worldState;
-  const r = await call(B, "POST", "/api/generate-next-mission", { headers: USER, body: { scenarioId: SC, nodeId: ws.selectedNodeId, missionLimit: 10, enableVoice: false, debugMissionType: type, debugComposition: comp } });
+  const r = await call(B, "POST", "/api/generate-next-mission", { headers: USER, body: { scenarioId: SC, nodeId: forceableNode(ws), missionLimit: 10, enableVoice: false, debugMissionType: type, debugComposition: comp } });
   assert.equal(r.status, 200, r.text);
   const after = (await call(B, "GET", `/api/scenario-state?scenarioId=${SC}`, { headers: USER })).json.worldState;
   const offer = after.currentTurnPlan.missionOffers.find(o => o.nodeId === after.selectedNodeId);
