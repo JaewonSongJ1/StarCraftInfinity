@@ -24,7 +24,7 @@
 | 서버-맵 | [server.md](server.md) | `tools/ScxTool/**` 중 맵 생성·지형 층·배치·맵 풀·미션 점검·리플레이 파일(목록은 server.md), `tools/Launcher/**`, `StarCraftInfinity.exe`, `base_maps/**`, `tools/layers-compare.cjs`, `docs/TERRAIN_LAYERS_V2.md`, `tests/api/**` 중 맵 쪽 테스트 |
 | 서버-AI | [server-ai.md](server-ai.md) | `tools/ScxTool/**` 중 AI 호출·브리핑 대본과 트리거·API·로그인·저장·전쟁 지도 규칙 파일(목록은 server-ai.md), `tools/voice/**`, `Dockerfile`, `.dockerignore`, `scripts/build-release.ps1`, `docs/DEPLOY_GUIDE.md`, `docs/supabase_schema.sql`, `tests/api/**` 중 AI·API 쪽 테스트 |
 | 클라이언트 | [client.md](client.md) | `client/index.html`, `client/styles.css`, `client/js/**`, `client/territory-engine.js`, `client/auth-client.js`, `client/folder-bridge.js`, `tests/unit/**` |
-| 콘텐츠 | [content.md](content.md) | `scenarios/**`, `client/data/**`, `docs/GLOBAL_CAMPAIGN_RULES.md`, `docs/BRIEFING_GUIDE.md`, `docs/MISSION_TYPES.md`, `docs/SCENARIO_GUIDE.md`, `scripts/vectorize-maps.ps1`, `tools/map_vectorizer/**` |
+| 콘텐츠 | [content.md](content.md) | `scenarios/**`, `.claude/skills/scenario-authoring/**`, `client/data/**`, `docs/GLOBAL_CAMPAIGN_RULES.md`, `docs/BRIEFING_GUIDE.md`, `docs/MISSION_TYPES.md`, `docs/SCENARIO_GUIDE.md`, `scripts/vectorize-maps.ps1`, `tools/map_vectorizer/**` |
 | 디자인 | [design.md](design.md) | `client/assets/**`, `docs/DESIGN_GUIDE.md` |
 | 검수 | [reviewer.md](reviewer.md) | `tests/run.cjs`, `tests/helpers/**` (제품 코드는 읽기만 함) |
 
