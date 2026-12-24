@@ -79,8 +79,12 @@ public static partial class CampaignServer
             var aiResStart = AiRuntimePolicy.Resolve(ctx.Request, settings, userId, AiRuntimePolicy.Charge.Mission);
             var effStartSettings = aiResStart.Settings;
             // Initialize per-scenario Single Source of Truth + generate Turn 1 Holistic TurnPlan
-            var (world, choices, chronicle) = StrategicMapEngine.InitializeCampaign(workspaceRoot, scDef, playerRace, missionLimitRaw, enableVoice, userId);
+            // T133: a fixed seed for the start layout, in debug mode only (tests); otherwise a new one each campaign.
+            int? startSeed = _debugMode && req["startSeed"] is JsonValue sv && sv.TryGetValue<int>(out int seedVal) && seedVal > 0 ? seedVal : null;
+            var (world, choices, chronicle) = StrategicMapEngine.InitializeCampaign(workspaceRoot, scDef, playerRace, missionLimitRaw, enableVoice, userId, startSeed);
             scDef = StrategicMapEngine.ForWorld(workspaceRoot, scDef, world); // T048
+            // T133: the page drew its map picture from the written layout; a drawn layout differs, so the AI does not get it.
+            if (world.StartLayout == "varied") mapImageBase64 = null;
             var swStep = Stopwatch.StartNew();
             var turnPlan = TurnDirector.GenerateTurnPlan(workspaceRoot, effStartSettings, scDef, world, choices, chronicle, mapImageBase64);
             long turnDirectorMs = swStep.ElapsedMilliseconds;
@@ -328,6 +332,7 @@ public static partial class CampaignServer
             {
                 (world, choices, chronicle) = StrategicMapEngine.InitializeCampaign(workspaceRoot, scDef, newRace, missionLimitRaw, enableVoice, userId);
                 contextNote = $"{StrategicMapEngine.GetFactionForRace(scDef, newRace).Name}의 새 작전을 개시합니다.";
+                if (world.StartLayout == "varied") mapImageBase64 = null;   // T133, as in start-campaign
             }
 
             scDef = StrategicMapEngine.ForWorld(workspaceRoot, scDef, world); // T048

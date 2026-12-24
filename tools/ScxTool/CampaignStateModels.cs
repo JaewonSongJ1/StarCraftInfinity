@@ -31,6 +31,8 @@ public sealed class ScenarioDefinition
     public List<DiplomacyDefaultDef> DiplomacyDefaults { get; set; } = new();
     public Dictionary<string, RaceStorylineDef> RaceStorylines { get; set; } = new(StringComparer.OrdinalIgnoreCase);
     public Dictionary<string, InitialRaceLayoutDef> InitialLayoutsByRace { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+    /// <summary>T133 (data T134): the rules for a new start layout each campaign; null or vary false = the owners as written.</summary>
+    public StartLayoutDef? StartLayout { get; set; }
     public List<HistoricalEventDef> HistoricalEvents { get; set; } = new();
     public List<HistoricalBattleDef> HistoricalBattles { get; set; } = new();
     public Dictionary<string, string> TerritoryMap { get; set; } = new();
@@ -255,6 +257,29 @@ public sealed class RaceStorylineDef
     public string EndingDesc { get; set; } = "";
 }
 
+/// <summary>scenario.json "startLayout" (T133, data T134; docs/SCENARIO_GUIDE.md ③ "시작 판도"). note/reason are for people.</summary>
+public sealed class StartLayoutDef
+{
+    public bool Vary { get; set; }
+    public Dictionary<string, StartFactionRuleDef> Factions { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+    public Dictionary<string, StartLayoutRaceDef> ByRace { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+}
+
+public sealed class StartLayoutRaceDef
+{
+    public Dictionary<string, StartFactionRuleDef> Factions { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+}
+
+/// <summary>One faction's start rule; a field left out takes the default (count = original ±1, contiguous).</summary>
+public sealed class StartFactionRuleDef
+{
+    public List<int>? Count { get; set; }
+    public bool? Fill { get; set; }
+    public bool? Contiguous { get; set; }
+    public string? RequireTag { get; set; }
+    public List<string> MustHold { get; set; } = new();
+}
+
 public sealed class InitialRaceLayoutDef
 {
     public Dictionary<string, string> NodeOwners { get; set; } = new();
@@ -341,6 +366,12 @@ public sealed class CampaignWorldState
     public bool EndingReached { get; set; }
     public string LastTerritoryEvent { get; set; } = "init";
     public string? SelectedNodeId { get; set; }
+    /// <summary>T133: the seed this campaign's start layout (and each next continent's) was drawn with; 0 = a fixed
+    /// layout (no startLayout, or a campaign saved before T133).</summary>
+    public int StartSeed { get; set; }
+    /// <summary>T133: "varied" (drawn from the seed), "fallback" (the rules could not be met: the written layout),
+    /// or "fixed" / "" (the written layout; "" in saves before T133).</summary>
+    public string StartLayout { get; set; } = "";
     public int CurrentContinentIndex { get; set; }
     public string CurrentPlanetName { get; set; } = "";
     public string CurrentContinentName { get; set; } = "";

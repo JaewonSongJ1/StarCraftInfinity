@@ -125,22 +125,25 @@ public static partial class StrategicMapEngine
             // hero, diplomacy, choices and chronicle go on. Without a usable file, the scenario.json map again.
             var baseSc = LoadScenario(workspaceRoot, sc.Id) ?? sc;
             var nextSc = ScenarioForContinent(workspaceRoot, baseSc, world.CurrentContinentIndex);
-            world.Nodes = StartingNodes(nextSc);
+            // T133: a campaign that drew its start draws each continent too (its seed and the continent's index);
+            // one saved before T133 (seed 0) gets the continent's written owners as before.
+            var (nextNodes, nextKind, nextFirstId) = PlanStart(baseSc, nextSc, world.PlayerRace, world.PlayerFactionId,
+                world.StartSeed > 0 ? ContinentSeed(world.StartSeed, world.CurrentContinentIndex) : 0, firstContinent: false);
+            world.Nodes = nextNodes;
+            if (world.StartSeed > 0) world.StartLayout = nextKind;
             world.TerritoryMap = new Dictionary<string, string>(nextSc.TerritoryMap, StringComparer.OrdinalIgnoreCase);
             world.TriggeredEvents.Clear();
             world.ArrivalGrace.Clear();
             RebuildTerritoryMapBasic(nextSc, world);
             // The first battle: an enemy city on the player's border (continents 1~57 name no flashpoint).
-            var nextBorder = GetBorderEnemies(nextSc, world);
-            var nextFirst = nextBorder.FirstOrDefault();
-            if (nextFirst != null)
+            if (nextFirstId != null)
             {
-                foreach (var n in world.Nodes) n.Flashpoint = n.Id == nextFirst.Id;
-                world.SelectedNodeId = nextFirst.Id;
-                res.NextSelectedNodeId = nextFirst.Id;
+                world.SelectedNodeId = nextFirstId;
+                res.NextSelectedNodeId = nextFirstId;
             }
             world.CampaignPhase = "needs_next_mission";
             res.WorldEvents.Add($"{prevContLabel} 정복 완료 — 다음 원정지 [{nextContLabel}] 상륙 개시!");
+            if (nextKind == "varied") res.WorldEvents.Add(StartLayoutSummary(nextSc, world));
             res.Message = $"{prevContLabel}을(를) 완전히 정복했습니다! 이제 다음 대륙 [{nextContLabel}] 정복 원정을 개시합니다.".Replace("을(를)", "을");
             AppendChronicleTurn(sc, world, chronicle, fp, durationFormatted, apm, enemyOrders, res);
             SaveWorldState(workspaceRoot, world, userId);
@@ -449,7 +452,7 @@ public static partial class StrategicMapEngine
 
                         int maxSpawn = Math.Max(1, arr.Count);
                         var spawned = new List<string>();
-                        foreach (var prefId in arr.PreferredNodes)
+                        foreach (var prefId in ArrivalOrder(world, ev.Id, arr))   // T133: shuffled by the seed when the layout was drawn
                         {
                             if (spawned.Count >= maxSpawn) break;
                             var cand = world.Nodes.FirstOrDefault(n => n.Id.Equals(prefId, StringComparison.OrdinalIgnoreCase) && !n.Owner.Equals(world.PlayerFactionId, StringComparison.OrdinalIgnoreCase));
