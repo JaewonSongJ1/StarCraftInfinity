@@ -26,6 +26,7 @@ description: StarCraft Infinity의 시나리오(scenarios/<id>/)를 만든다. �
 | 순서(`order`) | 아니다 | 마지막 시험판 다음. 개발 중 시나리오가 뒤에 있으면 그 `order`를 하나씩 민다(reference.md) |
 | 지은이(`author`) | 아니다 | 기존 시나리오와 같은 형식 `"Jaewon Song · Co-developed with Claude"` |
 | 영웅 목록(`heroes`) | 아니다 | 세력 지도자 몇 명(SCENARIO_GUIDE ④) |
+| 시작 판도(`startLayout`) | 아니다 | 종족 시나리오는 `{ "vary": true, "note": "…" }`(새 캠페인마다 시작 땅이 바뀜, 기본 규칙). 역사처럼 판도가 정해진 이야기는 넣지 않는다 |
 
 ## 2. 만드는 순서
 
@@ -33,9 +34,10 @@ description: StarCraft Infinity의 시나리오(scenarios/<id>/)를 만든다. �
 
 1. **폴더와 파일**: `scenarios/<id>/`에 `scenario.json`, `SCENARIO.md`, `map.geojson`.
    - 기준: `docs/SCENARIO_GUIDE.md` 머리말(폴더 구조)과 ①, 2절 템플릿.
-2. **세력·지도**: `factions`, `playerFactionId`, `nodes`, `routes`, `territoryMap`, `mapBackdrop`, `diplomacyDefaults`.
-   - 기준: SCENARIO_GUIDE ②③⑥⑧⑩.
+2. **세력·지도**: `factions`, `playerFactionId`, `nodes`, `routes`, `territoryMap`, `startLayout`, `mapBackdrop`, `diplomacyDefaults`.
+   - 기준: SCENARIO_GUIDE ②③⑥⑧⑩, 시작 판도는 ③의 "시작 판도".
    - 지켜야 할 것: 종족마다 고를 수 있는 세력은 하나, 도시 하나에 지역 하나, 모든 도시가 보급로로 이어짐, 지도에 있는 지역 id만 씀.
+   - `startLayout`을 쓰면 시작 땅이 캠페인마다 바뀐다. 도시 이름·설명과 이야기에 "누가 어디를 가졌다"를 적지 않고, 규칙은 꼭 필요한 것만 둔다.
 3. **인물**: `briefingCast`(종족별 부관, 세력별 회의 인물), 세력의 `playerCharacter`·`fieldHero`.
    - 기준: SCENARIO_GUIDE ⑪, `docs/BRIEFING_GUIDE.md` 1·2절, `scenarios/character_traits.json`.
 4. **미션 흐름·배신 세력**: `raceStorylines`(종족별 목표·엔딩), 필요하면 `historicalEvents`·미리보기 문장, `chronicleCalendar`, `traitorFactions`(종족마다 1~2개).
@@ -63,8 +65,8 @@ node tests/run.cjs --unit
 ```
 
 - 검사 스크립트는 문제를 한 줄에 하나씩 낸다. "오류"는 고쳐야 하고(종료 코드 1), "경고"는 의도한 것인지 확인한다.
-- 잡는 것: 필수 파일·필드, 서버가 읽는 필드의 형식, 세력 수·종족 값, id 중복, 존재하지 않는 세력·도시·지역 참조, 끊긴 보급로, 원작 이름, 금지 초상화, 인물 특성 목록, `traitorFactions` 형식, 이름이 든 호칭, "취미", `scenarios.js`가 최신인지.
+- 잡는 것: 필수 파일·필드, 서버가 읽는 필드의 형식, `startLayout`의 세력·종족·태그 참조와 `count`, 세력 수·종족 값, id 중복, 존재하지 않는 세력·도시·지역 참조, 끊긴 보급로, 원작 이름, 금지 초상화, 인물 특성 목록, `traitorFactions` 형식, 이름이 든 호칭, "취미", `scenarios.js`가 최신인지.
 - 잡지 못하는 것: 이야기의 질, 문체, 역사 고증, 엔진이 만들 수 없는 장면. 이것은 문서를 보고 직접 확인한다.
 - `node tests/run.cjs --unit`은 생성된 `scenarios.js`의 모든 시나리오에 대해 지역 분할과 캠페인 끝까지의 진행을 시험한다. 저장소에 넣을 시나리오라면 `node tests/run.cjs`까지 통과시킨다.
-- 시나리오 수를 세는 테스트가 있으면(지금 `tests/unit/data-driven-ui.test.cjs`의 `scenarios.length` 4, 클라이언트 소유) 새 시나리오를 넣을 때 실패한다. 직접 고치지 말고 작업 기록의 "다른 역할에 요청"에 적는다.
+- 새 시나리오를 넣었을 때 다른 역할 소유의 테스트가 실패하면(예전 T129의 시나리오 수 고정처럼) 직접 고치지 말고 작업 기록의 "다른 역할에 요청"에 적는다.
 - 저장소 밖(임시 폴더)에서 만든 시나리오는 검사 스크립트만 돌릴 수 있다. 단위 테스트는 저장소 `scenarios/`에 넣고 생성 스크립트를 돌린 뒤에 된다.

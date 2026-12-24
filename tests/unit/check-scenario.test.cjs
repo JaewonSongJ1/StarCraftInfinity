@@ -41,3 +41,40 @@ test("check-scenario.cjs catches planted faults in a copy of taros_iv", () => {
     fs.rmSync(path.dirname(dir), { recursive: true, force: true });
   }
 });
+
+// T134: the start-layout rules (startLayout) and text that would stop fitting once the start layout changes.
+test("check-scenario.cjs catches startLayout faults in a copy of earth_invasion", () => {
+  const dir = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "sci-check-")), "earth_invasion");
+  fs.mkdirSync(dir);
+  for (const f of ["scenario.json", "SCENARIO.md", "map.geojson"]) fs.copyFileSync(path.join(SCENARIOS, "earth_invasion", f), path.join(dir, f));
+  const sc = JSON.parse(fs.readFileSync(path.join(dir, "scenario.json"), "utf8"));
+  const br = sc.startLayout.byRace;
+  br.Zerg.factions.zerg_swarm.count = [0, 1];
+  br.Terran.factions.ghost_faction = { count: [1, 1] };
+  br.Terran.factions.earth_un.mustHold = ["atlantis"];
+  br.Protoss.factions.earth_un.fill = true;
+  br.Martian = { factions: {} };
+  sc.nodes[0].mission = "본거지";
+  sc.raceStorylines.Zerg.missionDirective = "싱가포르에서 퍼져 나가는 침공입니다.";
+  fs.writeFileSync(path.join(dir, "scenario.json"), JSON.stringify(sc, null, 2));
+  const report = checkScenario(dir);
+  const errs = errorsOf(report).join("\n");
+  const warns = report.lines.filter(l => l.level === "경고").map(l => `${l.where} — ${l.msg}`).join("\n");
+  try {
+    for (const want of ["플레이어 세력은 count", "ghost_faction", "atlantis", "fill: true인 세력이 2개", "byRace.Martian"]) {
+      assert.ok(errs.includes(want), `missed error: ${want}\n${errs}`);
+    }
+    for (const want of ["\"본거지\"", "\"싱가포르\""]) assert.ok(warns.includes(want), `missed warning: ${want}\n${warns}`);
+  } finally {
+    fs.rmSync(path.dirname(dir), { recursive: true, force: true });
+  }
+});
+
+test("scenarios with startLayout.vary have no text that assumes a fixed start", () => {
+  for (const id of fs.readdirSync(SCENARIOS).filter(d => fs.existsSync(path.join(SCENARIOS, d, "scenario.json")))) {
+    const sc = JSON.parse(fs.readFileSync(path.join(SCENARIOS, id, "scenario.json"), "utf8"));
+    if (!sc.startLayout || sc.startLayout.vary !== true) continue;
+    const hits = checkScenario(path.join(SCENARIOS, id)).lines.filter(l => /시작 판도|도시 이름/.test(l.msg)).map(l => `${l.where} — ${l.msg}`);
+    assert.deepEqual(hits, [], id);
+  }
+});

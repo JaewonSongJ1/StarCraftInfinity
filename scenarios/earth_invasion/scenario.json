@@ -47,8 +47,8 @@
         "overviews": [
           {
             "texts": [
-              "싱가포르 일대에 첫 포자 교두보를 뿌리내린 {player:이/가} 본격적으로 인류 문명권으로 세력을 넓히기 시작합니다. {owner:이/가} 대륙 방어망을 완성하기 전에 {node:을/를} 급습해 점막을 확장하십시오.",
-              "지구 침공의 서막이 올랐습니다. 싱가포르 거점에서 증식한 무리를 이끌고 {node}의 {feature:을/를} 돌파해 아시아·태평양 침식의 발판을 구축하는 공세입니다."
+              "첫 포자 교두보를 뿌리내린 {player:이/가} 본격적으로 인류 문명권으로 세력을 넓히기 시작합니다. {owner:이/가} 대륙 방어망을 완성하기 전에 {node:을/를} 급습해 점막을 확장하십시오.",
+              "지구 침공의 서막이 올랐습니다. 첫 교두보에서 증식한 무리를 이끌고 {node}의 {feature:을/를} 돌파해 인류 문명권 침식의 발판을 구축하는 공세입니다."
             ]
           }
         ]
@@ -161,7 +161,7 @@
           {
             "ownerRace": "Terran",
             "texts": [
-              "카이로 강하 교두보에서 세력을 전개하던 {player:이/가} 적대적인 테란 방어선({node})과 맞닥뜨렸습니다. 저항을 제압해 임시 보호령으로 병합하고 저그 박멸 작전의 안정적 기반을 확보해야 합니다."
+              "강하 교두보에서 세력을 전개하던 {player:이/가} 적대적인 테란 방어선({node})과 맞닥뜨렸습니다. 저항을 제압해 임시 보호령으로 병합하고 저그 박멸 작전의 안정적 기반을 확보해야 합니다."
             ]
           },
           {
@@ -194,7 +194,10 @@
           "factionId": "protoss_exped",
           "preferredNodes": [
             "cairo",
-            "sydney"
+            "sydney",
+            "delhi",
+            "saopaulo",
+            "london"
           ],
           "count": 2
         }
@@ -252,6 +255,83 @@
         "sydney": "zerg_swarm"
       },
       "flashpointId": "delhi"
+    }
+  },
+  "startLayout": {
+    "vary": true,
+    "note": "종족마다 시작 형태(한 곳에서 시작하는 침공, 남은 세 도시의 저항선, 강하 교두보 한 곳)만 지키고 장소는 캠페인마다 고른다. 꼭 가져야 하는 도시는 없다.",
+    "byRace": {
+      "Zerg": {
+        "factions": {
+          "zerg_swarm": {
+            "count": [
+              1,
+              1
+            ],
+            "reason": "저그 플레이는 한 도시에 떨어진 포자 교두보에서 시작하는 침공이다. 장소는 캠페인마다 다르다."
+          },
+          "protoss_exped": {
+            "count": [
+              0,
+              0
+            ],
+            "reason": "프로토스는 진행 30%에 historicalEvents로 강림한다."
+          },
+          "earth_un": {
+            "fill": true,
+            "contiguous": false,
+            "reason": "침공 초기라 인류가 나머지 지구를 모두 통제한다."
+          }
+        }
+      },
+      "Terran": {
+        "factions": {
+          "earth_un": {
+            "count": [
+              3,
+              3
+            ],
+            "requireTag": "capital",
+            "reason": "지구 대부분을 잃고 지휘부가 남은 도시 셋에서 반격한다. 이어진 세 도시가 한 방어선이다."
+          },
+          "protoss_exped": {
+            "count": [
+              0,
+              0
+            ],
+            "reason": "프로토스는 진행 30%에 historicalEvents로 강림한다."
+          },
+          "zerg_swarm": {
+            "fill": true,
+            "contiguous": false,
+            "reason": "저그가 이미 지구 대부분을 잠식했다."
+          }
+        }
+      },
+      "Protoss": {
+        "factions": {
+          "protoss_exped": {
+            "count": [
+              1,
+              1
+            ],
+            "reason": "작은 강하 교두보 한 곳에서 시작한다. 장소는 캠페인마다 다르다."
+          },
+          "earth_un": {
+            "count": [
+              3,
+              3
+            ],
+            "requireTag": "capital",
+            "reason": "인류는 지휘부가 남은 도시 셋에서 버티고 있다."
+          },
+          "zerg_swarm": {
+            "fill": true,
+            "contiguous": false,
+            "reason": "저그가 지구 대부분을 장악했다."
+          }
+        }
+      }
     }
   },
   "playerFactionId": "earth_un",
@@ -871,9 +951,9 @@
     }
   },
   "bonuses": [
-    "서울·도쿄 방어선 유지 시: 동아시아 보급선 확보",
-    "런던·뉴욕 연결 시: 대서양 함대 증원",
-    "카이로·뉴델리 돌파 시: 프로토스 관문 차단"
+    "동아시아 두 거점 연결 시: 동아시아 보급선 확보",
+    "런던·워싱턴 D.C. 연결 시: 대서양 함대 증원",
+    "프로토스 강하 교두보 차단 시: 궤도 증원 봉쇄"
   ],
   "routes": [
     [
@@ -942,7 +1022,7 @@
       "lat": 33.4,
       "owner": "earth_un",
       "tileset": "Badlands",
-      "mission": "태평양 사령부",
+      "mission": "태평양 관문",
       "strength": "높음",
       "brief": "북미 서해안의 거대 항공우주 산업 단지와 태평양 해군 항만이 집결한 대도시입니다. 태평양 전역으로 향하는 보급선과 위성 통신망의 서쪽 관문입니다.",
       "isIsland": false,
@@ -961,7 +1041,7 @@
       "lat": 34.1,
       "owner": "earth_un",
       "tileset": "Space Platform",
-      "mission": "연합 수도",
+      "mission": "북미 수도",
       "strength": "강함",
       "brief": "북미 동부 해안의 행정·지휘 중추이자 대서양 방위망의 심장부입니다. 범지구 전략 통신망과 궤도 방어 포대 통제 시설이 밀집한 핵심 수도입니다.",
       "isIsland": false,
@@ -977,7 +1057,7 @@
       "lat": 11.6,
       "owner": "zerg_swarm",
       "tileset": "Jungle",
-      "mission": "남미 군체 둥지",
+      "mission": "남미 거점",
       "strength": "높음",
       "brief": "남미 최대의 메갈로폴리스이자 풍부한 열대 생물 자원과 산업 인프라가 공존하는 고원 도시입니다. 남대서양과 남미 대륙 전체를 관할하는 핵심 거점입니다.",
       "isIsland": false,
@@ -1011,7 +1091,7 @@
       "lat": 40.3,
       "owner": "zerg_swarm",
       "tileset": "Ice",
-      "mission": "북방 저그 전선",
+      "mission": "북방 전선",
       "strength": "매우 높음",
       "brief": "광활한 유라시아 북방 평원의 철도·에너지 수송망이 모이는 대륙 중심 도시입니다. 혹독한 한랭 기후와 거대한 중공업 단지가 특징적인 전략 요충입니다.",
       "isIsland": false,
@@ -1028,7 +1108,7 @@
       "lat": 30.6,
       "owner": "protoss_exped",
       "tileset": "Desert",
-      "mission": "프로토스 관문",
+      "mission": "삼대륙 관문",
       "strength": "높음",
       "brief": "나일강 삼각주와 수에즈 운하를 끼고 유럽·아시아·아프리카 세 대륙을 연결하는 관문입니다. 전 세계 해상 보급로의 목줄을 쥔 지정학적 핵심지입니다.",
       "isIsland": false,
@@ -1062,7 +1142,7 @@
       "lat": 34.8,
       "owner": "zerg_swarm",
       "tileset": "Twilight",
-      "mission": "동아시아 주둥지",
+      "mission": "동아시아 중심축",
       "strength": "매우 높음",
       "brief": "화북 평원 북단에 자리한 동아시아 최대 규모의 정치·교통·군수 허브입니다. 유라시아 동부와 한반도·태평양을 연결하는 대륙 전략의 중심축입니다.",
       "isIsland": false,
@@ -1080,8 +1160,8 @@
       "owner": "earth_un",
       "flashpoint": true,
       "tileset": "Badlands",
-      "mission": "1차 방어 결전지",
-      "strength": "최우선 사수",
+      "mission": "동아시아 요충",
+      "strength": "높음",
       "brief": "첨단 반도체·방산 산업과 험준한 산악 방어선이 어우러진 한반도의 핵심 메갈로폴리스입니다. 유라시아 대륙과 태평양 해역을 잇는 동아시아 최요충지입니다.",
       "isIsland": false,
       "strategicTags": [
@@ -1132,7 +1212,7 @@
       "lat": 7.9,
       "owner": "protoss_exped",
       "tileset": "Desert",
-      "mission": "남반구 교두보",
+      "mission": "남반구 거점",
       "strength": "높음",
       "brief": "천연 양항과 남반구 최대 우주 추적·통신 기지를 품은 오세아니아의 중심 도시입니다. 남태평양 전역의 궤도 감시와 후방 보급을 뒷받침하는 핵심 거점입니다.",
       "isIsland": true,

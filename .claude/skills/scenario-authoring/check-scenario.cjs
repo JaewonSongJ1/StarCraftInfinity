@@ -35,6 +35,11 @@ const CANON = new Set(CANON_NAMES.map(n => n.toLowerCase()));
 // 서버 모델(CampaignStateModels.cs)의 형식. 서버는 모르는 필드를 무시하지만, 아는 필드의 형식이 다르면 scenario.json을 못 읽는다.
 // s 문자열, i 정수, n 수, b 참/거짓, a 아무거나, [x] 목록, {x} 키→값, 객체는 필드 표. "?" = null 허용.
 const MEMBER = { id: "s", name: "s", title: "s", isLeader: "b", portraitUnitId: "i", speechStyle: "s", personality: "s", traits: ["s"], activeYears: ["i"], speechRegister: "s", registerNote: "s" };
+// 시작 판도 규칙 한 세력 몫 (T133·T134, SCENARIO_GUIDE ③ "시작 판도")
+const LAYOUT_RULE = { count: ["i"], fill: "b", contiguous: "b", requireTag: "s", mustHold: ["s"], reason: "s" };
+const STRATEGIC_TAGS = ["capital", "choke", "resource", "port", "island"];
+// 시작 판도가 바뀌면 맞지 않게 되는 도시 표시 말(주인이나 시작 위치를 뜻함)
+const OWNER_BOUND_LABEL = /본거지|초기 교두보|구조 가능|EP\d+\s*M\d+/;
 const MODEL = {
   id: "s", deployFolder: "s?", kind: "s", author: "s", name: "s", subtitle: "s", arc: "s", description: "s",
   sectorName: "s", planetName: "s", continents: ["s"],
@@ -49,6 +54,7 @@ const MODEL = {
   diplomacyDefaults: [{ factionA: "s", factionB: "s", trust: "i", status: "s", note: "s" }],
   raceStorylines: { "*": { goalShort: "s", missionDirective: "s", vsTerranDirective: "s", vsZergDirective: "s", endingTitle: "s", endingDesc: "s" } },
   initialLayoutsByRace: { "*": { nodeOwners: { "*": "s" }, flashpointId: "s?" } },
+  startLayout: { vary: "b", note: "s", factions: { "*": LAYOUT_RULE }, byRace: { "*": { factions: { "*": LAYOUT_RULE } } } },
   historicalEvents: [{ id: "s", minProgress: "n", year: "i?", title: "s", absorptions: [{ from: "s", to: "s" }], arrivals: [{ factionId: "s", preferredNodes: ["s"], count: "i" }] }],
   historicalBattles: [{ id: "s", year: "i", yearRange: ["i"], title: "s", nodeIds: ["s"], factions: ["s"], allianceMode: { sideA: ["s"], sideB: ["s"], label: "s" }, summary: "s" }],
   territoryMap: { "*": "s" }, routes: [["s"]],
@@ -173,6 +179,68 @@ function checkMember(m, where, r, traits) {
   if (m.speechRegister === undefined) r.note("speechRegister", where);
   if (traits) for (const t of m.traits || []) if (!traits.has(t)) r.error(where, `traits "${t}": scenarios/character_traits.json에 없다`);
   checkName(m.name, `${where}.name`, r);
+}
+
+function checkStartLayout(sc, { r, facById, playable, nodes, nodeIds }) {
+  const sl = sc.startLayout;
+  if (!sl || typeof sl !== "object" || Array.isArray(sl)) return;
+  const arriving = new Set((sc.historicalEvents || []).flatMap(ev => (ev.arrivals || []).map(a => a.factionId)));
+  const ownCount = {};
+  for (const n of nodes) if (n) ownCount[n.owner] = (ownCount[n.owner] || 0) + 1;
+  const checkRules = (rules, where, playerFid) => {
+    if (!rules || typeof rules !== "object") return;
+    let fills = 0, minSum = 0;
+    const held = new Map();
+    for (const [fid, rule] of Object.entries(rules)) {
+      const w = `${where}.${fid}`;
+      if (!facById.has(fid)) { r.error(w, "factions에 없는 세력이다"); continue; }
+      if (!rule || typeof rule !== "object") continue;
+      if (rule.fill === true) fills++;
+      const c = rule.count;
+      if (c !== undefined) {
+        if (!Array.isArray(c) || c.length !== 2 || !c.every(Number.isInteger) || c[0] < 0 || c[0] > c[1]) r.error(w, "count는 [최소, 최대] 정수 두 개다(0 ≤ 최소 ≤ 최대)");
+        else {
+          if (c[1] > nodes.length) r.error(w, `count 최대 ${c[1]}: 도시 수(${nodes.length})보다 많다`);
+          if (fid === playerFid && c[0] < 1) r.error(w, "플레이어 세력은 count 최소가 1 이상이어야 한다");
+          if (c[1] === 0 && !arriving.has(fid)) r.error(w, "count [0, 0]인 세력은 historicalEvents[].arrivals에 있어야 한다(아니면 끝까지 나오지 않는다)");
+          minSum += c[0];
+        }
+      } else minSum += Math.max(0, (ownCount[fid] || 0) - 1);
+      if (rule.requireTag !== undefined) {
+        if (!STRATEGIC_TAGS.includes(rule.requireTag)) r.warn(w, `requireTag "${rule.requireTag}": ${STRATEGIC_TAGS.join(", ")} 중 하나가 아니다`);
+        else if (!nodes.some(n => n && (n.strategicTags || []).includes(rule.requireTag))) r.error(w, `requireTag "${rule.requireTag}": 이 태그를 가진 도시가 없다`);
+      }
+      for (const id of Array.isArray(rule.mustHold) ? rule.mustHold : []) {
+        if (!nodeIds.has(id)) r.error(w, `mustHold "${id}": nodes에 없다`);
+        else if (held.has(id)) r.error(w, `mustHold "${id}": ${held.get(id)}도 꼭 가져야 한다고 되어 있다`);
+        else held.set(id, fid);
+      }
+    }
+    if (fills > 1) r.error(where, `fill: true인 세력이 ${fills}개다(한 판도에 하나)`);
+    if (minSum > nodes.length) r.error(where, `세력별 최소 도시 수의 합(${minSum})이 도시 수(${nodes.length})보다 많다`);
+  };
+  checkRules(sl.factions, "startLayout.factions", null);
+  for (const [race, o] of Object.entries(sl.byRace || {})) {
+    if (!RACES.includes(race)) { r.error(`startLayout.byRace.${race}`, "Terran, Zerg, Protoss 중 하나여야 한다"); continue; }
+    const pf = playable.find(f => f.race === race);
+    if (!pf) r.warn(`startLayout.byRace.${race}`, "이 종족으로 고를 수 있는 세력이 없다");
+    const merged = Object.assign({}, sl.factions || {}, (o && o.factions) || {});
+    checkRules(merged, `startLayout.byRace.${race}.factions`, pf && pf.id);
+  }
+  if (sl.vary !== true) return;
+  // 판도가 바뀌면 글이 특정 도시의 주인을 가정하면 안 된다
+  for (const n of nodes) {
+    if (!n) continue;
+    for (const k of ["mission", "strength"]) if (typeof n[k] === "string" && OWNER_BOUND_LABEL.test(n[k])) r.warn(`nodes(${n.id}).${k}`, `"${n[k]}": 시작 판도가 바뀌면 맞지 않는 말이다(장소만 설명한다)`);
+  }
+  const names = nodes.filter(n => n && n.name && n.name.length >= 2).map(n => n.name);
+  const walk = (v, p) => {
+    if (typeof v === "string") { const hit = names.find(nm => v.includes(nm)); if (hit) r.warn(p, `도시 이름 "${hit}"이 들어 있다. 시작 판도가 바뀌어도 맞는 문장인지 확인한다`); }
+    else if (Array.isArray(v)) v.forEach((x, i) => walk(x, `${p}[${i}]`));
+    else if (v && typeof v === "object") for (const [k, x] of Object.entries(v)) walk(x, `${p}.${k}`);
+  };
+  walk(sc.raceStorylines, "raceStorylines");
+  for (const f of sc.factions || []) if (f && typeof f.status === "string") walk(f.status, `factions(${f.id}).status`);
 }
 
 function checkScenario(dir) {
@@ -341,6 +409,9 @@ function checkScenario(dir) {
     if (regionIds && regionIds.size && !regionIds.has(region)) r.warn(`territoryMap.${region}`, "지도에 없는 지역이다");
   }
   for (const n of nodes) if (n && n.regionId && sc.territoryMap && !(n.regionId in sc.territoryMap)) r.warn(`nodes(${n.id})`, `regionId "${n.regionId}": territoryMap에 없다`);
+
+  // 시작 판도 (③ "시작 판도", T133·T134)
+  checkStartLayout(sc, { r, facById, playable, nodes, nodeIds });
 
   // 브리핑 인물 (⑪)
   const bc = sc.briefingCast;

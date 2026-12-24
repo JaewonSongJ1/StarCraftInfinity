@@ -83,17 +83,62 @@ scenarios/<scenario_id>/
 
 | 필드 | 설명 | 읽는 곳 |
 |---|---|---|
-| `nodes[]` | 도시(지도 위 점). `id`, `regionId`(속한 지역, `map.geojson`의 지역 id), `name`, `lon`·`lat`(지도 좌표), `owner`(처음 주인 세력), `tileset`(미션 맵을 고를 때 쓰는 타일셋: `Badlands`, `Space Platform`, `Installation`, `Ashworld`, `Jungle`, `Desert`, `Ice`, `Twilight` 중 하나), `mission`·`strength`(표시용 짧은 말. 예: `"본거지"`, `"초기 교두보"`, `"보통"`), `brief`(지역 설명 2문장), `isIsland`, `strategicTags`, `flashpoint`(선택, 첫 격전지), `file`(선택, 옛 고정 미션 파일 이름). | 서버·화면 |
-| `strategicTags` | `capital`(본거지), `choke`(요충지), `resource`(자원), `port`(항구), `island`(섬). 지형 분석과 미션 종류 선택에 쓴다. | 서버 |
+| `nodes[]` | 도시(지도 위 점). `id`, `regionId`(속한 지역, `map.geojson`의 지역 id), `name`, `lon`·`lat`(지도 좌표), `owner`(처음 주인 세력), `tileset`(미션 맵을 고를 때 쓰는 타일셋: `Badlands`, `Space Platform`, `Installation`, `Ashworld`, `Jungle`, `Desert`, `Ice`, `Twilight` 중 하나), `mission`·`strength`(표시용 짧은 말. 예: `"핵심 분지"`, `"회랑 요충"`, `"보통"`), `brief`(지역 설명 2문장. `startLayout`을 쓰는 시나리오는 이름·`mission`·`strength`·`brief`에 주인을 적지 않는다. 아래 "시작 판도"), `isIsland`, `strategicTags`, `flashpoint`(선택, 첫 격전지), `file`(선택, 옛 고정 미션 파일 이름). | 서버·화면 |
+| `strategicTags` | `capital`(수도·중심지), `choke`(요충지), `resource`(자원), `port`(항구), `island`(섬). 지형 분석과 미션 종류 선택에 쓴다. | 서버 |
 | `routes` | 도시 id 두 개짜리 목록 `[["a","b"], ...]`. 침공 경로(그래프의 간선). | 서버·화면 |
 | `territoryMap` | 지역 id → 처음 주인 세력 id. 도시가 없는 지역도 주인을 적으면 지도에 그 색으로 칠해진다(타로스는 지도의 28개 지역 모두). | 서버·화면 |
 | `mapBackdrop` | 전쟁 지도 배경. ⑩절. | 화면 |
 | `previewImage` *(선택)* | 선택 화면 미니맵 이미지. ⑩절. | 화면 |
-| `initialLayoutsByRace` *(지구 침공)* | 종족별 처음 배치. `{ "Zerg": { "nodeOwners": {...}, "flashpointId": "beijing" }, ... }`. | 서버·화면 |
+| `startLayout` *(선택)* | 새 캠페인마다 시작 판도를 바꾸는 규칙(T133·T134). 아래 "시작 판도". 없으면 `owner`대로 고정. | 서버 |
+| `initialLayoutsByRace` *(지구 침공)* | 종족별 처음 배치. `{ "Zerg": { "nodeOwners": {...}, "flashpointId": "beijing" }, ... }`. `startLayout`이 있으면 서버는 판도를 맞추지 못했을 때만 이것을 쓴다. 화면 미리보기는 아직 이것을 읽는다. | 서버·화면 |
 | `compactFootholdFactions` *(지구 침공)* | 처음에 도시 1~2개로 좁게 시작하는 세력. | 서버·화면 |
 | `finalBossFactionId` *(지구 침공)* | 마지막 미션의 적으로 남길 세력. | 서버·화면 |
 
 도시와 지역의 관계, 정복 규칙은 ⑧절입니다.
+
+#### 시작 판도 (`startLayout`)
+
+`startLayout`이 있고 `vary`가 `true`면 서버가 새 캠페인마다 시드를 뽑아 세력의 시작 도시를 다시 나눕니다(T133). 저장된 캠페인은 처음 나눈 판도를 그대로 씁니다. `nodes[].owner`와 `territoryMap`은 원래 판도이자 거점 수의 기준이고, 판도를 맞추지 못했을 때 되돌아갈 판도입니다.
+
+```json
+"startLayout": {
+  "vary": true,
+  "note": "사람이 읽는 설명",
+  "factions": {
+    "<factionId>": {
+      "count": [1, 1],
+      "fill": true,
+      "contiguous": true,
+      "requireTag": "capital",
+      "mustHold": ["nodeId"],
+      "reason": "사람이 읽는 이유"
+    }
+  },
+  "byRace": { "Zerg": { "factions": { "<factionId>": { "count": [1, 1] } } } }
+}
+```
+
+| 필드 | 설명 |
+|---|---|
+| `vary` | `true`면 판도를 바꾼다. `false`거나 `startLayout`이 없으면 `owner`대로 고정(삼국지). |
+| `note` | 사람이 읽는 설명. 서버는 읽지 않는다. |
+| `factions` *(선택)* | 세력별 규칙. 적지 않은 세력과 적지 않은 항목은 기본값을 쓴다. |
+| `byRace` *(선택)* | 플레이어 종족별 덮어쓰기. 그 종족으로 시작할 때 여기 적힌 세력만 `factions` 대신 이 값을 쓴다. |
+| `count` | `[최소, 최대]` 시작 도시 수. 기본값은 원래 `owner` 수 ±1, 플레이어 세력은 최소 1. `[0, 0]`은 처음에 없는 세력이고, 그 세력은 `historicalEvents[].arrivals`에 있어야 한다. |
+| `fill` | 남은 도시를 모두 갖는 세력. 한 판도에 하나만. 없으면 서버가 가장 큰 세력을 고른다. |
+| `contiguous` | 땅이 `routes`로 이어져야 하는지. 기본값 `true`. |
+| `requireTag` | 이 `strategicTags`를 가진 도시를 하나 이상 갖는다. |
+| `mustHold` | 꼭 가져야 하는 도시 id. 이야기상 꼭 필요할 때만 쓴다. |
+| `reason` | 사람이 읽는 이유. 서버는 읽지 않는다. |
+
+규칙은 꼭 필요한 것만 둡니다. 묶을수록 매번 같은 판도가 나와서 판도를 바꾸는 뜻이 없어집니다. 지금 세 시나리오는 `mustHold`를 쓰지 않습니다. 타로스·발카리온은 `vary`와 `note`만 두고 기본값을 쓰고, 지구 침공은 종족마다 시작 형태(한 곳에서 시작하는 침공, 이어진 세 도시의 저항선, 강하 교두보 한 곳)만 `byRace`로 정합니다. 발카리온의 대륙 파일(`continents/NN.json`)에는 넣지 않고 서버가 `scenario.json`의 규칙을 같이 씁니다. 그래서 `count`를 숫자로 고정하면 대륙마다 크기가 달라 맞지 않습니다.
+
+`startLayout`을 쓰면 글도 어느 판도에서나 맞아야 합니다.
+- 도시의 `name`·`mission`·`strength`·`brief`는 장소를 설명하고 주인을 적지 않는다. "군체 핵심부", "강하 사령부", "본거지", "초기 교두보"처럼 주인이나 시작 위치를 뜻하는 말을 쓰지 않는다.
+- `raceStorylines`, 세력의 `status`, `SCENARIO.md`는 "싱가포르에서 시작"처럼 특정 도시의 주인을 가정하지 않는다. "도시 1곳의 교두보"처럼 시작 형태만 쓴다.
+- 역사 배경으로 읽히는 문장(예: "포자 낙하 이후 대도시가 잠식되었다")은 그대로 둬도 된다.
+- `historicalEvents[].arrivals[].preferredNodes`는 후보 목록이다. `vary`면 서버가 시드로 섞어 플레이어 땅이 아닌 곳 중 `count`만큼 고른다. 판도가 바뀌어도 고를 곳이 남도록 후보를 넉넉히 적는다.
+- 노드의 `flashpoint`와 `initialLayoutsByRace`의 `flashpointId`는 `vary`일 때 쓰지 않는다. 첫 전장은 국경 후보 중에서 고른다.
 
 ### ④ 영웅 (`heroes`)
 
@@ -129,7 +174,7 @@ scenarios/<scenario_id>/
 
 | 필드 | 설명 | 읽는 곳 |
 |---|---|---|
-| `historicalEvents[]` | 진행도에 맞춰 일어나는 사건. `id`, `minProgress`(0~1), `title`, `year`(선택), `absorptions`(`[{from, to}]`, 세력 흡수), `arrivals`(`[{factionId, preferredNodes, count}]`, 늦게 도착하는 세력). 플레이어 도시는 연표 사건으로 잃지 않는다. | 서버·화면 |
+| `historicalEvents[]` | 진행도에 맞춰 일어나는 사건. `id`, `minProgress`(0~1), `title`, `year`(선택), `absorptions`(`[{from, to}]`, 세력 흡수), `arrivals`(`[{factionId, preferredNodes, count}]`, 늦게 도착하는 세력. `startLayout.vary`면 `preferredNodes`는 섞어서 고르는 후보). 플레이어 도시는 연표 사건으로 잃지 않는다. | 서버·화면 |
 | `historicalBattles[]` *(삼국지)* | 역사 전투. `id`, `year`, `yearRange`, `title`, `nodeIds`, `factions`, `summary`. 비슷한 상황의 미션에 이름과 배경을 붙인다. | 서버·화면 |
 | `campaignYears` *(삼국지)* | 미션 미리보기와 진행 표시에 쓰는 지금 연도(T080). `anchors`: `[진행도, 연도]` 점 목록, 점 사이는 직선으로 잇고 반올림한다. `infiniteStep`: 무한 모드에서 승리마다 더하는 해, `infiniteCycle`: 무한 모드에서 몇 승마다 첫 연도로 돌아가는지. 예: `{ "anchors": [[0, 184], [0.36, 200], [1, 234]], "infiniteStep": 3, "infiniteCycle": 18 }`. 없으면 연도를 보이지 않는다. 아래 `timeline`과 같은 내용을 두 번 적은 상태다(아래 주의). | 화면 |
 | `timeline`, `timelineInfinite`, `timelineNote` *(삼국지)* | 캠페인 연도. ⑪절. | 아직 없음 |
@@ -225,6 +270,7 @@ scenarios/<scenario_id>/
 - [ ] 종족 시나리오라면 종족마다 `traitorFactions`가 하나 이상 있고, `splitFrom`·`alliesWith`가 `factions`의 id인가? (⑫)
 - [ ] `chronicleCalendar`가 있고, 처음에 도시가 없는 세력은 `historicalEvents[].arrivals`에 있는가?
 - [ ] `nodes[].regionId`가 `map.geojson`의 지역에 있고, `routes`의 도시 id가 모두 `nodes`에 있는가?
+- [ ] `startLayout`을 쓴다면 도시 이름·설명과 이야기가 특정 도시의 주인을 가정하지 않는가? `count`가 `[0, 0]`인 세력은 `arrivals`에 있는가? (③ "시작 판도")
 - [ ] `node .claude/skills/scenario-authoring/check-scenario.cjs scenarios/<id>`가 오류 없이 통과하는가?
 - [ ] `scenario.json`이 파싱되고 `node tests/run.cjs`가 통과하는가?
 
@@ -379,6 +425,7 @@ scenarios/<scenario_id>/
     }
   ],
   "territoryMap": { "north_basin": "helion_syndicate" },
+  "startLayout": { "vary": true, "note": "세 세력이 거의 동시에 상륙했다. 기본값(원래 거점 수 ±1, 이어진 땅)을 쓴다." },
   "heroes": [
     { "id": "krakk", "name": "추적자 크라크", "title": "선봉 돌격대장 (Hunter Killer)", "race": "Zerg",
       "status": "Alive", "level": 1, "xp": 0, "nextXp": 120, "hp": 160, "armor": 1, "damage": 20, "avatar": "H" }
@@ -400,7 +447,7 @@ scenarios/<scenario_id>/
     {
       "id": "north_basin", "regionId": "north_basin", "name": "북부 황혼 분지",
       "lon": 24.9, "lat": 45.8, "owner": "helion_syndicate", "flashpoint": true,
-      "tileset": "Twilight", "mission": "본거지", "strength": "초기 교두보",
+      "tileset": "Twilight", "mission": "강하 평원", "strength": "보통",
       "brief": "평탄한 고원과 안정적인 대기층을 지닌 북서부 대표 강하 평원입니다. …",
       "isIsland": false, "strategicTags": ["choke"]
     }
@@ -431,4 +478,4 @@ scenarios/<scenario_id>/
 다른 시나리오에만 있는 필드:
 - 발카리온: `previewImage`, `sectorPlanets`, `raceStorylines`의 `missionDirective`, 대륙별 지도(`scenarios/valkarion_sector/continents/`).
 - 삼국지: `originalWork`, 세력의 `playable`·`minor`·`eras`, `historicalEvents`, `historicalBattles`, `timeline`, `timelineInfinite`, `timelineNote`, `enemyAlliances`, 회의 인물의 `activeYears`.
-- 지구 침공: `historicalEvents`의 `arrivals`, `initialLayoutsByRace`, `compactFootholdFactions`, `finalBossFactionId`, 세력의 `noDiplomacy`, `raceStorylines`의 `missionDirective`·`vsTerranDirective`·`vsZergDirective`.
+- 지구 침공: `historicalEvents`의 `arrivals`, `initialLayoutsByRace`, `startLayout.byRace`, `compactFootholdFactions`, `finalBossFactionId`, 세력의 `noDiplomacy`, `raceStorylines`의 `missionDirective`·`vsTerranDirective`·`vsZergDirective`.

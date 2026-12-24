@@ -229,6 +229,10 @@
     "prism_bay": "valk_zerg",
     "silent_plateau": "valk_zerg"
   },
+  "startLayout": {
+    "vary": true,
+    "note": "세 세력 모두 궤도에서 내려왔다. 대륙마다 누가 어느 땅에 내려앉았는지는 정해져 있지 않다. 세력마다 이어진 땅 한 덩어리, 거점 수는 그 대륙의 원래 ±1(기본값). 꼭 가져야 하는 거점은 없다."
+  },
   "heroes": [
     {
       "id": "cross",
@@ -801,14 +805,14 @@
     {
       "id": "kalax_core",
       "regionId": "kalax_core",
-      "name": "여명 강하 사령부",
+      "name": "여명 분지",
       "lon": 23.5,
       "lat": 20.5,
       "owner": "valk_terran",
       "tileset": "Twilight",
-      "mission": "본거지",
-      "strength": "초기 교두보",
-      "brief": "성간 함대가 오리온-IX에 처음 궤도 강하한 남서부 분지입니다. 강하선 착륙장과 함대 지상 사령부가 들어서 있어 대륙 전역으로 뻗는 병참선의 출발점입니다.",
+      "mission": "핵심 분지",
+      "strength": "보통",
+      "brief": "오리온-IX 남서부의 넓고 평탄한 분지입니다. 강하선이 내려앉기 좋은 땅이라 대륙 전역으로 뻗는 병참선의 출발점이 됩니다.",
       "isIsland": false,
       "strategicTags": [
         "capital"
@@ -817,14 +821,14 @@
     {
       "id": "kalax_core_b",
       "regionId": "kalax_core",
-      "name": "강하장 외곽 방벽",
+      "name": "여명 분지 외곽 방벽",
       "lon": 29,
       "lat": 21.5,
       "owner": "valk_terran",
       "tileset": "Twilight",
       "mission": "외곽 방벽",
       "strength": "보통",
-      "brief": "강하 사령부 동쪽 진입로를 감싸는 계단식 암반 지대입니다. 좁은 협곡과 천연 방벽이 겹쳐 있어 남서부 내륙을 지키는 첫 방어선 역할을 합니다.",
+      "brief": "여명 분지 동쪽 진입로를 감싸는 계단식 암반 지대입니다. 좁은 협곡과 천연 방벽이 겹쳐 있어 남서부 내륙을 지키는 첫 방어선 역할을 합니다.",
       "isIsland": false,
       "strategicTags": [
         "choke"
@@ -932,7 +936,7 @@
       "tileset": "Twilight",
       "mission": "고립 거점",
       "strength": "보통",
-      "brief": "남서부 바다 너머에 홀로 떠 있는 외딴 섬입니다. 함대가 세운 항로 등대가 서해안의 공중·해상 보급로를 지켜봅니다.",
+      "brief": "남서부 바다 너머에 홀로 떠 있는 외딴 섬입니다. 오래된 항로 등대가 서해안의 공중·해상 보급로를 지켜봅니다.",
       "isIsland": true,
       "strategicTags": [
         "island",
@@ -948,7 +952,7 @@
       "owner": "valk_terran",
       "tileset": "Twilight",
       "mission": "보조 목표",
-      "strength": "구조 가능",
+      "strength": "보통",
       "brief": "남동부 해안 절벽 위에 세운 독립 초소입니다. 동부 내륙의 뒤를 찌를 수 있는 몇 안 되는 남쪽 발판입니다.",
       "isIsland": false,
       "strategicTags": []
@@ -962,7 +966,7 @@
       "owner": "valk_protoss",
       "flashpoint": true,
       "tileset": "Twilight",
-      "mission": "EP01 M01",
+      "mission": "강하 평원",
       "strength": "중간",
       "file": "EP01_M01_TwilightLanding.scx",
       "brief": "평탄한 고원과 고요한 대기를 지닌 북서부의 넓은 강하 평원입니다. 궤도 수송선이 내려앉기 쉬워 오리온-IX 북부로 들어가는 관문입니다.",
@@ -1007,7 +1011,7 @@
     {
       "id": "iron_plateau_b",
       "regionId": "iron_plateau",
-      "name": "고원 보급 성소",
+      "name": "고원 보급 단지",
       "lon": 42.5,
       "lat": 43.5,
       "owner": "valk_protoss",
