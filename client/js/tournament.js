@@ -14,6 +14,17 @@ const tournamentCache = new Map();
 const tournamentChampionView = new Map();
 // the outcome picked before the replay file picker opened (online, no LastReplay.rep)
 let pendingTournamentOutcome = null;
+// One start, report or rebuild at a time: a second click before the answer would make a second mission
+// and use a second free trial (T144 검수 기록 2).
+let tournamentRequestBusy = false;
+
+// Runs fn unless another tournament request is still waiting for its answer.
+async function runTournamentRequest(fn) {
+  if (tournamentRequestBusy) return false;
+  tournamentRequestBusy = true;
+  try { await fn(); } finally { tournamentRequestBusy = false; }
+  return true;
+}
 
 function tnEsc(s) {
   return String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -434,7 +445,11 @@ function closeTournamentResultModal() {
 
 // --- start ---
 
-async function startTournamentFromIntro(sc, btn) {
+function startTournamentFromIntro(sc, btn) {
+  return runTournamentRequest(() => startTournamentNow(sc, btn));
+}
+
+async function startTournamentNow(sc, btn) {
   if (!canStartNewScenario(sc)) {
     toast(t("scenario_in_dev_tip"));
     return;
@@ -637,6 +652,7 @@ function renderTournamentInspector(sc, tour, showEnding) {
     el.innerHTML = `<div class="insp-title">${tnEsc(t("tn_mission_missing_title"))}</div>`;
     return;
   }
+  const hasBriefing = !!(cm.briefing && Array.isArray(cm.briefing.lines) && cm.briefing.lines.length);
   const opp = cm.opponent || {};
   const oppColor = TOURNAMENT_RACE_COLOR[opp.race] || "inherit";
   const lines = (cm.briefing && Array.isArray(cm.briefing.lines) ? cm.briefing.lines : []).map(l =>
@@ -652,10 +668,10 @@ function renderTournamentInspector(sc, tour, showEnding) {
       <div class="insp-row"><span>${tnEsc(t("tn_date"))}</span><span>${tnEsc(tournamentYmd(cm.date))}</span></div>
       <div class="insp-row"><span>${tnEsc(t("tn_map"))}</span><span>${tnEsc(cm.map && cm.map.name)}</span></div>
     </div>
-    <div class="insp-section insp-mission-preview tone-info">
+    ${hasBriefing ? `<div class="insp-section insp-mission-preview tone-info">
       <div class="insp-section-head"><span class="insp-section-label">${tnEsc(t("tn_briefing"))}</span></div>
       <div class="insp-overview-text">${lines}</div>
-    </div>`;
+    </div>` : ""}`;
 }
 
 function renderTournamentCta(sc, tour) {
@@ -669,12 +685,16 @@ function renderTournamentCta(sc, tour) {
   const titleEl = document.getElementById("missionBannerTitle");
   const textEl = document.getElementById("missionBannerText");
   const reportBtn = document.getElementById("btnTournamentReport");
+  const buildBtn = document.getElementById("btnTournamentBuild");
   const cm = p.currentMatch;
   const mission = cm && cm.mission;
-  if (!cm || !mission || !mission.fileName) {
-    if (titleEl) titleEl.textContent = t("tn_mission_missing_title");
+  const missing = p.phase === "needs_mission" || !cm || !mission || !mission.fileName;
+  if (reportBtn) reportBtn.hidden = missing;
+  if (buildBtn) buildBtn.hidden = !missing;
+  if (missing) {
+    if (titleEl) titleEl.textContent = cm ? t("tn_mission_missing_title_match", { label: tournamentMatchLabel(tour) }) : t("tn_mission_missing_title");
     if (textEl) textEl.textContent = t("tn_mission_missing_text");
-    if (reportBtn) reportBtn.disabled = true;
+    if (buildBtn) buildBtn.disabled = false;
     return;
   }
   const attempt = Number(cm.attempt) || 1;
@@ -690,7 +710,11 @@ function renderTournamentCta(sc, tour) {
 
 // --- result ---
 
-async function onTournamentReport(outcome, uploadedReplay = null) {
+function onTournamentReport(outcome, uploadedReplay = null) {
+  return runTournamentRequest(() => reportTournamentNow(outcome, uploadedReplay));
+}
+
+async function reportTournamentNow(outcome, uploadedReplay) {
   const sc = getScenario();
   if (!isTournamentScenario(sc)) return;
   if (location.protocol === "file:") {
@@ -748,7 +772,9 @@ async function onTournamentReport(outcome, uploadedReplay = null) {
         return;
       }
       toast(serverReplyErrorText(res, data, t("toast_analyze_fail")));
-      if (data && data.tournament) renderTournamentRoom(sc);
+      // A win is kept even when the next match's mission could not be made (needs_mission): show what the server has.
+      if (!(data && data.tournament)) await fetchTournamentState(sc.id);
+      if (activeScreen === "warroom" && activeScenarioId === sc.id) renderTournamentRoom(sc);
       return;
     }
     rememberTournament(sc.id, data.tournament);
@@ -771,6 +797,59 @@ async function onTournamentReport(outcome, uploadedReplay = null) {
     const cur = getTournament(sc.id);
     if (btn) btn.disabled = !(cur && cur.progress && cur.progress.currentMatch && cur.progress.currentMatch.mission);
   }
+}
+
+// "경기 다시 만들기" (13.5): the current match's mission and briefing again, only when there is none.
+function onTournamentBuild() {
+  return runTournamentRequest(() => buildTournamentNow());
+}
+
+async function buildTournamentNow() {
+  const sc = getScenario();
+  if (!isTournamentScenario(sc)) return;
+  if (location.protocol === "file:") {
+    toast(t("toast_need_exe"));
+    return;
+  }
+  const btn = document.getElementById("btnTournamentBuild");
+  // A new mission may use a free trial, as the start does.
+  if (!ensureSignedInForOnlinePlay()) return;
+  if (!(await confirmAiForNextMission())) return;
+  if (!(await ensureMissionFolderReady(btn))) return;
+  if (btn) btn.disabled = true;
+  showBusyOverlay(t("tn_busy_build_title"), t("tn_busy_build_text"));
+  let built = null;
+  try {
+    const res = await fetch("/api/tournament/build", {
+      method: "POST",
+      headers: getAiApiJsonHeaders(),
+      body: JSON.stringify({ scenarioId: sc.id })
+    });
+    let data = null;
+    try { data = await res.json(); } catch {}
+    if (isLoginRequiredReply(res, data)) {
+      openLoginRequiredModal();
+      return;
+    }
+    if (data && data.trial) applyTrialInfo(data.trial);
+    if (data && data.tournament) rememberTournament(sc.id, data.tournament);
+    if (!res.ok || !data || !data.ok) {
+      showInfo(t("info_title"), `${serverReplyErrorText(res, data, t("toast_server_fail"))}\n(HTTP ${res.status})`);
+      if (!(data && data.tournament)) await fetchTournamentState(sc.id);
+      return;
+    }
+    const p = data.tournament && data.tournament.progress;
+    await deployTournamentMission(sc, p && p.currentMatch ? p.currentMatch.mission : null);
+    toast(t("tn_toast_next"));
+    built = data;
+  } catch {
+    toast(t("toast_server_fail"));
+  } finally {
+    hideBusyOverlay();
+    if (btn) btn.disabled = false;
+    if (activeScreen === "warroom" && activeScenarioId === sc.id) renderTournamentRoom(sc);
+  }
+  if (built) announceMissionAiResult(sc.id, built);
 }
 
 function onTournamentResultPicked(outcome) {

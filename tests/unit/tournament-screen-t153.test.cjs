@@ -376,3 +376,57 @@ test("every new tournament word is in Korean and English", () => {
   const used = new Set([...src.matchAll(/["'](tn_[a-z_]+)["']/g)].map(m => m[1]));
   for (const k of used) assert.ok(ko.includes(k), k);
 });
+
+test("needs_mission: the mission panel offers \"경기 다시 만들기\", which asks the server once and goes on", async () => {
+  let builds = 0;
+  const app = loadReady({ "/api/tournament/build": () => { builds++; return { status: 200, body: { ok: true, action: "rebuilt", tournament: tournament() } }; } });
+  app.run(`activeScenarioId = ${JSON.stringify(SC_ID)}; SCENARIOS.push(tournamentScenarioFromListEntry(${JSON.stringify(LIST_ENTRY)}))`);
+  const missing = tournament();
+  missing.progress.phase = "needs_mission";
+  missing.progress.currentMatch.mission = null;
+  missing.progress.currentMatch.briefing = null;
+  app.run(`activeScreen = "warroom"; rememberTournament(${JSON.stringify(SC_ID)}, ${JSON.stringify(missing)}); renderTournamentRoom(getScenario())`);
+  assert.equal(app.el("btnTournamentBuild").hidden, false);
+  assert.equal(app.el("btnTournamentReport").hidden, true);
+  assert.equal(app.el("missionBannerTitle").textContent, "16강 A조 경기 미션을 만들지 못했습니다.");
+  assert.equal(String(app.el("mapInspector").innerHTML).includes("insp-mission-preview"), false);   // no briefing yet
+  // two clicks before the answer: one request
+  await Promise.all([app.run("onTournamentBuild()"), app.run("onTournamentBuild()")]);
+  assert.equal(builds, 1);
+  const body = JSON.parse(app.calls.find(c => c.url === "/api/tournament/build").opts.body);
+  assert.deepEqual(body, { scenarioId: SC_ID });
+  assert.equal(app.el("btnTournamentBuild").hidden, true);
+  assert.equal(app.el("btnTournamentReport").hidden, false);
+  assert.equal(app.el("missionBannerTitle").textContent, "16강 A조 경기 미션이 생성되었습니다.");
+});
+
+test("start and report are sent once even when clicked twice before the answer", async () => {
+  let starts = 0, reports = 0;
+  const app = loadReady({
+    "/api/tournament/start": async () => { starts++; await tick(30); return { status: 200, body: { ok: true, action: "started", tournament: tournament() } }; },
+    "/api/tournament/report": async () => { reports++; await tick(30); return { status: 200, body: { ok: true, action: "retry", tournament: tournament({ attempt: 2 }) } }; }
+  });
+  app.run(`activeScenarioId = ${JSON.stringify(SC_ID)}; SCENARIOS.push(tournamentScenarioFromListEntry(${JSON.stringify(LIST_ENTRY)}))`);
+  await Promise.all([app.run(`startTournamentFromIntro(getScenario(), null)`), app.run(`startTournamentFromIntro(getScenario(), null)`)]);
+  assert.equal(starts, 1);
+  await Promise.all([app.run(`onTournamentReport("defeat")`), app.run(`onTournamentReport("defeat")`)]);
+  assert.equal(reports, 1);
+  // and the next click after the answer goes through
+  await app.run(`onTournamentReport("defeat")`);
+  assert.equal(reports, 2);
+});
+
+test("a win whose next mission could not be made: the server's state is taken, the rebuild button shows", async () => {
+  const after = tournament();
+  after.progress.phase = "needs_mission";
+  after.progress.currentMatch.mission = null;
+  const app = loadReady({
+    "/api/tournament/report": () => ({ status: 500, body: { ok: false, code: "tournament_build_failed", error: "미션 파일을 만들지 못했습니다" } }),
+    "/api/tournament/state": () => ({ status: 200, body: { ok: true, hasProgress: true, tournament: after } })
+  });
+  app.run(`activeScenarioId = ${JSON.stringify(SC_ID)}; SCENARIOS.push(tournamentScenarioFromListEntry(${JSON.stringify(LIST_ENTRY)})); activeScreen = "warroom"`);
+  app.run(`rememberTournament(${JSON.stringify(SC_ID)}, ${JSON.stringify(tournament())})`);
+  await app.run(`onTournamentReport("victory")`);
+  assert.equal(app.run(`getTournament(${JSON.stringify(SC_ID)}).progress.phase`), "needs_mission");
+  assert.equal(app.el("btnTournamentBuild").hidden, false);
+});

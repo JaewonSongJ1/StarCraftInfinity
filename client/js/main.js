@@ -683,6 +683,7 @@ document.getElementById("btnTournamentReport").addEventListener("click", openTou
 document.getElementById("btnTournamentWin").addEventListener("click", () => onTournamentResultPicked("victory"));
 document.getElementById("btnTournamentLoss").addEventListener("click", () => onTournamentResultPicked("defeat"));
 document.getElementById("btnTournamentResultCancel").addEventListener("click", closeTournamentResultModal);
+document.getElementById("btnTournamentBuild").addEventListener("click", () => { onTournamentBuild(); });
 document.getElementById("btnInfoClose").addEventListener("click", () => {
   document.getElementById("modalInfo").hidden = true;
 });
