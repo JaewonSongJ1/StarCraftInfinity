@@ -262,11 +262,11 @@ test("inspector and mission panel: match words, attempt only from 2, server text
   assert.equal(app.el("missionBannerText").textContent, "StarCraft에서 SCInfinity_Starleague2001 폴더의 SL01_Terran_Ro16.scx 을(를) 고르세요. 이기거나 진 뒤 '경기 결과 업데이트'를 눌러 주세요.");
   assert.equal(app.el("wrMissionProgress").textContent, "2001.07.13 · 0 / 6 경기 승리");
   const insp = String(app.el("mapInspector").innerHTML);
-  assert.ok(insp.includes("insp-title") && insp.includes("insp-mission-preview"));
-  assert.ok(insp.includes("&lt;img src=x onerror=alert(1)&gt;"));
-  assert.equal(insp.includes("<img src=x"), false);
+  assert.ok(insp.includes("insp-title") && insp.includes("insp-lore"));
+  // T161: no commentary booth lines on the right panel, even when the match has a briefing
+  assert.equal(insp.includes("insp-mission-preview"), false);
+  assert.equal(insp.includes("onerror") || insp.includes("정일훈") || insp.includes("만납니다"), false);
   assert.ok(insp.includes("네오 &lt;레가시&gt;"));
-  assert.ok(insp.includes("정일훈(캐스터)"));
   // no route story on the progress screen, not even the player's own (T144 기록만 4)
   for (const s of ["TERRAN-STORY", "ZERG-STORY", "PROTOSS-STORY"]) assert.equal(insp.includes(s), false, s);
   assert.ok(String(app.el("tournamentMap").innerHTML).includes('id="bracketMap"'));
@@ -389,7 +389,7 @@ test("needs_mission: the mission panel offers \"경기 다시 만들기\", which
   assert.equal(app.el("btnTournamentBuild").hidden, false);
   assert.equal(app.el("btnTournamentReport").hidden, true);
   assert.equal(app.el("missionBannerTitle").textContent, "16강 A조 경기 미션을 만들지 못했습니다.");
-  assert.equal(String(app.el("mapInspector").innerHTML).includes("insp-mission-preview"), false);   // no briefing yet
+  assert.equal(String(app.el("mapInspector").innerHTML).includes("insp-lore"), true);   // match info stays without a mission
   // two clicks before the answer: one request
   await Promise.all([app.run("onTournamentBuild()"), app.run("onTournamentBuild()")]);
   assert.equal(builds, 1);
