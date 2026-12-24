@@ -122,6 +122,17 @@ public static partial class MissionSpecBuilder
         public bool Objective { get; set; }
     }
 
+    /// <summary>T146: who concedes and what the screen shows: a chat-like line in the loser's colour, then the announcer's line.</summary>
+    public class GgEndingSpec
+    {
+        public int Slot { get; set; } = 1;
+        /// <summary>The name the chat line shows (the player's game id, or the name).</summary>
+        public string ChatName { get; set; } = "";
+        public string Chat { get; set; } = "gg";
+        /// <summary>The announcer's line after it, e.g. "임요환 GG!!! 홍진호 승리합니다!".</summary>
+        public string Announce { get; set; } = "";
+    }
+
     public class TypeConfigSpec
     {
         public uint TargetOre { get; set; } = 10000;
@@ -137,6 +148,8 @@ public static partial class MissionSpecBuilder
         public string? AllyProtectLabel { get; set; }
         public List<KillMilestoneSpec> KillMilestones { get; set; } = new();
         public List<int> VictoryDestroyOwners { get; set; } = new();
+        /// <summary>T146: the computer types "gg" and the player wins once it is crushed (annihilation with one computer); null: as before.</summary>
+        public GgEndingSpec? GgEnding { get; set; }
         public List<int> NonFatalHeroUnitIds { get; set; } = new();
         /// <summary>Scripted enemy waves by the rule table (T052).</summary>
         public List<EnemyForces.Wave> Waves { get; set; } = new();

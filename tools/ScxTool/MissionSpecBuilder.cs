@@ -26,6 +26,7 @@ public static partial class MissionSpecBuilder
         ? Math.Clamp(spec.TypeConfig.SurvivalSeconds, MinRaidSeconds, MaxRaidSeconds)
         : spec.TypeConfig.SurvivalSeconds;
     private const ushort COND_ANY_UNIT = 229;
+    private const ushort COND_MEN = 230;
     /// <summary>T139: minutes of game time a computer's bonus resources come in (one trigger a minute).</summary>
     public const uint BonusMinutes = 45;
     private const byte ModifierAdd = 8;
@@ -38,6 +39,21 @@ public static partial class MissionSpecBuilder
     public const uint ExpandWindowSeconds = 300;
     /// <summary>T142: the area round a base the player must have no unit in, and the computer no building, for it to come.</summary>
     public const int ExpandWatchPx = 10 * 32;
+    /// <summary>T146: switches of the gg ending (0-based; the builder uses no others): the loser once had a base; gg typed.</summary>
+    public const byte GgBuiltSwitch = 200, GgSwitch = 201;
+    /// <summary>T146: "a base" (the built switch): this many workers and buildings at once, which no start has.</summary>
+    public const uint GgBuiltWorkers = 12, GgBuiltBuildings = 5;
+    /// <summary>T146: crushed: at most this many workers, and so few fighting units (Men for terran and protoss, workers
+    /// included; for zerg each fighting unit, as Men would count its larvae, eggs and overlords); not before this second.</summary>
+    public const uint GgMaxWorkers = 2, GgMaxMen = 6, GgEarliestSeconds = 300;
+    /// <summary>T146: zerg fighting units (unit id, at most): zergling, hydralisk, ultralisk, mutalisk, guardian, queen,
+    /// defiler, scourge, lurker, devourer, and eggs that may hatch more.</summary>
+    public static readonly (ushort Uid, uint Max)[] GgZergArmy =
+        { (37, 4), (38, 2), (39, 1), (43, 2), (44, 1), (45, 1), (46, 1), (47, 2), (103, 1), (62, 1), (36, 3) };
+    /// <summary>T146: milliseconds to read the chat line, then the announcer's line, before the victory.</summary>
+    public const uint GgChatMs = 2500, GgAnnounceMs = 5000;
+    /// <summary>Text colour codes of the player colours (red, blue, teal, purple, orange, brown, white, yellow).</summary>
+    private static readonly byte[] PlayerTextColors = { 0x08, 0x0E, 0x0F, 0x10, 0x11, 0x15, 0x16, 0x17 };
 
     /// <summary>
     /// A player-visible text without anything that says where a force starts on the map (T027): the
@@ -1516,6 +1532,9 @@ public static partial class MissionSpecBuilder
                     te.Conditions.Add(TriggerCondition.BringAtLeast((uint)p.Slot, COND_BUILDINGS, CornerToLoc(actualCorner), 1));
                     te.Conditions.Add(TriggerCondition.BringAtMost(humanSlot, COND_ANY_UNIT, watch, 0));
                     te.Conditions.Add(TriggerCondition.BringAtMost((uint)p.Slot, COND_BUILDINGS, watch, 0));
+                    // T146: a crushed computer (hardly a worker left) gets no new base, and none comes after the gg
+                    te.Conditions.Add(TriggerCondition.CommandAtLeast((uint)p.Slot, worker, GgMaxWorkers + 1));
+                    if (spec.TypeConfig.GgEnding != null) te.Conditions.Add(TriggerCondition.SwitchIs(GgSwitch, false));
                     te.Players[p.Slot] = 1;
                     te.Actions.Add(TriggerAction.CreateUnits((uint)p.Slot, hq, 1, hall));
                     te.Actions.Add(TriggerAction.CreateUnits((uint)p.Slot, worker, (byte)Math.Clamp(p.ExpandWorkers, 1, 12), hall));
@@ -1778,6 +1797,54 @@ public static partial class MissionSpecBuilder
                 }
                 break;
 
+            case "annihilation" when spec.TypeConfig.GgEnding is { } gg
+                         && spec.Players.FirstOrDefault(p => p.Slot == gg.Slot && p.Type == "Computer") is { } loser:
+                // T146: the loser types "gg" once it is crushed, or when its last building falls, and the player wins.
+                // Crushed: it once had a base (the built switch), and now has hardly a worker or a fighting unit left.
+                // Not at the start (4 workers, 1 building), not after an all-out attack (its workers stay), not when one
+                // base of several falls (the others' workers). Its buildings elsewhere do not hold the victory back.
+                {
+                    var (_, ggWorker) = RaceTownUnits(loser.Race);
+                    uint ls = (uint)loser.Slot;
+                    var tb = new ChkTrigger();
+                    tb.Conditions.Add(TriggerCondition.CommandAtLeast(ls, ggWorker, GgBuiltWorkers));
+                    tb.Conditions.Add(TriggerCondition.CommandAtLeast(ls, COND_BUILDINGS, GgBuiltBuildings));
+                    tb.Players[humanSlot] = 1;
+                    tb.Actions.Add(TriggerAction.SetSwitch(GgBuiltSwitch));
+                    triggers.Add(tb);
+
+                    byte color = PlayerTextColors[Math.Clamp(loser.Color, 0, 7)];
+                    int sChat = strx.Add($"{(char)color}{gg.ChatName}: {gg.Chat}");
+                    int sAnnounce = strx.Add($"{gg.Announce}");
+                    void Concede(ChkTrigger t)
+                    {
+                        t.Players[humanSlot] = 1;
+                        t.Actions.Add(TriggerAction.SetSwitch(GgSwitch));
+                        t.Actions.Add(TriggerAction.DisplayText((uint)sChat));
+                        t.Actions.Add(TriggerAction.Wait(GgChatMs));
+                        t.Actions.Add(TriggerAction.PlayWav((uint)sWavAlert));
+                        t.Actions.Add(TriggerAction.DisplayText((uint)sAnnounce));
+                        t.Actions.Add(TriggerAction.Wait(GgAnnounceMs));
+                        t.Actions.Add(TriggerAction.Victory());
+                        triggers.Add(t);
+                    }
+                    var tc = new ChkTrigger();
+                    tc.Conditions.Add(TriggerCondition.SwitchIs(GgBuiltSwitch, true));
+                    tc.Conditions.Add(TriggerCondition.SwitchIs(GgSwitch, false));
+                    tc.Conditions.Add(TriggerCondition.ElapsedTimeAtLeast(GgEarliestSeconds));
+                    tc.Conditions.Add(TriggerCondition.CommandAtMost(ls, ggWorker, GgMaxWorkers));
+                    if (loser.Race == "Zerg")
+                        foreach (var (uid, max) in GgZergArmy) tc.Conditions.Add(TriggerCondition.CommandAtMost(ls, uid, max));
+                    else
+                        tc.Conditions.Add(TriggerCondition.CommandAtMost(ls, COND_MEN, GgMaxMen));
+                    Concede(tc);
+                    var ta = new ChkTrigger();
+                    ta.Conditions.Add(TriggerCondition.CommandAtMost(ls, COND_BUILDINGS, 0));
+                    ta.Conditions.Add(TriggerCondition.SwitchIs(GgSwitch, false));
+                    Concede(ta);
+                }
+                break;
+
             default: // annihilation, commando
                 var tw = new ChkTrigger();
                 var targets = spec.TypeConfig.VictoryDestroyOwners.Count > 0
@@ -1797,6 +1864,7 @@ public static partial class MissionSpecBuilder
         // Defeat trigger
         var td = new ChkTrigger();
         td.Conditions.Add(TriggerCondition.CommandAtMost(humanSlot, spec.MissionType == "commando" ? COND_ANY_UNIT : COND_BUILDINGS, 0));
+        if (spec.TypeConfig.GgEnding != null) td.Conditions.Add(TriggerCondition.SwitchIs(GgSwitch, false));   // T146: no defeat after gg
         td.Players[humanSlot] = 1;
         td.Actions.Add(TriggerAction.DisplayText((uint)strx.Add("\x06작전 실패: \x04아군 세력이 전멸했습니다.")));
         td.Actions.Add(TriggerAction.Wait(2000));

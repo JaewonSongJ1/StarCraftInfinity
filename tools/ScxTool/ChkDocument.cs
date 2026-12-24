@@ -381,6 +381,10 @@ public struct TriggerCondition
     public static TriggerCondition BriefingCondition() => new() { ConditionType = 13 };
     public static TriggerCondition ElapsedTimeAtLeast(uint seconds) => new() { Amount = seconds, Comparison = 0, ConditionType = 12 };
     public static TriggerCondition ElapsedTimeAtMost(uint seconds) => new() { Amount = seconds, Comparison = 1, ConditionType = 12 };
+    public static TriggerCondition CommandAtLeast(uint playerOrGroup, ushort unitType, uint count)
+        => new() { Group = playerOrGroup, Amount = count, UnitType = unitType, Comparison = 0, ConditionType = 2 };
+    /// <summary>Switch (11): set (2) or cleared (3); the switch number (0-based) in the byte after the comparison, as the campaign maps have it.</summary>
+    public static TriggerCondition SwitchIs(byte switch0, bool set) => new() { Comparison = (byte)(set ? 2 : 3), ConditionType = 11, ResourceOrScoreType = switch0 };
     public static TriggerCondition CommandAtMost(uint playerOrGroup, ushort unitType, uint count)
         => new() { Group = playerOrGroup, Amount = count, UnitType = unitType, Comparison = 1, ConditionType = 2 };
     public static TriggerCondition BringAtLeast(uint playerOrGroup, ushort unitType, uint location1Based, uint count)
@@ -438,6 +442,8 @@ public struct TriggerAction
     public static TriggerAction CenterView(uint loc1Based) => new() { SourceLocation = loc1Based, ActionType = 10 };
     public static TriggerAction SetMissionObjectives(uint textStrId) => new() { TextString = textStrId, ActionType = 12 };
     /// <summary>Run AI Script without a location (action 15), as real maps run "Suic" and "SuiR" (T139).</summary>
+    /// <summary>Set Switch (13): the switch number (0-based) in the second group, 4 set / 5 clear, as the campaign maps have it.</summary>
+    public static TriggerAction SetSwitch(uint switch0, bool set = true) => new() { SecondGroup = switch0, ActionType = 13, Number = (byte)(set ? 4 : 5) };
     public static TriggerAction RunAiScript(string fourCC) => new() { SecondGroup = FourCC(fourCC), ActionType = 15 };
     public static TriggerAction RunAiScriptAtLocation(string fourCC, uint loc1Based)
         => new() { SourceLocation = loc1Based, SecondGroup = FourCC(fourCC), ActionType = 16 };
