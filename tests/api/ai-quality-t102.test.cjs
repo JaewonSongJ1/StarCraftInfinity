@@ -1,8 +1,9 @@
-// T102: the AI quality tier (none | low | high, default high) picks every call's model and thinking level.
+// T102: the AI quality tier picks every call's model and thinking level. T132: two tiers, none (the page's 낮음) and
+// high (높음, default); the old low reads as high.
 //   - a saved quality "none" calls no AI at all: new campaign, region preview; /api/state says the tier
-//   - the region preview goes to flash-lite without thinking, in high as in low (the page sends X-AI-Quality)
+//   - the region preview goes to flash-lite without thinking, in high as in the old low (the page sends X-AI-Quality)
 //   - the page's X-AI-Quality wins over the saved tier
-// (high's turn plan / mission split and the old-settings default: ai-helium-t062; the server's own AI and BYOK low: ai-paths-t070)
+// (high's turn plan / mission split and the old-settings default: ai-helium-t062; the server's own AI and BYOK old low: ai-paths-t070)
 // A fake Gemini (SCI_GEMINI_BASE_URL, an operator-only variable) answers instead of Google: no key, no credits.
 "use strict";
 
@@ -120,8 +121,8 @@ test("the log lines show the tier and each call apart (T104)", { skip: !enabled 
   assert.equal(off.status, 200, off.text);
   await new Promise(r => setTimeout(r, 300));
   let log = fs.readFileSync(LOGF, "utf8").slice(before);
-  assert.match(log, /\[성능\] 캠페인 시작 .*\| AI 품질=없음 \| 전황 분석=내장 \| 미션 브리핑=내장/);
-  assert.match(log, /\[DEBUG [^\]]*\] 미션 시작: .*\| AI 품질=없음 \| 전황 분석=내장 \| 미션 브리핑=내장 \| 맵=/);
+  assert.match(log, /\[성능\] 캠페인 시작 .*\| AI 품질=낮음 \| 전황 분석=내장 \| 미션 브리핑=내장/);
+  assert.match(log, /\[DEBUG [^\]]*\] 미션 시작: .*\| AI 품질=낮음 \| 전황 분석=내장 \| 미션 브리핑=내장 \| 맵=/);
   assert.doesNotMatch(log, /AI=사용|AI=미사용|전황 분석 AI=/);
   assert.ok(!log.includes(KEY));
   // quality high from the page: both calls go out; the fake's answers do not read, so both fall back to the built-in logic

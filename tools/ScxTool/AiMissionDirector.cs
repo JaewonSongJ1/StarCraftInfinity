@@ -406,7 +406,7 @@ public static class AiMissionDirector
         if (!route.Calls)
             return new AiTestResult(false, "none", "", 0, NormalizeProvider(settings.AiProvider) == "none"
                 ? "AI 제공자를 먼저 선택해 주세요."
-                : "AI 품질이 '없음'이라 AI를 부르지 않습니다.");
+                : "AI 품질이 '낮음'(AI 연결 안 함)이라 AI를 부르지 않습니다.");
 
         if (provider != "ollama" && string.IsNullOrWhiteSpace(settings.AiApiKey))
             return new AiTestResult(false, provider, model, 0, "API 키를 입력해 주세요.");

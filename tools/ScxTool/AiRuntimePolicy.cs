@@ -223,7 +223,7 @@ public static class AiRuntimePolicy
     private static bool HasByokHeader(HttpRequest req) => ByokFrom(req) != null;
 
     /// <summary>
-    /// The quality tier the page asks for (T102): X-AI-Quality (none | low | high), sent with or without the
+    /// The quality tier the page asks for (T102): X-AI-Quality (none | high; T132: the old low reads as high), sent with or without the
     /// player's own key, so "none" online stops the server's AI too. Null when the header is missing or empty.
     /// </summary>
     private static string? HeaderQuality(HttpRequest req)
@@ -353,13 +353,13 @@ public static class AiRuntimePolicy
             };
 
             if (CampaignServer.IsOnlineCloudMode && !account)
-                return Builtin("login_required", "builtin_login_required", "로그인하면 서버 AI로 미션을 만들 수 있습니다.");
+                return Builtin("login_required", "builtin_login_required", "로그인하면 높은 성능 AI로 미션을 만들 수 있습니다.");
             if (trial is { Unknown: true })
-                return Builtin("server_quota_fallback", "builtin_unavailable", "체험 횟수를 확인하지 못해 이번에는 AI 없이 만듭니다. 체험 횟수는 줄지 않습니다.");
+                return Builtin("server_quota_fallback", "builtin_unavailable", "체험 횟수를 확인하지 못해 이번에는 낮은 성능 AI로 만듭니다. 체험 횟수는 줄지 않습니다.");
             if (trial != null && trial.Remaining <= 0)
-                return Builtin("trial_used", "builtin_trial_used", $"AI 체험 미션 {trial.Total}회를 모두 써서 AI 없이 기본 대본으로 만듭니다. 내 API 키를 연결하면 AI로 만들 수 있습니다.");
+                return Builtin("trial_used", "builtin_trial_used", $"높은 성능 AI 미션 체험 {trial.Total}회를 모두 써서 낮은 성능 AI로 만듭니다. 내 API 키를 연결하면 높은 성능 AI로 만들 수 있습니다.");
             if (globalUsed >= globalLimit)
-                return Builtin("server_quota_fallback", "builtin_daily_limit", "오늘 서버의 AI 예산을 다 써서 AI 없이 기본 대본으로 만듭니다. 체험 횟수는 줄지 않습니다.");
+                return Builtin("server_quota_fallback", "builtin_daily_limit", "오늘 서버의 AI 예산을 다 써서 낮은 성능 AI로 만듭니다. 체험 횟수는 줄지 않습니다.");
             if (charge == Charge.TurnPlan && userUsed >= userLimit)
                 return Builtin("server_quota_fallback", "builtin_daily_limit", $"오늘의 서버 AI 전황 분석 한도({userLimit}회)에 도달해 기본 전황을 씁니다.");
             if (charge == Charge.TurnPlan && turnPlansToday >= turnPlanGlobalLimit)
@@ -373,8 +373,8 @@ public static class AiRuntimePolicy
                 {
                     trial = TrialOf(userKey);
                     return unavailable
-                        ? Builtin("server_quota_fallback", "builtin_unavailable", "체험 횟수를 확인하지 못해 이번 미션은 AI 없이 기본 대본으로 만듭니다. 체험 횟수는 줄지 않습니다.")
-                        : Builtin("trial_used", "builtin_trial_used", $"AI 체험 미션 {TrialTotal}회를 모두 써서 AI 없이 기본 대본으로 만듭니다. 내 API 키를 연결하면 AI로 만들 수 있습니다.");
+                        ? Builtin("server_quota_fallback", "builtin_unavailable", "체험 횟수를 확인하지 못해 이번 미션은 낮은 성능 AI로 만듭니다. 체험 횟수는 줄지 않습니다.")
+                        : Builtin("trial_used", "builtin_trial_used", $"높은 성능 AI 미션 체험 {TrialTotal}회를 모두 써서 낮은 성능 AI로 만듭니다. 내 API 키를 연결하면 높은 성능 AI로 만들 수 있습니다.");
                 }
                 claim = new TrialClaim(userKey);
                 // Given back if the request ends without saying the AI made the mission (an error on the way).

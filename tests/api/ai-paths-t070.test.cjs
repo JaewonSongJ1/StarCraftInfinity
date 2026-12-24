@@ -2,7 +2,7 @@
 //   - the key goes in the x-goog-api-key header, never in the URL (generateContent and the model list)
 //   - (T102) the server's own AI (SERVER_AI_PROVIDER/KEY) follows the quality tier table (high by default; SERVER_AI_MODEL
 //     is not used with Gemini); X-AI-Quality "none" calls nothing
-//   - a player's own key (BYOK headers) with X-AI-Quality low: every call on flash-lite without thinking
+//   - a player's own key (BYOK headers) with the old X-AI-Quality low: read as high (T132), the mission on helium
 //   - a scenario in development: a saved campaign goes on; start-campaign and switch-race without a save are refused
 // A fake Gemini (SCI_GEMINI_BASE_URL, an operator-only variable) answers instead of Google: no key, no credits.
 "use strict";
@@ -127,7 +127,7 @@ test("the server's own AI follows the tier table (high by default), its key only
   assert.equal(off.json.aiUsed, false);
 });
 
-test("a player's own key (BYOK) with quality low: every call on flash-lite without thinking, the key only in the header", { skip: !enabled }, async () => {
+test("a player's own key (BYOK) with the old quality low is high (T132): turn plan on flash-lite, the mission on helium, the key only in the header", { skip: !enabled }, async () => {
   requests.length = 0;
   const r = await call(B, "POST", "/api/start-campaign", {
     headers: { "X-User-Id": "paths-byok", "X-AI-Provider": "gemini", "X-AI-Key": BYOK_KEY, "X-AI-Model": "gemini-4-helium", "X-AI-Quality": "low" },
@@ -137,11 +137,12 @@ test("a player's own key (BYOK) with quality low: every call on flash-lite witho
   assertKeyOnlyInHeader(BYOK_KEY);
   assert.ok(requests.length >= 2);
   for (const q of requests) {
-    assert.match(q.path, /gemini-3\.5-flash-lite/);
-    assert.equal(q.body.generationConfig.thinkingConfig, undefined);
+    const plan = q.body.generationConfig.maxOutputTokens === 2600;
+    assert.match(q.path, plan ? /gemini-3\.5-flash-lite/ : /gemini-4-helium/);
+    assert.deepEqual(q.body.generationConfig.thinkingConfig, plan ? undefined : { thinkingLevel: "low" });
   }
   const maxes = requests.map(q => q.body.generationConfig.maxOutputTokens);
-  assert.ok(maxes.includes(2600) && maxes.includes(8192), JSON.stringify(maxes));
+  assert.ok(maxes.includes(2600) && maxes.includes(10240), JSON.stringify(maxes));
 });
 
 test("the model list and the connection test send the key in the header, not the URL", { skip: !enabled }, async () => {

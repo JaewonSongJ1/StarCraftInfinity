@@ -121,10 +121,10 @@ test("the page itself still saves settings: JSON from this PC's origin, same-ori
   for (const origin of [`http://localhost:${PORT}`, `http://127.0.0.1:${PORT}`, null]) {
     const headers = { "Content-Type": "application/json", "Sec-Fetch-Site": "same-origin" };
     if (origin) headers.Origin = origin;
-    const r = await raw(B(), "POST", "/api/settings", { headers, body: JSON.stringify({ aiQuality: "low" }) });
+    const r = await raw(B(), "POST", "/api/settings", { headers, body: JSON.stringify({ aiQuality: "none" }) });
     assert.equal(r.status, 200, `${origin}: ${r.text}`);
   }
-  assert.equal(saved().aiQuality, "low");
+  assert.equal(saved().aiQuality, "none");
   // T114: a GET to the API from another site is refused too (some GETs save or call the AI)
   assert.equal((await raw(B(), "GET", "/api/state", { headers: { Origin: EVIL, "Sec-Fetch-Site": "cross-site" } })).status, 403);
   // a raw replay upload keeps its own body type

@@ -138,11 +138,11 @@ test("the mission prompt carries the race's storyline directive from the data (T
 
 test("the connection test uses the tier's mission model; a model that refuses thinking is called once more without it; the tier is saved, the old thinking level dropped", { skip: !enabled }, async () => {
   requests.length = 0;
+  // T132: the old "low" reads as high, so the connection test goes to the heavy model
   assert.equal((await testAi({ aiQuality: "low" })).status, 200);
   assert.equal(requests.length, 1);
-  assert.match(requests[0].path, /gemini-3\.5-flash-lite/);
-  assert.equal(requests[0].body.generationConfig.thinkingConfig, undefined);
-  assert.equal(requests[0].body.generationConfig.maxOutputTokens, 1200);
+  assert.match(requests[0].path, /gemini-4-helium/);
+  assert.deepEqual(requests[0].body.generationConfig.thinkingConfig, { thinkingLevel: "low" });
 
   // a Gemini model typed in the settings does not count: the tier table decides (T102)
   requests.length = 0;
@@ -153,7 +153,7 @@ test("the connection test uses the tier's mission model; a model that refuses th
   requests.length = 0;
   const none = await testAi({ aiQuality: "none" });
   assert.equal(none.status, 400);
-  assert.match(none.json.message, /없음/);
+  assert.match(none.json.message, /낮음/);
   assert.equal(requests.length, 0, "quality none called the AI");
 
   requests.length = 0;
@@ -170,10 +170,10 @@ test("the connection test uses the tier's mission model; a model that refuses th
   assert.match(log, /\[AI 호출\] connection test gemini\/gemini-4-helium 생각=low\(거부→없이 재시도\)/);
   assert.ok(!log.includes(KEY));
 
-  // The tier is kept as saved: low stays low, an unknown word becomes high; the old aiThinkingLevel is dropped.
+  // The tier is saved as none or high (T132): the old low and an unknown word become high; the old aiThinkingLevel is dropped.
   const s = await call(B, "POST", "/api/settings", { headers: USER, body: { aiProvider: "gemini", aiApiKey: KEY, aiModel: "", aiQuality: "low", aiThinkingLevel: "medium" } });
   assert.equal(s.status, 200, s.text);
-  assert.equal(s.json.settings.aiQuality, "low");
+  assert.equal(s.json.settings.aiQuality, "high");
   assert.equal(s.json.settings.aiThinkingLevel, undefined);
   assert.ok(!("aiThinkingLevel" in readJson(path.join(WS, "campaign", "settings.json"))), "the old field is written again");
   const s2 = await call(B, "POST", "/api/settings", { headers: USER, body: { aiProvider: "gemini", aiApiKey: KEY, aiModel: "", aiQuality: "maximum" } });

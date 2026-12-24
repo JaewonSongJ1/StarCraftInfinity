@@ -261,6 +261,25 @@ test("a player's own key uses no trial mission", { skip: !enabled }, async () =>
   assert.ok(!fs.readFileSync(LOG, "latin1").includes("fake-byok-key-T106"), "the key is in the log");
 });
 
+// T132: the page sends 낮음 as X-AI-Quality none; the old low reads as high.
+test("an account with trial missions left that asks for quality none (낮음) calls no AI and keeps its trial count", { skip: !enabled }, async () => {
+  const h = await account();
+  const chats = fake.state.chatCalls, calls = fake.state.missionCalls;
+  const r = await withAiMissions(() => start({ ...h, "X-AI-Quality": "none" }));
+  assert.equal(r.aiUsed, false);
+  assert.equal(fake.state.chatCalls, chats, "quality none asked the server's AI");
+  assert.equal(fake.state.missionCalls, calls);
+  assert.deepEqual(r.trial, { total: 3, used: 0, remaining: 3, unknown: false });
+  assert.equal(trialRow(h)?.used ?? 0, 0, "quality none used a trial mission");
+  const p = await call(B, "POST", "/api/generate-turn-plan", { headers: { ...h, "X-AI-Quality": "none" }, body: { scenarioId: SCENARIO } });
+  assert.equal(p.status, 200, p.text);
+  assert.equal(fake.state.chatCalls, chats, "a world-situation plan under quality none asked the AI");
+  // the old "low" from a page not yet updated is high: the trial mission is used
+  const lo = await withAiMissions(() => start({ ...h, "X-AI-Quality": "low" }, "Terran", "valkarion_sector"));
+  assert.equal(lo.aiSource, "trial");
+  assert.equal(trialRow(h)?.used, 1);
+});
+
 test("at the day's mission cap missions are built in and no trial mission is used", { skip: !enabled }, async () => {
   const h = await account();
   const calls = fake.state.missionCalls;

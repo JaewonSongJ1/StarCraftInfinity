@@ -61,7 +61,7 @@ public static partial class CampaignServer
         public string AiApiKey { get; set; } = "";
         public string AiBaseUrl { get; set; } = "";
         public bool AiSendMapImage { get; set; } = true;
-        /// <summary>The AI quality tier (T102): none | low | high; empty or unknown = high. See AiQuality.</summary>
+        /// <summary>The AI quality tier (T102; T132): none | high; empty, unknown or the old low = high. See AiQuality.</summary>
         public string AiQuality { get; set; } = "";
         /// <summary>
         /// The old thinking level (T062, before T102). Read from an old settings file but never used and never
