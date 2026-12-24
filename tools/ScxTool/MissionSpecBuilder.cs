@@ -37,6 +37,17 @@ public static partial class MissionSpecBuilder
     public const uint ExpandFirstLoc = 33;
     /// <summary>T142: a base comes only this long after its time; later the moment has passed (the player holds the way, say).</summary>
     public const uint ExpandWindowSeconds = 300;
+    /// <summary>T156: drop spots in the player's main a drop may land at (one is chosen when it leaves).</summary>
+    public const int DropSpotCount = 3;
+    /// <summary>T156: half the side of the box transports must be in for their load to appear, and of the box the player
+    /// must have nothing in when they leave.</summary>
+    public const int DropLandPx = 3 * 32, DropWatchPx = 6 * 32;
+    /// <summary>T156: seconds a drop may still land after its window to leave closed (the flight across the map).</summary>
+    public const uint DropFlightSeconds = 240;
+    /// <summary>T156: the first switch of the drops (0-based; one per drop and spot), after the gg ending's.</summary>
+    public const byte DropSwitchFirst = 202;
+    /// <summary>The location "Anywhere".</summary>
+    private const uint LocAnywhere = 64;
     /// <summary>T142: the area round a base the player must have no unit in, and the computer no building, for it to come.</summary>
     public const int ExpandWatchPx = 10 * 32;
     /// <summary>T146: switches of the gg ending (0-based; the builder uses no others): the loser once had a base; gg typed.</summary>
@@ -50,6 +61,17 @@ public static partial class MissionSpecBuilder
     /// defiler, scourge, lurker, devourer, and eggs that may hatch more.</summary>
     public static readonly (ushort Uid, uint Max)[] GgZergArmy =
         { (37, 4), (38, 2), (39, 1), (43, 2), (44, 1), (45, 1), (46, 1), (47, 2), (103, 1), (62, 1), (36, 3) };
+    /// <summary>T156: zerg fighting units for the later gg rules (at most, times the rule's factor), fewer than above so
+    /// a rule keeps within a trigger's 16 conditions: zergling, hydralisk, ultralisk, mutalisk, guardian, lurker, defiler, scourge.</summary>
+    public static readonly (ushort Uid, uint Max)[] GgZergFighters =
+        { (37, 4), (38, 2), (39, 1), (43, 2), (44, 1), (103, 1), (46, 1), (47, 2) };
+    /// <summary>T156: gg rules after a fallen main. Men (workers included, terran and protoss) at most: with no town hall
+    /// or no production building; with the main fallen (its other bases' workers count too). Buildings left at the main.</summary>
+    public const uint GgNoHallMen = 16, GgMainFallenMen = 24, GgMainLeftBuildings = 2;
+    /// <summary>T156: a race's town halls (zerg: hatchery, lair, hive).</summary>
+    public static ushort[] GgTownHalls(string race) => race switch { "Zerg" => new ushort[] { 131, 132, 133 }, "Protoss" => new ushort[] { 154 }, _ => new ushort[] { 106 } };
+    /// <summary>T156: a race's army buildings (terran barracks, factory, starport; protoss gateway, robotics facility, stargate).</summary>
+    public static ushort[] GgProduction(string race) => race switch { "Protoss" => new ushort[] { 160, 155, 167 }, _ => new ushort[] { 111, 113, 114 } };
     /// <summary>T146: milliseconds to read the chat line, then the announcer's line, before the victory.</summary>
     public const uint GgChatMs = 2500, GgAnnounceMs = 5000;
     /// <summary>Text colour codes of the player colours (red, blue, teal, purple, orange, brown, white, yellow).</summary>
@@ -1450,6 +1472,7 @@ public static partial class MissionSpecBuilder
         uint humanSlot = (uint)human.Slot;
 
         uint expandLoc = ExpandFirstLoc;   // T142: the next free location for a trigger-made base
+        byte dropSwitch = DropSwitchFirst; // T156: the next free switch for a drop
 
         // Player init triggers
         foreach (var p in spec.Players)
@@ -1514,10 +1537,20 @@ public static partial class MissionSpecBuilder
                     ta.Actions.Add(TriggerAction.RunAiScript(AiScriptAllOut));   // action 15, as real maps run it
                     triggers.Add(ta);
                 }
+            // T156: the drops (island attacks, the opening drop) and where they land; their air waves go with them below
+            var drops = new List<DropSpec>();
+            if (p.Type == "Computer" && p.Slot != human.Slot)
+            {
+                if (island) drops.AddRange(p.IslandDrops.Where(d => d.AtSeconds > 0 && d.Loads.Count > 0));
+                if (p.OpeningDrop is { AtSeconds: > 0 } od && od.Loads.Count > 0) drops.Add(od);
+            }
+            var dropSpots = drops.Count > 0 ? DropSpots(units, layers, humanPos, corners[actualCorner], DropSpotCount) : new();
+            var escortTimes = island && dropSpots.Count > 0 ? drops.Where(d => !d.OwnTransports).Select(d => d.AtSeconds).ToHashSet() : new HashSet<uint>();
             // T149: air waves on an island map, made at the computer's main while the player has nothing there (nothing
-            // appears in front of the player) and sent at the player's start; only while its main stands, before a gg
+            // appears in front of the player) and sent at the player's start; only while its main stands, before a gg.
+            // T156: a wave at the time of a drop flies with the transports instead (below).
             if (island)
-                foreach (var w in p.IslandAirWaves.Where(w => w.AtSeconds > 0 && w.Count > 0))
+                foreach (var w in p.IslandAirWaves.Where(w => w.AtSeconds > 0 && w.Count > 0 && !escortTimes.Contains(w.AtSeconds)))
                 {
                     uint home = CornerToLoc(actualCorner), target = CornerToLoc(assignedCorners.GetValueOrDefault(human.Slot, "SW"));
                     var tw2 = new ChkTrigger();
@@ -1567,6 +1600,121 @@ public static partial class MissionSpecBuilder
                 if (expandLoc > ExpandFirstLoc) doc.SetSectionData("MRGN", mrgn);
                 if (spots.Count < times.Count)
                     Console.WriteLine($"  [확장] P{p.Slot + 1}: 확장 자리 {spots.Count}/{times.Count}곳 (지형 레이어가 없거나 자리가 모자람)");
+            }
+
+            uint homeLoc = CornerToLoc(actualCorner), humanLoc = CornerToLoc(assignedCorners.GetValueOrDefault(human.Slot, "SW"));
+            // T156: on a ground map each attack time also brings a mixed group made at the computer's main (front, firepower,
+            // support), sent at the player's start with the all-out attack: no attack of one or two units. As the bases,
+            // only while its main stands, the player has nothing there and before a gg.
+            if (p.Type == "Computer" && !island && p.Slot != human.Slot)
+            {
+                int squads = 0;
+                foreach (var sq in p.AttackSquads.Where(s => s.AtSeconds > 0 && s.Units.Any(u => u.Count > 0)))
+                {
+                    var tq = new ChkTrigger();
+                    tq.Conditions.Add(TriggerCondition.ElapsedTimeAtLeast(sq.AtSeconds));
+                    tq.Conditions.Add(TriggerCondition.ElapsedTimeAtMost(sq.AtSeconds + ExpandWindowSeconds));
+                    tq.Conditions.Add(TriggerCondition.BringAtLeast((uint)p.Slot, COND_BUILDINGS, homeLoc, 1));
+                    tq.Conditions.Add(TriggerCondition.BringAtMost(humanSlot, COND_ANY_UNIT, homeLoc, 0));
+                    if (spec.TypeConfig.GgEnding != null) tq.Conditions.Add(TriggerCondition.SwitchIs(GgSwitch, false));
+                    tq.Players[p.Slot] = 1;
+                    foreach (var u in sq.Units.Where(u => u.Count > 0))
+                        tq.Actions.Add(TriggerAction.CreateUnits((uint)p.Slot, u.UnitId, (byte)Math.Clamp(u.Count, 1, 64), homeLoc));
+                    foreach (ushort uid in sq.Units.Where(u => u.Count > 0).Select(u => u.UnitId).Distinct())
+                        tq.Actions.Add(TriggerAction.Order((uint)p.Slot, uid, homeLoc, humanLoc, 2));
+                    triggers.Add(tq);
+                    squads++;
+                }
+                if (squads > 0) Console.WriteLine($"  [조합] P{p.Slot + 1}: 공격 때마다 조합 병력 {squads}번");
+            }
+
+            // T156: drops. Transports fly to a spot at the edge of the player's main where the player has nothing (chosen
+            // when they leave), and each one that arrives brings its load there: the k-th trigger of a spot fires once k
+            // transports are in, so one shot down brings nothing. The load attacks the player's start, with the escort
+            // (the air wave of that time, which waits at the spot); the transports fly home once all are in, or when the
+            // next drop leaves. A switch per drop and spot keeps a drop to the one spot it flew to.
+            if (drops.Count > 0)
+            {
+                var land = new List<uint>();
+                var watch = new List<uint>();
+                foreach (var (sx, sy) in dropSpots)
+                {
+                    if (expandLoc + 1 > 63) break;   // location 64 is Anywhere
+                    uint l = expandLoc++, wl = expandLoc++;
+                    int n = land.Count + 1;
+                    SetLoc((int)l, (uint)Math.Max(0, sx - DropLandPx), (uint)Math.Max(0, sy - DropLandPx),
+                        (uint)Math.Min(mapPxW, sx + DropLandPx), (uint)Math.Min(mapPxH, sy + DropLandPx), $"Drop_{p.Slot}_{n}");
+                    SetLoc((int)wl, (uint)Math.Max(0, sx - DropWatchPx), (uint)Math.Max(0, sy - DropWatchPx),
+                        (uint)Math.Min(mapPxW, sx + DropWatchPx), (uint)Math.Min(mapPxH, sy + DropWatchPx), $"Drop_{p.Slot}_{n}_Area");
+                    land.Add(l);
+                    watch.Add(wl);
+                }
+                if (land.Count > 0) doc.SetSectionData("MRGN", mrgn);
+                int made = 0;
+                foreach (var d in drops.OrderBy(d => d.AtSeconds))
+                {
+                    if (land.Count == 0 || dropSwitch + land.Count > 255) break;
+                    var sw = Enumerable.Range(0, land.Count).Select(_ => dropSwitch++).ToList();
+                    var escorts = d.OwnTransports ? new List<AirWaveSpec>() : p.IslandAirWaves.Where(w => w.AtSeconds == d.AtSeconds && w.Count > 0).ToList();
+                    int count = Math.Clamp(d.Loads.Count, 1, 12);
+                    for (int j = 0; j < land.Count; j++)
+                    {
+                        var ts = new ChkTrigger();
+                        ts.Conditions.Add(TriggerCondition.ElapsedTimeAtLeast(d.AtSeconds));
+                        ts.Conditions.Add(TriggerCondition.ElapsedTimeAtMost(d.AtSeconds + ExpandWindowSeconds));
+                        foreach (byte s in sw) ts.Conditions.Add(TriggerCondition.SwitchIs(s, false));
+                        ts.Conditions.Add(TriggerCondition.BringAtMost(humanSlot, COND_ANY_UNIT, watch[j], 0));
+                        if (d.OwnTransports)
+                            ts.Conditions.Add(TriggerCondition.CommandAtLeast((uint)p.Slot, d.Transport, 1));
+                        else
+                        {
+                            ts.Conditions.Add(TriggerCondition.BringAtLeast((uint)p.Slot, COND_BUILDINGS, homeLoc, 1));
+                            ts.Conditions.Add(TriggerCondition.BringAtMost(humanSlot, COND_ANY_UNIT, homeLoc, 0));
+                        }
+                        if (spec.TypeConfig.GgEnding != null) ts.Conditions.Add(TriggerCondition.SwitchIs(GgSwitch, false));
+                        ts.Players[p.Slot] = 1;
+                        ts.Actions.Add(TriggerAction.SetSwitch(sw[j]));
+                        foreach (uint other in land) ts.Actions.Add(TriggerAction.Order((uint)p.Slot, d.Transport, other, homeLoc, 0));
+                        if (d.OwnTransports)
+                            ts.Actions.Add(TriggerAction.Order((uint)p.Slot, d.Transport, LocAnywhere, land[j], 0));
+                        else
+                        {
+                            ts.Actions.Add(TriggerAction.CreateUnits((uint)p.Slot, d.Transport, (byte)count, homeLoc));
+                            ts.Actions.Add(TriggerAction.Order((uint)p.Slot, d.Transport, homeLoc, land[j], 0));
+                        }
+                        foreach (var e in escorts)
+                        {
+                            ts.Actions.Add(TriggerAction.CreateUnits((uint)p.Slot, e.UnitId, (byte)Math.Clamp(e.Count, 1, 12), homeLoc));
+                            ts.Actions.Add(TriggerAction.Order((uint)p.Slot, e.UnitId, homeLoc, land[j], 0));
+                        }
+                        triggers.Add(ts);
+
+                        for (int k = 1; k <= count; k++)
+                        {
+                            var load = d.Loads[k - 1].Where(u => u.Count > 0).ToList();
+                            var tl = new ChkTrigger();
+                            tl.Conditions.Add(TriggerCondition.SwitchIs(sw[j], true));
+                            tl.Conditions.Add(TriggerCondition.ElapsedTimeAtLeast(d.AtSeconds));
+                            tl.Conditions.Add(TriggerCondition.ElapsedTimeAtMost(d.AtSeconds + ExpandWindowSeconds + DropFlightSeconds));
+                            tl.Conditions.Add(TriggerCondition.BringAtLeast((uint)p.Slot, d.Transport, land[j], (uint)k));
+                            if (spec.TypeConfig.GgEnding != null) tl.Conditions.Add(TriggerCondition.SwitchIs(GgSwitch, false));
+                            tl.Players[p.Slot] = 1;
+                            foreach (var u in load)
+                                tl.Actions.Add(TriggerAction.CreateUnits((uint)p.Slot, u.UnitId, (byte)Math.Clamp(u.Count, 1, 12), land[j]));
+                            foreach (ushort uid in load.Select(u => u.UnitId).Distinct())
+                                tl.Actions.Add(TriggerAction.Order((uint)p.Slot, uid, land[j], humanLoc, 2));
+                            if (k == 1)
+                                foreach (ushort uid in escorts.Select(e => e.UnitId).Distinct())
+                                    tl.Actions.Add(TriggerAction.Order((uint)p.Slot, uid, land[j], humanLoc, 2));
+                            if (k == count) tl.Actions.Add(TriggerAction.Order((uint)p.Slot, d.Transport, land[j], homeLoc, 0));
+                            triggers.Add(tl);
+                        }
+                    }
+                    made++;
+                }
+                Console.WriteLine(land.Count == 0
+                    ? $"  [드랍] P{p.Slot + 1}: 드랍 {drops.Count}번을 넣지 못함 (플레이어 본진에 내릴 자리를 찾지 못함)"
+                    : $"  [드랍] P{p.Slot + 1}: 드랍 {made}번, 내릴 자리 {land.Count}곳");
             }
         }
 
@@ -1865,6 +2013,40 @@ public static partial class MissionSpecBuilder
                     ta.Conditions.Add(TriggerCondition.CommandAtMost(ls, COND_BUILDINGS, 0));
                     ta.Conditions.Add(TriggerCondition.SwitchIs(GgSwitch, false));
                     Concede(ta);
+
+                    // T156: it also concedes once its main has fallen and it has too little to turn the game, before its
+                    // last gas building goes: the bonus resources kept making workers and units, so the rule above came late.
+                    // Each also needs the built switch and 5:00, so no gg in an early fight; all its buildings standing
+                    // after an all-out attack, or one base of several lost, meets none of them.
+                    uint home = CornerToLoc(assignedCorners.GetValueOrDefault(loser.Slot, "NE"));
+                    void Broken(ChkTrigger t, uint men, uint zergTimes)
+                    {
+                        t.Conditions.Add(TriggerCondition.SwitchIs(GgBuiltSwitch, true));
+                        t.Conditions.Add(TriggerCondition.SwitchIs(GgSwitch, false));
+                        t.Conditions.Add(TriggerCondition.ElapsedTimeAtLeast(GgEarliestSeconds));
+                        if (loser.Race == "Zerg")
+                            foreach (var (uid, max) in GgZergFighters) t.Conditions.Add(TriggerCondition.CommandAtMost(ls, uid, max * zergTimes));
+                        else
+                            t.Conditions.Add(TriggerCondition.CommandAtMost(ls, COND_MEN, men));
+                        Concede(t);
+                    }
+                    // no town hall anywhere (a lifted command center still counts)
+                    var th = new ChkTrigger();
+                    foreach (ushort hall in GgTownHalls(loser.Race)) th.Conditions.Add(TriggerCondition.CommandAtMost(ls, hall, 0));
+                    Broken(th, GgNoHallMen, 2);
+                    // the main fallen: no town hall at its start and hardly a building there (a gas building), whatever
+                    // stands at its other bases
+                    var tm = new ChkTrigger();
+                    tm.Conditions.Add(TriggerCondition.BringAtMost(ls, COND_BUILDINGS, home, GgMainLeftBuildings));
+                    foreach (ushort hall in GgTownHalls(loser.Race)) tm.Conditions.Add(TriggerCondition.BringAtMost(ls, hall, home, 0));
+                    Broken(tm, GgMainFallenMen, 2);
+                    // nothing left to make an army with (zerg makes its army at its town halls: the first rule)
+                    if (loser.Race != "Zerg")
+                    {
+                        var tp = new ChkTrigger();
+                        foreach (ushort prod in GgProduction(loser.Race)) tp.Conditions.Add(TriggerCondition.CommandAtMost(ls, prod, 0));
+                        Broken(tp, GgNoHallMen, 1);
+                    }
                 }
                 break;
 

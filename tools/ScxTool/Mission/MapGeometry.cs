@@ -249,6 +249,46 @@ public static partial class MissionSpecBuilder
     }
 
     /// <summary>
+    /// T156: where drops land in the player's main: ground a unit stands on, 7 to 15 tiles from the player's start by
+    /// ground path (its main, past the town hall and short of the far side), on the plateau of its start when the layers
+    /// know it (not its ramp or the natural below), at least 4 tiles off every resource (not in
+    /// the mineral line, where made units would stand oddly). The side facing the computer first, as transports come
+    /// from there; each next spot at least 8 tiles from those taken. Needs the terrain layers and the player's start among
+    /// their starts; without, none.
+    /// </summary>
+    public static List<(int X, int Y)> DropSpots(IEnumerable<ChkUnit> units, MissionLayers? layers, (int X, int Y) human, (int X, int Y) ai, int count)
+    {
+        var spots = new List<(int X, int Y)>();
+        if (layers == null || count <= 0) return spots;
+        int k = layers.StartIndexAt(human.X, human.Y);
+        if (k < 0) return spots;
+        var resources = units.Where(u => u.UnitId is UNIT_MINERAL_1 or UNIT_MINERAL_2 or UNIT_MINERAL_3 or UNIT_GEYSER)
+            .Select(u => ((int)u.X, (int)u.Y)).ToList();
+        double D((int X, int Y) a, (int X, int Y) b) => Math.Sqrt(Math.Pow(a.X - b.X, 2) + Math.Pow(a.Y - b.Y, 2));
+        var found = new List<(int X, int Y)>();
+        for (int ty = 0; ty < layers.Height; ty++)
+            for (int tx = 0; tx < layers.Width; tx++)
+            {
+                var p = (X: tx * 32 + 16, Y: ty * 32 + 16);
+                double path = layers.PathTiles(k, p.X, p.Y);
+                if (double.IsNaN(path) || path < 7 || path > 15) continue;
+                if (!layers.UnitStands(p.X, p.Y, 32, 32)) continue;
+                if (resources.Any(r => D(r, p) < 4 * 32)) continue;
+                found.Add(p);
+            }
+        // on the plateau of the player's start when the layers know it (the main, not its ramp or the natural below)
+        int plateau = layers.PlateauAt(human.X, human.Y);
+        if (plateau != 0 && found.Any(p => layers.PlateauAt(p.X, p.Y) == plateau))
+            found = found.Where(p => layers.PlateauAt(p.X, p.Y) == plateau).ToList();
+        foreach (var p in found.OrderBy(p => D(p, ai)).ThenBy(p => p.Y).ThenBy(p => p.X))
+        {
+            if (spots.Count >= count) break;
+            if (spots.All(s => D(s, p) >= 8 * 32)) spots.Add(p);
+        }
+        return spots;
+    }
+
+    /// <summary>
     /// T142: where a computer's next bases stand, nearest first by ground path from its start: the middle of a town hall
     /// (4 by 3 tiles) at each expansion (a group of 4 or more mineral fields over 64, not at a start). The spot is the one
     /// the game allows (buildable, 3 tiles off every resource) closest to the group's fields and geyser, as a player would

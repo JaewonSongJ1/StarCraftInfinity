@@ -68,6 +68,16 @@ public static partial class MissionSpecBuilder
         public string? IslandAiScript { get; set; }
         /// <summary>T149: on an island map, air units made at the computer's main at set times and sent at the player's start.</summary>
         public List<AirWaveSpec> IslandAirWaves { get; set; } = new();
+        /// <summary>T156: on a ground map, a mixed group (front, firepower, support) made at the computer's main at each
+        /// attack time and sent at the player's start with the all-out attack, so no attack is one or two units.</summary>
+        public List<SquadSpec> AttackSquads { get; set; } = new();
+        /// <summary>T156: on an island map, transports flown to the edge of the player's main at the attack times; the
+        /// troops appear there as each transport arrives (a transport shot down brings none), with the air wave of the same
+        /// time as escort, which waits at the spot and attacks with them.</summary>
+        public List<DropSpec> IslandDrops { get; set; } = new();
+        /// <summary>T156: an early drop with the transports the computer starts with (on any map), as the AI scripts of
+        /// ground maps never use transports; null none.</summary>
+        public DropSpec? OpeningDrop { get; set; }
         public List<UnitGroupSpec> Units { get; set; } = new();
         /// <summary>An enemy computer's forces by the rule table (T052), placed on the map by the builder; null: Units only.</summary>
         public EnemyForces.Deployment? Deployment { get; set; }
@@ -133,6 +143,30 @@ public static partial class MissionSpecBuilder
         public uint AtSeconds { get; set; }
         public ushort UnitId { get; set; }
         public int Count { get; set; }
+    }
+
+    /// <summary>T156: so many units of one type.</summary>
+    public class WaveUnit
+    {
+        public ushort UnitId { get; set; }
+        public int Count { get; set; }
+    }
+
+    /// <summary>T156: a mixed attack group made at a game second.</summary>
+    public class SquadSpec
+    {
+        public uint AtSeconds { get; set; }
+        public List<WaveUnit> Units { get; set; } = new();
+    }
+
+    /// <summary>T156: a drop at a game second: one load per transport (its count is the number of loads). With
+    /// OwnTransports, the computer's transports already on the map fly (none made).</summary>
+    public class DropSpec
+    {
+        public uint AtSeconds { get; set; }
+        public ushort Transport { get; set; } = 11;
+        public List<List<WaveUnit>> Loads { get; set; } = new();
+        public bool OwnTransports { get; set; }
     }
 
     /// <summary>T146: who concedes and what the screen shows: a chat-like line in the loser's colour, then the announcer's line.</summary>
