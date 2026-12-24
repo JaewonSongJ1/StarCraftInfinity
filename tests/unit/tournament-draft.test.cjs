@@ -144,8 +144,8 @@ test("notices are gone but the select-screen line; the three casters and the str
   assert.equal(sc.players.Terran.gameId, "SlayerS_`BoxeR`");
   assert.equal(sc.players.Zerg.gameId, "[NC]...YellOw");
   assert.equal(sc.players.Protoss.gameId, "[OOPS]REACH");
-  // T150: every opponent in a route has the id the user gave, except 장진남 (not known yet).
-  const ids = { "김신덕": "SinDoki", "임성춘": "IntoTheRain", "이근택": "Tis)Isaac", "김정민": "TheMarine", "조정현": "V", "박정석": "[OOPS]REACH", "장진남": null };
+  // T150, T152: every opponent in a route has the id the user gave.
+  const ids = { "김신덕": "SinDoki", "임성춘": "IntoTheRain", "이근택": "Tis)Isaac", "김정민": "TheMarine", "조정현": "V", "박정석": "[OOPS]REACH", "장진남": "Kiss)Jinam" };
   for (const [name, id] of Object.entries(ids)) assert.equal(sc.entrants.find(e => e.name === name).gameId, id, name);
 });
 
