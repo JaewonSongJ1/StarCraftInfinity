@@ -35,7 +35,7 @@
 
 ## 작업 규칙
 
-- **맵·층 파일은 Git에 넣지 않는다.** `.scx`·`.scm`·`.layers`, Blizzard 맵·타일셋 원본은 저장소 밖(`work/`, 사용자 Maps 폴더)에 둔다. 원본 zip은 고치지 않고, 사용자 실험 폴더(`StarCraftInfinity-MapGenerator`)의 스크립트는 실행하지 않는다.
+- **맵 파일**: 기본 맵(`base_maps/original/`)과 테스트용 맵은 저장소에 둔다(사용자 결정 2026-12-24, T125). 전체 맵 풀은 `work/base_maps/`와 Supabase Storage에 둔다. Blizzard 타일셋 원본(cv5·vf4)은 저장소 밖(`work/`)에 둔다. 원본 zip은 고치지 않고, 사용자 실험 폴더(`StarCraftInfinity-MapGenerator`)의 스크립트는 실행하지 않는다.
 - **확인용 맵**은 `C:\Users\jaewon.song\Documents\StarCraft\Maps\T###_test\`에 넣고 `README.txt`에 볼 것을 적는다.
 - **풀 전체 점검**: 배치·생성 규칙을 바꾸면 공식 풀 2,260미션 전·후 수치를 작업 기록에 표로 남긴다.
 - **런처**는 .NET Framework의 `csc.exe`로 빌드하므로 C# 5 문법만 쓴다. `Program.cs`를 고치면 `StarCraftInfinity.exe`도 다시 빌드해서 함께 커밋한다. 이 파일은 병합이 안 되는 실행 파일이라 한 번에 한 작업만 건드린다.

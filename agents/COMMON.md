@@ -120,7 +120,7 @@ dotnet run --project tools/ScxTool -c Release -- serve . 5061 -debug=true
 - **EUD 금지**: 맵은 순정 `.scx` 기능만 쓴다.
 - **Gemini 생각 수준**: 기본 모델 `gemini-4-helium`에 `thinkingConfig.thinkingLevel`(기본 medium)을 넣는다(사용자 결정 2026-12-23, T062). 받지 않는 모델(예: `gemini-3.5-flash-lite`는 HTTP 400)에는 생각 없이 한 번만 다시 부른다. 다른 곳에 새로 `thinkingConfig`를 넣을 때도 이 규칙을 따른다.
 - **문구**: "취미"라는 단어를 쓰지 않는다. 법적 고지는 전역 푸터에만 둔다.
-- **기존 게임 자산 금지**: Blizzard의 이미지·음악·맵을 저장소에 넣지 않는다 (`reference/`는 Git 제외). 매퍼들이 공개한 대회용 공식 맵은 생성형 맵 엔진이 나올 때까지 미션 기본 맵으로 쓰되, Git에는 넣지 않고 `work/base_maps/`(로컬)와 Supabase Storage(온라인)에만 둔다 (사용자 결정 2026-12-22, 계획 P011).
+- **기존 게임 자산**: Blizzard의 이미지·음악·타일셋 원본(cv5·vf4 등)은 저장소에 넣지 않는다 (`reference/`는 Git 제외). 매퍼들이 공개한 대회·커뮤니티 맵(.scx·.scm)은 미션 기본 맵으로 쓰고 저장소에 넣어도 된다 — 수익 활동이 없는 프로젝트라 맵 저작권을 크게 걱정하지 않는다(사용자 결정 2026-12-24, T125). 전체 풀(수백 개)은 계속 `work/base_maps/`(로컬)와 Supabase Storage(온라인)에 두고, 저장소에는 `base_maps/original/` 기본 맵과 테스트용 맵만 둔다.
 - **버전**: `연도.공개릴리즈.웹업로드.로컬업데이트` (`PatchNote.md` 머리말 참고). 총괄만 올린다.
 - **사용자에게 답할 때**: 간결한 한국어로, 쉬운 말로 쓴다.
 - **사용자 확인이 필요한 일**: main push(배포), 파일 대량 삭제, Supabase·Cloud Run 설정 변경, 비용이 드는 작업.
