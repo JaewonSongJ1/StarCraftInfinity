@@ -108,6 +108,7 @@ function renderScenarioSelect() {
       </div>
     </div>
     <div class="prev-kind">${t("meta_kind")}: ${isFixed ? t("kind_fixed_full") : t("kind_generative_full")}</div>
+    ${isStartLayoutKnown(sc) ? "" : `<div class="prev-start-note">${t("start_layout_varies")}</div>`}
   `;
 
   const resetBtn = document.getElementById("btnSelectReset");
@@ -143,6 +144,12 @@ function openScenarioIntro(sc) {
   document.getElementById("introArc").textContent = sc.arc;
   document.getElementById("introTitle").textContent = sc.name;
   document.getElementById("introDesc").textContent = sc.description;
+  // A varying start (T135): no layout is promised before the server picks it.
+  const startNote = document.getElementById("introStartNote");
+  if (startNote) {
+    startNote.hidden = !isVaryingStart(sc);
+    startNote.textContent = t("start_layout_varies");
+  }
   const isFixed = sc.kind === "fixed";
   const raceWrap = document.querySelector(".race-picker-wrap");
   const mcWrap = document.querySelector(".mission-count-wrap");
@@ -177,8 +184,15 @@ function updateWrHeaderFactionUi(sc) {
   }
 }
 
-function enterWarRoom() {
+async function enterWarRoom() {
   const sc = getScenario();
+  // A campaign whose varying start this page has not seen yet (another browser, cleared storage):
+  // the server's layout comes first, so the written placeholder is never drawn (T135).
+  if (!isStartLayoutKnown(sc) && progressMap[sc.id]) {
+    showBusyOverlay(t("start_layout_loading_title"), t("start_layout_loading_text"));
+    try { await fetchServerScenarioState(sc.id); } finally { hideBusyOverlay(); }
+    if (activeScenarioId !== sc.id) return;
+  }
   const fp = sc.nodes.find(n => n.flashpoint) || sc.nodes[0];
   selectedNodeId = fp ? fp.id : null;
   resetMapZoom();

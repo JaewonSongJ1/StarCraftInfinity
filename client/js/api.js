@@ -282,6 +282,9 @@ function applyServerScenarioState(sc, payload) {
   sc._triggeredEvents = new Set(Array.isArray(ws.triggeredEvents) ? ws.triggeredEvents : []);
   sc._arrivalGrace = ws.arrivalGrace ? { ...ws.arrivalGrace } : {};
 
+  // The server's owners are this campaign's real start (T133/T135), so they may be shown and saved.
+  if (Array.isArray(ws.nodes) && ws.nodes.length > 0) sc._layoutKnown = true;
+
   if (window.TerritoryEngine?.StrategicGraph) {
     new window.TerritoryEngine.StrategicGraph(sc).rebuildPolygons(ws.playerFactionId || getPlayerFactionId(sc));
   }
