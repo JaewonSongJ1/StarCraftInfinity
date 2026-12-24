@@ -441,9 +441,9 @@ public struct TriggerAction
     public static TriggerAction DisplayText(uint textStrId) => new() { TextString = textStrId, ActionType = 9, Flags = 0x04 };
     public static TriggerAction CenterView(uint loc1Based) => new() { SourceLocation = loc1Based, ActionType = 10 };
     public static TriggerAction SetMissionObjectives(uint textStrId) => new() { TextString = textStrId, ActionType = 12 };
-    /// <summary>Run AI Script without a location (action 15), as real maps run "Suic" and "SuiR" (T139).</summary>
     /// <summary>Set Switch (13): the switch number (0-based) in the second group, 4 set / 5 clear, as the campaign maps have it.</summary>
     public static TriggerAction SetSwitch(uint switch0, bool set = true) => new() { SecondGroup = switch0, ActionType = 13, Number = (byte)(set ? 4 : 5) };
+    /// <summary>Run AI Script without a location (action 15), as real maps run "Suic" and "SuiR" (T139).</summary>
     public static TriggerAction RunAiScript(string fourCC) => new() { SecondGroup = FourCC(fourCC), ActionType = 15 };
     public static TriggerAction RunAiScriptAtLocation(string fourCC, uint loc1Based)
         => new() { SourceLocation = loc1Based, SecondGroup = FourCC(fourCC), ActionType = 16 };
