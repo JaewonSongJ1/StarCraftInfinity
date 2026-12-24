@@ -45,3 +45,4 @@ handoff/
 campaign/deployed_missions.json
 # Terrain layers sit next to maps and are rebuilt (T057)
 *.layers
+!base_maps/original/*.layers
