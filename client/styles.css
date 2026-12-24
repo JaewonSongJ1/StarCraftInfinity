@@ -4406,9 +4406,6 @@ body {
 @keyframes tnNowPulse { 0%, 100% { stroke-opacity: 1; } 50% { stroke-opacity: 0.35; } }
 @media (prefers-reduced-motion: reduce) { #bracketMap .box.now { animation: none; } }
 
-.brief-line { margin-top: 6px; line-height: 1.55; }
-.brief-line b { color: var(--sc-gold); font-weight: 700; margin-right: 4px; }
-
 .preview-map-thumb.bracket-thumb { background: #0a0507; }
 .prev-select-note { margin-top: 10px; font-size: 12px; color: var(--muted); }
 /* T154: the tournament intro has no mission count or voice option, so the right panel is only as wide as
