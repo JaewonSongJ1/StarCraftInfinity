@@ -380,6 +380,7 @@ public struct TriggerCondition
     public static TriggerCondition Always() => new() { ConditionType = 22 };
     public static TriggerCondition BriefingCondition() => new() { ConditionType = 13 };
     public static TriggerCondition ElapsedTimeAtLeast(uint seconds) => new() { Amount = seconds, Comparison = 0, ConditionType = 12 };
+    public static TriggerCondition ElapsedTimeAtMost(uint seconds) => new() { Amount = seconds, Comparison = 1, ConditionType = 12 };
     public static TriggerCondition CommandAtMost(uint playerOrGroup, ushort unitType, uint count)
         => new() { Group = playerOrGroup, Amount = count, UnitType = unitType, Comparison = 1, ConditionType = 2 };
     public static TriggerCondition BringAtLeast(uint playerOrGroup, ushort unitType, uint location1Based, uint count)

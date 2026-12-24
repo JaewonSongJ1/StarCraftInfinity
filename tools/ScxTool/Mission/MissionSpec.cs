@@ -58,6 +58,11 @@ public static partial class MissionSpecBuilder
         public uint BonusGasPerMinute { get; set; }
         /// <summary>T139: game seconds at which a computer sends all its units to attack (stock script "Suic").</summary>
         public List<uint> AttackAtSeconds { get; set; } = new();
+        /// <summary>T142: game seconds at which a computer gets its next base (natural first): a town hall and workers at
+        /// the expansion, and the stock "Area Town" script there. Skipped while the player has units there.</summary>
+        public List<uint> ExpandAtSeconds { get; set; } = new();
+        /// <summary>T142: workers each such base starts with.</summary>
+        public int ExpandWorkers { get; set; } = 6;
         public List<UnitGroupSpec> Units { get; set; } = new();
         /// <summary>An enemy computer's forces by the rule table (T052), placed on the map by the builder; null: Units only.</summary>
         public EnemyForces.Deployment? Deployment { get; set; }

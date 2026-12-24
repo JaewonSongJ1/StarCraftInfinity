@@ -248,6 +248,92 @@ public static partial class MissionSpecBuilder
         return spots;
     }
 
+    /// <summary>
+    /// T142: where a computer's next bases stand, nearest first by ground path from its start: the middle of a town hall
+    /// (4 by 3 tiles) at each expansion (a group of 4 or more mineral fields over 64, not at a start). The spot is the one
+    /// the game allows (buildable, 3 tiles off every resource) closest to the group's fields and geyser, as a player would
+    /// put it. Only expansions clearly nearer to the computer than to the player on the ground, so it never expands at
+    /// the player's door, and only those the player can walk to. One with a geyser counts as 25 tiles nearer than one
+    /// without. When the layers do not join the two starts on the ground (Neo Hall of Valhalla 2.0: they miss the ramps
+    /// out of the mains) the ground ways are unknown, and the straight way counts. Needs the terrain layers; without
+    /// them, none.
+    /// </summary>
+    public static List<(int X, int Y)> TownHallSpots(IEnumerable<ChkUnit> units, MissionLayers? layers, (int X, int Y) from, (int X, int Y) avoid, int count)
+    {
+        var spots = new List<(int X, int Y)>();
+        if (layers == null || count <= 0) return spots;
+        var list = units.ToList();
+        var fields = list.Where(u => u.UnitId is UNIT_MINERAL_1 or UNIT_MINERAL_2 or UNIT_MINERAL_3 && u.ResourceAmount > 64)
+            .Select(u => ((int)u.X, (int)u.Y)).ToList();
+        var geysers = list.Where(u => u.UnitId == UNIT_GEYSER).Select(u => ((int)u.X, (int)u.Y)).ToList();
+        double D((int X, int Y) a, (int X, int Y) b) => Math.Sqrt(Math.Pow(a.X - b.X, 2) + Math.Pow(a.Y - b.Y, 2));
+
+        var groups = new List<List<(int X, int Y)>>();
+        foreach (var m in fields)
+        {
+            var g = groups.FirstOrDefault(g => g.Any(o => D(o, m) <= 4 * 32));
+            if (g == null) groups.Add(new() { m }); else g.Add(m);
+        }
+        // fields of one base that the 4-tile link split (a line each side of the town hall) are one group
+        for (bool merged = true; merged;)
+        {
+            merged = false;
+            for (int i = 0; i < groups.Count && !merged; i++)
+                for (int j = i + 1; j < groups.Count && !merged; j++)
+                    if (D(Mid(groups[i]), Mid(groups[j])) <= 12 * 32) { groups[i].AddRange(groups[j]); groups.RemoveAt(j); merged = true; }
+        }
+        static (int X, int Y) Mid(List<(int X, int Y)> g) => ((int)g.Average(p => p.X), (int)g.Average(p => p.Y));
+
+        int fromK = layers.StartIndexAt(from.X, from.Y), avoidK = layers.StartIndexAt(avoid.X, avoid.Y);
+        int[]? fromDist = fromK < 0 ? layers.DistanceFrom(from.X, from.Y) : null;
+        int[]? avoidDist = avoidK < 0 ? layers.DistanceFrom(avoid.X, avoid.Y) : null;
+        double PathFrom((int X, int Y) p) => fromK >= 0 ? layers.PathTiles(fromK, p.X, p.Y) : Steps(layers.AtNear(fromDist!, p.X, p.Y));
+        double PathAvoid((int X, int Y) p) => avoidK >= 0 ? layers.PathTiles(avoidK, p.X, p.Y) : Steps(layers.AtNear(avoidDist!, p.X, p.Y));
+        static double Steps(int d) => d == int.MaxValue ? double.PositiveInfinity : d / 32.0;
+        // the starts not joined on the layers: the straight way
+        bool walled = double.IsInfinity(PathFrom(avoid));
+
+        var found = new List<((int X, int Y) Spot, double Path)>();
+        foreach (var g in groups.Where(g => g.Count >= 4))
+        {
+            var mid = Mid(g);
+            if (D(mid, from) <= 12 * 32 || D(mid, avoid) <= 12 * 32) continue;    // a start's own minerals
+            var gas = geysers.Where(q => D(q, mid) <= 12 * 32).OrderBy(q => D(q, mid)).Cast<(int X, int Y)?>().FirstOrDefault();
+            (int X, int Y)? best = null;
+            double bestScore = double.MaxValue;
+            int mtx = mid.X >> 5, mty = mid.Y >> 5;
+            for (int ty = mty - 10; ty <= mty + 10; ty++)
+                for (int tx = mtx - 10; tx <= mtx + 10; tx++)
+                {
+                    if (!layers.TerrainFits(tx, ty, 4, 3, townHall: true)) continue;
+                    var c = (tx * 32 + 64, ty * 32 + 48);
+                    if (g.Any(f => D(f, c) > 10 * 32)) continue;
+                    double score = g.Sum(f => D(f, c)) + (gas is { } q ? 2 * D(q, c) : 0);
+                    if (score < bestScore) { bestScore = score; best = c; }
+                }
+            if (best is not { } spot) continue;
+            double pf, pa;
+            if (!walled) { pf = PathFrom(spot); pa = PathAvoid(spot); }
+            else { pf = D(spot, from) / 32; pa = D(spot, avoid) / 32; }
+            if (double.IsInfinity(pf) || double.IsNaN(pf) || double.IsInfinity(pa) || !(pf < pa * 0.9)) continue;
+            found.Add((spot, pf + (gas == null ? 25 : 0)));
+        }
+        foreach (var f in found.OrderBy(f => f.Path))
+            if (spots.Count < count && spots.All(s => D(s, f.Spot) > 10 * 32)) spots.Add(f.Spot);
+        return spots;
+    }
+
+    /// <summary>T142: a race's town hall and worker (unit ids) for a trigger-made base.</summary>
+    public static (ushort Hq, ushort Worker) RaceTownUnits(string? race) => race switch
+    {
+        "Zerg" => (131, 41),
+        "Protoss" => (154, 64),
+        _ => (106, 7),
+    };
+
+    /// <summary>T142: the stock "Expansion ... Campaign Area Town" script of a race (the campaign maps run ZARx at a location).</summary>
+    public static string AreaTownScript(string? race) => race switch { "Zerg" => "ZARx", "Protoss" => "PARx", _ => "TARx" };
+
     private static IEnumerable<string[]> Combinations(string[] items, int k)
     {
         if (k == 0) { yield return Array.Empty<string>(); yield break; }

@@ -32,6 +32,12 @@ public static partial class MissionSpecBuilder
     /// <summary>T139: the stock AI script "Send All Units on Strategic Suicide Missions".</summary>
     public const string AiScriptAllOut = "Suic";
     private const ushort COND_BUILDINGS = 231;
+    /// <summary>T142: locations of a computer's trigger-made bases, two each (the town hall's box, the area watched round it).</summary>
+    public const uint ExpandFirstLoc = 33;
+    /// <summary>T142: a base comes only this long after its time; later the moment has passed (the player holds the way, say).</summary>
+    public const uint ExpandWindowSeconds = 300;
+    /// <summary>T142: the area round a base the player must have no unit in, and the computer no building, for it to come.</summary>
+    public const int ExpandWatchPx = 10 * 32;
 
     /// <summary>
     /// A player-visible text without anything that says where a force starts on the map (T027): the
@@ -1427,6 +1433,8 @@ public static partial class MissionSpecBuilder
         var human = spec.Players.FirstOrDefault(p => p.Type == "Human") ?? spec.Players.First();
         uint humanSlot = (uint)human.Slot;
 
+        uint expandLoc = ExpandFirstLoc;   // T142: the next free location for a trigger-made base
+
         // Player init triggers
         foreach (var p in spec.Players)
         {
@@ -1484,6 +1492,40 @@ public static partial class MissionSpecBuilder
                     ta.Actions.Add(TriggerAction.RunAiScript(AiScriptAllOut));   // action 15, as real maps run it
                     triggers.Add(ta);
                 }
+            // T142: the computer's next bases at set times. The campaign scripts hardly expand, so the trigger builds the
+            // town hall and its workers at the expansion and runs the stock "Area Town" script there (action 16, as the
+            // campaign maps run ZARx). Only while its main still stands, the player has no unit round the spot (nothing
+            // appears in front of the player) and it has not built there itself; within a window after the time.
+            if (p.Type == "Computer" && p.ExpandAtSeconds.Count > 0)
+            {
+                var times = p.ExpandAtSeconds.Where(s => s > 0).Distinct().OrderBy(s => s).ToList();
+                var aiPos = corners[actualCorner];
+                var spots = TownHallSpots(units, layers, aiPos, humanPos, times.Count);
+                var (hq, worker) = RaceTownUnits(p.Race);
+                for (int k = 0; k < spots.Count; k++)
+                {
+                    if (expandLoc + 1 > 63) break;   // location 64 is Anywhere
+                    var (sx, sy) = spots[k];
+                    uint hall = expandLoc++, watch = expandLoc++;
+                    SetLoc((int)hall, (uint)(sx - 64), (uint)(sy - 48), (uint)(sx + 64), (uint)(sy + 48), $"Expand_{p.Slot}_{k + 1}");
+                    SetLoc((int)watch, (uint)Math.Max(0, sx - ExpandWatchPx), (uint)Math.Max(0, sy - ExpandWatchPx),
+                        (uint)Math.Min(mapPxW, sx + ExpandWatchPx), (uint)Math.Min(mapPxH, sy + ExpandWatchPx), $"Expand_{p.Slot}_{k + 1}_Area");
+                    var te = new ChkTrigger();
+                    te.Conditions.Add(TriggerCondition.ElapsedTimeAtLeast(times[k]));
+                    te.Conditions.Add(TriggerCondition.ElapsedTimeAtMost(times[k] + ExpandWindowSeconds));
+                    te.Conditions.Add(TriggerCondition.BringAtLeast((uint)p.Slot, COND_BUILDINGS, CornerToLoc(actualCorner), 1));
+                    te.Conditions.Add(TriggerCondition.BringAtMost(humanSlot, COND_ANY_UNIT, watch, 0));
+                    te.Conditions.Add(TriggerCondition.BringAtMost((uint)p.Slot, COND_BUILDINGS, watch, 0));
+                    te.Players[p.Slot] = 1;
+                    te.Actions.Add(TriggerAction.CreateUnits((uint)p.Slot, hq, 1, hall));
+                    te.Actions.Add(TriggerAction.CreateUnits((uint)p.Slot, worker, (byte)Math.Clamp(p.ExpandWorkers, 1, 12), hall));
+                    te.Actions.Add(TriggerAction.RunAiScriptAtLocation(AreaTownScript(p.Race), hall));
+                    triggers.Add(te);
+                }
+                if (expandLoc > ExpandFirstLoc) doc.SetSectionData("MRGN", mrgn);
+                if (spots.Count < times.Count)
+                    Console.WriteLine($"  [확장] P{p.Slot + 1}: 확장 자리 {spots.Count}/{times.Count}곳 (지형 레이어가 없거나 자리가 모자람)");
+            }
         }
 
         // Timed raid (T036): the enemy base was in sight at the start; the revealers go after a while.
