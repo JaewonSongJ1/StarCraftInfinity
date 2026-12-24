@@ -1,1 +1,1 @@
-window.SCI_VERSION = "26.0.9.6";
+window.SCI_VERSION = "26.0.9.7";
