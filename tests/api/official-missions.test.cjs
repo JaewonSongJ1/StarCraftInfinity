@@ -12,6 +12,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const { spawnSync } = require("node:child_process");
+const { checkPoolInParts } = require("./pool-parts.cjs");
 
 const LOCAL_WS = process.env.SCI_LOCAL_WS;
 const SCXTOOL = LOCAL_WS ? path.join(LOCAL_WS, "..", "server", "ScxTool.dll") : "";
@@ -215,7 +216,8 @@ test("an observer start location without minerals takes no force", { skip: !enab
 // with a victory trigger, the briefing and all their texts (T026 completion check).
 const REAL_POOL = path.resolve(__dirname, "..", "..", "work", "base_maps", "official");
 const hasRealPool = fs.existsSync(path.join(REAL_POOL, "catalog.json"));
-test("every map of the imported official pool makes complete missions", { skip: (!enabled || !hasRealPool) && "no imported official pool on this machine" }, () => {
-  const r = scxTool("check-pool-missions", REAL_POOL);
-  assert.equal(r.status, 0, r.out.slice(-3000));
+test("every map of the imported official pool makes complete missions", { skip: (!enabled || !hasRealPool) && "no imported official pool on this machine" }, async () => {
+  // in parts side by side (T136): the same maps, missions and seeds as one run
+  const [r] = await checkPoolInParts(SCXTOOL, [{ pool: REAL_POOL }]);
+  assert.ok(r.ok, r.problems.join("; ") + "\n" + r.out.split("\n").filter(l => /\.scx \/ /.test(l)).slice(0, 20).join("\n"));
 });
