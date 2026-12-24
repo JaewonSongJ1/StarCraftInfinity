@@ -31,7 +31,7 @@ public static class BaseMapCatalog
     private const int ResourceClusterRadius = 10 * 32;
     private const int StartBaseRadius = 12 * 32;
     private const int FortressRadius = 15 * 32;
-    // Mineral fields this small are walls (OriginalBaseMapGenerator.WallMineralAmount): obstacles, not income.
+    // Mineral fields this small are walls (map makers use 8 or so): obstacles, not income.
     private const uint WallMineralMax = 64;
 
     public sealed class Entry
