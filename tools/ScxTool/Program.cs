@@ -630,6 +630,9 @@ class Program
             case "terrain-sheet":
                 // ScxTool terrain-sheet <dir> <names.txt> <out.html> (T118): terrain minimaps of the listed maps on one page
                 return MapTerrainStats.Sheet(args[1], args[2], args[3]);
+            case "build-ladder-match":
+                // ScxTool build-ladder-match <mapsDir> <baseMap> <outDir> <outFile> <humanRace> <humanCorner> <aiRace> <aiCorner> <level> [style] [title] (T139)
+                return LadderMatch.Command(args);
             default:
                 Console.WriteLine($"Unknown command: {args[0]}");
                 return 1;

@@ -26,6 +26,11 @@ public static partial class MissionSpecBuilder
         ? Math.Clamp(spec.TypeConfig.SurvivalSeconds, MinRaidSeconds, MaxRaidSeconds)
         : spec.TypeConfig.SurvivalSeconds;
     private const ushort COND_ANY_UNIT = 229;
+    /// <summary>T139: minutes of game time a computer's bonus resources come in (one trigger a minute).</summary>
+    public const uint BonusMinutes = 45;
+    private const byte ModifierAdd = 8;
+    /// <summary>T139: the stock AI script "Send All Units on Strategic Suicide Missions".</summary>
+    public const string AiScriptAllOut = "Suic";
     private const ushort COND_BUILDINGS = 231;
 
     /// <summary>
@@ -1457,6 +1462,28 @@ public static partial class MissionSpecBuilder
                 }
             }
             if (t.Actions.Count > 0) triggers.Add(t);
+
+            // T139: a computer's strength beyond its AI script, with stock triggers only (no EUD): resources added
+            // each minute of game time, and timed attacks ("Send All Units on Strategic Suicide Missions")
+            if (p.Type == "Computer" && (p.BonusOrePerMinute > 0 || p.BonusGasPerMinute > 0))
+                for (uint minute = 1; minute <= BonusMinutes; minute++)
+                {
+                    var tb = new ChkTrigger();
+                    tb.Conditions.Add(TriggerCondition.ElapsedTimeAtLeast(minute * 60));
+                    tb.Players[p.Slot] = 1;
+                    if (p.BonusOrePerMinute > 0) tb.Actions.Add(TriggerAction.SetResources((uint)p.Slot, p.BonusOrePerMinute, 0, ModifierAdd));
+                    if (p.BonusGasPerMinute > 0) tb.Actions.Add(TriggerAction.SetResources((uint)p.Slot, p.BonusGasPerMinute, 1, ModifierAdd));
+                    triggers.Add(tb);
+                }
+            if (p.Type == "Computer")
+                foreach (uint at in p.AttackAtSeconds.Where(s => s > 0).Distinct().OrderBy(s => s))
+                {
+                    var ta = new ChkTrigger();
+                    ta.Conditions.Add(TriggerCondition.ElapsedTimeAtLeast(at));
+                    ta.Players[p.Slot] = 1;
+                    ta.Actions.Add(TriggerAction.RunAiScriptAtLocation(AiScriptAllOut, CornerToLoc(actualCorner)));
+                    triggers.Add(ta);
+                }
         }
 
         // Timed raid (T036): the enemy base was in sight at the start; the revealers go after a while.
