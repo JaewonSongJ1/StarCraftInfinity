@@ -23,7 +23,7 @@
    - `"본 프로젝트는 Blizzard Entertainment와 무관한 비공식 팬 프로젝트이며, StarCraft의 상표권과 저작권은 Blizzard Entertainment에 있습니다."`
 4. **에셋 및 저작권 정화**:
    - 오프닝·메뉴에 사용된 공식 `StarCraft_logo.svg`를 100% 오리지널 디자인 워드마크/로고로 교체합니다.
-   - 온라인 서버가 `.scx` 빌드에 사용하는 베이스 맵은 블리자드 공식 맵을 일절 포함하지 않고, **100% 자체 제작 오리지널 베이스 맵**만 사용합니다.
+   - 온라인 서버가 `.scx` 빌드에 사용하는 베이스 맵은 블리자드 공식 맵을 포함하지 않습니다. 매퍼들이 공개한 대회·커뮤니티 맵 풀(Supabase Storage)을 쓰고, 받지 못하면 `base_maps/original/`의 고른 대회 맵 36개를 씁니다(2026-12-24 결정, T125).
    - 시나리오 캐릭터·지명·일러스트 역시 공식 정사 인물과 저작권 성역명을 배제한 오리지널 에셋만 유지합니다.
 
 ---
@@ -102,7 +102,7 @@ flowchart LR
 
 ### Section 2. 100% 오리지널 베이스 맵 정화 & 스트리밍 `.scx` / `.rep` API
 - **구현 내용**:
-  1. 블리자드 공식 맵에 의존하지 않는 **100% 자체 제작 오리지널 4인용/8인용 지형 베이스 `.scx` 맵 4~6종** 제작 및 `base_maps/original/` 내장 (Twilight, Badlands, Ashworld, Jungle, Ice, Space Platform 등 타일셋 대응).
+  1. ~~100% 자체 제작 오리지널 베이스 맵 제작~~ → 2026-12-24 바뀜: 맵 생성은 별도 프로젝트(StarCraftInfinity-MapGenerator) 몫. `base_maps/original/`에는 대회 맵 풀에서 고른 36개(타일셋 7종, 지형 층 포함)를 둠 (T125).
   2. `CampaignServer.cs` 확장:
      - 미션 생성 시 로컬 StarCraft 폴더 직접 복사 외에 **메모리/임시 버퍼에서 `.scx` 바이너리를 직접 내려주는 `GET /api/missions/{missionId}/download`** 엔드포인트 추가
      - `POST /api/complete-mission`이 로컬 `LastReplay.rep` 경로 탐색 외에 **HTTP 요청 바디(multipart 또는 base64)로 업로드된 `.rep` 바이너리**를 직접 `ReplayAnalyzer`로 분석하도록 확장
