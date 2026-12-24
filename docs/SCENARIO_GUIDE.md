@@ -1,6 +1,7 @@
 # 시나리오 작성 규약 (SCENARIO GUIDE)
 
 **StarCraft Infinity**에서 새 시나리오를 추가하거나 기존 시나리오를 고칠 때 따르는 작성 규약입니다.
+Claude Code에서는 `scenario-authoring` skill(`.claude/skills/scenario-authoring/SKILL.md`)이 이 문서를 따라 만드는 순서를 안내하고, 검사 스크립트 `node .claude/skills/scenario-authoring/check-scenario.cjs scenarios/<id>`가 ⑨ 점검표의 대부분을 확인합니다(T128).
 
 시나리오는 두 층으로 나눕니다.
 - **서사 가이드(`SCENARIO.md`)**: 사람과 AI가 읽는 세계관, 분위기, 인물, 금기 사항.
@@ -61,6 +62,7 @@ scenarios/<scenario_id>/
 | 필드 | 설명 | 읽는 곳 |
 |---|---|---|
 | `id`, `name`, `color` | 세력 id, 표시 이름, 지도 색. | 서버·화면 |
+| `nameEn` *(선택)* | 세력의 영어 이름. 영어 화면의 엔딩 문구에 `{faction}`을 쓰면 필요하다(없으면 그 문구 대신 기본 문구가 나온다). 지금은 어느 시나리오에도 없어 영어 엔딩에 `{faction}`을 쓰지 않는다. | 화면 |
 | `race` | `Terran` / `Zerg` / `Protoss`. 종족마다 플레이어가 고를 수 있는 세력이 하나다. | 서버·화면 |
 | `power`, `status`, `leader` | 처음 세력력, 처음 상황 한 줄, 지도자 이름. `leader`에 적힌 인물은 `briefingCast`에서 `isLeader: true`다. | 서버 |
 | `doctrine` | 교리: AI 성향과 병력 구성, 브리핑 어조를 한 문장으로 (예: "공성·방어·채굴 — …"). | 서버 |
@@ -81,10 +83,10 @@ scenarios/<scenario_id>/
 
 | 필드 | 설명 | 읽는 곳 |
 |---|---|---|
-| `nodes[]` | 도시(지도 위 점). `id`, `regionId`(속한 지역, `map.geojson`의 지역 id), `name`, `lon`·`lat`(지도 좌표), `owner`(처음 주인 세력), `tileset`(미션 맵을 고를 때 쓰는 타일셋), `mission`·`strength`(표시용 짧은 말), `brief`(지역 설명 2문장), `isIsland`, `strategicTags`, `flashpoint`(선택, 첫 격전지), `file`(선택, 옛 고정 미션 파일 이름). | 서버·화면 |
+| `nodes[]` | 도시(지도 위 점). `id`, `regionId`(속한 지역, `map.geojson`의 지역 id), `name`, `lon`·`lat`(지도 좌표), `owner`(처음 주인 세력), `tileset`(미션 맵을 고를 때 쓰는 타일셋: `Badlands`, `Space Platform`, `Installation`, `Ashworld`, `Jungle`, `Desert`, `Ice`, `Twilight` 중 하나), `mission`·`strength`(표시용 짧은 말. 예: `"본거지"`, `"초기 교두보"`, `"보통"`), `brief`(지역 설명 2문장), `isIsland`, `strategicTags`, `flashpoint`(선택, 첫 격전지), `file`(선택, 옛 고정 미션 파일 이름). | 서버·화면 |
 | `strategicTags` | `capital`(본거지), `choke`(요충지), `resource`(자원), `port`(항구), `island`(섬). 지형 분석과 미션 종류 선택에 쓴다. | 서버 |
 | `routes` | 도시 id 두 개짜리 목록 `[["a","b"], ...]`. 침공 경로(그래프의 간선). | 서버·화면 |
-| `territoryMap` | 지역 id → 처음 주인 세력 id. | 서버·화면 |
+| `territoryMap` | 지역 id → 처음 주인 세력 id. 도시가 없는 지역도 주인을 적으면 지도에 그 색으로 칠해진다(타로스는 지도의 28개 지역 모두). | 서버·화면 |
 | `mapBackdrop` | 전쟁 지도 배경. ⑩절. | 화면 |
 | `previewImage` *(선택)* | 선택 화면 미니맵 이미지. ⑩절. | 화면 |
 | `initialLayoutsByRace` *(지구 침공)* | 종족별 처음 배치. `{ "Zerg": { "nodeOwners": {...}, "flashpointId": "beijing" }, ... }`. | 서버·화면 |
@@ -100,6 +102,7 @@ scenarios/<scenario_id>/
 | `heroes[]` | 처음 영웅 목록. 화면이 개수를 센다. `id`, `name`, `title`, `race`, `status`(`Alive`), `level`, `xp`, `nextXp`, `hp`, `armor`, `damage`, `avatar`(한 글자), `kills`(선택). | 화면 |
 
 - 미션에 나오는 야전 영웅의 이름과 직함은 세력의 `fieldHero`(②)에서 옵니다(T067). 이 목록에서는 개수와 처음 값만 쓰입니다.
+- 새 시나리오는 비워 두거나(`[]`) 세력 지도자 몇 명을 넣습니다. 기존 시나리오의 수치(`hp` 120~500, `level` 1)를 그대로 따라 쓰면 됩니다.
 - 정사 영웅 이름은 쓰지 않습니다(⑨).
 
 ### ⑤ 이야기와 진행 (`raceStorylines`, `historicalEvents`, `historicalBattles`, `campaignYears`, `timeline`, `history`)
@@ -222,6 +225,7 @@ scenarios/<scenario_id>/
 - [ ] 종족 시나리오라면 종족마다 `traitorFactions`가 하나 이상 있고, `splitFrom`·`alliesWith`가 `factions`의 id인가? (⑫)
 - [ ] `chronicleCalendar`가 있고, 처음에 도시가 없는 세력은 `historicalEvents[].arrivals`에 있는가?
 - [ ] `nodes[].regionId`가 `map.geojson`의 지역에 있고, `routes`의 도시 id가 모두 `nodes`에 있는가?
+- [ ] `node .claude/skills/scenario-authoring/check-scenario.cjs scenarios/<id>`가 오류 없이 통과하는가?
 - [ ] `scenario.json`이 파싱되고 `node tests/run.cjs`가 통과하는가?
 
 ### ⑩ 시나리오 선택 화면 표시 (`missionCountOptions`, `mapBackdrop`, `previewImage`)
@@ -396,7 +400,7 @@ scenarios/<scenario_id>/
     {
       "id": "north_basin", "regionId": "north_basin", "name": "북부 황혼 분지",
       "lon": 24.9, "lat": 45.8, "owner": "helion_syndicate", "flashpoint": true,
-      "tileset": "Twilight", "mission": "EP01 M01", "strength": "중간",
+      "tileset": "Twilight", "mission": "본거지", "strength": "초기 교두보",
       "brief": "평탄한 고원과 안정적인 대기층을 지닌 북서부 대표 강하 평원입니다. …",
       "isIsland": false, "strategicTags": ["choke"]
     }
