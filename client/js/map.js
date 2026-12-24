@@ -50,7 +50,9 @@ function buildScenarioMapThumbSvg(sc) {
   const excludeSet = Array.isArray(sc.mapBackdrop.excludeIds) ? new Set(sc.mapBackdrop.excludeIds) : null;
   const feats = getScenarioGeoFeatures(sc).filter(feat => !excludeSet || !excludeSet.has(feat.splitFrom || feat.id));
   const project = makeProjector(getFeatureExtentBounds(feats, sc.mapBackdrop.bounds), w, h, 6);
-  const tMap = sc.territoryMap || {};
+  // A varying start not known yet (T135): land and cities only, no faction colours.
+  const neutral = !isStartLayoutKnown(sc);
+  const tMap = neutral ? {} : (sc.territoryMap || {});
 
   const polys = feats.map(feat => {
     const ownerId = tMap[feat.id];
@@ -70,11 +72,11 @@ function buildScenarioMapThumbSvg(sc) {
   const dots = (sc.nodes || []).map(n => {
     if (typeof n.lon !== "number" || typeof n.lat !== "number") return "";
     const [x, y] = project(n.lon, n.lat);
-    const f = getFaction(sc, n.owner);
-    return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="1.8" fill="${f.color}" stroke="#080a0f" stroke-width="0.5" />`;
+    const f = neutral ? null : getFaction(sc, n.owner);
+    return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="1.8" fill="${f ? f.color : "#94a3b8"}" stroke="#080a0f" stroke-width="0.5" />`;
   }).join("");
 
-  return `<svg class="preview-map-thumb" viewBox="0 0 ${w} ${h}" xmlns="http://www.w3.org/2000/svg">${polys}${provSvg}${dots}</svg>`;
+  return `<svg class="preview-map-thumb${neutral ? " layout-unknown" : ""}" viewBox="0 0 ${w} ${h}" xmlns="http://www.w3.org/2000/svg">${polys}${provSvg}${dots}</svg>`;
 }
 
 // --- GEOJSON MAP RENDERER ---

@@ -227,8 +227,22 @@ function renderMissionProgress(sc) {
 
 const MAP_STATE_KEY = "sc_infinity_map_state_v1";
 
+// T133/T135: a scenario whose startLayout.vary is true gets its start territory from the server on each
+// new campaign. Until this page has that layout (from the server, or a copy saved after it), the
+// scenario file's own owners are only a placeholder and are not shown, sent or saved as if they were real.
+// The local file page has no server to pick one, so it keeps the written layout.
+function isVaryingStart(sc) {
+  return !!(sc && sc.kind !== "fixed" && sc.startLayout && sc.startLayout.vary === true) && location.protocol !== "file:";
+}
+
+// True when the owners now in sc.nodes are this campaign's real ones (always true without vary).
+function isStartLayoutKnown(sc) {
+  return !isVaryingStart(sc) || sc._layoutKnown === true;
+}
+
 function saveScenarioMapState(sc) {
   if (!sc) return;
+  if (!isStartLayoutKnown(sc)) return; // a placeholder layout is never kept
   try {
     const raw = localStorage.getItem(MAP_STATE_KEY);
     const all = raw ? JSON.parse(raw) : {};
@@ -258,6 +272,7 @@ function restoreSavedScenarioMapStates() {
     (window.SCENARIOS || []).forEach(sc => {
       const saved = all[sc.id];
       if (!saved) return;
+      sc._layoutKnown = true;
       if (saved.territoryMap) sc.territoryMap = { ...saved.territoryMap };
       if (Array.isArray(saved.nodes)) {
         const byId = new Map(saved.nodes.map(n => [n.id, n]));
@@ -286,6 +301,7 @@ const INITIAL_SCENARIO_SNAPSHOTS = {};
 
 function resetScenarioMapData(sc, raceOverride) {
   useBaseScenarioMap(sc); // back to the scenario's own map if a continent map was drawn (T049)
+  sc._layoutKnown = false; // the written layout again: a placeholder for a varying start (T135)
   const snap = INITIAL_SCENARIO_SNAPSHOTS[sc.id];
   if (!snap) return;
   if (snap.territoryMap) sc.territoryMap = JSON.parse(JSON.stringify(snap.territoryMap));

@@ -412,9 +412,12 @@ document.getElementById("btnIntroStart").addEventListener("click", async () => {
   saveCampaignCfgMap(campaignCfgMap);
   progressMap[activeScenarioId] = true;
   saveProgressMap(progressMap);
-  // Pick a random border city adjacent to the chosen race's territory for Mission 1!
+  // Back to the written map. A varying start (T133/T135) waits for the server's layout and first front:
+  // nothing is picked, drawn, saved or sent from the written one. Otherwise pick a random border city
+  // next to the chosen race's territory for Mission 1.
   resetScenarioMapData(sc, selectedIntroRace);
-  if (!sc.initialLayoutsByRace || !sc.initialLayoutsByRace[selectedIntroRace]?.flashpointId) {
+  const varyingStart = isVaryingStart(sc);
+  if (!varyingStart && (!sc.initialLayoutsByRace || !sc.initialLayoutsByRace[selectedIntroRace]?.flashpointId)) {
     pickRandomBorderCity(sc);
   }
   saveScenarioMapState(sc);
@@ -425,7 +428,7 @@ document.getElementById("btnIntroStart").addEventListener("click", async () => {
     showBusyOverlay("미션 생성중...", "초기 전황을 분석하고 첫 스타크래프트 미션(.scx)을 생성하고 있습니다.");
     toast(t("toast_generating", { race: getRaceLabel(selectedIntroRace) }));
     try {
-      const mapImageBase64 = shouldSendMapSnapshot() ? captureMapSnapshotPng(sc) : null;
+      const mapImageBase64 = !varyingStart && shouldSendMapSnapshot() ? captureMapSnapshotPng(sc) : null;
       const res = await fetch("/api/start-campaign", {
         method: "POST",
         headers: getAiApiJsonHeaders(),

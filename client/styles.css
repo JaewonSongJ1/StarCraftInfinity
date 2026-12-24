@@ -587,6 +587,24 @@ body {
   opacity: 0.78;
 }
 
+/* A varying start (T135): no layout is promised before the campaign begins. */
+.prev-start-note,
+.intro-start-note {
+  margin-top: 6px;
+  font-size: 12px;
+  color: var(--sc-gold);
+}
+
+.intro-start-note {
+  margin: 10px auto 0;
+  max-width: 740px;
+  font-size: 13px;
+}
+
+.intro-start-note[hidden] {
+  display: none;
+}
+
 /* Briefing Voice Checkbox & Hover Tooltip */
 .voice-opt-row {
   margin-top: 10px;
