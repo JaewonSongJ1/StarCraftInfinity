@@ -26,15 +26,17 @@ function loadSettings() {
   return { ...DEFAULT_SETTINGS };
 }
 
-// --- AI QUALITY (T103, replaces the T071 thinking level) ---
-// Three tiers the server maps to models (server T102): none = no AI, built-in scripts; low = the light
-// model for every call; high (default) = the light model for the world situation and previews, the
-// advanced model for mission briefings. The local server keeps it in its settings (aiQuality); a
-// player's own key (BYOK) sends it as X-AI-Quality. An old saved aiThinkingLevel alone counts as high.
-// The online server picks its own tier, so the choice is shown only with a local server.
-const AI_QUALITY_LEVELS = ["none", "low", "high"];
+// --- AI QUALITY (T103; two tiers since T131) ---
+// high (default) = an AI model makes the mission: the light model for the world situation and previews,
+// the advanced model for mission briefings. none ("낮음" on screen) = no AI, the built-in scripts.
+// The old middle tier "low" (light model only) is read as high (T131, server T132 does the same).
+// The local server keeps it in its settings (aiQuality). Online it stays in this browser: high sends
+// nothing extra (a kept key goes with X-AI-Quality: high), none sends X-AI-Quality: none alone, so the
+// server calls no AI and spends no high-performance AI mission trial (builtin_quality_none).
+// An old saved aiThinkingLevel alone counts as high.
+const AI_QUALITY_LEVELS = ["none", "high"];
 const DEFAULT_AI_QUALITY = "high";
-// Model names shown in the descriptions only; the server's table decides the real calls.
+// Model names shown in the local descriptions only; the server's table decides the real calls.
 const AI_QUALITY_MODELS = { light: "gemini-3.5-flash-lite", advanced: "gemini-4-helium" };
 
 function normalizeAiQuality(raw) {
@@ -42,36 +44,47 @@ function normalizeAiQuality(raw) {
   return AI_QUALITY_LEVELS.includes(v) ? v : DEFAULT_AI_QUALITY;
 }
 
-// Adds X-AI-Quality to a request that carries the player's own key; any other request is left alone.
-// With a key only low or high is sent (T108): "none" is the local build's no-AI choice.
-function withByokQualityHeader(headers) {
-  if (!headers || !headers["X-AI-Provider"]) return headers;
-  const q = normalizeAiQuality(loadSettings().aiQuality);
-  return { ...headers, "X-AI-Quality": q === "none" ? DEFAULT_AI_QUALITY : q };
+// The tier the player picked, as kept in this browser.
+function getSavedAiQuality() {
+  return normalizeAiQuality(loadSettings().aiQuality);
 }
 
-// Shows the field with a local server, and the selected tier's description under it. Online it sits in
-// the player's own key section (T108): low and high only, for requests made with that key, and the
-// descriptions name no model, since each company's models differ (server T107 picks them).
+// Online, the player picked "낮음": missions are made without AI, and the key is not sent.
+function isOnlineNoAiQuality() {
+  return isAiKeyModeAvailable() && getSavedAiQuality() === "none";
+}
+
+// Adds X-AI-Quality to a request that carries the player's own key; any other request is left alone.
+// A request with the key always asks for high: with "낮음" the key is not sent at all (getByokRequestHeaders).
+function withByokQualityHeader(headers) {
+  if (!headers || !headers["X-AI-Provider"]) return headers;
+  return { ...headers, "X-AI-Quality": DEFAULT_AI_QUALITY };
+}
+
+// Shows the field with a local server, and online to a signed-in account (T108, T131), with the
+// selected tier's description under it. Online the descriptions name no model, since the server and
+// each company pick their own, and say what the choice means for the trial and the player's key.
 function syncAiQualityField() {
   const field = document.getElementById("fieldAiQuality");
   if (!field) return;
   const local = getServerModeNow() === "local";
-  const byok = !local && isAiKeySectionAvailable();
-  const show = local || byok;
+  const online = !local && isAiKeySectionAvailable();
+  const show = local || online;
   field.hidden = !show;
   if (!show) return;
   const sel = document.getElementById("cfgAiQuality");
-  const noneOpt = sel && sel.querySelector ? sel.querySelector('option[value="none"]') : null;
-  if (noneOpt) { noneOpt.hidden = byok; noneOpt.disabled = byok; }
-  if (byok && sel && normalizeAiQuality(sel.value) === "none") sel.value = DEFAULT_AI_QUALITY;
   const tier = normalizeAiQuality(sel && sel.value);
+  if (sel && sel.value !== tier) sel.value = tier;
   const descEl = document.getElementById("aiQualityDesc");
-  if (descEl) descEl.textContent = byok ? t(`ai_quality_${tier}_desc_byok`) : t(`ai_quality_${tier}_desc`, AI_QUALITY_MODELS);
+  if (descEl) {
+    let key = `ai_quality_${tier}_desc`;
+    if (online) key += tier === "high" ? (getActiveAiKey() ? "_byok" : "_trial") : "_online";
+    descEl.textContent = t(key, AI_QUALITY_MODELS);
+  }
   const hintLocal = document.getElementById("aiQualityHintLocal");
-  if (hintLocal) hintLocal.hidden = byok;
-  const hintByok = document.getElementById("aiQualityHintByok");
-  if (hintByok) hintByok.hidden = !byok;
+  if (hintLocal) hintLocal.hidden = online;
+  const hintOnline = document.getElementById("aiQualityHintOnline");
+  if (hintOnline) hintOnline.hidden = !online;
 }
 
 let settingsInitialLang = currentLang;

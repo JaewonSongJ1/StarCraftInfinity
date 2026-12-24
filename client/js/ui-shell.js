@@ -307,8 +307,9 @@ function activateScreenImmediate(name) {
   if (legalFooter) legalFooter.hidden = (name === "warroom");
 
   const btnTopProfile = document.getElementById("btnTopProfile");
-  // Hidden on splash (own sign-in UI) and in the war room (would overlap the inspector panel corner).
-  if (btnTopProfile) btnTopProfile.hidden = (name === "splash" || name === "warroom" || location.protocol === "file:");
+  // Hidden on splash (own sign-in UI). It sits under the settings gear now (T131), so it stays in the
+  // war room too.
+  if (btnTopProfile) btnTopProfile.hidden = (name === "splash" || location.protocol === "file:");
 
   if (name === "splash") startSplashAura();
   else stopSplashAura();

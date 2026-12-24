@@ -752,8 +752,12 @@ body {
   transform: rotate(28deg) scale(0.94);
 }
 
-/* Top-right player avatar (always shows signed-in vs Guest) */
+/* Top-right player avatar (always shows signed-in vs Guest). It sits under the settings gear, the
+   last button of the row, so it never pushes the row or covers what is beside it (T131). */
 .profile-avatar-btn {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -4186,70 +4190,77 @@ body {
   }
 }
 
-/* --- AI trial and the player's own API key (T108) --- */
-.sb-ai-trial {
-  display: block;
-  width: 100%;
-  margin-top: 6px;
-  padding: 4px 8px;
-  border: 1px solid var(--sc-green-dim);
-  border-radius: 4px;
-  background: rgba(14, 34, 18, 0.72);
-  color: var(--sc-green);
-  font: inherit;
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.3px;
-  text-align: left;
-  cursor: pointer;
-  transition: border-color 0.14s, background 0.14s;
-}
-
-.sb-ai-trial:hover,
-.sb-ai-trial:focus-visible {
-  border-color: var(--sc-green);
-  background: rgba(22, 52, 28, 0.85);
-  outline: none;
-}
-
-.sb-ai-trial.used-up {
-  border-color: rgba(230, 198, 117, 0.55);
-  background: rgba(48, 34, 10, 0.7);
-  color: var(--sc-gold);
-}
-
-.sb-ai-trial.own-key {
-  border-color: rgba(147, 197, 253, 0.5);
-  background: rgba(14, 26, 44, 0.7);
-  color: #93c5fd;
-}
-
-.sb-ai-trial.unknown {
-  border-color: rgba(164, 152, 148, 0.45);
-  background: rgba(24, 20, 20, 0.7);
-  color: var(--muted);
-}
-
-.sb-ai-trial[hidden],
+/* --- High-performance AI mission trial and the player's own API key (T108, words T131) --- */
 .mission-ai-source[hidden],
-.byok-status[hidden],
+.mission-ai-source .ai-chip[hidden],
+.account-ai-status[hidden],
+.account-ai-note[hidden],
 .byok-check-result[hidden] {
   display: none;
 }
 
+/* Two chips next to "미션이 생성되었습니다": what made the mission, then the key or trial status. */
 .mission-ai-source {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+
+.mission-ai-source .ai-chip {
   padding: 1px 7px;
   border: 1px solid rgba(164, 152, 148, 0.4);
   border-radius: 999px;
   font-size: 11px;
   font-weight: 600;
   color: var(--muted);
+  white-space: nowrap;
 }
 
-.mission-ai-source[data-source="trial"],
-.mission-ai-source[data-source="byok"] {
+.mission-ai-source .ai-chip[data-tier="high"],
+.mission-ai-source .ai-chip[data-kind="left"] {
   border-color: rgba(109, 255, 92, 0.4);
   color: var(--sc-green);
+}
+
+.mission-ai-source .ai-chip[data-kind="key"] {
+  border-color: rgba(147, 197, 253, 0.5);
+  color: #93c5fd;
+}
+
+.mission-ai-source .ai-chip[data-kind="used-up"] {
+  border-color: rgba(230, 198, 117, 0.55);
+  color: var(--sc-gold);
+}
+
+/* The same status in the profile dialog and the settings account box. */
+.account-ai-status {
+  margin-top: 6px;
+}
+
+.account-ai-line {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--sc-green);
+}
+
+.account-ai-line[data-kind="key"] {
+  color: #93c5fd;
+}
+
+.account-ai-line[data-kind="used-up"] {
+  color: var(--sc-gold);
+}
+
+.account-ai-line[data-kind="unknown"] {
+  color: var(--muted);
+}
+
+.account-ai-note {
+  margin-top: 2px;
+  font-size: 11px;
+  line-height: 1.4;
+  color: var(--muted);
 }
 
 .byok-field {
@@ -4257,17 +4268,6 @@ body {
   border: 1px solid var(--border);
   border-radius: 6px;
   background: rgba(12, 6, 8, 0.55);
-}
-
-.byok-status {
-  margin-left: auto;
-  font-size: 11px;
-  font-weight: 700;
-  color: var(--sc-green);
-}
-
-.byok-status.used-up {
-  color: var(--sc-gold);
 }
 
 .byok-sub {
