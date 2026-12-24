@@ -134,13 +134,12 @@ node tests/run.cjs --unit   # 지도·점령 규칙만 (수 초)
 
 - **온라인(Cloud Run)**: 서버 환경 변수 `SERVER_AI_PROVIDER` / `SERVER_AI_KEY`(품질 단계는 `SERVER_AI_QUALITY`)로 설정하며, 온라인은 로그인한 계정만 플레이하고, 계정마다 평생 3번(`SERVER_AI_TRIAL_MISSIONS`) 서버 AI로 미션을 체험합니다. 다 쓰면 본인 API 키가 없는 한 기본 대본으로 만들고, 서버 AI가 하루에 만드는 미션 수는 `SERVER_AI_GLOBAL_DAILY_MISSION_LIMIT`로 묶습니다. ([배포 가이드](docs/DEPLOY_GUIDE.md))
 - **로컬 실행(`StarCraftInfinity.exe`)**: 같은 `SERVER_AI_*` 환경 변수를 지정하거나, `campaign/settings.json`(Git 제외)의 `aiProvider` / `aiModel` / `aiApiKey` / `aiBaseUrl` 값을 직접 입력합니다. 지원 제공자: Google Gemini, Anthropic Claude, OpenAI, DeepSeek(모델은 아래 표), Ollama(로컬 LLM, 모델은 `aiModel`).
-- **AI 품질 3단계**(T102, 설정 `aiQuality`, 화면은 요청마다 `X-AI-Quality` 헤더로 보냄, 기본 `high`). 모델 이름은 `tools/ScxTool/AiQuality.cs` 한곳에 있습니다.
+- **AI 품질 2단계**(T102·T132, 설정 `aiQuality`, 화면은 요청마다 `X-AI-Quality` 헤더로 보냄, 기본 `high`). 모델 이름은 `tools/ScxTool/AiQuality.cs` 한곳에 있습니다.
   | 단계 | 세계 정세(turn plan) · 지역 미리보기 | 미션 · 브리핑 (재시도 포함) · 연결 확인 |
   | --- | --- | --- |
-  | 없음 `none` | AI를 부르지 않음 (내장 로직) | AI를 부르지 않음 (내장 로직) |
-  | 낮음 `low` | `gemini-3.5-flash-lite`, 생각 설정 없음 | `gemini-3.5-flash-lite`, 생각 설정 없음 |
+  | 낮음 `none` (AI 연결 안 함) | AI를 부르지 않음 (내장 로직) | AI를 부르지 않음 (내장 로직) |
   | 높음 `high` | `gemini-3.5-flash-lite`, 생각 설정 없음 | `gemini-4-helium`, 생각 수준 `low` |
-  - 위 표는 Gemini입니다. 제공자별 가벼운 모델(세계 정세·미리보기, 낮음의 미션) / 무거운 모델(높음의 미션·연결 확인)은 아래와 같습니다(T107).
+  - 위 표는 Gemini입니다. 제공자별 가벼운 모델(세계 정세·미리보기) / 무거운 모델(미션·연결 확인)은 아래와 같습니다(T107).
     | 제공자 | 가벼운 모델 | 무거운 모델 |
     | --- | --- | --- |
     | `gemini` | `gemini-3.5-flash-lite` (생각 없음) | `gemini-4-helium` (생각 `low`) |
@@ -148,7 +147,7 @@ node tests/run.cjs --unit   # 지도·점령 규칙만 (수 초)
     | `openai` | `gpt-6-luna` (reasoning_effort `none`) | `gpt-6.2-sol` (reasoning_effort `low`) |
     | `deepseek` | `deepseek-flash` (thinking 끔) | `deepseek-v4-pro` (thinking, effort `low`) |
   - 이 네 제공자는 설정의 `aiModel`을 쓰지 않고 이 표를 따릅니다. Ollama만 `aiModel` 하나를 모든 호출에 씁니다.
-  - 예전 설정의 `aiThinkingLevel`(T062 생각 수준)만 있으면 높음으로 봅니다. 이 필드는 읽기만 하고 다시 저장하지 않습니다.
+  - 예전 설정의 `aiThinkingLevel`(T062 생각 수준)만 있거나 `aiQuality`가 옛 값 `low`이면 높음으로 봅니다. 이 필드는 읽기만 하고 다시 저장하지 않습니다.
 - **본인 키(T107)**: 화면은 요청마다 `X-AI-Provider`(`gemini`|`claude`|`openai`|`deepseek`), `X-AI-Key`, `X-AI-Quality` 헤더로 보냅니다. 서버는 키를 저장·기록하지 않고 각 제공자의 공식 주소로만 보냅니다(주소·모델을 바꾸는 헤더는 받지 않고, Ollama는 본인 키로 받지 않음). 키가 틀리거나 크레딧이 없으면 그 미션은 기본 대본으로 만들고 응답의 `aiSource`(`builtin_byok_invalid_key` 등)와 `aiSourceReason`으로 이유를 알립니다. 이때 체험 횟수는 쓰지 않습니다.
   - 연결 확인: `POST /api/ai/check-key`(같은 헤더) → `{ok, result, provider, model, ms, message}`. result는 `ok` / `invalid_key` / `quota` / `model_missing` / `network` / `error`, 헤더가 없으면 400 `missing_key`, 1분에 5번(`SERVER_AI_KEY_CHECK_PER_MINUTE`)을 넘으면 429 `too_many`. 온라인에서는 로그인한 계정만 쓸 수 있습니다(손님은 401 `login_required`, T111).
 - **보안 헤더(T111)**: 모든 응답에 `Content-Security-Policy: frame-ancestors 'none'`와 `X-Frame-Options: DENY`를 붙여 다른 사이트가 화면을 프레임에 넣지 못하게 합니다. CORS는 온라인에서는 허용하지 않고(화면은 같은 출처에서만 부름), 로컬에서는 이 PC의 페이지(`localhost`, `127.0.0.1`)만 그 출처 그대로 허용합니다.
