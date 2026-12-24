@@ -191,7 +191,7 @@ bracket.stages[]:
 
 ## 13. 서버 요청·응답 (T144)
 
-서버-AI가 정한 대회 타입의 주소와 모양이다. 클라이언트·디자인은 이 절을 보고 화면을 준비한다. 전쟁 타입의 주소(`/api/start-campaign`, `/api/complete-mission`, `/api/scenario-state`, `/api/generate-next-mission`)는 대회 타입을 받지 않는다(404). 대회는 아래 `/api/tournament/...`만 쓴다.
+서버-AI가 정한 대회 타입의 주소와 모양이다. 클라이언트·디자인은 이 절을 보고 화면을 준비한다. 대회는 아래 `/api/tournament/...`만 쓴다. 전쟁 타입의 주소에 대회 id를 넣으면 대회 저장은 바뀌지 않는다: `/api/start-campaign`, `/api/scenario-state`, `/api/generate-next-mission`, `/api/generate-turn-plan`, `/api/switch-race`, `/api/complete-mission`(승리)은 404이고, `/api/complete-mission`(패배)·`/api/scenario-settings`·`/api/state`는 전쟁 타입처럼 200으로 답하지만 대회 진행은 읽지도 쓰지도 않는다. `/api/reset-campaign {scenarioId}`만 대회 진행을 지운다(13.5).
 
 ### 13.1 켜는 방법 (지금은 숨김)
 
@@ -211,6 +211,7 @@ bracket.stages[]:
 ```
 tournament: {
   scenarioId, name, subtitle, description, status, selectNote,   // selectNote: 고르기 화면의 한 줄, 없으면 null
+  entrants: [ {name, race, excluded} ],   // 참가자 16명(대진표의 종족 색). 스타일·결과는 넣지 않는다. excluded면 name은 "기록 제외"
   info: { name, endingName, period: {start, end}, finalVenue, loseRule: "retry",
           stages: [...], maps: [{id, name, version}], styleNote },
   broadcast: { caster: {name, role}, analyst: {name, role}, analyst2: {name, role} | null,
@@ -219,7 +220,7 @@ tournament: {
                      story, notice: {start, ending} }, Zerg: {...}, Protoss: {...} },   // notice 칸은 null일 수 있다
   progress: null | {
     race, player: {name, race, handle, seed}, history: "real" | "alternate",
-    phase: "ready_to_play" | "champion",
+    phase: "ready_to_play" | "needs_mission" | "champion",   // needs_mission: 지금 경기의 미션 만들기가 실패해 다시 만들어야 함(13.5)
     currentMatchId,            // 우승 뒤에는 null
     today,                     // 지금 경기의 날짜(YYYY-MM-DD). 우승 뒤에는 대회 마지막 날
     wins, totalMatches,        // 이긴 경기 수, 전체 경기 수
@@ -271,7 +272,9 @@ tournament: {
 - **이겼을 때**: 그 경기를 이긴 것으로 적고 다음 경기의 미션과 브리핑을 만든다. 응답 `action: "next_match"`.
   마지막 경기를 이기면 미션을 만들지 않고 `action: "champion"`, `progress.phase: "champion"`, `progress.ending`이 채워진다.
 - **졌을 때(재도전)**: 진 횟수만 올린다. 미션 파일과 브리핑은 같은 것을 그대로 쓴다(AI를 다시 부르지 않고 체험 횟수를 쓰지 않는다. 전쟁 타입의 패배 뒤 재도전과 같다). 응답 `action: "retry"`, `currentMatch.attempt`가 하나 늘어난다. 따로 부를 재도전 주소는 없다.
-- 우승한 뒤의 보고는 409 `tournament_finished`.
+- 우승한 뒤의 보고는 409 `tournament_finished`. 지금 경기의 미션이 없으면(`phase: "needs_mission"`) 409 `no_mission`.
+- **다음 경기를 만들지 못했을 때**: 이긴 것은 저장되고 지금 경기는 다음 경기로 넘어가지만 미션은 없다(`phase: "needs_mission"`, `currentMatch.mission`·`briefing` null). 오류는 500 `tournament_map_missing`(맵 파일이 없음) 또는 500 `tournament_build_failed`(미션 파일을 만들다 실패). 체험 횟수는 쓰지 않는다.
+- **경기 다시 만들기**: `POST /api/tournament/build` `{ scenarioId }`. 미션이 없을 때만 지금 경기의 미션과 브리핑을 만든다(체험·키·품질 규칙은 시작과 같다). 응답 `action: "rebuilt"`. 이미 미션이 있으면 409 `mission_exists`(같은 경기를 다시 만들어 체험 횟수를 더 쓰는 길은 없다), 진행이 없으면 404 `no_progress`, 우승 뒤에는 409 `tournament_finished`.
 - 응답: `{ ok, action, tournament, duration, apm, source, ai... }` (ai 칸은 새 브리핑을 만들었을 때만 의미가 있다)
 
 처음부터 다시 하기는 전쟁 타입과 같은 `POST /api/reset-campaign` `{ scenarioId }`이다.
@@ -287,6 +290,7 @@ tournament: {
   - `unknown`: 이 길에서 결과를 알 수 없는 칸(`unknown`), `winner` null
 - **가리기**: 지금 경기의 날짜(`today`)와 같거나 뒤인 경기의 결과는 `winner: null`, `status: "upcoming"`이다(같은 날의 다른 경기도 가린다. 하루 안의 순서를 모르기 때문). 예외는 둘: 플레이어가 이긴 경기, 그리고 플레이어가 지금 치르는 다전제에서 지금 세트보다 앞 세트(같은 날이어도 `played`로 보인다). 조의 `advanced`와 `note`는 그 조의 경기(재경기 포함)가 모두 `today` 전일 때만 채운다. 다전제의 `score`는 보이는 세트만 센다. 우승하면 모두 보인다.
 - **선수 자리 가리기**: 단계마다 `seated`(true/false)가 붙는다. 그 단계의 첫 날보다 앞선 경기가 모두 끝나야(`today` 전) true다. false이면 조의 `members`는 null, 조 경기와 다전제의 `a`·`b`는 null이다(시작할 때 결승 칸으로 결말이 드러나지 않게).
+- **재경기 가리기**: 조의 `rematch`는 그 조의 경기가 모두 끝나기(`today` 전) 전에는 null이다(재경기가 있다는 것도 누가 동률인지도 드러내지 않는다). 플레이어가 지금 그 재경기를 치르는 중이면 보인다. `seated`가 false인 단계에서는 재경기 경기의 `a`·`b`도 null이다.
 - 덮어쓰는 순서: `replace`(`fromStage`부터 이름 바꾸기) → 플레이어 경기의 `realSeat`을 그 칸에서 플레이어로 바꾸기 → `drop`(칸 지우기) → `advanced` → `assumedWins` → `assumedRematch`(조의 `rematch`를 `{ assumed: true, note, games: [] }`로) → `unknown` → 플레이어가 이긴 경기 → 다전제 점수와 승자 다시 세기 → 가리기.
 - 다전제의 승자: 세트를 과반 이긴 쪽. 플레이어의 길이 그 다전제에서 대표 경기만 치르는 경우(4강)는 그 경기를 이기면 플레이어가 승자다.
 
@@ -301,7 +305,14 @@ tournament: {
 
 - 재료: 대회 이름, 경기 날짜, `stageName`과 세트, 플레이어와 상대(이름, 종족), 맵 이름(결승이면 장소), 맵의 `traits`, 그날 쓸 수 있는 `edges`(경기 날짜가 `from` 이후이고 두 종족이 `matchup`인 것만), 두 선수의 `style`, `talkingPoints`, 중계진의 이름·역할·`part`(옛 데이터는 말투), `broadcast.rules`(그대로). 없는 재료는 "말하지 않는다"고 적어 준다. `story`, `history.note`, `record`, `excluded` 선수는 넣지 않는다(뒤의 일, 실제 결과, 결승까지 든 숫자, 뺀 선수).
 - AI는 중계진의 대화만 쓴다(JSON `{"lines":[{"who":"caster"|"analyst"|"analyst2","text":"..."}]}`, `analyst2`는 데이터에 있을 때만). 서버가 검사해서 문제가 있으면 문제를 알려 주고 한 번 더 묻고, 그래도 문제가 있거나 AI를 쓰지 않으면 `script`를 쓴다(`source: "script"`).
-- 검사(중계진도 선수도 실존 인물이라 경기 소개만 남긴다): 3~4줄, 한 줄 100자 이하, 첫 줄은 캐스터, 같은 사람이 두 줄을 이어 말하지 않음, 중계진이 모두 한 번은 말함, 말하는 사람은 데이터의 중계진뿐, 상대 이름과 맵 이름을 한 번은 말함, 대사 앞에 이름을 붙이지 않음. 금지: 따옴표 인용, "~라고 말했다"·각오·다짐·소감 같은 남의 말과 생각, 유행어·명언·방송 멘트, 개인사(가족, 나이, 학교, 군대, 건강 등), 사람 평가(천재, 황제, 최강, 부진 등), 재료에 없는 대회 참가자와 `excluded` 선수의 이름, "우승했다"처럼 아직 일어나지 않은 결과.
+- 검사(중계진도 선수도 실존 인물이라 경기 소개만 남긴다. 낱말 목록이 아니라 문장 꼴로 막는다, T144 검수 1):
+  - 모양: 3~4줄, 한 줄 100자 이하, 첫 줄은 캐스터, 같은 사람이 두 줄을 이어 말하지 않음, 중계진이 모두 한 번은 말함, 말하는 사람은 데이터의 중계진뿐, 상대 이름과 맵 이름을 한 번은 말함.
+  - 남의 대사: 줄이나 문장 맨 앞의 "이름:"은 누구의 이름이든 막는다(중계진·선수·게임 아이디·모르는 말. "1:0" 같은 점수는 이름이 아님). 따옴표 인용도 막는다.
+  - 남의 말과 생각 옮기기: "~다고/라고/냐고/자고" + 하다·말하다·전하다·밝히다·듣다·묻다 등, "~다며"·"~라며", "~다더"·"~라더", "~답니다"·"~랍니다", "말처럼"·"말대로", "~에 따르면", "~겠다며/겠다고/겠다는", 각오·다짐·소감·의지 등. "~로 유명합니다", "~다고 봅니다", "바랍니다" 같은 보통 문장은 통과.
+  - 아직 일어나지 않은 결과: "3:2" 같은 점수(다전제에서 이미 치른 세트 수보다 크면. 결승 2세트의 "1:0"은 통과), "이기게 되는"·"승리하게 됩니다", "결국 …이깁니다", 사실처럼 말하는 "이깁니다/승리합니다"("이기면 우승합니다"처럼 조건이면 통과), "우승했다".
+  - 재료 밖 사람: 참가자 이름 중 재료에 없는 이름, `excluded` 선수, 성과 두 글자로 된 "○○○ 선수"가 재료에 없으면("상대 선수", "두 선수", "공격적인 선수"는 통과), 두 선수 말고 다른 참가자의 게임 아이디(예: "BoxeR"처럼 아이디의 4글자 이상 부분도).
+  - 그 밖: 유행어·명언·방송 멘트, 개인사(가족, 나이, 학교, 군대, 건강 등, 낱말 단위라 "잡아내는"·"제대로"는 통과), 사람 평가(천재, 황제, 최강, 부진 등).
+  - 다시 물을 때는 걸린 줄과 이유를 그대로 AI에 알려 준다.
 - 체험 횟수·본인 키·AI 품질(높음/낮음) 규칙은 전쟁 타입 미션과 같다. 품질 낮음이면 AI를 부르지 않고 `script`를 쓴다. AI가 쓴 대본이 실제로 쓰였을 때만 체험 1회로 센다.
 - 미션 파일의 게임 안 브리핑에도 같은 대화를 글로 넣는다(초상화 없이 "정일훈(캐스터): …", 맨 앞에 대회 이름과 단계 한 줄).
 

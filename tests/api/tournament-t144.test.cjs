@@ -51,6 +51,13 @@ function linesFor(prompt) {
     : { who: "caster", text: "곧 경기 시작합니다!" });
   return lines;
 }
+// the match's own written script, found from the prompt (player, opponent, stage and set)
+function scriptFor(prompt) {
+  const player = prompt.match(/^Player: (\S+)/m)[1], opp = prompt.match(/^Opponent: (\S+)/m)[1], stage = prompt.match(/^Stage: (.+)$/m)[1];
+  const race = RACES.find(r => DATA.players[r].name === player);
+  const m = DATA.routes[race].matches.find(x => x.opponent.name === opp && `${x.stageName}${x.set ? ` ${x.set}세트` : ""}` === stage);
+  return m.script.map(l => ({ who: l.who, text: l.text }));
+}
 function answer(prompt) {
   if (!/PRE-MATCH INTRODUCTION/.test(prompt)) return "{}";
   ai.calls++;
@@ -74,6 +81,8 @@ function answer(prompt) {
     case "stranger": lines[1].text = `${ai.stranger} 선수도 이 경기를 지켜봅니다.`; return json();
     case "excluded": lines[1].text = `${EXCLUDED[0] || "기록 제외"} 선수와의 경기가 생각납니다.`; return json();
     case "garbage": return "중계를 준비 중입니다";
+    case "line": lines[1].text = ai.line; return json();
+    case "script": return JSON.stringify({ lines: scriptFor(prompt) });
     default: throw new Error(ai.mode);
   }
 }
@@ -169,6 +178,9 @@ function assertHidden(t) {
       for (const x of g.games) if (!seen(x.date) && x.status !== "player_win") assert.equal(x.winner, null, `${x.ref} shows ${x.winner} on ${today}`);
       const rm = g.rematch;
       if (rm && !rm.assumed) for (const x of rm.games) if (!seen(rm.date)) assert.equal(x.winner, null, `${x.ref} rematch shows a result on ${today}`);
+      // a rematch is not shown before the group's own games are played, unless the player is in it now (T144 review 5)
+      if (rm && !cur.startsWith(g.ref + ".r")) assert.ok(g.games.every(x => seen(x.date)), `${g.ref} shows its rematch on ${today}`);
+      if (rm && !st.seated) for (const x of rm.games) { assert.equal(x.a, null, `${x.ref} rematch seat shown`); assert.equal(x.b, null); }
       const last = [...g.games.map(x => x.date), ...(rm && rm.date ? [rm.date] : [])].sort().pop();
       if (last && !seen(last)) assert.equal(g.advanced, null, `${g.ref} shows its advancers on ${today}`);
       if (!st.seated) { assert.equal(g.members, null, `${g.ref} members shown before ${st.id} is reached`); for (const x of g.games) assert.equal(x.a, null); }
@@ -179,6 +191,10 @@ function assertHidden(t) {
       if (!st.seated) { assert.equal(se.a, null, `${se.ref} seats shown before ${st.id} is reached`); assert.equal(se.b, null); }
     }
   }
+  // the entrants for the race colors: name, race, excluded only (T144 review 6)
+  assert.equal(t.entrants.length, DATA.entrants.length);
+  for (const e of t.entrants) assert.deepEqual(Object.keys(e).sort(), ["excluded", "name", "race"]);
+  assert.deepEqual(t.entrants.map(e => [e.name, e.race, e.excluded]), DATA.entrants.map(e => [e.name, e.race, !!e.excluded]));
   for (const m of p.matches) {
     if (m.status === "upcoming") { assert.equal(m.opponent, null, `${m.id} names its opponent ahead`); assert.equal(m.map, null); }
     if (m.status !== "won") assert.equal(m.realRecord, null, `${m.id} shows its real record before it is played`);
@@ -455,6 +471,179 @@ test("the AI's lines are checked: a broken answer is asked for again, and the sc
   }
   assert.match(fs.readFileSync(S.logFile, "utf8"), /\[대회 브리핑\] AI 대본을 쓰지 않고 기본 대본을 씁니다\(검사 탈락\)/);
   ai.mode = "good";
+});
+
+// T144 review 1: a line put in a player's mouth, by its shape, whoever the name is; and lines that only introduce the
+// match still go in (the first match of the Terran route: 임요환 against 김신덕 on Neo Legacy of Char)
+const BAD_LINES = [
+  // the reviewer's seven
+  "임요환: 오늘 반드시 이기겠습니다.",
+  "김신덕 선수는 컨디션이 좋다고 하는데요.",
+  "꼭 이기겠다며 의지를 보였습니다.",
+  "자신 있다더군요.",
+  "김신덕 선수의 말처럼 쉽지 않은 경기입니다.",
+  "결국 3:2로 이기게 되는 경기죠.",
+  "이윤열 선수도 와 있습니다.",
+  // the same shapes in other words
+  "SinDoki: 준비 많이 했습니다.",
+  "관계자: 오늘 분위기가 좋습니다.",
+  "김신덕 선수가 이번엔 다르다고 전했습니다.",
+  "드랍십을 막을 준비가 됐냐고 묻자 웃었습니다.",
+  "오늘을 기다려 왔다며 기대를 드러냈습니다.",
+  "이번에는 자신 있답니다.",
+  "관계자에 따르면 연습을 많이 했습니다.",
+  "오늘은 임요환 선수가 승리하게 됩니다.",
+  "결국 김신덕 선수가 이깁니다.",
+  "이 경기는 2:1로 끝납니다.",
+  "YellOw 선수와의 연습이 도움이 됐을 겁니다.",
+  "최연성 선수가 객석에 보입니다."
+];
+const GOOD_LINES = [
+  "김신덕 선수는 공격적인 운영으로 알려져 있습니다.",
+  "자원 지대가 많아 확장 싸움이 중요하다고 봅니다.",
+  "드랍십이 언제 어디로 들어올지 지켜보겠습니다.",
+  "공격적인 선수와 수비적인 선수의 대결입니다.",
+  "두 선수 모두 이번 대회 첫 경기입니다.",
+  "이 경기를 이기면 조 1위에 한 걸음 다가갑니다.",
+  "12시와 6시 위치에서 시작하는 경기입니다.",
+  "상대 선수의 초반 견제를 어떻게 막느냐가 관건입니다.",
+  "임요환 선수는 드랍십을 적극적으로 쓰는 선수로 유명합니다.",
+  "많은 응원 바랍니다.",
+  "적은 병력으로 많은 병력을 잡아내는 컨트롤이 강점입니다.",
+  "초반 저글링을 제대로 막아야 합니다."
+];
+
+test("a line put in someone's mouth is caught by its shape (name:, reported speech, a result ahead, a name or id not given); plain introductions pass (T144 review 1)", { skip: !enabled }, async () => {
+  const who = "aishape";
+  for (const line of BAD_LINES) {
+    ai.mode = "line"; ai.line = line; ai.calls = 0;
+    const b = (await start(S, who, "Terran")).tournament.progress.currentMatch.briefing;
+    assert.equal(b.source, "script", `passed: ${line}`);
+    assert.equal(ai.calls, 2, line);
+    // the retry tells the AI what broke
+    assert.match(ai.prompts.at(-1), /YOUR PREVIOUS ANSWER BROKE THESE RULES[\s\S]*2번째 줄/, line);
+  }
+  for (const line of GOOD_LINES) {
+    ai.mode = "line"; ai.line = line; ai.calls = 0;
+    const b = (await start(S, who, "Terran")).tournament.progress.currentMatch.briefing;
+    assert.equal(b.source, "ai", `blocked: ${line} ${JSON.stringify(b.note)}`);
+    assert.equal(ai.calls, 1, line);
+    assert.equal(b.lines[1].text, line);
+  }
+  // the rules in the prompt name the new shapes
+  assert.match(ai.prompts.at(-1), /~다고 하는데/);
+  assert.match(ai.prompts.at(-1), /"이름:"/);
+  ai.mode = "good";
+});
+
+test("every written script passes the check as an AI answer: all 18 matches go in as the AI's (T144 review 1)", { skip: !enabled }, async () => {
+  ai.mode = "script";
+  for (const race of RACES) {
+    const who = `script-${race.toLowerCase()}`;
+    ai.calls = 0;
+    let t = (await start(S, who, race)).tournament;
+    for (let i = 0; i < DATA.routes[race].matches.length; i++) {
+      const m = DATA.routes[race].matches[i];
+      const b = t.progress.currentMatch.briefing;
+      assert.equal(b.source, "ai", `${race} ${m.id}: ${b.note}`);
+      assert.deepEqual(b.lines.map(l => l.text), m.script.map(l => l.text));
+      if (i < DATA.routes[race].matches.length - 1) t = (await report(S, who, "victory")).tournament;
+    }
+    assert.equal(ai.calls, DATA.routes[race].matches.length, `${race}: a script was asked for again`);
+  }
+  ai.mode = "good";
+});
+
+test("when the next match's mission cannot be built the win stays, the match is built again once, and nothing is reported without a mission (T144 review 2)", { skip: !enabled || !HAS_MAPS }, async () => {
+  const who = "rebuild";
+  ai.mode = "good";
+  const t1 = DATA.routes.Terran.matches[0], t2 = DATA.routes.Terran.matches[1];
+  const mapFile = path.join(S.ws, "scenarios", SC, "maps", `${t2.map}.scx`);
+  const kept = fs.readFileSync(mapFile);
+  await start(S, who, "Terran", NONE);
+  let r;
+  try {
+    fs.writeFileSync(mapFile, Buffer.from("not a map"));
+    r = await call(S.B, "POST", "/api/tournament/report?debugWin=true", { headers: { ...user(who), ...NONE }, body: { scenarioId: SC, outcome: "victory" } });
+    assert.equal(r.status, 500, r.text);
+    assert.equal(r.json.code, "tournament_build_failed");
+  } finally { fs.writeFileSync(mapFile, kept); }
+  let t = (await state(S, who)).json.tournament;
+  assert.equal(t.progress.phase, "needs_mission");
+  assert.equal(t.progress.currentMatchId, t2.id);
+  assert.equal(t.progress.currentMatch.mission, null);
+  assert.equal(t.progress.matches.find(m => m.id === t1.id).status, "won");
+  // no report without a mission
+  r = await call(S.B, "POST", "/api/tournament/report?debugWin=true", { headers: user(who), body: { scenarioId: SC, outcome: "victory" } });
+  assert.equal(r.status, 409);
+  assert.equal(r.json.code, "no_mission");
+  // built again, once
+  r = await call(S.B, "POST", "/api/tournament/build", { headers: { ...user(who), ...NONE }, body: { scenarioId: SC } });
+  assert.equal(r.status, 200, r.text);
+  assert.equal(r.json.action, "rebuilt");
+  t = r.json.tournament;
+  assert.equal(t.progress.phase, "ready_to_play");
+  assert.equal(t.progress.currentMatch.id, t2.id);
+  assert.ok(t.progress.currentMatch.mission.downloadUrl);
+  r = await call(S.B, "POST", "/api/tournament/build", { headers: user(who), body: { scenarioId: SC } });
+  assert.equal(r.status, 409);
+  assert.equal(r.json.code, "mission_exists");
+  assert.equal((await call(S.B, "POST", "/api/tournament/build", { headers: user("nobody"), body: { scenarioId: SC } })).json.code, "no_progress");
+  const next = await report(S, who, "victory", NONE);
+  assert.equal(next.action, "next_match");
+});
+
+// T149 in a tournament match: Neo Hall of Valhalla's starts are not joined on the ground, so the computer runs the melee
+// script (TMCx/ZMCx/PMCx) and, from level 4, sends air waves; Ragnarok keeps the insane script and no waves.
+function matchTriggers(file) {
+  const chk = file + ".chk";
+  const r = spawnSync("dotnet", [SCXTOOL, "dump-chk", file, chk], { encoding: "utf8" });
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  const b = fs.readFileSync(chk);
+  let trig = null;
+  for (let p = 0; p + 8 <= b.length;) { const n = b.toString("latin1", p, p + 4), z = b.readInt32LE(p + 4); if (n === "TRIG") trig = b.subarray(p + 8, p + 8 + z); p += 8 + z; }
+  const acts = [], waves = [];
+  for (let t = 0; t + 2400 <= trig.length; t += 2400) {
+    const mine = [];
+    for (let a = 0; a < 64; a++) {
+      const o = t + 320 + a * 32, type = trig[o + 26];
+      if (type) mine.push({ type, script: trig.toString("latin1", o + 20, o + 24) });
+    }
+    acts.push(...mine);
+    if (mine.some(a => a.type === 46)) waves.push(mine);
+  }
+  return { base: acts.find(a => a.type === 16 && /^[TZP](MC|SU)x$/.test(a.script))?.script, waves: waves.length };
+}
+
+test("a tournament match on Neo Hall of Valhalla runs the island AI with air waves; on Ragnarok it does not (T144 review 3, T149)", { skip: !enabled || !HAS_MAPS }, async () => {
+  const who = "island";
+  ai.mode = "good";
+  const route = DATA.routes.Terran;
+  let t = (await start(S, who, "Terran", NONE)).tournament;
+  const seen = {};
+  for (let i = 0; i < route.matches.length; i++) {
+    const m = route.matches[i], cur = t.progress.currentMatch;
+    if (m.map === "neo_hall_of_valhalla" || m.map === "ragnarok") {
+      const tr = matchTriggers(await download(S, who, cur.mission));
+      const letter = m.opponent.race[0];
+      if (m.map === "neo_hall_of_valhalla") {
+        assert.equal(tr.base, `${letter}MCx`, m.id);
+        assert.equal(tr.waves > 0, cur.strength.builtLevel >= 4, `${m.id} level ${cur.strength.builtLevel}: ${tr.waves} waves`);
+      } else {
+        // joined on the ground: the script the level and style give (as the same match built alone), and no air waves
+        const alone = path.join(S.ws, "..", `t144-alone-${m.id}.scx`);
+        const b = spawnSync("dotnet", [SCXTOOL, "build-ladder-match", path.join(REPO, "scenarios", SC, "maps"), `${m.map}.scx`, path.dirname(alone), path.basename(alone),
+          "Terran", m.start.player, m.opponent.race, m.start.opponent, String(cur.strength.builtLevel), m.strength.style], { encoding: "utf8" });
+        assert.equal(b.status, 0, b.stdout + b.stderr);
+        assert.doesNotMatch(b.stdout, /\[섬\]/);
+        assert.equal(tr.base, matchTriggers(alone).base, m.id);
+        assert.equal(tr.waves, 0, m.id);
+      }
+      seen[m.map] = (seen[m.map] || 0) + 1;
+    }
+    if (i < route.matches.length - 1) t = (await report(S, who, "victory", NONE)).tournament;
+  }
+  assert.ok(seen.neo_hall_of_valhalla >= 1 && seen.ragnarok >= 1, JSON.stringify(seen));
 });
 
 test("the older data reads too: one analyst with a voice, plain-text traits, notices and fine print (T144)", { skip: !enabled }, async () => {

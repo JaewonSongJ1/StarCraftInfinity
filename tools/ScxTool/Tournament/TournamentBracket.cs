@@ -83,6 +83,7 @@ public static class TournamentBracket
                     foreach (var x in games.OfType<JsonObject>())
                         Mark(x, $"{sid}.{gid}.{Str(x["id"])}", Str(x["date"]));
                     bool groupDone = games.OfType<JsonObject>().All(x => Seen(Str(x["date"])));
+                    bool regularDone = groupDone;
                     if (g["rematch"] is JsonObject rm)
                     {
                         if (rm["assumed"]?.GetValue<bool>() == true)
@@ -100,9 +101,14 @@ public static class TournamentBracket
                         }
                     }
                     g["ref"] = $"{sid}.{gid}";
+                    // a rematch (who tied, that there is one) is known only once the group's own games are played,
+                    // unless the player is in it now (T144 review 5)
+                    if (g["rematch"] is JsonObject && !regularDone && !(currentRef ?? "").StartsWith($"{sid}.{gid}.r", StringComparison.Ordinal))
+                        g["rematch"] = null;
                     if (!groupDone) { g["advanced"] = null; g["note"] = null; }
                     if (!seated) g["members"] = null;
-                    if (!seated) foreach (var x in games.OfType<JsonObject>()) { x["a"] = null; x["b"] = null; }
+                    if (!seated) foreach (var x in games.OfType<JsonObject>().Concat((g["rematch"]?["games"] as JsonArray)?.OfType<JsonObject>() ?? Enumerable.Empty<JsonObject>()))
+                        { x["a"] = null; x["b"] = null; }
                 }
             if (st["series"] is JsonArray series)
             {

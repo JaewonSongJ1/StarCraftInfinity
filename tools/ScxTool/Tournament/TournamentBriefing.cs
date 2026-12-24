@@ -118,10 +118,11 @@ public static class TournamentBriefing
         foreach (string r in bc.Rules) sb.AppendLine($"- {r}");
         sb.AppendLine($"- {MinLines}~{MaxLines}줄. 첫 줄은 캐스터가 대진과 맵을 소개한다. 한 줄은 {MaxChars}자 이하의 짧은 문장.");
         sb.AppendLine($"- 상대 선수 이름({match.Opponent.Name})과 맵 이름({mapName})을 한 번은 말한다.");
-        sb.AppendLine("- 경기 소개만 한다. 따옴표로 누군가의 말을 옮기지 않는다. 실제 방송 발언이나 유행어, 말버릇을 쓰지 않는다. \"~라고 말했다\", 각오, 다짐, 소감처럼 선수의 말이나 생각을 전하지 않는다.");
+        sb.AppendLine("- 경기 소개만 한다. 따옴표로 누군가의 말을 옮기지 않는다. 실제 방송 발언이나 유행어, 말버릇을 쓰지 않는다.");
+        sb.AppendLine("- 남의 말이나 생각을 옮기지 않는다: \"~라고 말했다\", \"~다고 하는데\", \"~다며\", \"~다더군요\", \"~답니다\", \"~의 말처럼\", \"~에 따르면\", 각오, 다짐, 소감, 의지. 중계진이 아는 사실만 말한다.");
         sb.AppendLine("- 선수와 중계진의 개인사(가족, 나이, 학교, 군대 등)를 말하지 않는다. 사람을 평가하지 않는다(천재, 황제, 최고, 약하다 같은 말). 스타일은 위에 주어진 대로만 말한다.");
-        sb.AppendLine("- 위에 나오지 않은 다른 선수의 이름을 말하지 않는다. 오늘 경기와 그 뒤의 결과(우승했다 등)를 말하지 않는다.");
-        sb.AppendLine("- 말하는 사람의 이름을 대사 앞에 붙이지 않는다(who 칸이 정한다).");
+        sb.AppendLine("- 위에 나오지 않은 다른 사람의 이름이나 게임 아이디를 말하지 않는다. 오늘 경기와 그 뒤의 결과(누가 이기게 된다, 3:2, 우승했다 등)를 말하지 않는다.");
+        sb.AppendLine("- 대사 앞에 \"이름:\"을 붙이지 않는다(말하는 사람은 who 칸이 정한다). 선수나 다른 사람의 대사를 넣지 않는다.");
         return sb.ToString();
     }
 
@@ -168,16 +169,36 @@ public static class TournamentBriefing
         }
     }
 
-    // Someone's words or thoughts put in a line: quotes, "~라고 말했다", resolve, interviews.
+    // Someone's words or thoughts put in a line (T144 review 1: by the shape of reported speech, not a list of sayings):
+    // quotes; "~다고/라고/냐고/자고" + say/tell/hear; the short forms "~다며", "~다더", "~답니다"; "말처럼", "~에 따르면";
+    // "~겠다며" (someone's resolve); resolve, interviews. A plain line about a style ("~로 유명합니다") is not speech.
     private static readonly Regex Quote = new("[\"“”‘’「」『』]|(?<![가-힣])'[^']{2,}'", RegexOptions.Compiled);
-    private static readonly Regex Speech = new(@"(라고|이라고|다고|자고|냐고)\s*(말|밝|전했|했|하더|하네|하였|합니다|하셨)|(각오|다짐|소감|포부|인터뷰|출사표|심경|자신감을\s*(드러|내비))", RegexOptions.Compiled);
+    private static readonly Regex Speech = new(
+        @"(다|라|냐|자)고\s*(하(?!더라도|기)|한(?=다|답|대|데|단|\s)|합|했|해(?!도|서)|말|전[하한했해합]|밝|들었|들어|얘기|이야기|외[치쳤]|묻|물었|강조|선언|예고|다짐|약속)" +
+        @"|(다|(?<![바])라)(며|면서)(?![가-힣])|(?<![바])(다|라)(며|면서)\s|다더|(?<![자바모])라더|(?<![바자])(답|랍)니다|(?<![바자])(답|랍)시다" +
+        @"|말(처럼|대로|마따나|을\s*빌리)|에\s*(따르면|의하면)|겠다(며|고|는|면서|더)" +
+        @"|각오|다짐|소감|포부|인터뷰|출사표|심경|의지를\s*(보|밝|다지|드러|불태)|자신감을\s*(드러|내비|보)", RegexOptions.Compiled);
+    // Who speaks is the who field: "anyone:" at the start of a line or of a sentence is a line put in someone's mouth,
+    // whoever the name is (a commentator, a player, a game id or a name not in the data). "1:0" (a score) is not a name.
+    private static readonly Regex NamePrefix = new(@"(^|[.!?…]\s*)[^\s:：\d][^\s:：]{0,15}\s*[:：]|^\s*\S{1,8}\s*\(\s*(캐스터|해설|선수)", RegexOptions.Compiled);
+    // A score of today's or a later match; checked against the sets already played (13.8)
+    private static readonly Regex Score = new(@"(?<![\d:：])(\d{1,2})\s*(?:[:：]|대)\s*(\d{1,2})(?![\d:：])", RegexOptions.Compiled);
+    // "○○○ 선수": a person's full name before "선수" (a surname and two syllables), not a word such as "상대 선수"
+    private static readonly Regex NamedPlayer = new(@"(?<![가-힣])([가-힣]{3})\s*선수(?!권)", RegexOptions.Compiled);
+    private const string Surnames = "김이박최정강조윤장임한오서신권황안송류유전홍고문양손배백허남심노하곽성차주우구민진나지엄채원천방공현함변염여추도소석선설마길연위표명기반왕금옥육인맹제모탁국어은편용예경봉사부가복태목형피두감호계";
+    private static readonly Regex Modifier = new(@"[는은인한던운된할을적의급들랑]$", RegexOptions.Compiled);
     // A catchphrase, or a broadcast line said again (the commentators are real people).
     private static readonly Regex Catchphrase = new(@"유행어|명언|어록|말버릇|외쳤던|그\s*(유명한|멘트)|명대사|단골\s*멘트", RegexOptions.Compiled);
-    // Private life of a person.
-    private static readonly Regex Private = new(@"가족|부모|어머니|아버지|형제|누나|동생|여자\s*친구|남자\s*친구|연애|결혼|아내|남편|군대|입대|제대|병역|학교|대학|고향|나이|살\s*(차이|어린|많은)|생일|건강|부상|병원|월급|연봉|사생활", RegexOptions.Compiled);
+    // Private life of a person, as whole words ("잡아내는" is not "아내", "제대로" is not "제대").
+    private static readonly Regex Private = new(@"(?<![가-힣])(가족|부모|어머니|아버지|형제|누나|동생|여자\s*친구|남자\s*친구|아내|남편|입대|제대(?!로)|나이|생일|건강|부상|병원|월급|연봉)|연애|결혼|군대|병역|학교|대학|고향|사생활|살\s*(차이|어린|많은)", RegexOptions.Compiled);
     // A judgment of a person (not of a map or a style).
     private static readonly Regex Judgment = new(@"천재|황제|괴물|신(이라|의\s*경지)|최강|최고의\s*선수|최악|약하|못하|부진|한계|실력이\s*(부족|모자|떨어)|무너지|거품|운이\s*좋|과대평가|이름값|레전드|전설", RegexOptions.Compiled);
-    private static readonly Regex Outcome = new(@"우승(했|하였|을\s*차지했|컵을\s*들었|을\s*거머쥐었)|우승자(는|가)\s", RegexOptions.Compiled);
+    // A result that has not happened yet: the title, "이기게 됩니다", "결국 …이깁니다", "승리합니다" said as a fact (an "if" is fine).
+    private static readonly Regex Outcome = new(
+        @"우승(했|하였|을\s*차지했|컵을\s*들었|을\s*거머쥐었)|우승자(는|가)\s" +
+        @"|(이기|승리하|패하|지|우승하|탈락하|진출하|올라가)게\s*(되|됩|될|됐|돼)" +
+        @"|결국[^.!?]*(이기|이깁|이겨|이긴|승리|웃|우승|패|탈락|진출|올라)" +
+        @"|(?<!면\s*(\S+\s*)?)(이깁니다|이겼습니다|승리합니다|승리했습니다|우승합니다|패배합니다|패합니다|탈락합니다)", RegexOptions.Compiled);
 
     /// <summary>What breaks the rules in AI lines; empty when they may be used.</summary>
     public static List<string> Check(List<TournamentLine> lines, Materials m)
@@ -195,26 +216,44 @@ public static class TournamentBriefing
             .Append(m.Route.Player).Append(match.Opponent.Name).Concat(casterNames));
         var strangers = def.Entrants.Select(e => e.Name).Concat(def.Players.Values.Select(p => p.Name))
             .Where(n => n.Length >= 2 && !known.Contains(n, StringComparison.Ordinal)).Concat(excluded).Distinct().ToList();
-        string namePrefix = $@"^\s*({string.Join("|", casterNames.Select(Regex.Escape))}|캐스터|해설)\s*[:：(]";
+        // the game ids of everyone but the two players (an id, or its longer parts such as "BoxeR" of "SlayerS_`BoxeR`")
+        var ownIds = new[] { GameIdOf(def, m.Route.Player), GameIdOf(def, match.Opponent.Name) }.Where(s => s.Length > 0).ToList();
+        var ownParts = ownIds.SelectMany(IdParts).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var otherIds = def.Entrants.SelectMany(e => new[] { e.GameId ?? "", e.Handle ?? "" }).Concat(def.Players.Values.Select(p => p.GameId ?? ""))
+            .Where(s => s.Length >= 2 && !ownIds.Contains(s, StringComparer.OrdinalIgnoreCase)).Distinct().ToList();
+        var otherParts = otherIds.SelectMany(IdParts).Where(p => !ownParts.Contains(p)).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        int setsPlayed = match.Set is int setNo && setNo > 1 ? setNo - 1 : 0;
         for (int i = 0; i < lines.Count; i++)
         {
             var l = lines[i];
-            string at = $"사건 {i + 1}";
+            string at = $"{i + 1}번째 줄";
             if (!speakers.Contains(l.Who)) problems.Add($"{at}: 말하는 사람은 {string.Join("·", speakers)}뿐인데 '{l.Who}'");
             if (string.IsNullOrWhiteSpace(l.Text)) { problems.Add($"{at}: 빈 대사"); continue; }
             if (l.Text.Length > MaxChars) problems.Add($"{at}: {MaxChars}자를 넘음({l.Text.Length}자)");
             if (Quote.IsMatch(l.Text)) problems.Add($"{at}: 따옴표로 말을 옮김");
-            if (Speech.IsMatch(l.Text)) problems.Add($"{at}: 선수의 말이나 생각을 전함(\"~라고\", 각오, 소감 등)");
+            if (Speech.IsMatch(l.Text)) problems.Add($"{at}: 남의 말이나 생각을 옮김(\"~다고 하는데\", \"~다며\", \"~답니다\", \"말처럼\", 각오, 소감 등). 중계진이 본 사실만 말할 것");
             if (Catchphrase.IsMatch(l.Text)) problems.Add($"{at}: 유행어나 방송 발언을 씀");
             if (Private.IsMatch(l.Text)) problems.Add($"{at}: 개인사를 말함");
             if (Judgment.IsMatch(l.Text)) problems.Add($"{at}: 사람을 평가함");
-            if (Outcome.IsMatch(l.Text)) problems.Add($"{at}: 아직 일어나지 않은 결과(우승)를 말함");
+            if (Outcome.IsMatch(l.Text)) problems.Add($"{at}: 아직 일어나지 않은 결과(이기게 된다, 우승했다 등)를 말함");
+            foreach (System.Text.RegularExpressions.Match sc in Score.Matches(l.Text))
+                if (int.Parse(sc.Groups[1].Value) + int.Parse(sc.Groups[2].Value) > setsPlayed)
+                    problems.Add($"{at}: 아직 치르지 않은 경기의 점수({sc.Value.Trim()})를 말함");
             foreach (string s in strangers.Where(s => l.Text.Contains(s, StringComparison.Ordinal)))
                 problems.Add($"{at}: 재료에 없는 선수 {s}을(를) 말함");
-            if (Regex.IsMatch(l.Text, namePrefix)) problems.Add($"{at}: 대사 앞에 말하는 사람 이름을 붙임");
+            foreach (System.Text.RegularExpressions.Match nm in NamedPlayer.Matches(l.Text))
+            {
+                string n = nm.Groups[1].Value;
+                if (Surnames.Contains(n[0]) && !Modifier.IsMatch(n) && !known.Contains(n, StringComparison.Ordinal) && !strangers.Contains(n))
+                    problems.Add($"{at}: 재료에 없는 사람 {n}을(를) 말함");
+            }
+            foreach (string id in otherIds.Where(id => l.Text.Contains(id, StringComparison.OrdinalIgnoreCase))
+                         .Concat(otherParts.Where(p => Regex.IsMatch(l.Text, $@"(?<![A-Za-z0-9]){Regex.Escape(p)}(?![A-Za-z0-9])", RegexOptions.IgnoreCase))).Distinct())
+                problems.Add($"{at}: 재료에 없는 선수의 게임 아이디 {id}을(를) 말함");
+            if (NamePrefix.IsMatch(l.Text)) problems.Add($"{at}: 대사 앞에 \"이름:\"을 붙임(누구의 말인지는 who 칸이 정함. 다른 사람의 대사를 넣지 말 것)");
         }
         for (int i = 1; i < lines.Count; i++)
-            if (lines[i].Who == lines[i - 1].Who) problems.Add($"사건 {i + 1}: 같은 사람이 두 줄을 이어 말함(한 사람이 한 줄씩)");
+            if (lines[i].Who == lines[i - 1].Who) problems.Add($"{i + 1}번째 줄: 같은 사람이 두 줄을 이어 말함(한 사람이 한 줄씩)");
         if (lines.Count >= speakers.Count)
             foreach (string sp in speakers.Where(sp => !lines.Any(l => l.Who == sp))) problems.Add($"{sp}이(가) 한 줄도 말하지 않음");
         string all = string.Join("\n", lines.Select(l => l.Text));
@@ -222,6 +261,13 @@ public static class TournamentBriefing
         if (!all.Contains(mapName, StringComparison.Ordinal)) problems.Add($"맵 {mapName}을(를) 말하지 않음");
         return problems;
     }
+
+    private static string GameIdOf(TournamentDefinition def, string name) =>
+        def.Entrant(name)?.GameId ?? def.Players.Values.FirstOrDefault(p => p.Name == name)?.GameId ?? "";
+
+    /// <summary>The parts of a game id a line may name alone: runs of 4+ letters or digits ("SlayerS", "BoxeR").</summary>
+    private static IEnumerable<string> IdParts(string id) =>
+        Regex.Matches(id, "[A-Za-z0-9]{4,}").Select(x => x.Value);
 
     /// <summary>The lines as the mission's in-game briefing: text only, no portraits ("이름(캐스터): …").</summary>
     public static List<MissionSpecBuilder.BriefingStep> ToSteps(TournamentDefinition def, TournamentMatch match, TournamentBriefingResult b)

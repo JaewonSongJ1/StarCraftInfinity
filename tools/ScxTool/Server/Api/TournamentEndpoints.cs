@@ -10,8 +10,8 @@ using Microsoft.AspNetCore.Http;
 
 namespace ScxTool;
 
-// T144: the tournament scenario type: /api/tournament/start, /api/tournament/state, /api/tournament/report
-// (docs/TOURNAMENT_SCENARIO.md 13). The war campaign endpoints never read a tournament.
+// T144: the tournament scenario type: /api/tournament/start, /api/tournament/state, /api/tournament/report,
+// /api/tournament/build// (docs/TOURNAMENT_SCENARIO.md 13). The war campaign endpoints never read a tournament.
 public static partial class CampaignServer
 {
     private static bool HandleTournamentRoutes(RequestScope r)
@@ -81,6 +81,12 @@ public static partial class CampaignServer
                 WriteJson(ctx.Response, 409, new { ok = false, code = "tournament_finished", error = "이미 우승한 대회입니다. 처음부터 다시 하려면 초기화해 주세요.", tournament = TournamentView(def, state) });
                 return true;
             }
+            if (state.CurrentMission == null)
+            {
+                // the last build failed (13.5): the match is made again with /api/tournament/build, never reported without a mission
+                WriteJson(ctx.Response, 409, new { ok = false, code = "no_mission", error = "이 경기의 미션이 아직 없습니다. 경기를 다시 만들어 주세요.", tournament = TournamentView(def, state) });
+                return true;
+            }
             string outcome = (body["outcome"]?.ToString() ?? "").Trim().ToLowerInvariant();
             if (outcome is not ("victory" or "defeat"))
             {
@@ -128,7 +134,7 @@ public static partial class CampaignServer
             var built = BuildTournamentMatch(r, def, route, state, next, aiRes);
             if (built.Error != null)
             {
-                // the win is kept; the next match's mission can be asked for again by reporting nothing new (state shows no mission)
+                // the win is kept; the next match is made again with /api/tournament/build (phase "needs_mission")
                 state.CurrentMission = null;
                 TournamentRepository.SaveState(workspaceRoot, state, userId);
                 WriteJson(ctx.Response, built.Status, built.Error);
@@ -139,6 +145,44 @@ public static partial class CampaignServer
             aiRes.CommitMission();
             Console.WriteLine($"[대회] {match.Id} 승리 → 다음 경기 {next.Id} | 브리핑 {built.Mission!.Briefing.Source} | {built.Ai?.Note}");
             WriteJson(ctx.Response, 200, TournamentAnswer("next_match", def, state, aiRes, built.Ai, rec));
+            return true;
+        }
+
+        if (method == "POST" && path == "/api/tournament/build")
+        {
+            // only when the progress has no mission (the last build failed); a mission that exists is never made again,
+            // so this is no way to spend more trials on the same match (13.5)
+            if (RefuseWithoutLogin(ctx, userId)) return true;
+            var body = ReadBodyObject(ctx);
+            string id = StrategicMapEngine.SanitizeId(body["scenarioId"]?.ToString() ?? QueryValue(ctx, "scenarioId"));
+            var def = TournamentRepository.Load(workspaceRoot, id);
+            if (def == null) { TournamentNotFound(ctx, id); return true; }
+            var state = TournamentRepository.LoadState(workspaceRoot, def.Id, userId);
+            var route = state == null ? null : def.RouteFor(state.Race);
+            if (state == null || route == null)
+            {
+                WriteJson(ctx.Response, 404, new { ok = false, code = "no_progress", error = "진행 중인 대회가 없습니다. 먼저 대회를 시작해 주세요." });
+                return true;
+            }
+            var match = route.Matches.FirstOrDefault(m => m.Id == state.CurrentMatchId);
+            if (state.Champion || match == null)
+            {
+                WriteJson(ctx.Response, 409, new { ok = false, code = "tournament_finished", error = "이미 우승한 대회입니다. 처음부터 다시 하려면 초기화해 주세요.", tournament = TournamentView(def, state) });
+                return true;
+            }
+            if (state.CurrentMission != null)
+            {
+                WriteJson(ctx.Response, 409, new { ok = false, code = "mission_exists", error = "이 경기의 미션이 이미 있습니다.", tournament = TournamentView(def, state) });
+                return true;
+            }
+            var aiRes = AiRuntimePolicy.Resolve(ctx.Request, settings, userId, AiRuntimePolicy.Charge.Mission);
+            var built = BuildTournamentMatch(r, def, route, state, match, aiRes);
+            if (built.Error != null) { WriteJson(ctx.Response, built.Status, built.Error); return true; }
+            state.CurrentMission = built.Mission;
+            TournamentRepository.SaveState(workspaceRoot, state, userId);
+            aiRes.CommitMission();
+            Console.WriteLine($"[대회] 경기 다시 만들기: {def.Id} {match.Id} | 브리핑 {built.Mission!.Briefing.Source} | {built.Ai?.Note}");
+            WriteJson(ctx.Response, 200, TournamentAnswer("rebuilt", def, state, aiRes, built.Ai, null));
             return true;
         }
 
@@ -222,6 +266,13 @@ public static partial class CampaignServer
                 finally { Console.SetOut(saved); }
                 if (deployDir != null) DeployedMissionLog.Deploy(ws, r.UserId, def.Id, deployDir, builtPath);
                 mission.ScxSizeBytes = MirrorMissionToScenarioStore(ws, r.UserId, def.Id, builtPath, fileName);
+            }
+            catch (Exception ex) when (ex is not OutOfMemoryException)
+            {
+                // nothing is saved and the trial goes back; the win before it stays and the match can be built again (13.5)
+                aiRes.FinishMission(false);
+                Console.WriteLine($"[대회] 경기 미션 만들기 실패: {def.Id} {match.Id}: {ex.Message}");
+                return new(null, null, 500, new { ok = false, code = "tournament_build_failed", error = $"경기 미션을 만들지 못했습니다: {ex.Message}" });
             }
             finally
             {
@@ -317,7 +368,7 @@ public static partial class CampaignServer
                 race = state.Race,
                 player = player == null ? null : new { player.Name, player.Race, player.Handle, player.Seed },
                 history = route.History,
-                phase = state.Champion ? "champion" : "ready_to_play",
+                phase = state.Champion ? "champion" : state.CurrentMission == null ? "needs_mission" : "ready_to_play",
                 currentMatchId = state.Champion ? null : state.CurrentMatchId,
                 today,
                 wins = route.Matches.Count(m => state.Won(m.Id)),
@@ -377,6 +428,8 @@ public static partial class CampaignServer
             description = def.Description,
             status = def.Status,
             selectNote = def.SelectNote,
+            // the bracket's race colors (T144 review 6): name, race and whether left out; never styles or results
+            entrants = def.Entrants.Select(e => new { name = e.Name, race = e.Race, excluded = e.Excluded }).ToList(),
             info = new
             {
                 name = info.Name, endingName = info.EndingName, period = info.Period, finalVenue = info.FinalVenue, loseRule = info.LoseRule,
