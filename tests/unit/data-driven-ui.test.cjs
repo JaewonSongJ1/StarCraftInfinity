@@ -194,7 +194,7 @@ test("no storyline, or a placeholder nobody can fill: \"{scenario} 정복 완료
   assert.ok(e.desc.endsWith(" 승리") && !e.desc.includes("{"), e.desc);
 });
 
-// T078: four scenarios x three races, every planet and continent the server can name: the English
+// T078: every scenario x three races, every planet and continent the server can name: the English
 // banner is the storyline's English text, filled in, with no Korean letter in it.
 test("no Korean in any English ending, for every scenario, race and place", () => {
   const app = loadApp();
@@ -203,7 +203,11 @@ test("no Korean in any English ending, for every scenario, race and place", () =
     places: (s.sectorPlanets || []).length
       ? s.sectorPlanets.flatMap(p => (p.continents || []).map(c => [p.name, c]))
       : (s.planetName ? (s.continents || []).map(c => [s.planetName, c]) : [[null, null]]) })))`));
-  assert.equal(scenarios.length, 4);
+  // Any number of scenarios (new ones are added by content work, T129); the four that ship today must be there.
+  assert.ok(scenarios.length >= 1, "at least one scenario");
+  const ids = scenarios.map(sc => sc.id);
+  for (const id of ["taros_iv", "valkarion_sector", "earth_invasion", "three_kingdoms"]) assert.ok(ids.includes(id), id);
+  assert.equal(new Set(ids).size, ids.length, "no scenario id twice");
   let checked = 0;
   for (const sc of scenarios) {
     for (const race of ["Terran", "Zerg", "Protoss"]) {
