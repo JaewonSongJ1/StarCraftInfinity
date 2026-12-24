@@ -29,17 +29,9 @@ class Program
             return 0;
         }
 
-        if (args.Length >= 1 && args[0] == "generate-base-maps")
-        {
-            string outDir = args.Length >= 2 ? args[1] : Path.Combine(Directory.GetCurrentDirectory(), "base_maps", "original");
-            OriginalBaseMapGenerator.GenerateAll(outDir);
-            BaseMapCatalog.Write(outDir); // keep the feature catalog in step with the generated maps
-            return 0;
-        }
-
         if (args.Length >= 2 && args[0] == "preview-base-map")
         {
-            Console.Write(VariedBaseMaps.Render(args[1]));
+            Console.Write(MapPreview.Render(args[1]));
             return 0;
         }
 
@@ -68,7 +60,6 @@ class Program
         {
             Console.WriteLine("Usage:");
             Console.WriteLine("  ScxTool serve [workspaceRoot] [port]");
-            Console.WriteLine("  ScxTool generate-base-maps [outputDir]");
             Console.WriteLine("  ScxTool catalog-base-maps [mapsDir]");
             Console.WriteLine("  ScxTool import-official-maps <outDir> <list.json> [more lists ...]");
             Console.WriteLine("  ScxTool upload-map-pool [poolDir] [--apply]");
