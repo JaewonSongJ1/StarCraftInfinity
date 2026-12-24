@@ -192,6 +192,16 @@ public static class MapTerrainStats
         ["flatlands_9c87e3ff90.scx"] = UserTerrainReason,
         ["war of the tribes_66b4c979cb.scx"] = UserTerrainReason,
         ["Dragonball z-Update Version_66d84ff355.scx"] = UserTerrainReason,
+        // the rest of the terrain verdict's clear maps (score below 25), 2026-12-24
+        ["can u kill that 1 unitwit o_b13f5e93bd.scx"] = UserTerrainReason,
+        ["hero defence_cfe4f42ff5.scx"] = UserTerrainReason,
+        ["Crashland Problem_6d8cf30585.scx"] = UserTerrainReason,
+        ["6vs2comp island_9a9a234294.scx"] = UserTerrainReason,
+        ["(8)tigger-point_388dca2564.scx"] = UserTerrainReason,
+        ["Giant Land, Not Fastest.._09500cd23d.scx"] = UserTerrainReason,
+        ["(2)Outpost 66_8fe7c2568c.scx"] = UserTerrainReason,
+        ["(8)tigger-ice_c3a70bcb2a.scx"] = UserTerrainReason,
+        ["Neo Nazi_0932378ed4.scx"] = UserTerrainReason,
     };
 
     public const string UserTerrainReason = "지형 요소 부족 (사용자 판단)";
