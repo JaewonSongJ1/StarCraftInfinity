@@ -1460,8 +1460,14 @@ public static partial class MissionSpecBuilder
             t.Players[p.Slot] = 1;
             if (p.StartOre > 0) t.Actions.Add(TriggerAction.SetResources((uint)p.Slot, p.StartOre, 0));
             if (p.StartGas > 0) t.Actions.Add(TriggerAction.SetResources((uint)p.Slot, p.StartGas, 1));
-            if (!string.IsNullOrEmpty(p.AiScript))
-                t.Actions.Add(TriggerAction.RunAiScriptAtLocation(p.AiScript, CornerToLoc(actualCorner)));
+            // T149: no ground way between this computer's start and the player's (Neo Hall of Valhalla 2.0: the mains are
+            // closed by cliffs): the island script, and air waves at the attack times
+            bool island = p.Type == "Computer" && layers != null && humanStartK >= 0 && p.Slot != human.Slot
+                          && corners.TryGetValue(actualCorner, out var islandPos) && double.IsInfinity(layers.PathTiles(humanStartK, islandPos.X, islandPos.Y));
+            string? aiScript = island && !string.IsNullOrEmpty(p.IslandAiScript) ? p.IslandAiScript : p.AiScript;
+            if (island) Console.WriteLine($"  [섬] P{p.Slot + 1}: 플레이어와 지상으로 이어지지 않음 → AI {aiScript}, 공중 공격 {p.IslandAirWaves.Count}번");
+            if (!string.IsNullOrEmpty(aiScript))
+                t.Actions.Add(TriggerAction.RunAiScriptAtLocation(aiScript, CornerToLoc(actualCorner)));
             if (p.Type == "Human")
             {
                 t.Actions.Add(TriggerAction.CenterView(CornerToLoc(actualCorner)));
@@ -1507,6 +1513,23 @@ public static partial class MissionSpecBuilder
                     ta.Players[p.Slot] = 1;
                     ta.Actions.Add(TriggerAction.RunAiScript(AiScriptAllOut));   // action 15, as real maps run it
                     triggers.Add(ta);
+                }
+            // T149: air waves on an island map, made at the computer's main while the player has nothing there (nothing
+            // appears in front of the player) and sent at the player's start; only while its main stands, before a gg
+            if (island)
+                foreach (var w in p.IslandAirWaves.Where(w => w.AtSeconds > 0 && w.Count > 0))
+                {
+                    uint home = CornerToLoc(actualCorner), target = CornerToLoc(assignedCorners.GetValueOrDefault(human.Slot, "SW"));
+                    var tw2 = new ChkTrigger();
+                    tw2.Conditions.Add(TriggerCondition.ElapsedTimeAtLeast(w.AtSeconds));
+                    tw2.Conditions.Add(TriggerCondition.ElapsedTimeAtMost(w.AtSeconds + ExpandWindowSeconds));
+                    tw2.Conditions.Add(TriggerCondition.BringAtLeast((uint)p.Slot, COND_BUILDINGS, home, 1));
+                    tw2.Conditions.Add(TriggerCondition.BringAtMost(humanSlot, COND_ANY_UNIT, home, 0));
+                    if (spec.TypeConfig.GgEnding != null) tw2.Conditions.Add(TriggerCondition.SwitchIs(GgSwitch, false));
+                    tw2.Players[p.Slot] = 1;
+                    tw2.Actions.Add(TriggerAction.CreateUnits((uint)p.Slot, w.UnitId, (byte)Math.Clamp(w.Count, 1, 12), home));
+                    tw2.Actions.Add(TriggerAction.Order((uint)p.Slot, w.UnitId, home, target, 2));
+                    triggers.Add(tw2);
                 }
             // T142: the computer's next bases at set times. The campaign scripts hardly expand, so the trigger builds the
             // town hall and its workers at the expansion and runs the stock "Area Town" script there (action 16, as the

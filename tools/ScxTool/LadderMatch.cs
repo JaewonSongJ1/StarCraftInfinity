@@ -34,6 +34,39 @@ public static class LadderMatch
     /// </summary>
     public sealed record Players(string? AiName, string? AiId = null, string? HumanName = null, bool Final = false);
 
+    /// <summary>
+    /// T149: the AI script on an island map (the two starts not joined on the ground): the melee script. Its island
+    /// program (aiscript.bin, taken when groundmap_jump finds no ground way) builds transports and air units and turns
+    /// transports on (check_transports) for Terran and Protoss; Zerg goes to Mutalisks, Guardians and Devourers. The
+    /// campaign insane scripts have no island program, and their ground units cannot reach the player.
+    /// </summary>
+    public static string IslandScript(string race) => (race switch { "Zerg" => "Z", "Protoss" => "P", _ => "T" }) + "MCx";
+
+    /// <summary>
+    /// T149: on an island map the attack times bring air units made at the computer's main, so the level keeps its
+    /// weight while ground units wait for transports: from level 4 a few of the race's first air unit (Wraith,
+    /// Mutalisk, Scout) at each attack, more by level, and from 15:00 on levels 6-8 its heavy one (Battlecruiser,
+    /// Guardian; Protoss more Scouts, as made Carriers would need their Interceptors).
+    /// </summary>
+    public static List<MissionSpecBuilder.AirWaveSpec> AirWaves(Strength s, string race)
+    {
+        var waves = new List<MissionSpecBuilder.AirWaveSpec>();
+        int light = s.Level switch { <= 3 => 0, 4 => 2, 5 => 3, 6 => 3, 7 => 4, _ => 5 };
+        int heavy = s.Level switch { <= 5 => 0, 8 => 2, _ => 1 };
+        if (light == 0) return waves;
+        var (l, h) = race switch { "Zerg" => ((ushort)43, (ushort)44), "Protoss" => ((ushort)70, (ushort)70), _ => ((ushort)8, (ushort)12) };
+        foreach (uint at in s.AttackAt)
+        {
+            waves.Add(new() { AtSeconds = at, UnitId = l, Count = light });
+            if (heavy > 0 && at >= 900)
+            {
+                if (h == l) waves[^1].Count += heavy * 2;
+                else waves.Add(new() { AtSeconds = at, UnitId = h, Count = heavy });
+            }
+        }
+        return waves;
+    }
+
     /// <summary>T146: the gg ending of a match, or null without the computer's name.</summary>
     public static MissionSpecBuilder.GgEndingSpec? GgFor(Players? who)
     {
@@ -117,6 +150,8 @@ public static class LadderMatch
         ai.BonusGasPerMinute = s.GasPerMinute;
         ai.AttackAtSeconds = s.AttackAt.ToList();
         ai.ExpandAtSeconds = s.ExpandAt.ToList();
+        ai.IslandAiScript = IslandScript(aiRace);
+        ai.IslandAirWaves = AirWaves(s, aiRace);
         return new MissionSpecBuilder.MissionSpec
         {
             MissionId = Path.GetFileNameWithoutExtension(outputFile),
@@ -157,7 +192,7 @@ public static class LadderMatch
         var log = new StringWriter();
         try { Console.SetOut(log); (path, _) = MissionSpecBuilder.BuildFromSpec(spec, a[1], a[3], randomizeCorners: false); }
         finally { Console.SetOut(saved); }
-        foreach (var line in log.ToString().Split('\n').Where(x => x.Contains("[확장]"))) Console.WriteLine(line.Trim());
+        foreach (var line in log.ToString().Split('\n').Where(x => x.Contains("[확장]") || x.Contains("[섬]"))) Console.WriteLine(line.Trim());
         var s = For(level, a[7], style);
         static string Times(IReadOnlyList<uint> t) => t.Count == 0 ? "없음" : string.Join(" ", t.Select(x => $"{x / 60}:{x % 60:D2}"));
         Console.WriteLine(path);
