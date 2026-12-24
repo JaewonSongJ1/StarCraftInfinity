@@ -2,6 +2,7 @@
 // Part of the client split from app.js (T066); all page scripts share one global scope.
 
 function renderRacePicker(sc) {
+  if (isTournamentScenario(sc)) { renderTournamentRacePicker(sc); return; }
   document.querySelectorAll("#racePicker .race-card").forEach(btn => {
     const r = btn.dataset.race;
     const fac = (sc.factions || []).find(f => String(f.race).toLowerCase() === r.toLowerCase());
@@ -52,7 +53,7 @@ function renderScenarioSelect() {
     return `
       <button class="scenario-item ${sc.id === activeScenarioId ? "active" : ""}${locked ? " in-dev" : ""}" data-id="${sc.id}"${locked ? ' aria-disabled="true"' : ""}${tip}>
         <div class="si-top">
-          <span>${sc.name}${devTag}</span>
+          <span>${tnEsc(sc.name)}${devTag}</span>
           ${locked ? "" : `<span class="si-badge ${badgeClass}">${badgeText}</span>`}
         </div>
       </button>
@@ -76,6 +77,12 @@ function renderScenarioSelect() {
   const hasProgress = !!progressMap[sc.id];
   const playBtn = document.getElementById("btnSelectPlay");
   if (playBtn) playBtn.disabled = !canStartNewScenario(sc) && !hasScenarioSave(sc);
+  if (isTournamentScenario(sc)) {
+    document.getElementById("scenarioPreview").innerHTML = renderTournamentSelectPreview(sc);
+    const tResetBtn = document.getElementById("btnSelectReset");
+    if (tResetBtn) tResetBtn.disabled = !(hasProgress || completed);
+    return;
+  }
   const isFixed = sc.kind === "fixed";
   // A scenario's own preview picture (e.g. Valkarion's planets) wins over the drawn territory map.
   const thumbSvg = sc.previewImage
@@ -144,6 +151,19 @@ function openScenarioIntro(sc) {
   document.getElementById("introArc").textContent = sc.arc;
   document.getElementById("introTitle").textContent = sc.name;
   document.getElementById("introDesc").textContent = sc.description;
+  if (isTournamentScenario(sc)) {
+    const tNote = document.getElementById("introStartNote");
+    if (tNote) tNote.hidden = true;
+    const tRaceWrap = document.querySelector(".race-picker-wrap");
+    if (tRaceWrap) tRaceWrap.hidden = false;
+    const playable = sc.playableRaces && sc.playableRaces.length ? sc.playableRaces : ["Terran", "Zerg", "Protoss"];
+    const cur = getScenarioRace(sc);
+    selectedIntroRace = playable.includes(cur) ? cur : playable[0];
+    setIntroTournamentMode(sc);
+    showScreen("intro");
+    return;
+  }
+  setIntroTournamentMode(sc);
   // A varying start (T135): no layout is promised before the server picks it.
   const startNote = document.getElementById("introStartNote");
   if (startNote) {
@@ -186,6 +206,7 @@ function updateWrHeaderFactionUi(sc) {
 
 async function enterWarRoom() {
   const sc = getScenario();
+  if (isTournamentScenario(sc)) { await enterTournamentRoom(sc); return; }
   // A campaign whose varying start this page has not seen yet (another browser, cleared storage):
   // the server's layout comes first, so the written placeholder is never drawn (T135).
   if (!isStartLayoutKnown(sc) && progressMap[sc.id]) {

@@ -20,6 +20,12 @@ async function handleReplayFileObject(file) {
       binary += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk));
     }
     const replayBase64 = btoa(binary);
+    // A tournament asked for the file after the player picked the outcome (T153).
+    if (isTournamentScenario(getScenario())) {
+      const outcome = takePendingTournamentOutcome();
+      if (outcome) await onTournamentReport(outcome, { replayBase64, replayFileName: file.name });
+      return;
+    }
     await onUpdateBattlefield({ replayBase64, replayFileName: file.name });
   } catch {
     toast("리플레이 파일을 읽는 중 오류가 발생했습니다.");

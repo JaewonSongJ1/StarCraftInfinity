@@ -131,6 +131,7 @@ async function resetScenarioCompletely(sc, openIntroAfter = false) {
     if (key.startsWith(`${sc.id}|`)) aiPreviewCache.delete(key);
   }
   serverScenarioStateCache.delete(sc.id);
+  forgetTournament(sc.id);
   delete sc._triggeredEvents;
   resetScenarioMapData(sc);
   liveCampaignPhase = "ready_to_play";

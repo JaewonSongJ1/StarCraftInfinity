@@ -535,6 +535,7 @@ function resetMapZoom() {
 })();
 
 function renderMap(sc) {
+  if (isTournamentScenario(sc)) return; // a tournament draws a bracket in the map's place (T153)
   const svg = document.getElementById("strategicMap");
   const isGeo = sc.mapBackdrop.type === "geojson" && window.MAP_GEOJSON && window.MAP_GEOJSON[sc.mapBackdrop.geoKey];
   const project = isGeo ? makeProjector(sc.mapBackdrop.bounds) : null;

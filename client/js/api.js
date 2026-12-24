@@ -331,6 +331,15 @@ async function syncServerScenariosSummary(refresh = false) {
     // Hydrate window.SCENARIOS directly from canonical scenarios/*/scenario.json on the server!
     const canonicalList = [];
     for (const s of data.scenarios) {
+      // A tournament (T144/T153) comes without a definition: its own small scenario object, its own progress.
+      if (s.type === "tournament") {
+        canonicalList.push(tournamentScenarioFromListEntry(s));
+        if (s.completed) progressMap[s.id] = "completed";
+        else if (s.hasProgress) progressMap[s.id] = true;
+        else delete progressMap[s.id];
+        if (s.playerRace) raceMap[s.id] = s.playerRace;
+        continue;
+      }
       if (s.definition && s.definition.id) {
         canonicalList.push(s.definition);
       }

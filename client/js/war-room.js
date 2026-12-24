@@ -508,6 +508,11 @@ function updateActionButtonsUi() {
 }
 
 function renderWarRoom(sc) {
+  // A tournament draws its own room (T153); a war scenario puts the war room back first.
+  if (isTournamentScenario(sc)) { renderTournamentRoom(sc); return; }
+  setWarRoomTournamentMode(false);
+  const ctaPanel = document.getElementById("missionCtaPanel");
+  if (ctaPanel) ctaPanel.hidden = false;
   renderTurnSituationBanner(sc);
   renderMap(sc);
   renderInspector(sc);

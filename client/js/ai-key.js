@@ -298,7 +298,9 @@ function renderMissionAiSource() {
   }
   const chipStatus = document.getElementById("missionAiChipStatus");
   if (chipStatus) {
-    const text = tier ? getAiTrialStatusText() : "";
+    // Online quality "낮음" sends no key (T131), so "유저 AI 연결됨" beside "낮은 성능 AI" would only confuse (T140 기록만 1).
+    const keyUnused = typeof isOnlineNoAiQuality === "function" && isOnlineNoAiQuality() && !!getActiveAiKey();
+    const text = tier && !keyUnused ? getAiTrialStatusText() : "";
     chipStatus.hidden = !text;
     chipStatus.textContent = text;
     chipStatus.dataset.kind = text ? getAiTrialStatusKind() : "";

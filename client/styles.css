@@ -4366,3 +4366,48 @@ body {
 .byok-privacy {
   color: #cbd5e1;
 }
+/* ---- T153: tournament scenarios (docs/DESIGN_GUIDE.md 7) ---- */
+/* The war room keeps its frame; only the map's place, a few words and the buttons change. */
+#screen-warroom.is-tournament .war-only { display: none !important; }
+#screen-warroom:not(.is-tournament) .tournament-only { display: none !important; }
+#screen-intro.is-tournament .mission-count-wrap { display: none !important; }
+
+.tournament-map { width: 100%; }
+#bracketMap { width: 100%; height: auto; max-height: 76vh; display: block; }
+@media (min-width: 961px) and (min-height: 540px) {
+  #screen-warroom .tournament-map {
+    width: min(100cqw, calc(100cqh * 860 / 500));
+    aspect-ratio: 860 / 500;
+  }
+  #screen-warroom #bracketMap { width: 100%; height: 100%; max-height: none; }
+  #screen-warroom .tournament-map .cs-stage { max-height: none; height: 100%; }
+}
+#bracketMap text { font-family: "Pretendard", "Malgun Gothic", "Segoe UI", sans-serif; }
+#bracketMap .stage-lb { font-size: 12px; font-weight: 800; fill: #e6c675; letter-spacing: 1px; }
+#bracketMap .box { fill: rgba(20, 9, 11, 0.86); stroke: #5f2622; stroke-width: 1; }
+#bracketMap .box.now { stroke: var(--pc, #e6c675); stroke-width: 2; animation: tnNowPulse 1.8s ease-in-out infinite; }
+#bracketMap .box-hd { font-size: 10.5px; font-weight: 700; fill: #a49894; }
+#bracketMap .now-tag rect { fill: var(--pc, #e6c675); }
+#bracketMap .now-tag text { font-size: 9.5px; font-weight: 800; fill: #fff; }
+#bracketMap .row-bg { fill: transparent; }
+#bracketMap .row.me .row-bg { fill: color-mix(in srgb, var(--pc, #e6c675) 26%, transparent); }
+#bracketMap .row.opp .row-bg { fill: none; stroke: var(--pc, #e6c675); stroke-dasharray: 3 2; stroke-width: 1; }
+#bracketMap .nm { font-size: 12.5px; fill: #e6e2dc; }
+#bracketMap .row.me .nm { fill: #fff; font-weight: 800; }
+#bracketMap .row.out .nm { fill: #7f716d; }
+#bracketMap .row.x .nm { fill: #7d6f6b; font-style: italic; }
+#bracketMap .row.empty .slot { fill: none; stroke: #3d2522; stroke-dasharray: 3 3; }
+#bracketMap .rc text { font-size: 8.5px; font-weight: 900; fill: #fff; }
+#bracketMap .link { fill: none; stroke: #6b2e29; stroke-width: 1.2; opacity: 0.75; }
+#bracketMap .link.me { stroke: var(--pc, #e6c675); stroke-width: 2.6; opacity: 1; }
+#bracketMap .champ-nm { font-size: 15px; font-weight: 900; fill: #fff; }
+#bracketMap .champ-lb { font-size: 10px; font-weight: 800; fill: #e6c675; letter-spacing: 2px; }
+#bracketMap .champ-slot { fill: none; stroke: #3d2522; stroke-dasharray: 3 3; }
+@keyframes tnNowPulse { 0%, 100% { stroke-opacity: 1; } 50% { stroke-opacity: 0.35; } }
+@media (prefers-reduced-motion: reduce) { #bracketMap .box.now { animation: none; } }
+
+.brief-line { margin-top: 6px; line-height: 1.55; }
+.brief-line b { color: var(--sc-gold); font-weight: 700; margin-right: 4px; }
+
+.preview-map-thumb.bracket-thumb { background: #0a0507; }
+.prev-select-note { margin-top: 10px; font-size: 12px; color: var(--muted); }
