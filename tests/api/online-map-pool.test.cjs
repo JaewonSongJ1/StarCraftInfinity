@@ -217,6 +217,29 @@ test("catalog names that are not plain .scx files are left out of the pool (T024
   assert.ok(!fs.existsSync(path.join(WS, "work", "base_maps", "escape.scx")));
 });
 
+// T130: a Storage pool uploaded before the user's list (T118, MapTerrainStats.UserLeftOut) may still hold
+// the maps the user left out; they are never picked, and a pool of only those gives way to our base maps.
+test("maps the user left out are never picked from the Storage pool (T130)", { skip: !enabled }, async () => {
+  const repoCatalog = JSON.parse(fs.readFileSync(path.join(FIXTURES, "catalog.json"), "utf8").replace(/^\uFEFF/, ""));
+  const base = repoCatalog.maps.find(m => m.file === "(4)Original_Jungle.scx");
+  const leftOut = "flatlands_9c87e3ff90.scx", good = "(4)Pool_Jungle_ffffff.scx";
+  const objects = fake.buckets.get("base-maps").objects;
+  const setPool = files => {
+    objects.clear();
+    fs.rmSync(path.join(WS, "work", "base_maps", "online-cache"), { recursive: true, force: true });
+    for (const f of files) objects.set("official/" + f, fs.readFileSync(path.join(FIXTURES, "(4)Original_Jungle.scx")));
+    objects.set("official/catalog.json", Buffer.from(JSON.stringify({ ...repoCatalog, maps: files.map(file => ({ ...base, file })) })));
+  };
+  setPool([leftOut, good]);
+  const before = fake.state.calls.length;
+  for (let i = 0; i < 3; i++) assert.equal((await mission()).baseMap, good);
+  assert.ok(!fake.state.calls.slice(before).some(c => c.includes(leftOut)), "a left-out map was downloaded");
+
+  setPool([leftOut]);
+  const r = await mission();
+  assert.ok(isRepoMap(r.baseMap), r.baseMap);
+});
+
 test("the upload refuses a map bucket that is public (T024)", { skip: !enabled }, async () => {
   const bucket = fake.buckets.get("base-maps");
   bucket.objects.clear();
