@@ -83,6 +83,8 @@ test("entrants, maps and the real bracket agree", () => {
 
 test("each race's route is six matches, 16강 to the final's third set, all on known maps", () => {
   assert.deepEqual(Object.keys(sc.routes).sort(), RACES.slice().sort());
+  const mapById0 = new Map(sc.tournament.maps.map(m => [m.id, m.name]));
+  const seenLines = new Set();
   for (const race of RACES) {
     const route = sc.routes[race];
     assert.equal(sc.players[race].name, route.player);
@@ -98,8 +100,15 @@ test("each race's route is six matches, 16강 to the final's third set, all on k
       assert.notEqual(m.opponent.race, race, `${where}: no mirror match (사용자 결정)`);
       assert.ok(STARTS.includes(m.start.player) && STARTS.includes(m.start.opponent) && m.start.player !== m.start.opponent, where);
       assert.ok(Number.isInteger(m.strength.tier) && STYLES.includes(m.strength.style), where);
-      assert.ok(m.script.length >= 3 && m.script.length <= 4, `${where}: 3~4 lines`);
+      // T160: a 5-6 line talk. The caster opens with the match and map and hands over to the game; nobody speaks twice in a row.
+      assert.ok(m.script.length >= 5 && m.script.length <= 6, `${where}: 5~6 lines`);
       assert.deepEqual([...new Set(m.script.map(l => l.who))].sort(), ["analyst", "analyst2", "caster"], where);
+      assert.equal(m.script[0].who, "caster", `${where}: caster opens`);
+      assert.equal(m.script.at(-1).who, "caster", `${where}: caster closes`);
+      assert.ok(m.script.every((l, i) => i === 0 || l.who !== m.script[i - 1].who), `${where}: no one speaks twice in a row`);
+      assert.ok(m.script.every(l => l.text.length <= 70), `${where}: short lines`);
+      assert.ok(m.script[0].text.includes(m.opponent.name) && m.script[0].text.includes(mapById0.get(m.map)), `${where}: first line names the match and map`);
+      for (const l of m.script) { assert.ok(!seenLines.has(l.text), `${where}: line used twice: ${l.text}`); seenLines.add(l.text); }
       assert.equal(m.strength.tier, m.stage === "final" ? 5 + m.set : { ro16: 2, ro8: 3, semi: 5 }[m.stage], `${where}: tier`);
       assert.ok(!excluded.has(m.opponent.name), `${where}: excluded entrant`);
       assert.ok(["real", "hypothetical"].includes(m.history.kind), where);
@@ -172,7 +181,7 @@ test("styles and map balance come with a source, and the casters say only what t
       const said = m.script.some(l => l.text.includes("이번 대회에서"));
       assert.ok(!said || ok, `${race} ${m.id}: balance said without data for that day`);
       for (const n of [route.player, m.opponent.name]) {
-        const styleLine = m.script.some(l => l.who === "analyst2" && l.text.startsWith(n) && /스타일|강점|장기|유명|정석/.test(l.text));
+        const styleLine = m.script.some(l => l.who === "analyst2" && l.text.startsWith(n) && /스타일|강점|장기|유명|정석/.test(l.text.slice(n.length)));
         assert.ok(!styleLine || styled.get(n), `${race} ${m.id}: style of ${n} has no source`);
       }
     }
