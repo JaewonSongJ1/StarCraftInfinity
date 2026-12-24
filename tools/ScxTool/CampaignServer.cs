@@ -13,6 +13,7 @@ using System.Text.Json.Serialization.Metadata;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 
@@ -77,6 +78,21 @@ public static partial class CampaignServer
     private static bool _debugMode;
     private static WebApplication? _app;
 
+    /// <summary>Requests being answered now, apart from /health and /api/shutdown (T155): a launcher-asked shutdown waits for these so a mission being saved is not cut off.</summary>
+    private static int _activeRequests;
+
+    /// <summary>How long Ctrl+C or closing the console waits for open requests before the local server ends (T155). A mission being made can take minutes; the user asked to stop. Online keeps the .NET default (30 s).</summary>
+    private static readonly TimeSpan ConsoleStopWait = TimeSpan.FromSeconds(3);
+
+    /// <summary>How long a launcher-asked /api/shutdown waits for open requests to finish (T155).</summary>
+    private static readonly TimeSpan ShutdownRequestWait = TimeSpan.FromMinutes(5);
+
+    /// <summary>Exit code when the port is taken (T155). The launcher reads it.</summary>
+    public const int ExitPortInUse = 3;
+
+    /// <summary>Exit code for any other start failure (T155).</summary>
+    public const int ExitStartFailed = 4;
+
     public static bool IsOnlineCloudMode
     {
         get
@@ -134,6 +150,9 @@ public static partial class CampaignServer
         builder.Logging.ClearProviders();
         builder.Logging.AddSimpleConsole(o => o.SingleLine = true);
         builder.Logging.SetMinimumLevel(LogLevel.Warning);
+        // Local only: online (Cloud Run) keeps .NET's 30 s so a web update does not cut a mission request sooner.
+        if (!IsOnlineCloudMode)
+            builder.Services.Configure<HostOptions>(o => o.ShutdownTimeout = ConsoleStopWait);
         builder.WebHost.ConfigureKestrel(o =>
         {
             o.AddServerHeader = false;
@@ -152,6 +171,9 @@ public static partial class CampaignServer
 
         app.Run(ctx =>
         {
+            string reqPath = ctx.Request.Path.Value ?? "/";
+            bool counted = reqPath is not ("/health" or "/healthz" or "/api/shutdown");
+            if (counted) System.Threading.Interlocked.Increment(ref _activeRequests);
             try
             {
                 HandleRequest(ctx, workspaceRoot, webRoot, statePath, settingsPath, replaysDir);
@@ -164,10 +186,28 @@ public static partial class CampaignServer
                     try { WriteJson(ctx.Response, 500, new { ok = false, error = ex.Message }); } catch { }
                 }
             }
+            finally
+            {
+                if (counted) System.Threading.Interlocked.Decrement(ref _activeRequests);
+            }
             return Task.CompletedTask;
         });
 
-        app.Start();
+        try
+        {
+            app.Start();
+        }
+        catch (Exception ex)
+        {
+            // T155: a second server on a taken port used to die with an unhandled exception and no word.
+            bool inUse = IsAddressInUse(ex);
+            string reason = inUse
+                ? $"포트 {port}을(를) 이미 다른 프로그램이 쓰고 있어 서버를 켤 수 없습니다."
+                : $"서버를 켤 수 없습니다: {ex.GetBaseException().Message}";
+            Console.WriteLine(reason);
+            WriteStartError(reason);
+            Environment.Exit(inUse ? ExitPortInUse : ExitStartFailed);
+        }
 
         Console.WriteLine($"StarCraft Infinity Server running at {url} (debug={_debugMode}, online={IsOnlineCloudMode}, storage={StrategicMapEngine.GetStore(workspaceRoot).ProviderName}, serverAi={AiRuntimePolicy.HasServerManagedAi()})");
         Console.WriteLine($"  Workspace: {workspaceRoot}");
@@ -385,5 +425,33 @@ public static partial class CampaignServer
         byte[] bytes = Encoding.UTF8.GetBytes(JsonSerializer.Serialize(payload, PrettyJson));
         res.ContentLength = bytes.Length;
         res.Body.Write(bytes, 0, bytes.Length);
+    }
+
+    /// <summary>True when Kestrel failed to start because the port is taken (T155).</summary>
+    private static bool IsAddressInUse(Exception ex)
+    {
+        for (Exception? e = ex; e != null; e = e.InnerException)
+        {
+            if (e.GetType().Name == "AddressInUseException") return true;
+            if (e is System.Net.Sockets.SocketException se && se.SocketErrorCode == System.Net.Sockets.SocketError.AddressAlreadyInUse) return true;
+            if (e.Message.Contains("address already in use", StringComparison.OrdinalIgnoreCase)) return true;
+        }
+        return false;
+    }
+
+    /// <summary>Writes the start failure to the file the launcher named in SCX_START_ERROR_FILE, so it can show the reason (T155).</summary>
+    private static void WriteStartError(string reason)
+    {
+        string file = (Environment.GetEnvironmentVariable("SCX_START_ERROR_FILE") ?? "").Trim();
+        if (file.Length == 0) return;
+        try { File.WriteAllText(file, reason, Utf8NoBom); } catch { }
+    }
+
+    /// <summary>Waits until no request other than the shutdown itself is open, or the wait runs out (T155).</summary>
+    private static void WaitForOpenRequests(TimeSpan most)
+    {
+        var sw = Stopwatch.StartNew();
+        while (System.Threading.Volatile.Read(ref _activeRequests) > 0 && sw.Elapsed < most)
+            System.Threading.Thread.Sleep(200);
     }
 }

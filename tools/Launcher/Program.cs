@@ -2,6 +2,9 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
+using System.Net;
+using System.Net.Sockets;
+using System.Text.RegularExpressions;
 using System.Threading;
 using System.Windows.Forms;
 
@@ -13,7 +16,12 @@ namespace StarCraftInfinityLauncher
         static void Main(string[] args)
         {
             bool debugMode = ParseDebugFlag(args);
+            int port = ParsePort(args);
             string root = AppDomain.CurrentDomain.BaseDirectory.TrimEnd('\\', '/');
+
+            // T155: a server started earlier (no window unless -debug) may still hold the port. Stop ours
+            // before rebuilding (its files are locked while it runs); leave any other program alone.
+            if (!FreePort(port)) return;
             string csprojPath = Path.Combine(root, "tools", "ScxTool", "ScxTool.csproj");
             bool hasSourceProject = File.Exists(csprojPath);
 
@@ -95,21 +103,33 @@ namespace StarCraftInfinityLauncher
 
             try
             {
+                string errorFile = Path.Combine(Path.GetTempPath(), "StarCraftInfinity-start-" + port + ".txt");
+                try { File.Delete(errorFile); } catch { }
+                Environment.SetEnvironmentVariable("SCX_START_ERROR_FILE", errorFile);
+
                 var psi = new ProcessStartInfo
                 {
                     FileName = serverExe,
-                    Arguments = "serve \"" + root + "\" 5050" + (debugMode ? " -debug=true" : ""),
+                    Arguments = "serve \"" + root + "\" " + port + (debugMode ? " -debug=true" : ""),
                     WorkingDirectory = root,
                     UseShellExecute = debugMode,
                     CreateNoWindow = !debugMode,
                     WindowStyle = debugMode ? ProcessWindowStyle.Normal : ProcessWindowStyle.Hidden
                 };
-                Process.Start(psi);
+                Process server = Process.Start(psi);
 
-                Thread.Sleep(500);
+                // T155: open the browser only once the server answers; say why when it ended instead.
+                string failure = WaitForServer(server, port, errorFile, TimeSpan.FromSeconds(30));
+                if (failure != null)
+                {
+                    MessageBox.Show(failure, "StarCraft Infinity", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                    return;
+                }
+                // Tests start the launcher beside a running server and need no browser tab.
+                if (Environment.GetEnvironmentVariable("SCI_LAUNCHER_NO_BROWSER") == "1") return;
                 Process.Start(new ProcessStartInfo
                 {
-                    FileName = "http://localhost:5050/",
+                    FileName = "http://localhost:" + port + "/",
                     UseShellExecute = true
                 });
             }
@@ -121,6 +141,205 @@ namespace StarCraftInfinityLauncher
                     MessageBoxButtons.OK,
                     MessageBoxIcon.Error);
             }
+        }
+
+        private const string Title = "StarCraft Infinity";
+
+        // True when the port is free to use, after stopping an earlier StarCraft Infinity server if one held it.
+        // False after telling the user why it cannot start.
+        private static bool FreePort(int port)
+        {
+            if (!PortAnswers(port)) return true;
+
+            string health = HttpCall("GET", port, "/health", 2000);
+            if (!IsOurServer(health))
+            {
+                string who = PortOwnerName(port);
+                MessageBox.Show(
+                    "StarCraft Infinity는 " + port + "번 포트를 써야 하는데, 다른 프로그램" +
+                    (who != null ? "(" + who + ")" : "") + "이 이미 쓰고 있어 켤 수 없습니다.\n\n" +
+                    "그 프로그램을 끈 뒤 다시 실행해 주세요. StarCraft Infinity는 다른 프로그램을 끄지 않습니다.",
+                    Title, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return false;
+            }
+
+            string answer = HttpCall("POST", port, "/api/shutdown", 5000);
+            if (answer == null || !Regex.IsMatch(answer, "\"ok\"\\s*:\\s*true"))
+            {
+                MessageBox.Show(
+                    "앞서 켠 StarCraft Infinity 서버가 " + port + "번 포트에서 돌고 있는데, 끄라는 요청을 받지 않았습니다.\n\n" +
+                    "작업 관리자에서 ScxTool.exe를 끈 뒤 다시 실행해 주세요.",
+                    Title, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return false;
+            }
+
+            // The old server first finishes a mission it is making or saving, then lets the port go.
+            DateTime askAgainAt = DateTime.UtcNow.AddSeconds(20);
+            while (PortAnswers(port))
+            {
+                if (DateTime.UtcNow >= askAgainAt)
+                {
+                    string busyHealth = HttpCall("GET", port, "/health", 2000);
+                    string why = ActiveRequests(busyHealth) > 0
+                        ? "앞서 켠 서버가 하던 작업(미션 만들기나 저장)을 마치는 중입니다."
+                        : "앞서 켠 서버가 아직 꺼지지 않았습니다.";
+                    DialogResult wait = MessageBox.Show(
+                        why + "\n\n조금 더 기다렸다가 새 서버를 켤까요?",
+                        Title, MessageBoxButtons.YesNo, MessageBoxIcon.Question);
+                    if (wait != DialogResult.Yes) return false;
+                    askAgainAt = DateTime.UtcNow.AddSeconds(30);
+                }
+                Thread.Sleep(300);
+            }
+            Thread.Sleep(300);
+            return true;
+        }
+
+        // Null once the server answers /health; otherwise the message to show.
+        private static string WaitForServer(Process server, int port, string errorFile, TimeSpan most)
+        {
+            DateTime until = DateTime.UtcNow + most;
+            while (DateTime.UtcNow < until)
+            {
+                bool exited = false;
+                try { exited = server != null && server.HasExited; } catch { }
+                if (exited)
+                {
+                    string reason = null;
+                    try { if (File.Exists(errorFile)) reason = File.ReadAllText(errorFile).Trim(); } catch { }
+                    int code = 0;
+                    try { code = server.ExitCode; } catch { }
+                    if (string.IsNullOrEmpty(reason))
+                        reason = code == 3
+                            ? port + "번 포트를 이미 다른 프로그램이 쓰고 있습니다."
+                            : "서버가 켜지자마자 꺼졌습니다(종료 코드 " + code + ").";
+                    return "StarCraft Infinity 서버를 켜지 못했습니다.\n\n" + reason + "\n\n" +
+                        "자세한 내용은 StarCraftInfinity.exe -debug 로 실행하면 서버 창에서 볼 수 있습니다.";
+                }
+                if (IsOurServer(HttpCall("GET", port, "/health", 1000))) return null;
+                Thread.Sleep(250);
+            }
+            // Still running but slow to answer: open the page anyway, it will load once the server is up.
+            return null;
+        }
+
+        private static bool IsOurServer(string health)
+        {
+            if (string.IsNullOrEmpty(health)) return false;
+            return Regex.IsMatch(health, "\"status\"\\s*:\\s*\"healthy\"") &&
+                Regex.IsMatch(health, "\"serverManagedAi\"\\s*:");
+        }
+
+        private static int ActiveRequests(string health)
+        {
+            if (string.IsNullOrEmpty(health)) return 0;
+            Match m = Regex.Match(health, "\"activeRequests\"\\s*:\\s*(\\d+)");
+            return m.Success ? int.Parse(m.Groups[1].Value) : 0;
+        }
+
+        // True when something accepts connections on the port (IPv4 or IPv6 loopback).
+        private static bool PortAnswers(int port)
+        {
+            return CanConnect(IPAddress.Loopback, port) || CanConnect(IPAddress.IPv6Loopback, port);
+        }
+
+        private static bool CanConnect(IPAddress ip, int port)
+        {
+            try
+            {
+                using (var client = new TcpClient(ip.AddressFamily))
+                {
+                    IAsyncResult ar = client.BeginConnect(ip, port, null, null);
+                    if (!ar.AsyncWaitHandle.WaitOne(700)) return false;
+                    client.EndConnect(ar);
+                    return true;
+                }
+            }
+            catch { return false; }
+        }
+
+        // Body of a local HTTP call, or null when it failed.
+        private static string HttpCall(string method, int port, string path, int timeoutMs)
+        {
+            try
+            {
+                var req = (HttpWebRequest)WebRequest.Create("http://127.0.0.1:" + port + path);
+                req.Method = method;
+                req.Timeout = timeoutMs;
+                req.ReadWriteTimeout = timeoutMs;
+                req.Proxy = null;
+                if (method == "POST") req.ContentLength = 0;
+                using (var res = (HttpWebResponse)req.GetResponse())
+                using (var reader = new StreamReader(res.GetResponseStream(), System.Text.Encoding.UTF8))
+                {
+                    return reader.ReadToEnd();
+                }
+            }
+            catch (WebException ex)
+            {
+                try
+                {
+                    if (ex.Response != null)
+                        using (var reader = new StreamReader(ex.Response.GetResponseStream(), System.Text.Encoding.UTF8))
+                            return reader.ReadToEnd();
+                }
+                catch { }
+                return null;
+            }
+            catch { return null; }
+        }
+
+        // Name of the program listening on the port, from netstat; null when unknown.
+        private static string PortOwnerName(int port)
+        {
+            try
+            {
+                var psi = new ProcessStartInfo
+                {
+                    FileName = "netstat",
+                    Arguments = "-ano -p TCP",
+                    UseShellExecute = false,
+                    RedirectStandardOutput = true,
+                    CreateNoWindow = true
+                };
+                string output;
+                using (var proc = Process.Start(psi))
+                {
+                    output = proc.StandardOutput.ReadToEnd();
+                    proc.WaitForExit(5000);
+                }
+                foreach (string line in output.Split('\n'))
+                {
+                    string[] parts = line.Trim().Split(new[] { ' ', '\t' }, StringSplitOptions.RemoveEmptyEntries);
+                    if (parts.Length < 5 || !parts[1].EndsWith(":" + port)) continue;
+                    if (parts[3] != "LISTENING") continue;
+                    int pid;
+                    if (!int.TryParse(parts[4], out pid)) continue;
+                    using (Process p = Process.GetProcessById(pid))
+                        return p.ProcessName + ".exe, PID " + pid;
+                }
+            }
+            catch { }
+            return null;
+        }
+
+        // -port=N picks another port (for testing beside a running server); 5050 otherwise.
+        private static int ParsePort(string[] args)
+        {
+            if (args != null)
+            {
+                foreach (string raw in args)
+                {
+                    string a = (raw ?? "").Trim();
+                    if (a.StartsWith("-port=", StringComparison.OrdinalIgnoreCase) ||
+                        a.StartsWith("--port=", StringComparison.OrdinalIgnoreCase))
+                    {
+                        int p;
+                        if (int.TryParse(a.Substring(a.IndexOf('=') + 1), out p) && p > 0 && p < 65536) return p;
+                    }
+                }
+            }
+            return 5050;
         }
 
         private static string FindServerExecutable(string root, bool hasSourceProject)
