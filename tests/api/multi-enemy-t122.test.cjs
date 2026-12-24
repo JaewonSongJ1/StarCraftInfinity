@@ -14,6 +14,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { execFileSync } = require("node:child_process");
 const { baseUrl, call } = require("../helpers/api.cjs");
+const { checkPoolInParts } = require("./pool-parts.cjs");
 
 const LOCAL_WS = process.env.SCI_LOCAL_WS;
 const SCXTOOL = LOCAL_WS ? path.join(LOCAL_WS, "..", "server", "ScxTool.dll") : "";
@@ -87,11 +88,14 @@ test("opponentMix.strength scales the enemy, splits it and helps the player of a
   }
 });
 
-test("the pool check builds mirror, ffa and coalition missions on every repo map with the sides they ask for", { skip: !enabled }, () => {
-  for (const comp of ["mirror", "ffa", "coalition"]) {
-    const keep = path.join(DIR, `pool-${comp}`);
-    const out = execFileSync("dotnet", [SCXTOOL, "check-pool-missions", REPO_MAPS, keep], { encoding: "utf8", env: { ...process.env, SCI_POOL_COMP: comp } });
-    assert.match(out, /중 문제 0개/, `${comp}: ${out.split("\n").slice(-8).join("\n")}`);
+test("the pool check builds mirror, ffa and coalition missions on every repo map with the sides they ask for", { skip: !enabled }, async () => {
+  // the three compositions and their parts side by side (T136)
+  const comps = ["mirror", "ffa", "coalition"];
+  const keepOf = comp => path.join(DIR, `pool-${comp}`);
+  const runs = await checkPoolInParts(SCXTOOL, comps.map(comp => ({ pool: REPO_MAPS, keep: keepOf(comp), env: { SCI_POOL_COMP: comp } })));
+  for (const [i, comp] of comps.entries()) {
+    const keep = keepOf(comp), r = runs[i];
+    assert.ok(r.ok, `${comp}: ${r.problems.join("; ")}\n${r.out.split("\n").filter(l => /\.scx \/ /.test(l)).slice(0, 8).join("\n")}`);
     let n = 0;
     for (const f of fs.readdirSync(keep).filter(f => /^CHECK_.*\.scx$/.test(f) && !f.includes("ally_rescue"))) {
       const m = readMission(path.join(keep, f));

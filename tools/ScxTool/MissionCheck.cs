@@ -743,6 +743,15 @@ public static class MissionCheck
         spec.TypeConfig.VictoryDestroyOwners = new List<int> { 1, 2 };
     }
 
+    /// <summary>"k/n" with 0 &lt;= k &lt; n: the part of the pool check to run (T136); null for the whole pool or anything else.</summary>
+    public static (int Index, int Count)? PoolPart(string? value)
+    {
+        var m = System.Text.RegularExpressions.Regex.Match(value ?? "", @"^\s*(\d+)\s*/\s*(\d+)\s*$");
+        if (!m.Success) return null;
+        int k = int.Parse(m.Groups[1].Value), n = int.Parse(m.Groups[2].Value);
+        return n > 0 && k < n ? (k, n) : null;
+    }
+
     /// <summary>More "no room" notes than this share of the missions fail check-pool-missions all the same (T052).</summary>
     public const double NoteShareMax = 0.01;
 
@@ -951,6 +960,10 @@ public static class MissionCheck
         counts?.WriteLine("tier,race,type,map,buildings,defense,army,bases,workers,squads,largestSquad,waves,playerArmy,playerWorkers,playerDefense,ruleBuildings,ruleDefense,ruleArmy,leftOut,crowded,farLost,buildMs,farTiles,nearestTiles,nearestPathTiles,farShare,farSharePath,clusters,chokeClusters,ambushAtChoke");
         // SCI_POOL_SEED=n: another set of random draws (each mission's seed plus n), to see a rule's spread (T109)
         int seedShift = int.TryParse(Environment.GetEnvironmentVariable("SCI_POOL_SEED"), out int ss) ? ss : 0;
+        // SCI_POOL_PART=k/n (T136): only the maps whose place in the list is k modulo n, each mission keeping its number
+        // (tier, enemy race and seed) of a full run, so n parts side by side check exactly what one run does
+        var part = PoolPart(Environment.GetEnvironmentVariable("SCI_POOL_PART"));
+        int mapIndex = -1, builtHere = 0;
         long buildMsTotal = 0; int leftOutTotal = 0, crowdedTotal = 0, farLostTotal = 0, compSkipped = 0;
         int clustersTotal = 0, chokeClustersTotal = 0, ambushTotal = 0, chokeWantedTotal = 0, chokeSitesTotal = 0;
         var savedOut = Console.Out;
@@ -958,6 +971,8 @@ public static class MissionCheck
         {
             foreach (string map in maps)
             {
+                mapIndex++;
+                if (part is { } pp && mapIndex % pp.Count != pp.Index) { built += CheckedTypes.Length; continue; }
                 // SCI_POOL_ONLY=part of a file name: only those maps, each mission keeping its number (tier and seed) of a full run
                 string? only = Environment.GetEnvironmentVariable("SCI_POOL_ONLY");
                 if (!string.IsNullOrEmpty(only) && !map.Contains(only, StringComparison.OrdinalIgnoreCase)) { built += CheckedTypes.Length; continue; }
@@ -1040,6 +1055,7 @@ public static class MissionCheck
                         problems = new List<string> { "미션을 만들 수 없음: " + ex.GetType().Name + ": " + ex.Message };
                     }
                     built++;
+                    builtHere++;
                     if (problems.Count == 0) continue;
                     failed++;
                     failedMaps.Add(map);
@@ -1065,6 +1081,9 @@ public static class MissionCheck
             ? "[미션 점검] 타일셋 파일이 없어 지형 배치는 점검하지 않았습니다 (SCI_TILESET_DIR 또는 work/tilesets)."
             : "[미션 점검] 지형 배치 점검 포함");
         Console.WriteLine($"[미션 점검] 맵 {maps.Count}개 × 미션 {CheckedTypes.Length}종 = {built}개 중 문제 {failed}개 (맵 {failedMaps.Count}개)" + (string.IsNullOrEmpty(Environment.GetEnvironmentVariable("SCI_POOL_ONLY")) ? "" : " (SCI_POOL_ONLY: 일부 맵만)"));
+        // one line a test adds up over the parts: missions built here, two-camp maps left out here, problems, notes,
+        // and the whole run's mission count and note limit (the notes of all parts together must stay within it)
+        if (part is { } p2) Console.WriteLine(System.FormattableString.Invariant($"[pool-part] {p2.Index}/{p2.Count} built={builtHere} compSkipped={compSkipped} types={CheckedTypes.Length} failed={failed} notes={notes.Count} total={built} noteMax={built * NoteShareMax:0.###}"));
         return failed == 0 && !tooManyNotes && maps.Count > 0 ? 0 : 1;
     }
 }
