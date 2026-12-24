@@ -34,10 +34,11 @@ public static partial class CampaignServer
             var list = defs.Select(sc =>
             {
                 var ws = StrategicMapEngine.LoadWorldState(workspaceRoot, sc.Id, userId);
-                return new
+                return (object)new
                 {
                     id = sc.Id,
                     name = sc.Name,
+                    type = TournamentRepository.TypeWar,   // T144
                     kind = sc.Kind,
                     arc = sc.Arc,
                     description = sc.Description,
@@ -54,6 +55,8 @@ public static partial class CampaignServer
                     definition = includeFull ? StrategicMapEngine.LoadRawScenarioJson(workspaceRoot, sc.Id) : null
                 };
             }).ToList();
+            // T144: tournaments this server reads (the hidden draft only while previewing, never online), after the war campaigns
+            list.AddRange(TournamentListEntries(workspaceRoot, userId));
 
             WriteJson(ctx.Response, 200, new { ok = true, scenarios = list });
             return true;

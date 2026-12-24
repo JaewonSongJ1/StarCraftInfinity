@@ -30,6 +30,13 @@ public interface ICampaignStore
     WarChronicle LoadChronicle(string userId, string scenarioId);
     void SaveChronicle(string userId, WarChronicle chronicle);
 
+    /// <summary>
+    /// T144: a tournament's saved progress as JSON (TournamentState), or null. A tournament scenario has its own id,
+    /// so it never shares a save with a war campaign.
+    /// </summary>
+    string? LoadTournamentJson(string userId, string scenarioId);
+    void SaveTournamentJson(string userId, string scenarioId, string json);
+
     /// <summary>Keeps a freshly built mission file for later download; returns its size in bytes (0 if the build is missing).</summary>
     long SaveMissionFile(string userId, string scenarioId, string builtScxPath, string fileName);
     string? ResolveMissionFilePath(string userId, string scenarioId, string safeFileName);
@@ -105,7 +112,9 @@ public sealed class LocalFileCampaignStore : ICampaignStore
         if (!File.Exists(path)) return null;
         try
         {
-            return JsonSerializer.Deserialize<CampaignWorldState>(File.ReadAllText(path, Encoding.UTF8), ReadJson);
+            string text = File.ReadAllText(path, Encoding.UTF8);
+            if (TournamentRepository.IsTournamentState(System.Text.Json.Nodes.JsonNode.Parse(text))) return null;   // T144
+            return JsonSerializer.Deserialize<CampaignWorldState>(text, ReadJson);
         }
         catch
         {
@@ -163,6 +172,23 @@ public sealed class LocalFileCampaignStore : ICampaignStore
         string path = GetChroniclePath(userId, chronicle.ScenarioId);
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         File.WriteAllText(path, JsonSerializer.Serialize(chronicle, PrettyJson), Utf8NoBom);
+    }
+
+    private string GetTournamentPath(string userId, string scenarioId) =>
+        Path.Combine(GetScenarioDir(userId, scenarioId), "tournament_state.json");
+
+    public string? LoadTournamentJson(string userId, string scenarioId)
+    {
+        string path = GetTournamentPath(userId, scenarioId);
+        try { return File.Exists(path) ? File.ReadAllText(path, Encoding.UTF8) : null; }
+        catch (IOException) { return null; }
+    }
+
+    public void SaveTournamentJson(string userId, string scenarioId, string json)
+    {
+        string path = GetTournamentPath(userId, scenarioId);
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        File.WriteAllText(path, json, Utf8NoBom);
     }
 
     public long SaveMissionFile(string userId, string scenarioId, string builtScxPath, string fileName)
