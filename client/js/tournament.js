@@ -665,11 +665,8 @@ function renderTournamentInspector(sc, tour, showEnding) {
     el.innerHTML = `<div class="insp-title">${tnEsc(t("tn_mission_missing_title"))}</div>`;
     return;
   }
-  const hasBriefing = !!(cm.briefing && Array.isArray(cm.briefing.lines) && cm.briefing.lines.length);
   const opp = cm.opponent || {};
   const oppColor = TOURNAMENT_RACE_COLOR[opp.race] || "inherit";
-  const lines = (cm.briefing && Array.isArray(cm.briefing.lines) ? cm.briefing.lines : []).map(l =>
-    `<div class="brief-line"><b>${tnEsc(l.name)}(${tnEsc(l.role)})</b>${tnEsc(l.text)}</div>`).join("");
   el.innerHTML = `
     <div class="insp-title">${tnEsc(tournamentMatchLabel(tour))}</div>
     <div class="insp-sub-row">
@@ -680,11 +677,7 @@ function renderTournamentInspector(sc, tour, showEnding) {
       <div class="insp-section-head"><span class="insp-section-label">${tnEsc(t("tn_match_info"))}</span></div>
       <div class="insp-row"><span>${tnEsc(t("tn_date"))}</span><span>${tnEsc(tournamentYmd(cm.date))}</span></div>
       <div class="insp-row"><span>${tnEsc(t("tn_map"))}</span><span>${tnEsc(cm.map && cm.map.name)}</span></div>
-    </div>
-    ${hasBriefing ? `<div class="insp-section insp-mission-preview tone-info">
-      <div class="insp-section-head"><span class="insp-section-label">${tnEsc(t("tn_briefing"))}</span></div>
-      <div class="insp-overview-text">${lines}</div>
-    </div>` : ""}`;
+    </div>`;
 }
 
 function renderTournamentCta(sc, tour) {

@@ -19,7 +19,8 @@ namespace ScxTool;
 public static class TournamentBriefing
 {
     public const string SourceAi = "ai", SourceScript = "script";
-    public const int MinLines = 3, MaxLines = 4, MaxChars = 100;
+    /// <summary>T159: a talk of 5~6 lines is asked for; 3~6 are taken, so the older three-line scripts still read.</summary>
+    public const int MinLines = 3, MaxLines = 6, AskMinLines = 5, MaxChars = 100;
     public const int MaxOutputTokens = 4096;
 
     public sealed record Result(TournamentBriefingResult Briefing, bool UsedAi, string Provider, string Model, string Note, string? ErrorKind, bool Retried);
@@ -109,14 +110,15 @@ public static class TournamentBriefing
         sb.AppendLine("Talking points (facts the commentators may use; nothing else about real records):");
         // a player left out of the scenario is never in the materials (T147)
         foreach (string t in match.TalkingPoints.Where(t => !excluded.Any(x => t.Contains(x, StringComparison.Ordinal)))) sb.AppendLine($"- {t}");
-        sb.AppendLine("Speakers (the who field), each one line:");
+        sb.AppendLine("Speakers (the who field). They talk with each other, each line taking up the one before:");
         sb.AppendLine($"- \"caster\": {bc.Caster.Name} {bc.Caster.Role}. {Part(bc.Caster, "Introduces the pairing and the map.")}");
         sb.AppendLine($"- \"analyst\": {bc.Analyst.Name} {bc.Analyst.Role}. {Part(bc.Analyst, bc.Speakers.Contains("analyst2") ? "The map's traits or balance, only as given above." : "The map's traits and the players' styles, only as given above.")}");
         if (bc.Speakers.Contains("analyst2"))
             sb.AppendLine($"- \"analyst2\": {bc.Analyst2!.Name} {bc.Analyst2.Role}. {Part(bc.Analyst2, "The players' styles, only as given above.")}");
         sb.AppendLine("Rules (keep every one):");
         foreach (string r in bc.Rules) sb.AppendLine($"- {r}");
-        sb.AppendLine($"- {MinLines}~{MaxLines}줄. 첫 줄은 캐스터가 대진과 맵을 소개한다. 한 줄은 {MaxChars}자 이하의 짧은 문장.");
+        sb.AppendLine($"- 모두 {AskMinLines}~{MaxLines}줄의 대화(위 규칙과 줄 수가 다르면 이 줄을 따른다). 첫 줄은 캐스터가 대진과 맵을 소개한다. 중계진이 모두 한 번 이상 말하고, 한 사람이 두 번 말해도 되지만 두 줄을 이어 말하지 않는다.");
+        sb.AppendLine($"- 앞사람의 말을 받아 이어 간다(\"엄재경 해설위원\"처럼 서로 불러도 된다). 한 줄은 한두 문장, {MaxChars}자 이하로 짧게. 같은 말을 되풀이하지 않는다.");
         sb.AppendLine($"- 상대 선수 이름({match.Opponent.Name})과 맵 이름({mapName})을 한 번은 말한다.");
         sb.AppendLine("- 경기 소개만 한다. 따옴표로 누군가의 말을 옮기지 않는다. 실제 방송 발언이나 유행어, 말버릇을 쓰지 않는다.");
         sb.AppendLine("- 남의 말이나 생각을 옮기지 않는다: \"~라고 말했다\", \"~다고 하는데\", \"~다며\", \"~다더군요\", \"~답니다\", \"~의 말처럼\", \"~에 따르면\", 각오, 다짐, 소감, 의지. 중계진이 아는 사실만 말한다.");
@@ -269,18 +271,50 @@ public static class TournamentBriefing
     private static IEnumerable<string> IdParts(string id) =>
         Regex.Matches(id, "[A-Za-z0-9]{4,}").Select(x => x.Value);
 
-    /// <summary>The lines as the mission's in-game briefing: text only, no portraits ("이름(캐스터): …").</summary>
+    public const string EndLine = "곧 경기가 시작됩니다.";
+
+    /// <summary>
+    /// T159: the lines as the mission's in-game briefing, as a war mission's conference (ConferenceDirector.ToSteps):
+    /// the match as a narration line; each commentator's portrait appears in their own slot before their first line
+    /// (caster 0, analyst 1, analyst2 2), a line is that slot's transmission (the portrait talks, the beep for no voice,
+    /// "이름(역할): …", read for its length, split in two when long), all leave, and a closing narration.
+    /// </summary>
     public static List<MissionSpecBuilder.BriefingStep> ToSteps(TournamentDefinition def, TournamentMatch match, TournamentBriefingResult b)
     {
+        var bc = def.Broadcast;
         var steps = new List<MissionSpecBuilder.BriefingStep>();
         string head = $"{def.Tournament.Name} {match.StageName}{(match.Set is int s ? $" {s}세트" : "")}";
         steps.Add(Narrate($"\x06{head}"));
+        // three different faces even when the data gives one unit twice
+        var portrait = new Dictionary<string, ushort>();
+        foreach (string sp in bc.Speakers)
+        {
+            ushort u = bc.PortraitOf(sp);
+            if (portrait.ContainsValue(u))
+                u = new[] { "caster", "analyst", "analyst2" }.Select(TournamentBroadcast.DefaultPortrait).Concat(TournamentBroadcast.PortraitUnits.Select(x => (ushort)x))
+                    .First(x => !portrait.ContainsValue(x));
+            portrait[sp] = u;
+        }
+        var shown = new List<uint>();
         foreach (var l in b.Lines)
         {
-            var who = def.Broadcast.Of(l.Who);
-            foreach (string part in ConferenceDirector.SplitLine(l.Text, ConferenceDirector.SceneLineChars))
-                steps.Add(Narrate($"\x07{who.Name}({who.Role}): \x04{part}"));
+            string sp = bc.Speakers.Contains(l.Who) ? l.Who : "caster";
+            uint slot = (uint)Math.Max(0, bc.Speakers.ToList().IndexOf(sp));
+            var who = bc.Of(sp);
+            if (!shown.Contains(slot))
+            {
+                shown.Add(slot);
+                steps.Add(new() { Action = "show", Slot = slot, UnitId = portrait[sp], Speaker = sp });
+            }
+            var parts = ConferenceDirector.SplitLine(l.Text, ConferenceDirector.MaxLineChars);
+            for (int i = 0; i < parts.Count; i++)
+            {
+                string sub = $"\x07{who.Name}({who.Role}): \x04{parts[i]}";
+                steps.Add(new() { Action = "speak", Slot = slot, Subtitle = sub, DurationMs = BriefingTiming.ReadingMs(sub), Speaker = sp, Continued = i > 0 });
+            }
         }
+        foreach (uint slot in shown) steps.Add(new() { Action = "hide", Slot = slot });
+        steps.Add(Narrate($"\x06{EndLine}"));
         return steps;
     }
 

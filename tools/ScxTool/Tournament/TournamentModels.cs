@@ -120,6 +120,22 @@ public sealed class TournamentBroadcast
     public IReadOnlyList<string> Speakers => Analyst2 != null && !string.IsNullOrWhiteSpace(Analyst2.Name)
         ? new[] { "caster", "analyst", "analyst2" } : new[] { "caster", "analyst" };
 
+    /// <summary>
+    /// T159: stock Terran units with a human face (no named hero): Marine, Ghost, Vulture, Goliath, Siege Tank, SCV,
+    /// Wraith, Science Vessel, Dropship, Battlecruiser, Civilian, Firebat, Medic, Valkyrie.
+    /// </summary>
+    public static readonly IReadOnlySet<int> PortraitUnits = new HashSet<int> { 0, 1, 2, 3, 5, 7, 8, 9, 11, 12, 15, 32, 34, 58 };
+
+    /// <summary>T159: each speaker's default portrait when the data gives none (three different faces): Civilian, Science Vessel, Battlecruiser.</summary>
+    public static ushort DefaultPortrait(string who) => who switch { "analyst" => 9, "analyst2" => 12, _ => 15 };
+
+    /// <summary>T159: the portrait unit of a speaker: the data's when it is one of <see cref="PortraitUnits"/>, else the default.</summary>
+    public ushort PortraitOf(string who)
+    {
+        int? id = Of(who).PortraitUnitId;
+        return id is int v && PortraitUnits.Contains(v) ? (ushort)v : DefaultPortrait(who);
+    }
+
     /// <summary>The commentator of a line's who (caster when unknown).</summary>
     public TournamentCaster Of(string? who) => who switch
     {
@@ -148,6 +164,11 @@ public sealed class TournamentCaster
     /// <summary>The line this commentator takes in the script (T147); the older data has a voice instead.</summary>
     public string Part { get; set; } = "";
     public string Voice { get; set; } = "";
+    /// <summary>
+    /// T159: the unit whose portrait stands for this commentator in the match's in-game briefing (broadcast.*.portraitUnitId).
+    /// Only a stock unit with a human face, never a named hero, and never a picture of the real person.
+    /// </summary>
+    public int? PortraitUnitId { get; set; }
 }
 
 public sealed class TournamentRoute
