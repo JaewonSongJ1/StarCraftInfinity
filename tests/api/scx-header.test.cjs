@@ -14,7 +14,8 @@ const path = require("node:path");
 const { baseUrl, call } = require("../helpers/api.cjs");
 
 const B = baseUrl("SCI_LOCAL_BASE");
-const REPO_MAPS = path.resolve(__dirname, "..", "..", "base_maps", "original");
+// our own uncompressed maps (T125: the base maps are now community maps, which the builder repairs instead)
+const FIXTURE_MAPS = path.resolve(__dirname, "..", "fixtures", "maps");
 const USER = { "X-User-Id": "scxheader" };
 const SCENARIO = "earth_invasion";
 
@@ -24,14 +25,16 @@ const STANDARD_VCOD_SHA256 = "c13ca25290b5d075eae9705d68a7b8c30af498c36c10e13862
 // Our maps are written uncompressed, so scenario.chk starts right after the 32-byte MPQ header.
 function chkSections(scx, label) {
   assert.equal(scx.toString("latin1", 0, 4), "MPQ\x1a", `${label}: not an MPQ archive`);
-  assert.equal(scx.toString("latin1", 32, 36), "TYPE", `${label}: scenario.chk is not stored uncompressed at offset 32`);
+  // a mission keeps its base map's section order (T125: community maps start with VER, TYPE or others)
+  assert.match(scx.toString("latin1", 32, 36), /^[A-Z][A-Za-z0-9 ]{3}$/, `${label}: scenario.chk is not stored uncompressed at offset 32`);
   const sections = new Map();
   let p = 32;
   while (p + 8 <= scx.length) {
     const name = scx.toString("latin1", p, p + 4);
     const len = scx.readInt32LE(p + 4);
-    if (!/^[A-Za-z0-9 ]{4}$/.test(name) || len < 0 || p + 8 + len > scx.length) break;
-    sections.set(name, scx.subarray(p + 8, p + 8 + len));
+    if (len < 0 || p + 8 + len > scx.length) break;
+    // a protected map's junk sections (names like "??~{") are carried into the mission; StarCraft skips them too
+    if (/^[A-Za-z0-9 ]{4}$/.test(name)) sections.set(name, scx.subarray(p + 8, p + 8 + len));
     if (name === "STRx") break; // our writer puts STRx last
     p += 8 + len;
   }
@@ -67,15 +70,15 @@ function assertResources(scx, label, { requireSome }) {
   if (requireSome) assert.ok(count > 0, `${label}: no resources`);
 }
 
-test("every committed base map has minerals and gas StarCraft will read (T023)", () => {
-  const files = fs.readdirSync(REPO_MAPS).filter(f => f.toLowerCase().endsWith(".scx"));
-  for (const f of files) assertResources(fs.readFileSync(path.join(REPO_MAPS, f)), f, { requireSome: true });
+test("every fixture map of ours has minerals and gas StarCraft will read (T023)", () => {
+  const files = fs.readdirSync(FIXTURE_MAPS).filter(f => f.toLowerCase().endsWith(".scx"));
+  for (const f of files) assertResources(fs.readFileSync(path.join(FIXTURE_MAPS, f)), f, { requireSome: true });
 });
 
-test("every committed base map carries the Brood War header and the standard VCOD", () => {
-  const files = fs.readdirSync(REPO_MAPS).filter(f => f.toLowerCase().endsWith(".scx"));
-  assert.ok(files.length >= 36, `expected the 36 original base maps, found ${files.length}`);
-  for (const f of files) assertBroodWarHeader(fs.readFileSync(path.join(REPO_MAPS, f)), f);
+test("every fixture map of ours carries the Brood War header and the standard VCOD", () => {
+  const files = fs.readdirSync(FIXTURE_MAPS).filter(f => f.toLowerCase().endsWith(".scx"));
+  assert.ok(files.length >= 6, `expected the fixture maps, found ${files.length}`);
+  for (const f of files) assertBroodWarHeader(fs.readFileSync(path.join(FIXTURE_MAPS, f)), f);
 });
 
 test("a mission the server builds carries the Brood War header and the standard VCOD", async () => {

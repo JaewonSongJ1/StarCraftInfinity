@@ -88,6 +88,19 @@ public sealed class MissionLayers
         return new MissionLayers(t);
     }
 
+    /// <summary>
+    /// The layers worked out from a mission file itself, when its base map is not given but the tileset files are here
+    /// (T125). Used only to look again at a unit the tile check (v1) calls off the ground: v1 blocks a whole tile when
+    /// part of it is cliff, and so flagged units the builder rightly put on the walkable part of a cliff-edge tile.
+    /// </summary>
+    public static MissionLayers? FromMission(ChkDocument doc)
+    {
+        if (Environment.GetEnvironmentVariable("SCI_LAYERS") == "0") return null;
+        var t = TerrainLayers.Compute(doc, new byte[32], PlacementGrid.TilesetDir());
+        if (t == null || t.Ground() == null || t.Bytes("build") == null) return null;
+        return new MissionLayers(t);
+    }
+
     private static int[] Regions(byte[] ground, int mw, int mh)
     {
         var label = new int[mw * mh];

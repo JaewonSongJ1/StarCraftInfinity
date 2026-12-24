@@ -15,7 +15,7 @@ const LOCAL_WS = process.env.SCI_LOCAL_WS;
 const SCXTOOL = LOCAL_WS ? path.join(LOCAL_WS, "..", "server", "ScxTool.dll") : "";
 const enabled = !!LOCAL_WS && fs.existsSync(SCXTOOL);
 const DIR = LOCAL_WS ? path.join(LOCAL_WS, "..", "addon-t085") : "";
-const POOL = path.resolve(__dirname, "..", "..", "base_maps", "original");
+const POOL = path.resolve(__dirname, "..", "fixtures", "maps");
 const BASE = "(4)Original_Jungle.scx";
 
 function scxTool(...args) {

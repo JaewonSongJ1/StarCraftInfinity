@@ -273,6 +273,16 @@ public static partial class MissionSpecBuilder
                             && ((a.Type == "Computer" && a.Force == humanForCorners.Force) || a.Type == "RescuePassive"))
                         .Select(a => (Corner: assignedCorners[a.Slot], Ally: (PlayerSpec?)a)))
                     .OrderByDescending(o => D(o.Corner)).ToList();
+                // T125: from a real start it leaves for a stand-in spot or the centre only when no real start is far
+                // enough (its far radius plus a base's spread), so the real starts are used first wherever they serve.
+                bool IsReal(string c) => !standInCorners.Contains(c) && c != "Center";
+                if (IsReal(cur))
+                {
+                    var realOptions = options.Where(o => o.Ally != null || IsReal(o.Corner)).ToList();
+                    double farEnoughPx = (DifficultyRules.FarTiles(p.Deployment!.FarRadiusTiles, p.Deployment.SafeRadiusTiles,
+                        Math.Min(mapPxW, mapPxH) / 32) + 12) * 32.0;
+                    if (Math.Max(D(cur), realOptions.Count > 0 ? D(realOptions[0].Corner) : 0) >= farEnoughPx) options = realOptions;
+                }
                 if (options.Count == 0 || D(options[0].Corner) <= D(cur)) continue;
                 var best = options[0];
                 if (best.Ally != null) assignedCorners[best.Ally.Slot] = cur;
@@ -1181,12 +1191,16 @@ public static partial class MissionSpecBuilder
                     .Where(c => c.Item1 >= 0).OrderByDescending(c => Dist(c, humanPos)).ToList();
             if (gates.Count == 0) gates.Add(InMap(Toward(humanPos, (midX, midY), Math.Max(mapPxW, mapPxH))));
             // T122: two enemy sides: direction j is the j-th enemy's own corner (by slot), so each side attacks from its base
+            var ownSlots = new List<int>();
             if (spec.TypeConfig.WavesFromOwners && humanP != null)
             {
-                var own = spec.Players.Where(p => p.Type == "Computer" && p.Force != humanP.Force).OrderBy(p => p.Slot)
-                    .Select(p => corners.GetValueOrDefault(assignedCorners.GetValueOrDefault(p.Slot, ""), (-1, -1))).Where(c => c.Item1 >= 0).ToList();
+                var ownPlayers = spec.Players.Where(p => p.Type == "Computer" && p.Force != humanP.Force).OrderBy(p => p.Slot)
+                    .Where(p => corners.ContainsKey(assignedCorners.GetValueOrDefault(p.Slot, ""))).ToList();
+                ownSlots = ownPlayers.Select(p => p.Slot).ToList();
+                var own = ownPlayers.Select(p => corners[assignedCorners[p.Slot]]).ToList();
                 if (own.Count > 0) gates = own.Concat(gates.Where(g => !own.Contains(g))).ToList();
             }
+            List<(int X, int Y)> HqsOf(int owner) => units.Where(u => u.Owner == owner && u.UnitId is 106 or 131 or 132 or 133 or 154).Select(u => ((int)u.X, (int)u.Y)).ToList();
             int dirs = Math.Clamp(spec.TypeConfig.Waves.Max(w => w.Directions), 1, 4);
             for (int j = 0; j < dirs; j++)
             {
@@ -1222,6 +1236,39 @@ public static partial class MissionSpecBuilder
                                     int x = g0.X + dx * 32, y = g0.Y + dy * 32;
                                     if (WaveSpot(x, y) && (layers != null ? layers.UnitStands(x, y, 16, 16) : placement == null || TerrainAllows(placement, x, y, 16, 16, false))) g = (x, y);
                                 }
+                    }
+                }
+                // T125: a side's own starting point stays on its side: on real maps (start spots close together, or the
+                // player between them) the steps above could leave it nearer the other side's base. Then the nearest
+                // clear spot nearer its own HQs than the other side's, from just outside its main toward the player.
+                if (j < ownSlots.Count && HqsOf(ownSlots[j]) is { Count: > 0 } mine
+                    && ownSlots.Where(s => s != ownSlots[j]).SelectMany(HqsOf).ToList() is { Count: > 0 } theirs)
+                {
+                    bool OwnSide(int x, int y) => mine.Min(h => Dist(h, (x, y))) < theirs.Min(h => Dist(h, (x, y)));
+                    if (!OwnSide(g.X, g.Y))
+                    {
+                        var main = mine.OrderBy(h => Dist(h, humanPos)).First();
+                        var from = Toward(main, humanPos, 6 * 32);
+                        bool Fits(int x, int y) => WaveSpot(x, y) && OwnSide(x, y);
+                        // on the player's ground first; a side whose base is off it (an island) starts on its own ground
+                        if (layers != null)
+                        {
+                            int reach = Math.Max(mapPxW, mapPxH) / 32;
+                            foreach (var reg in new[] { layers.RegionAt(humanPos.X, humanPos.Y), layers.RegionAt(main.X, main.Y) }.Where(r => r != 0).Distinct())
+                                if (layers.NearestIn(reg, from.X, from.Y, reach, Fits) is { } ownSpot) { g = ownSpot; break; }
+                        }
+                        else
+                        {
+                            var g0 = g;
+                            for (int r = 0; r <= Math.Max(mapPxW, mapPxH) / 32 && g == g0; r++)
+                                for (int dy = -r; dy <= r && g == g0; dy++)
+                                    for (int dx = -r; dx <= r && g == g0; dx++)
+                                    {
+                                        if (Math.Max(Math.Abs(dx), Math.Abs(dy)) != r) continue;
+                                        int x = from.X + dx * 32, y = from.Y + dy * 32;
+                                        if (Fits(x, y) && (placement == null || TerrainAllows(placement, x, y, 16, 16, false))) g = (x, y);
+                                    }
+                        }
                     }
                 }
                 uint loc = WaveFirstLoc + (uint)j;

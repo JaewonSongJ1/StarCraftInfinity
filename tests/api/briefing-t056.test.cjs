@@ -50,7 +50,7 @@ function sections(b) {
 // T075: the most lines a script may have is 20 (was 30); T086: 12, a speaker's lines in a row joined.
 const N = 12;
 test(`a ${N}-line conference is one briefing trigger of at most 64 actions, its lines in order`, { skip: !enabled }, () => {
-  const pool = path.join(LOCAL_WS, "base_maps", "original");
+  const pool = path.resolve(__dirname, "..", "fixtures", "maps");   // our own fixed map (T125)
   const r = scxTool("briefing-order-map", pool, "(4)Original_Twilight_Corners128.scx", DIR, String(N));
   assert.equal(r.status, 0, r.out);
   const scx = r.out.trim().split(/\r?\n/)[0].trim();

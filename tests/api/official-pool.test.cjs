@@ -20,7 +20,7 @@ const { call } = require("../helpers/api.cjs");
 const LOCAL_WS = process.env.SCI_LOCAL_WS;
 const SCXTOOL = LOCAL_WS ? path.join(LOCAL_WS, "..", "server", "ScxTool.dll") : "";
 const enabled = !!LOCAL_WS && fs.existsSync(SCXTOOL);
-const REPO_MAPS = path.resolve(__dirname, "..", "..", "base_maps", "original");
+const REPO_MAPS = path.resolve(__dirname, "..", "fixtures", "maps");
 const USER = { "X-User-Id": "officialpool" };
 const sha256 = buf => crypto.createHash("sha256").update(buf).digest("hex");
 
@@ -245,8 +245,8 @@ async function startServer() {
   fs.rmSync(WS, { recursive: true, force: true });
   for (const dir of ["client", "scenarios", "base_maps"]) fs.cpSync(path.join(LOCAL_WS, dir), path.join(WS, dir), { recursive: true });
   // The original-map catalog as committed, whatever the copied workspace holds.
-  fs.copyFileSync(path.join(REPO_MAPS, "catalog.json"), path.join(WS, "base_maps", "original", "catalog.json"));
-  // A small stand-in pool: three of our own maps under new names, with their catalog entries.
+  fs.copyFileSync(path.resolve(__dirname, "..", "..", "base_maps", "original", "catalog.json"), path.join(WS, "base_maps", "original", "catalog.json"));
+  // A small stand-in pool: three of our own (fixture) maps under new names, with their catalog entries.
   const pool = path.join(WS, "work", "base_maps", "official");
   fs.mkdirSync(pool, { recursive: true });
   const repoCatalog = JSON.parse(fs.readFileSync(path.join(REPO_MAPS, "catalog.json"), "utf8"));
@@ -474,7 +474,9 @@ test("an unreadable pool map gives way to an original map instead of a 500, and 
   await call(B, "POST", "/api/reset-campaign", { headers: USER, body: { scenarioId: "taros_iv" } });
   const r = await call(B, "POST", "/api/start-campaign", { headers: USER, body: { scenarioId: "taros_iv", race: "Terran", missionLimit: 10 } });
   assert.equal(r.status, 200, r.text);
-  assert.match(r.json.baseMap, /^\(\d\)Original_Jungle/);
+  // a Jungle map of our base maps (base_maps/original) stands in (T125: those are now picked pool maps)
+  const repoCatalog = JSON.parse(fs.readFileSync(path.resolve(__dirname, "..", "..", "base_maps", "original", "catalog.json"), "utf8").replace(/^\uFEFF/, ""));
+  assert.ok(repoCatalog.maps.some(m => m.file === r.json.baseMap && m.tileset === "Jungle"), r.json.baseMap);
   assert.match(r.json.baseMapReason, /Protected_Map_ffffff/);
   assert.ok(r.json.scxSizeBytes > 1000);
 

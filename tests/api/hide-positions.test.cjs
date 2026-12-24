@@ -14,7 +14,7 @@ const { baseUrl, call } = require("../helpers/api.cjs");
 const B = baseUrl("SCI_LOCAL_BASE");
 const LOCAL_WS = process.env.SCI_LOCAL_WS;
 const SCXTOOL = path.join(LOCAL_WS, "..", "server", "ScxTool.dll");
-const REPO_MAPS = path.resolve(__dirname, "..", "..", "base_maps", "original");
+const REPO_MAPS = path.resolve(__dirname, "..", "fixtures", "maps");
 const DIR = path.join(LOCAL_WS, "..", "hide-positions");
 const USER = { "X-User-Id": "hidepositions" };
 

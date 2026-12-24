@@ -198,7 +198,7 @@ test("a campaign mission of each composition has its sides, forces, colors, vict
       for (const w of m.waves) {
         const other = enemies.map(p => p.slot).find(s => s !== w.owner);
         const at = m.loc(w.loc);
-        assert.ok(nearestHq(w.owner, at) < nearestHq(other, at), `${comp} build ${k}: player ${w.owner + 1}'s wave at (${at.x},${at.y}) is nearer the other side's base`);
+        assert.ok(nearestHq(w.owner, at) < nearestHq(other, at), `${comp} build ${k} on ${spec.baseMap}: player ${w.owner + 1}'s wave at (${at.x},${at.y}) is nearer the other side's base`);
       }
     }
   }

@@ -105,7 +105,7 @@ public static class MissionCheck
         byte[] dimP = doc.GetSectionData("DIM ") ?? new byte[] { 128, 0, 128, 0 };
         var layers = MissionLayers.For(baseMapPath, BitConverter.ToUInt16(dimP, 0), BitConverter.ToUInt16(dimP, 2));
         if (layers != null) problems.AddRange(layers.Problems(doc));
-        else if (grid != null) problems.AddRange(PlacementProblems(doc, grid));
+        else if (grid != null) problems.AddRange(PlacementProblems(doc, grid, MissionLayers.FromMission(doc)));
         return problems;
     }
 
@@ -258,7 +258,9 @@ public static class MissionCheck
     /// Units of players 1-8 standing where they cannot (T029): a unit whose middle is not on walkable tiles,
     /// a building not wholly on buildable tiles. Map-owned neutral units are the map's own and not checked.
     /// </summary>
-    public static List<string> PlacementProblems(ChkDocument doc, PlacementGrid grid)
+    /// <param name="fine">The mission's own layers (T125), when the tileset files are here: a unit the tile grid calls
+    /// off the ground but that stands on the walkable part of a cliff-edge tile, as the builder places by mini-tiles, is fine.</param>
+    public static List<string> PlacementProblems(ChkDocument doc, PlacementGrid grid, MissionLayers? fine = null)
     {
         var problems = new List<string>();
         foreach (var u in ChkUnit.ParseAll(doc.GetSectionData("UNIT") ?? Array.Empty<byte>()))
@@ -266,7 +268,7 @@ public static class MissionCheck
             // Resources are the map's (some maps give them to a player); we never place them.
             if (!MissionSpecBuilder.IsMapMakersPlayerUnit(u)) continue;   // players 1-8, not resources or start locations
             var (hw, hh, isB) = MissionSpecBuilder.Footprint(u.UnitId);
-            if (!MissionSpecBuilder.TerrainAllows(grid, u.X, u.Y, hw, hh, isB))
+            if (!MissionSpecBuilder.TerrainAllows(grid, u.X, u.Y, hw, hh, isB) && !(!isB && fine != null && fine.UnitStands(u.X, u.Y, hw, hh)))
                 problems.Add($"P{u.Owner + 1} 유닛 {u.UnitId}이 ({u.X},{u.Y})에서 {(isB ? "지을 수 없는" : "걸을 수 없는")} 곳에 있음");
         }
         return problems;
