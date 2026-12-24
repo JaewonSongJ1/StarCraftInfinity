@@ -26,7 +26,8 @@ test("health reports the client version and local mode", async () => {
 test("server lists every scenario the client ships", async () => {
   const r = await call(B, "GET", "/api/scenarios");
   assert.equal(r.status, 200);
-  const serverIds = r.json.scenarios.map(s => s.id).sort();
+  // war campaigns; a tournament is listed locally too (T157) and has no entry in the client's data
+  const serverIds = r.json.scenarios.filter(s => s.type !== "tournament").map(s => s.id).sort();
   const clientIds = Array.from(loadClient().SCENARIOS, s => s.id).sort(); // copy out of the sandbox realm
   assert.deepEqual(serverIds, clientIds);
 });

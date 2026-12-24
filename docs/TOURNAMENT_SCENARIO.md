@@ -196,7 +196,7 @@ bracket.stages[]:
 ### 13.1 켜는 방법 (지금은 숨김)
 
 - 서버는 `scenarios/<id>/scenario.json`을 읽을 때 `type`을 먼저 본다. 없거나 `"war"`이면 지금처럼 전쟁 타입, `"tournament"`이면 대회 타입, 그 밖의 값은 목록에서 뺀다.
-- `scenario.tournament.json`은 환경 변수 **`SCX_TOURNAMENT_PREVIEW=1`** 일 때만 읽는다. **온라인 모드에서는 이 값이 있어도 켜지지 않는다.** 테스트와 로컬 확인용이다.
+- `scenario.tournament.json`은 **로컬에서는 기본으로 읽는다**(T157: `StarCraftInfinity.exe`로 켜면 환경 변수 없이 목록에 보인다). 환경 변수 **`SCX_TOURNAMENT_PREVIEW=0`**(또는 `false`)이면 숨긴다. **온라인 모드에서는 이 값과 상관없이 늘 숨긴다**(실제 선수 이름이 들어 있어 공개는 사용자가 정한다).
 - 켜져 있으면 `GET /api/scenarios` 목록에 대회 항목이 붙는다. 전쟁 항목에는 `type: "war"`가 붙는다.
 
 ```
