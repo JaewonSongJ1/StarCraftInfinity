@@ -18,7 +18,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const { spawnSync } = require("node:child_process");
-const { baseUrl, call } = require("../helpers/api.cjs");
+const { baseUrl, call, forceableNode } = require("../helpers/api.cjs");
 
 const B = baseUrl("SCI_LOCAL_BASE");
 const LOCAL_WS = process.env.SCI_LOCAL_WS;
@@ -210,7 +210,7 @@ test("a debugComposition mission's built-in briefing names the turncoats", async
     assert.equal(w.status, 200, w.text);
     const st = await call(B, "GET", `/api/scenario-state?scenarioId=${SC}`, { headers: USER });
     const ws = st.json.worldState;
-    const r = await call(B, "POST", "/api/generate-next-mission", { headers: USER, body: { scenarioId: SC, nodeId: ws.selectedNodeId, missionLimit: 10, enableVoice: false, debugMissionType: "annihilation", debugComposition: comp } });
+    const r = await call(B, "POST", "/api/generate-next-mission", { headers: USER, body: { scenarioId: SC, nodeId: forceableNode(ws), missionLimit: 10, enableVoice: false, debugMissionType: "annihilation", debugComposition: comp } });
     assert.equal(r.status, 200, r.text);
     const after = (await call(B, "GET", `/api/scenario-state?scenarioId=${SC}`, { headers: USER })).json.worldState;
     const offer = after.currentTurnPlan.missionOffers.find(o => o.nodeId === after.selectedNodeId);

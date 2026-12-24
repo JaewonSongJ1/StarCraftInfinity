@@ -9,7 +9,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
-const { baseUrl, call } = require("../helpers/api.cjs");
+const { baseUrl, call, forceableNode } = require("../helpers/api.cjs");
 
 const B = baseUrl("SCI_LOCAL_BASE");
 const LOCAL_WS = process.env.SCI_LOCAL_WS;
@@ -35,15 +35,10 @@ async function complete(outcome) {
   return r.json;
 }
 
-// T137: an offer without an allied computer player. Such a mission (ally rescue, or an offer that keeps its allied
-// partner) keeps its old form by the T121 rule, so a forced composition does not apply to it; which offers have one
-// depends on the start layout, drawn anew each campaign since T133.
+// T137: on an offer without an allied computer player (forceableNode), where a forced composition applies.
 async function next(extra) {
   const ws = await state();
-  const offers = ws.currentTurnPlan.missionOffers;
-  const plain = offers.find(o => o.missionType !== "ally_rescue_defense" && !o.alliedCpuRace);
-  assert.ok(plain, "no offer without an allied computer player: " + JSON.stringify(offers.map(o => [o.nodeId, o.missionType, o.alliedCpuRace])));
-  const r = await call(B, "POST", "/api/generate-next-mission", { headers: USER, body: { scenarioId: SC, nodeId: plain.nodeId, missionLimit: 10, enableVoice: false, ...extra } });
+  const r = await call(B, "POST", "/api/generate-next-mission", { headers: USER, body: { scenarioId: SC, nodeId: forceableNode(ws), missionLimit: 10, enableVoice: false, ...extra } });
   assert.equal(r.status, 200, r.text);
   return state();
 }
