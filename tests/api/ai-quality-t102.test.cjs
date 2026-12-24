@@ -135,3 +135,20 @@ test("the log lines show the tier and each call apart (T104)", { skip: !enabled 
   assert.match(log, /\[AI 호출\] mission gemini\/gemini-4-helium 생각=low/);
   assert.match(log, /\[성능\] 캠페인 시작 .*\| AI 품질=높음 \| 전황 분석=내장 \| 미션 브리핑=내장/);
 });
+
+// T133: the page draws its map picture from the written layout; a start that draws a new layout does not send it to
+// the AI. A race switch keeps the layout, so its picture still goes.
+test("start-campaign with a drawn layout does not send the page's map picture to the AI; a race switch still does (T133)", { skip: !enabled }, async () => {
+  const picture = "data:image/png;base64,iVBORw0KGgo" + "A".repeat(200);
+  const hasImage = q => JSON.stringify(q.body).includes("inlineData");
+  requests.length = 0;
+  const r = await call(B, "POST", "/api/start-campaign", { headers: { ...USER, "X-AI-Quality": "high" }, body: { scenarioId: "valkarion_sector", race: "Zerg", missionLimit: 10, enableVoice: false, mapImageBase64: picture } });
+  assert.equal(r.status, 200, r.text);
+  assert.equal(r.json.worldState.startLayout, "varied");
+  assert.ok(requests.length > 0, "no AI call");
+  assert.ok(!requests.some(hasImage), "the fixed-layout picture went to the AI");
+  requests.length = 0;
+  const s = await call(B, "POST", "/api/switch-race", { headers: { ...USER, "X-AI-Quality": "high" }, body: { scenarioId: "valkarion_sector", race: "Terran", missionLimit: 10, enableVoice: false, mapImageBase64: picture } });
+  assert.equal(s.status, 200, s.text);
+  assert.ok(requests.some(hasImage), "the race switch's picture did not go to the AI");
+});

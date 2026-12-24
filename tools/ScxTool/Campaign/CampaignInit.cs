@@ -19,7 +19,8 @@ public static partial class StrategicMapEngine
         string playerRace,
         string missionLimit,
         bool enableVoice,
-        string userId = LocalFileCampaignStore.DefaultLocalUserId)
+        string userId = LocalFileCampaignStore.DefaultLocalUserId,
+        int? startSeed = null)
     {
         var pFac = GetFactionForRace(sc, playerRace);
         var (_, heroBase, heroTitle, hp, armor, dmg, _, _, _) = HeroDefaults.For(pFac, playerRace);
@@ -43,21 +44,11 @@ public static partial class StrategicMapEngine
         // The first continent's map, read the same way as the next ones (T048): continent 00 is scenario.json's map.
         var startSc = sc;
         sc = ScenarioForContinent(workspaceRoot, sc, 0);
-        var nodes = StartingNodes(sc);
-
-        // Apply race-specific initial layout if configured (e.g. Earth Invasion)
-        string? initialFlashpoint = null;
-        if (sc.InitialLayoutsByRace.TryGetValue(playerRace, out var layout) && layout.NodeOwners.Count > 0)
-        {
-            foreach (var n in nodes)
-            {
-                if (layout.NodeOwners.TryGetValue(n.Id, out var owner))
-                    n.Owner = owner;
-                n.Flashpoint = !string.IsNullOrWhiteSpace(layout.FlashpointId) &&
-                               n.Id.Equals(layout.FlashpointId, StringComparison.OrdinalIgnoreCase);
-            }
-            initialFlashpoint = layout.FlashpointId;
-        }
+        // T133: with startLayout.vary a seed draws who holds which cities and the first battle; the seed is saved, so the
+        // campaign reopens as it was and each next continent draws from it too. Otherwise the written layout as before
+        // (initialLayoutsByRace for Earth Invasion, else the owners).
+        int seed = VariesStart(startSc) ? (startSeed is > 0 ? startSeed.Value : NewStartSeed()) : 0;
+        var (nodes, layoutKind, firstBattleId) = PlanStart(startSc, sc, playerRace, pFac.Id, seed, firstContinent: true);
 
         var (initPlanet, initContinent) = ResolvePlanetContinentByIndex(sc, 0);
         var world = new CampaignWorldState
@@ -82,21 +73,15 @@ public static partial class StrategicMapEngine
                 [playerRace] = CloneHero(hero)
             },
             Nodes = nodes,
+            StartSeed = seed,
+            StartLayout = layoutKind,
             TerritoryMap = new Dictionary<string, string>(sc.TerritoryMap, StringComparer.OrdinalIgnoreCase),
             Diplomacy = BuildInitialDiplomacy(startSc)
         };
 
         RebuildTerritoryMapBasic(sc, world);
 
-        // Ensure a valid initial target flashpoint on the border
-        var border = GetBorderEnemies(sc, world);
-        NodeRuntimeState? fp = !string.IsNullOrWhiteSpace(initialFlashpoint)
-            ? world.Nodes.FirstOrDefault(n => n.Id.Equals(initialFlashpoint, StringComparison.OrdinalIgnoreCase) && n.Owner != world.PlayerFactionId)
-            : null;
-        fp ??= border.FirstOrDefault(n => n.Flashpoint) ?? border.FirstOrDefault();
-
-        foreach (var n in world.Nodes) n.Flashpoint = fp != null && n.Id == fp.Id;
-        world.SelectedNodeId = fp?.Id;
+        world.SelectedNodeId = firstBattleId;
 
         var choices = new PlayerChoiceLedger { ScenarioId = sc.Id };
         var chronicle = new WarChronicle
@@ -110,7 +95,9 @@ public static partial class StrategicMapEngine
                     HistoricalYear = GetCampaignYear(sc, world),
                     InGameDate = FormatInGameDate(sc, world, 0),
                     PlayerFactionId = pFac.Id,
-                    PlayerActionSummary = $"{AiMissionDirector.KoJosa(pFac.Name, "이/가")} {sc.Name} 전선의 지휘권을 인수하고 전면 작전에 돌입했습니다."
+                    PlayerActionSummary = $"{AiMissionDirector.KoJosa(pFac.Name, "이/가")} {sc.Name} 전선의 지휘권을 인수하고 전면 작전에 돌입했습니다.",
+                    // T133: the layout this campaign really starts from, for the world situation and the briefing
+                    WorldEvents = layoutKind == "varied" ? new List<string> { StartLayoutSummary(sc, world) } : new List<string>()
                 }
             }
         };

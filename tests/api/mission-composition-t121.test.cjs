@@ -48,7 +48,10 @@ async function startWorld(race) {
   assert.equal(r.status, 200, r.text);
   const st = await call(B, "GET", `/api/scenario-state?scenarioId=${SC}`, { headers: USER });
   assert.equal(st.status, 200, st.text);
-  return st.json.worldState;
+  // T133: a new campaign draws its layout; these checks use the written one (scenario.json owners), as before T133.
+  const w = st.json.worldState;
+  for (const n of w.nodes) n.owner = scenario.nodes.find(d => d.id === n.id).owner;
+  return w;
 }
 
 // The offers of the plan, each on a city of a living enemy, as the plan would be at mission n of 10.
@@ -61,7 +64,8 @@ function at(world, completed, { eliminate = [] } = {}) {
     o.nodeId = enemyNodes[i % enemyNodes.length].id;
     o.missionRole = "";
     o.alliedCpuRace = "";
-    if (o.missionType === "ally_rescue_defense") o.missionType = "annihilation";
+    // T133: a drawn start may offer a three-way mission (ffa by its type); the rates below are for the other types
+    if (o.missionType === "ally_rescue_defense" || o.missionType === "three_way_choice") o.missionType = "annihilation";
   });
   return w;
 }

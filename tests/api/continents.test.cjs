@@ -1,4 +1,5 @@
 // T048 (P013): each continent of a campaign uses its own map file, scenarios/{id}/continents/NN.json.
+// T133: the owners are drawn per campaign and continent (startLayout); each faction keeps the written count ±1.
 //   - continent 0 is the scenario.json map, the same as before
 //   - clearing a continent (20 victories in an endless campaign) moves the cities, routes and regions to the next
 //     continent's file; the hero and the diplomacy go on, and the first battle is an enemy city on the border
@@ -106,11 +107,19 @@ async function clearContinent(user) {
 }
 
 const ids = list => list.map(n => n.id).sort();
-const ownersOf = list => Object.fromEntries(list.map(n => [n.id, n.owner]));
+// T133: the drawn layout keeps each faction near the written count (±1), and the player holds a city.
+function assertDrawnOwners(world, map, label) {
+  const count = (list, f) => list.filter(n => n.owner === f).length;
+  for (const f of new Set([...map.nodes, ...world.nodes].map(n => n.owner))) {
+    const want = count(map.nodes, f), got = count(world.nodes, f);
+    assert.ok(Math.abs(got - want) <= 1 || (f === world.playerFactionId && want === 0 && got === 1), `${label}: ${f} ${got} cities, written ${want}`);
+  }
+  assert.ok(count(world.nodes, world.playerFactionId) >= 1, `${label}: the player holds no city`);
+}
 
 function assertOnMap(world, map, label) {
   assert.deepEqual(ids(world.nodes), ids(map.nodes), `${label}: the cities are not the map's`);
-  assert.deepEqual(ownersOf(world.nodes), ownersOf(map.nodes), `${label}: the cities do not start at the map's owners`);
+  assertDrawnOwners(world, map, label);
   assert.deepEqual(Object.keys(world.territoryMap).sort(), Object.keys(map.territoryMap).sort(), `${label}: the regions are not the map's`);
   // The first battle: an enemy city next to one of the player's (continents 1~57 name no flashpoint).
   const fp = world.nodes.filter(n => n.flashpoint);
@@ -128,7 +137,7 @@ test("a campaign starts on the scenario.json map, then each continent uses its o
   assert.equal(w0.currentContinentIndex, 0);
   // Continent 0: the same cities, owners and regions as scenario.json (and file 00 is that map).
   assert.deepEqual(ids(w0.nodes), ids(sc.nodes));
-  assert.deepEqual(ownersOf(w0.nodes), ownersOf(sc.nodes));
+  assertDrawnOwners(w0, sc, "continent 0");
   assert.deepEqual(Object.keys(w0.territoryMap).sort(), Object.keys(sc.territoryMap).sort());
   assert.deepEqual(readJson(contFile(0)).nodes, sc.nodes);
 

@@ -358,6 +358,28 @@ class Program
                 Console.OutputEncoding = new UTF8Encoding(false);
                 Console.WriteLine(string.Join("|", args[2].Split('|').Select(l => args[1] == "formal" ? ConferenceDirector.Polite(l) : ConferenceDirector.Plain(l))));
                 return 0;
+            case "start-layouts":
+            {
+                // T133 tests: ScxTool start-layouts <workspaceRoot> <scenarioId> <race> <count> [firstSeed] [continentIndex]:
+                // one JSON line per seed (firstSeed, firstSeed+1, ...): {seed, kind, firstBattle, owners: {nodeId: factionId}}
+                Console.OutputEncoding = new UTF8Encoding(false);
+                var sc = StrategicMapEngine.LoadScenario(args[1], args[2], bypassCache: true) ?? throw new ArgumentException("scenario " + args[2]);
+                string race = args[3];
+                int count = int.Parse(args[4]);
+                int first = args.Length >= 6 ? int.Parse(args[5]) : 1;
+                int cont = args.Length >= 7 ? int.Parse(args[6]) : 0;
+                var map = StrategicMapEngine.ScenarioForContinent(args[1], sc, cont);
+                string fac = StrategicMapEngine.GetFactionForRace(sc, race).Id;
+                for (int i = 0; i < count; i++)
+                {
+                    int seed = cont == 0 ? first + i : StrategicMapEngine.ContinentSeed(first + i, cont);
+                    var (nodes, kind, fb) = StrategicMapEngine.PlanStart(sc, map, race, fac, seed, cont == 0);
+                    var owners = new System.Text.Json.Nodes.JsonObject();
+                    foreach (var n in nodes) owners[n.Id] = n.Owner;
+                    Console.WriteLine(new System.Text.Json.Nodes.JsonObject { ["seed"] = seed, ["kind"] = kind, ["player"] = fac, ["firstBattle"] = fb, ["owners"] = owners }.ToJsonString());
+                }
+                return 0;
+            }
             case "lineup-check":
                 // T121 tests: ScxTool lineup-check <composition> <mustName|...> <sideA|sideB> <line|line|...>: the conference
                 // problems of those lines on who the enemy sides are and how they stand (one per output line)
