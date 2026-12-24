@@ -242,11 +242,13 @@ function buildTournamentBracketSvg(tour) {
   const seriesBox = (s, stage, c, title) => {
     const names = [s.a || null, s.b || null];
     const shown = (s.sets || []).some(x => x && x.winner);
+    // A decided series with a set that is not shown (no record, T154) would read as a short score ("1 : 0"): no score then.
+    const shortOfSets = !!s.winner && (s.sets || []).some(x => !x || !x.winner);
     return {
       stage, x: TN_COL[stage].x, w: TN_COL[stage].w, y: c - tnBoxH(2) / 2, title, names,
       decided: s.winner ? [s.winner] : null,
       now: hasCurrent(s.sets) || s.status === "current",
-      score: shown && Array.isArray(s.score) && (s.a || s.b) ? s.score : null
+      score: shown && !shortOfSets && Array.isArray(s.score) && (s.a || s.b) ? s.score : null
     };
   };
   const semiName = tournamentStageName(tour, "semi");
@@ -390,6 +392,16 @@ function renderTournamentRacePicker(sc) {
     btn.hidden = !playable.includes(r);
     btn.classList.toggle("active", r === selectedIntroRace);
   });
+  setIntroTournamentWords(true);
+}
+
+// The intro's words for a tournament ("선수 선택", "대회 시작"), or back to their own data-i18n words.
+const INTRO_TOURNAMENT_WORDS = [["#screen-intro .race-picker-label[data-i18n=\"race_select_label\"]", "tn_intro_pick_label"], ["#btnIntroStart", "tn_intro_start"]];
+function setIntroTournamentWords(on) {
+  for (const [sel, key] of INTRO_TOURNAMENT_WORDS) {
+    const el = document.querySelector(sel);
+    if (el) el.textContent = on ? t(key) : t(el.dataset.i18n);
+  }
 }
 
 // Puts the intro screen in tournament form (or back): no mission count or voice option, the player names.
@@ -399,6 +411,7 @@ function setIntroTournamentMode(sc) {
   if (screen) screen.classList.toggle("is-tournament", on);
   if (!on) {
     document.querySelectorAll("#racePicker .race-card").forEach(btn => { btn.hidden = false; });
+    setIntroTournamentWords(false);
     return;
   }
   renderTournamentRacePicker(sc);

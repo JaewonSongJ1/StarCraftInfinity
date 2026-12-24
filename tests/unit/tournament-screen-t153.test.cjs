@@ -430,3 +430,40 @@ test("a win whose next mission could not be made: the server's state is taken, t
   assert.equal(app.run(`getTournament(${JSON.stringify(SC_ID)}).progress.phase`), "needs_mission");
   assert.equal(app.el("btnTournamentBuild").hidden, false);
 });
+
+test("T154: a decided series with a set not shown has no score; a full or running one keeps it", () => {
+  const app = loadReady();
+  app.run(`var T3 = ${JSON.stringify(tournament({ phase: "champion" }))}`);
+  // semi B: 홍진호 won, set 2 has no record -> would read "1 : 0"
+  app.run(`T3.bracket.stages[2].series[1].sets.push({ set: 2, winner: null, status: "unknown" })`);
+  const svg = String(app.run("buildTournamentBracketSvg(T3)"));
+  const box = name => { const i = svg.indexOf(`>${name}</text>`); return svg.slice(i, i + 200); };
+  // semi A (2 : 0, both sets shown) keeps its score; semi B shows none
+  assert.ok(/4강 A[\s\S]*text-anchor="end">2<\/text>/.test(svg));
+  const semiB = svg.slice(svg.indexOf(">4강 B<"), svg.indexOf(">결승<", svg.indexOf(">4강 B<")));
+  assert.equal(semiB.includes('class="nm sc"'), false);
+  // a running series (no winner yet) still counts the sets shown so far
+  app.run(`T3.bracket.stages[3].series[0].winner = null; T3.bracket.stages[3].series[0].sets[2] = { set: 3, winner: null, status: "current" }; T3.bracket.stages[3].series[0].score = [2, 0]`);
+  const running = String(app.run("buildTournamentBracketSvg(T3)"));
+  const fin = running.slice(running.indexOf(">결승<", running.indexOf(">4강 B<")));
+  assert.ok(fin.includes('text-anchor="end">2</text>'));
+  assert.ok(box("임요환").length > 0);
+});
+
+test("T154: the intro says 선수 선택 and 대회 시작 for a tournament, its own words for a war scenario", () => {
+  const app = loadReady();
+  app.run(`var _doc = document; var fakeEls = {
+    '#screen-intro .race-picker-label[data-i18n="race_select_label"]': { textContent: "", dataset: { i18n: "race_select_label" } },
+    "#btnIntroStart": { textContent: "", dataset: { i18n: "intro_start" } } };
+    document = new Proxy({}, { get: (t, k) => k === "querySelector" ? sel => fakeEls[sel] || null : _doc[k] })`);
+  app.run(`SCENARIOS.push(tournamentScenarioFromListEntry(${JSON.stringify(LIST_ENTRY)})); setIntroTournamentMode(SCENARIOS.find(s => s.id === ${JSON.stringify(SC_ID)}))`);
+  assert.equal(app.run(`fakeEls["#btnIntroStart"].textContent`), "대회 시작 ▶");
+  assert.equal(app.run(`fakeEls['#screen-intro .race-picker-label[data-i18n="race_select_label"]'].textContent`), "선수 선택");
+  app.run(`setIntroTournamentMode(SCENARIOS.find(s => s.id === "taros_iv"))`);
+  assert.equal(app.run(`fakeEls["#btnIntroStart"].textContent`), "작전 개시 ▶");
+  assert.equal(app.run(`fakeEls['#screen-intro .race-picker-label[data-i18n="race_select_label"]'].textContent`), "시작 종족 선택");
+  app.run(`applyLanguage("en"); setIntroTournamentMode(SCENARIOS.find(s => s.id === ${JSON.stringify(SC_ID)}))`);
+  assert.equal(app.run(`fakeEls["#btnIntroStart"].textContent`), "Start Tournament ▶");
+  assert.equal(app.run(`fakeEls['#screen-intro .race-picker-label[data-i18n="race_select_label"]'].textContent`), "Select Player");
+  app.run(`document = _doc`);
+});

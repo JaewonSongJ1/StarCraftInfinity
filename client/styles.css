@@ -4411,3 +4411,10 @@ body {
 
 .preview-map-thumb.bracket-thumb { background: #0a0507; }
 .prev-select-note { margin-top: 10px; font-size: 12px; color: var(--muted); }
+/* T154: the tournament intro has no mission count or voice option, so the right panel is only as wide as
+   its two buttons, which sit in the middle of it; the race help tip (race change mid-campaign) is not shown. */
+@media (min-width: 961px) {
+  #screen-intro.is-tournament .intro-lower-grid { grid-template-columns: 1fr auto; }
+}
+#screen-intro.is-tournament .intro-config-panel { justify-content: center; gap: 0; } /* the rivet span is a flex item too */
+#screen-intro.is-tournament .race-picker-wrap .help-tip { display: none; }
