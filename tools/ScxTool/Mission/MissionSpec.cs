@@ -63,6 +63,11 @@ public static partial class MissionSpecBuilder
         public List<uint> ExpandAtSeconds { get; set; } = new();
         /// <summary>T142: workers each such base starts with.</summary>
         public int ExpandWorkers { get; set; } = 6;
+        /// <summary>T149: when this computer's start and the player's are not joined on the ground (an island map), this AI
+        /// script runs instead (the melee scripts have an island program: transports and air units), and the air waves come.</summary>
+        public string? IslandAiScript { get; set; }
+        /// <summary>T149: on an island map, air units made at the computer's main at set times and sent at the player's start.</summary>
+        public List<AirWaveSpec> IslandAirWaves { get; set; } = new();
         public List<UnitGroupSpec> Units { get; set; } = new();
         /// <summary>An enemy computer's forces by the rule table (T052), placed on the map by the builder; null: Units only.</summary>
         public EnemyForces.Deployment? Deployment { get; set; }
@@ -120,6 +125,14 @@ public static partial class MissionSpecBuilder
         public bool Continued { get; set; }
         /// <summary>The line tells the mission goal (T039).</summary>
         public bool Objective { get; set; }
+    }
+
+    /// <summary>T149: an air wave: so many units of a type at a game second.</summary>
+    public class AirWaveSpec
+    {
+        public uint AtSeconds { get; set; }
+        public ushort UnitId { get; set; }
+        public int Count { get; set; }
     }
 
     /// <summary>T146: who concedes and what the screen shows: a chat-like line in the loser's colour, then the announcer's line.</summary>
