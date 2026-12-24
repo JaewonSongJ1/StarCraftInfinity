@@ -1,0 +1,1894 @@
+{
+  "id": "starleague_2001",
+  "type": "tournament",
+  "author": "StarCraft Infinity",
+  "name": "2001 코카콜라 온게임넷 스타리그",
+  "subtitle": "대진표를 따라 우승까지",
+  "status": "draft",
+  "description": "2001년 여름의 스타리그 무대에서 한 선수가 되어 16강부터 결승까지 여섯 경기를 치릅니다. 상대와 맵은 실제 대진을 따르고, 지면 같은 경기를 다시 합니다. 목표는 우승입니다.",
+  "playableRaces": [
+    "Terran",
+    "Zerg",
+    "Protoss"
+  ],
+  "tournament": {
+    "name": "2001 코카콜라배 온게임넷 스타리그",
+    "endingName": "코카콜라 온게임넷 스타리그",
+    "period": {
+      "start": "2001-06-15",
+      "end": "2001-09-08"
+    },
+    "finalVenue": "서울 장충체육관",
+    "realChampion": "임요환",
+    "loseRule": "retry",
+    "sources": [
+      "work/P020-starleague/bracket-namuwiki.txt (나무위키 \"2001 코카콜라배 온게임넷 스타리그/대진표\", 사용자가 2026-12-25에 붙여 줌)",
+      "work/P020-starleague/scenario-draft-11games.md (1차안: 임요환 경기별 기록, 위키백과 조 편성)"
+    ],
+    "stages": [
+      {
+        "id": "ro16",
+        "name": "16강",
+        "format": "group",
+        "groups": 4,
+        "advance": 2
+      },
+      {
+        "id": "ro8",
+        "name": "8강",
+        "format": "group",
+        "groups": 2,
+        "advance": 2
+      },
+      {
+        "id": "semi",
+        "name": "4강",
+        "format": "series",
+        "bestOf": 3
+      },
+      {
+        "id": "third",
+        "name": "3·4위전",
+        "format": "series",
+        "bestOf": 3
+      },
+      {
+        "id": "final",
+        "name": "결승",
+        "format": "series",
+        "bestOf": 5
+      }
+    ],
+    "maps": [
+      {
+        "id": "ragnarok",
+        "name": "라그나로크",
+        "version": "1.0",
+        "file": null
+      },
+      {
+        "id": "neo_legacy_of_char",
+        "name": "네오 레가시 오브 차",
+        "version": "2.0",
+        "file": null
+      },
+      {
+        "id": "neo_hall_of_valhalla",
+        "name": "네오 홀 오브 발할라",
+        "version": "2.0",
+        "file": null
+      },
+      {
+        "id": "neo_jungle_story",
+        "name": "네오 정글 스토리",
+        "version": "2.1",
+        "file": null
+      }
+    ],
+    "mapNote": "버전은 이 컴퓨터의 맵 자료 기준이고, 대회에서 쓴 세부 버전과 같은지는 확인하지 못했다. file은 맵을 저장소에 넣는 작업에서 채운다.",
+    "strength": {
+      "provisional": true,
+      "note": "임시 값. T142(서버-맵)의 단계표가 나오면 바꾼다. 지금 빌더는 1~5단계이고, 6·7은 T142에서 만들 결승용 단계 자리다.",
+      "byStage": {
+        "ro16": 2,
+        "ro8": 3,
+        "semi": 4,
+        "final": [
+          5,
+          6,
+          7
+        ]
+      }
+    },
+    "styleNote": "rush·macro·standard는 컴퓨터 상대의 게임 설정(T139)이다. 실제 선수의 경기 성향을 나타내지 않는다."
+  },
+  "players": {
+    "Terran": {
+      "name": "임요환",
+      "race": "Terran",
+      "handle": "BoxeR",
+      "seed": true
+    },
+    "Zerg": {
+      "name": "홍진호",
+      "race": "Zerg",
+      "handle": "YellOw",
+      "seed": false
+    },
+    "Protoss": {
+      "name": "박정석",
+      "race": "Protoss",
+      "handle": null,
+      "seed": false
+    }
+  },
+  "entrants": [
+    {
+      "name": "임요환",
+      "race": "Terran",
+      "seed": true,
+      "ro16": "A"
+    },
+    {
+      "name": "박태민",
+      "race": "Zerg",
+      "seed": false,
+      "ro16": "A"
+    },
+    {
+      "name": "성준모",
+      "race": "Zerg",
+      "seed": false,
+      "ro16": "A"
+    },
+    {
+      "name": "김신덕",
+      "race": "Zerg",
+      "seed": false,
+      "ro16": "A"
+    },
+    {
+      "name": "박정석",
+      "race": "Protoss",
+      "seed": false,
+      "ro16": "B"
+    },
+    {
+      "name": "조정현",
+      "race": "Terran",
+      "seed": false,
+      "ro16": "B",
+      "handle": "VGundam"
+    },
+    {
+      "name": "홍진호",
+      "race": "Zerg",
+      "seed": false,
+      "ro16": "B",
+      "handle": "YellOw"
+    },
+    {
+      "name": "김정민",
+      "race": "Terran",
+      "seed": false,
+      "ro16": "B"
+    },
+    {
+      "name": "이창훈",
+      "race": "Zerg",
+      "seed": false,
+      "ro16": "C"
+    },
+    {
+      "name": "이운재",
+      "race": "Terran",
+      "seed": false,
+      "ro16": "C"
+    },
+    {
+      "name": "장진남",
+      "race": "Zerg",
+      "seed": true,
+      "ro16": "C"
+    },
+    {
+      "name": "변길섭",
+      "race": "Terran",
+      "seed": false,
+      "ro16": "C"
+    },
+    {
+      "name": "임성춘",
+      "race": "Protoss",
+      "seed": false,
+      "ro16": "D"
+    },
+    {
+      "name": "이근택",
+      "race": "Zerg",
+      "seed": false,
+      "ro16": "D",
+      "handle": "Isaac"
+    },
+    {
+      "name": "박경태",
+      "race": "Terran",
+      "seed": false,
+      "ro16": "D"
+    },
+    {
+      "name": "정유석",
+      "race": "Terran",
+      "seed": false,
+      "ro16": "D"
+    }
+  ],
+  "bracket": {
+    "note": "실제 대회 기록. 맵이 null인 경기는 원문에서 이웃 경기와 맵 칸이 합쳐져 있어 정할 수 없는 것이다. 8강 날짜는 원문의 사흘에 조별 여섯 경기를 두 경기씩 나눈 것이다.",
+    "stages": [
+      {
+        "id": "ro16",
+        "groups": [
+          {
+            "id": "A",
+            "members": [
+              "임요환",
+              "박태민",
+              "성준모",
+              "김신덕"
+            ],
+            "games": [
+              {
+                "id": "g1",
+                "date": "2001-06-15",
+                "map": "ragnarok",
+                "a": "임요환",
+                "b": "박태민",
+                "winner": "임요환"
+              },
+              {
+                "id": "g2",
+                "date": "2001-06-22",
+                "map": null,
+                "a": "성준모",
+                "b": "김신덕",
+                "winner": "성준모"
+              },
+              {
+                "id": "g3",
+                "date": "2001-06-29",
+                "map": null,
+                "a": "박태민",
+                "b": "김신덕",
+                "winner": "김신덕"
+              },
+              {
+                "id": "g4",
+                "date": "2001-07-06",
+                "map": "ragnarok",
+                "a": "임요환",
+                "b": "성준모",
+                "winner": "임요환"
+              },
+              {
+                "id": "g5",
+                "date": "2001-07-13",
+                "map": "neo_legacy_of_char",
+                "a": "김신덕",
+                "b": "임요환",
+                "winner": "김신덕"
+              },
+              {
+                "id": "g6",
+                "date": "2001-07-20",
+                "map": "neo_jungle_story",
+                "a": "박태민",
+                "b": "성준모",
+                "winner": "성준모"
+              }
+            ],
+            "rematch": {
+              "date": "2001-07-25",
+              "games": [
+                {
+                  "id": "r1",
+                  "map": "ragnarok",
+                  "a": "임요환",
+                  "b": "김신덕",
+                  "winner": "임요환"
+                },
+                {
+                  "id": "r2",
+                  "map": "neo_hall_of_valhalla",
+                  "a": "성준모",
+                  "b": "김신덕",
+                  "winner": "김신덕"
+                },
+                {
+                  "id": "r3",
+                  "map": "neo_jungle_story",
+                  "a": "임요환",
+                  "b": "성준모",
+                  "winner": "성준모"
+                }
+              ],
+              "note": "김신덕·임요환·성준모가 2승 1패로 같아 재경기. 재경기도 모두 1승 1패여서 경기 시간으로 점수를 매겼다."
+            },
+            "advanced": [
+              "성준모",
+              "임요환"
+            ]
+          },
+          {
+            "id": "B",
+            "members": [
+              "박정석",
+              "조정현",
+              "홍진호",
+              "김정민"
+            ],
+            "games": [
+              {
+                "id": "g1",
+                "date": "2001-06-15",
+                "map": "neo_hall_of_valhalla",
+                "a": "박정석",
+                "b": "조정현",
+                "winner": "조정현"
+              },
+              {
+                "id": "g2",
+                "date": "2001-06-22",
+                "map": "ragnarok",
+                "a": "홍진호",
+                "b": "김정민",
+                "winner": "홍진호"
+              },
+              {
+                "id": "g3",
+                "date": "2001-06-29",
+                "map": "neo_legacy_of_char",
+                "a": "박정석",
+                "b": "김정민",
+                "winner": "박정석"
+              },
+              {
+                "id": "g4",
+                "date": "2001-07-06",
+                "map": null,
+                "a": "조정현",
+                "b": "홍진호",
+                "winner": "조정현"
+              },
+              {
+                "id": "g5",
+                "date": "2001-07-13",
+                "map": null,
+                "a": "박정석",
+                "b": "홍진호",
+                "winner": "홍진호"
+              },
+              {
+                "id": "g6",
+                "date": "2001-07-20",
+                "map": "neo_legacy_of_char",
+                "a": "조정현",
+                "b": "김정민",
+                "winner": "김정민"
+              }
+            ],
+            "rematch": null,
+            "advanced": [
+              "조정현",
+              "홍진호"
+            ],
+            "note": "조정현·홍진호 2승 1패, 박정석·김정민 1승 2패."
+          },
+          {
+            "id": "C",
+            "members": [
+              "이창훈",
+              "이운재",
+              "장진남",
+              "변길섭"
+            ],
+            "games": [
+              {
+                "id": "g1",
+                "date": "2001-06-15",
+                "map": "neo_legacy_of_char",
+                "a": "이창훈",
+                "b": "이운재",
+                "winner": "이창훈"
+              },
+              {
+                "id": "g2",
+                "date": "2001-06-22",
+                "map": null,
+                "a": "장진남",
+                "b": "변길섭",
+                "winner": "변길섭"
+              },
+              {
+                "id": "g3",
+                "date": "2001-06-29",
+                "map": null,
+                "a": "변길섭",
+                "b": "이운재",
+                "winner": "변길섭"
+              },
+              {
+                "id": "g4",
+                "date": "2001-07-06",
+                "map": null,
+                "a": "장진남",
+                "b": "이창훈",
+                "winner": "장진남"
+              },
+              {
+                "id": "g5",
+                "date": "2001-07-13",
+                "map": null,
+                "a": "변길섭",
+                "b": "이창훈",
+                "winner": "변길섭"
+              },
+              {
+                "id": "g6",
+                "date": "2001-07-20",
+                "map": "ragnarok",
+                "a": "장진남",
+                "b": "이운재",
+                "winner": "이운재"
+              }
+            ],
+            "rematch": {
+              "date": "2001-07-25",
+              "games": [
+                {
+                  "id": "r1",
+                  "map": "neo_legacy_of_char",
+                  "a": "장진남",
+                  "b": "이창훈",
+                  "winner": "장진남"
+                },
+                {
+                  "id": "r2",
+                  "map": "ragnarok",
+                  "a": "이창훈",
+                  "b": "이운재",
+                  "winner": "이운재"
+                },
+                {
+                  "id": "r3",
+                  "map": "neo_jungle_story",
+                  "a": "이운재",
+                  "b": "장진남",
+                  "winner": "장진남"
+                }
+              ],
+              "note": "변길섭 3승. 나머지 셋이 1승 2패로 같아 재경기."
+            },
+            "advanced": [
+              "변길섭",
+              "장진남"
+            ]
+          },
+          {
+            "id": "D",
+            "members": [
+              "임성춘",
+              "이근택",
+              "박경태",
+              "정유석"
+            ],
+            "games": [
+              {
+                "id": "g1",
+                "date": "2001-06-15",
+                "map": "neo_jungle_story",
+                "a": "임성춘",
+                "b": "이근택",
+                "winner": "이근택"
+              },
+              {
+                "id": "g2",
+                "date": "2001-06-22",
+                "map": null,
+                "a": "박경태",
+                "b": "정유석",
+                "winner": "정유석"
+              },
+              {
+                "id": "g3",
+                "date": "2001-06-29",
+                "map": null,
+                "a": "임성춘",
+                "b": "박경태",
+                "winner": "임성춘"
+              },
+              {
+                "id": "g4",
+                "date": "2001-07-06",
+                "map": null,
+                "a": "정유석",
+                "b": "이근택",
+                "winner": "정유석"
+              },
+              {
+                "id": "g5",
+                "date": "2001-07-13",
+                "map": null,
+                "a": "임성춘",
+                "b": "정유석",
+                "winner": "임성춘"
+              },
+              {
+                "id": "g6",
+                "date": "2001-07-20",
+                "map": "neo_hall_of_valhalla",
+                "a": "이근택",
+                "b": "박경태",
+                "winner": "이근택"
+              }
+            ],
+            "rematch": {
+              "date": "2001-07-27",
+              "games": [
+                {
+                  "id": "r1",
+                  "map": "ragnarok",
+                  "a": "임성춘",
+                  "b": "이근택",
+                  "winner": "임성춘"
+                },
+                {
+                  "id": "r2",
+                  "map": "neo_jungle_story",
+                  "a": "이근택",
+                  "b": "정유석",
+                  "winner": "이근택"
+                },
+                {
+                  "id": "r3",
+                  "map": "neo_hall_of_valhalla",
+                  "a": "정유석",
+                  "b": "임성춘",
+                  "winner": "임성춘"
+                }
+              ],
+              "note": "정유석·임성춘·이근택이 2승 1패로 같아 재경기."
+            },
+            "advanced": [
+              "임성춘",
+              "이근택"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "ro8",
+        "groups": [
+          {
+            "id": "A",
+            "members": [
+              "성준모",
+              "이근택",
+              "조정현",
+              "장진남"
+            ],
+            "games": [
+              {
+                "id": "g1",
+                "date": "2001-08-03",
+                "map": "neo_hall_of_valhalla",
+                "a": "성준모",
+                "b": "이근택",
+                "winner": "이근택"
+              },
+              {
+                "id": "g2",
+                "date": "2001-08-03",
+                "map": null,
+                "a": "조정현",
+                "b": "장진남",
+                "winner": "조정현"
+              },
+              {
+                "id": "g3",
+                "date": "2001-08-10",
+                "map": null,
+                "a": "이근택",
+                "b": "장진남",
+                "winner": "장진남"
+              },
+              {
+                "id": "g4",
+                "date": "2001-08-10",
+                "map": null,
+                "a": "성준모",
+                "b": "조정현",
+                "winner": "조정현"
+              },
+              {
+                "id": "g5",
+                "date": "2001-08-17",
+                "map": null,
+                "a": "장진남",
+                "b": "성준모",
+                "winner": "성준모"
+              },
+              {
+                "id": "g6",
+                "date": "2001-08-17",
+                "map": "neo_jungle_story",
+                "a": "이근택",
+                "b": "조정현",
+                "winner": "조정현"
+              }
+            ],
+            "rematch": {
+              "date": "2001-08-22",
+              "games": [
+                {
+                  "id": "r1",
+                  "map": "neo_hall_of_valhalla",
+                  "a": "이근택",
+                  "b": "장진남",
+                  "winner": "이근택"
+                },
+                {
+                  "id": "r2",
+                  "map": "neo_jungle_story",
+                  "a": "장진남",
+                  "b": "성준모",
+                  "winner": null,
+                  "note": "원문의 전적 표기가 서로 맞지 않아 승자를 비워 둔다"
+                },
+                {
+                  "id": "r3",
+                  "map": "neo_legacy_of_char",
+                  "a": "성준모",
+                  "b": "이근택",
+                  "winner": "이근택"
+                }
+              ],
+              "note": "조정현 3승. 나머지 셋이 1승 2패로 같아 재경기."
+            },
+            "advanced": [
+              "조정현",
+              "이근택"
+            ]
+          },
+          {
+            "id": "B",
+            "members": [
+              "변길섭",
+              "홍진호",
+              "임성춘",
+              "임요환"
+            ],
+            "games": [
+              {
+                "id": "g1",
+                "date": "2001-08-03",
+                "map": "neo_legacy_of_char",
+                "a": "변길섭",
+                "b": "홍진호",
+                "winner": "홍진호"
+              },
+              {
+                "id": "g2",
+                "date": "2001-08-03",
+                "map": "ragnarok",
+                "a": "임성춘",
+                "b": "임요환",
+                "winner": "임요환"
+              },
+              {
+                "id": "g3",
+                "date": "2001-08-10",
+                "map": "neo_hall_of_valhalla",
+                "a": "임요환",
+                "b": "홍진호",
+                "winner": "임요환"
+              },
+              {
+                "id": "g4",
+                "date": "2001-08-10",
+                "map": "neo_jungle_story",
+                "a": "변길섭",
+                "b": "임성춘",
+                "winner": "변길섭"
+              },
+              {
+                "id": "g5",
+                "date": "2001-08-17",
+                "map": "neo_hall_of_valhalla",
+                "a": "홍진호",
+                "b": "임성춘",
+                "winner": "임성춘"
+              },
+              {
+                "id": "g6",
+                "date": "2001-08-17",
+                "map": "ragnarok",
+                "a": "임요환",
+                "b": "변길섭",
+                "winner": "임요환"
+              }
+            ],
+            "rematch": {
+              "date": "2001-08-22",
+              "games": [
+                {
+                  "id": "r1",
+                  "map": "neo_jungle_story",
+                  "a": "홍진호",
+                  "b": "임성춘",
+                  "winner": "홍진호"
+                },
+                {
+                  "id": "r2",
+                  "map": "neo_legacy_of_char",
+                  "a": "임성춘",
+                  "b": "변길섭",
+                  "winner": "변길섭"
+                },
+                {
+                  "id": "r3",
+                  "map": "neo_hall_of_valhalla",
+                  "a": "변길섭",
+                  "b": "홍진호",
+                  "winner": "홍진호"
+                }
+              ],
+              "note": "임요환 3승. 나머지 셋이 1승 2패로 같아 재경기."
+            },
+            "advanced": [
+              "임요환",
+              "홍진호"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "semi",
+        "series": [
+          {
+            "id": "A",
+            "date": "2001-08-24",
+            "a": "조정현",
+            "b": "홍진호",
+            "sets": [
+              {
+                "set": 1,
+                "map": "neo_hall_of_valhalla",
+                "winner": "홍진호"
+              },
+              {
+                "set": 2,
+                "map": "neo_legacy_of_char",
+                "winner": "홍진호"
+              }
+            ],
+            "score": [
+              0,
+              2
+            ],
+            "winner": "홍진호"
+          },
+          {
+            "id": "B",
+            "date": "2001-08-24",
+            "a": "임요환",
+            "b": "이근택",
+            "sets": [
+              {
+                "set": 1,
+                "map": "ragnarok",
+                "winner": "임요환"
+              },
+              {
+                "set": 2,
+                "map": "neo_hall_of_valhalla",
+                "winner": "임요환"
+              }
+            ],
+            "score": [
+              2,
+              0
+            ],
+            "winner": "임요환"
+          }
+        ]
+      },
+      {
+        "id": "third",
+        "series": [
+          {
+            "id": "third",
+            "date": "2001-08-31",
+            "a": "이근택",
+            "b": "조정현",
+            "sets": [
+              {
+                "set": 1,
+                "map": "neo_legacy_of_char",
+                "winner": "조정현"
+              },
+              {
+                "set": 2,
+                "map": "ragnarok",
+                "winner": "조정현"
+              }
+            ],
+            "score": [
+              0,
+              2
+            ],
+            "winner": "조정현"
+          }
+        ]
+      },
+      {
+        "id": "final",
+        "series": [
+          {
+            "id": "final",
+            "date": "2001-09-08",
+            "venue": "서울 장충체육관",
+            "a": "임요환",
+            "b": "홍진호",
+            "sets": [
+              {
+                "set": 1,
+                "map": "neo_hall_of_valhalla",
+                "winner": "임요환"
+              },
+              {
+                "set": 2,
+                "map": "neo_jungle_story",
+                "winner": "홍진호"
+              },
+              {
+                "set": 3,
+                "map": "neo_legacy_of_char",
+                "winner": "홍진호"
+              },
+              {
+                "set": 4,
+                "map": "ragnarok",
+                "winner": "임요환"
+              },
+              {
+                "set": 5,
+                "map": "neo_hall_of_valhalla",
+                "winner": "임요환"
+              }
+            ],
+            "score": [
+              3,
+              2
+            ],
+            "winner": "임요환"
+          }
+        ]
+      }
+    ]
+  },
+  "broadcast": {
+    "note": "가상의 중계진. 실존 중계진의 이름을 쓰지 않는다.",
+    "caster": {
+      "name": "윤태하",
+      "role": "캐스터",
+      "voice": "힘 있고 빠른 말투. 짧은 문장으로 무대와 대진을 소개하고, 경기의 의미를 크게 외친다. 늘 존댓말."
+    },
+    "analyst": {
+      "name": "백서진",
+      "role": "해설",
+      "voice": "차분하게 풀어 주는 말투. 맵과 종족 상성, 대진 상황을 숫자로 정리한다. 늘 존댓말."
+    },
+    "rules": [
+      "실제 선수가 하지 않은 말을 선수 본인의 말로 쓰지 않는다. 선수의 생각이나 각오를 대신 말하지 않는다.",
+      "선수를 깎아내리는 표현을 쓰지 않는다. 진 선수도 존중해서 말한다.",
+      "실제 기록은 이 파일의 bracket과 경기별 history에 있는 것만 말한다. 없는 기록이나 경기 내용을 지어내지 않는다.",
+      "중계진은 그 경기 날에 서 있다. 아직 열리지 않은 경기의 결과를 말하지 않는다.",
+      "홍진호·박정석 편은 그 편에서 일어난 일을 기준으로 말한다. 실제 역사와 다르다는 안내는 화면이 따로 한다."
+    ]
+  },
+  "routes": {
+    "Terran": {
+      "player": "임요환",
+      "history": "real",
+      "story": "대회 2연패에 도전하는 디펜딩 챔피언. 실제로는 16강에서 김신덕 선수에게 져 재경기까지 갔고, 결승도 1:2로 몰렸다가 3:2로 뒤집었다. 이 편에서는 그 경기들을 이겨 우승한다.",
+      "notice": {
+        "start": "실제 대회의 대진과 맵을 따릅니다. 실제로 임요환 선수가 진 경기(16강 김신덕 선수전, 결승 2·3세트)도 이 편에서는 이겨야 다음으로 나아갑니다.",
+        "ending": null
+      },
+      "bracketEdits": {
+        "note": "플레이어가 이긴 경기는 matches의 bracketRef로 승자가 바뀐다. 16강 A조는 임요환 3승이 되어 재경기가 없다. 결승은 3:0으로 끝나 4·5세트가 없다.",
+        "advanced": {
+          "ro16.A": [
+            "임요환",
+            "성준모"
+          ]
+        },
+        "drop": [
+          "ro16.A.rematch",
+          "final.final.s4",
+          "final.final.s5"
+        ],
+        "replace": []
+      },
+      "matches": [
+        {
+          "id": "t1",
+          "stage": "ro16",
+          "stageName": "16강 A조",
+          "set": null,
+          "opponent": {
+            "name": "김신덕",
+            "race": "Zerg"
+          },
+          "map": "neo_legacy_of_char",
+          "start": {
+            "player": "NW",
+            "opponent": "SE"
+          },
+          "strength": {
+            "tier": 2,
+            "style": "macro"
+          },
+          "bracketRef": "ro16.A.g5",
+          "history": {
+            "kind": "real",
+            "date": "2001-07-13",
+            "result": "loss",
+            "note": "실제로는 김신덕 선수가 이겼다. 임요환 선수는 재경기(7월 25일) 끝에 조 2위로 8강에 올랐다."
+          },
+          "talkingPoints": [
+            "임요환 선수는 시드를 받아 16강에 올랐다. 시드자는 임요환·장진남 두 명이다.",
+            "A조는 임요환 선수 말고 셋이 모두 저그(박태민·성준모·김신덕)다.",
+            "임요환 선수는 1경기 박태민 선수, 4경기 성준모 선수를 라그나로크에서 이기고 2승으로 이 경기에 나선다.",
+            "김신덕 선수는 예선을 통과해 올라왔다."
+          ],
+          "script": [
+            {
+              "who": "caster",
+              "text": "16강 A조 다섯 번째 경기입니다! 시드를 받고 올라온 임요환 선수, 오늘 상대는 저그의 김신덕 선수입니다!"
+            },
+            {
+              "who": "analyst",
+              "text": "A조는 임요환 선수를 빼면 세 명이 모두 저그입니다. 임요환 선수는 앞선 두 경기를 라그나로크에서 모두 이겼습니다."
+            },
+            {
+              "who": "caster",
+              "text": "오늘 맵은 네오 레가시 오브 차! 여기서 이기면 8강 진출이 확실해집니다!"
+            },
+            {
+              "who": "analyst",
+              "text": "김신덕 선수는 예선을 뚫고 올라온 선수입니다. 테란 대 저그, 어느 쪽이 먼저 주도권을 잡는지 보시죠."
+            }
+          ]
+        },
+        {
+          "id": "t2",
+          "stage": "ro8",
+          "stageName": "8강 B조",
+          "set": null,
+          "opponent": {
+            "name": "임성춘",
+            "race": "Protoss"
+          },
+          "map": "ragnarok",
+          "start": {
+            "player": "SW",
+            "opponent": "NE"
+          },
+          "strength": {
+            "tier": 3,
+            "style": "standard"
+          },
+          "bracketRef": "ro8.B.g2",
+          "history": {
+            "kind": "real",
+            "date": "2001-08-03",
+            "result": "win",
+            "note": "실제로도 임요환 선수가 이겼다."
+          },
+          "talkingPoints": [
+            "8강 B조는 임요환·홍진호·임성춘·변길섭 선수다.",
+            "임성춘 선수는 8강에 남은 유일한 프로토스다. 이 대회 프로토스는 임성춘·박정석 두 명뿐이었다.",
+            "임성춘 선수는 16강 D조에서 재경기 끝에 조 1위로 올라왔다."
+          ],
+          "script": [
+            {
+              "who": "caster",
+              "text": "8강 B조 첫날입니다! 임요환 선수와 임성춘 선수, 라그나로크에서 만납니다!"
+            },
+            {
+              "who": "analyst",
+              "text": "임성춘 선수는 8강에 남은 유일한 프로토스입니다. 16강 D조를 재경기까지 치르고 조 1위로 올라왔습니다."
+            },
+            {
+              "who": "caster",
+              "text": "테란 대 프로토스! 8강 첫 경기부터 무게가 다릅니다!"
+            },
+            {
+              "who": "analyst",
+              "text": "B조에는 홍진호, 변길섭 선수도 있습니다. 첫 경기를 잡는 쪽이 한결 편하게 남은 일정을 치릅니다."
+            }
+          ]
+        },
+        {
+          "id": "t3",
+          "stage": "semi",
+          "stageName": "4강",
+          "set": null,
+          "opponent": {
+            "name": "이근택",
+            "race": "Zerg"
+          },
+          "map": "neo_hall_of_valhalla",
+          "start": {
+            "player": "NE",
+            "opponent": "SW"
+          },
+          "strength": {
+            "tier": 4,
+            "style": "rush"
+          },
+          "bracketRef": "semi.B.s2",
+          "history": {
+            "kind": "real",
+            "date": "2001-08-24",
+            "result": "win",
+            "note": "실제 4강은 3전 2선승제였다. 임요환 선수가 1세트 라그나로크, 2세트 네오 홀 오브 발할라를 이겨 2:0으로 결승에 올랐다. 이 경기는 2세트 자리다."
+          },
+          "talkingPoints": [
+            "4강 B조는 3전 2선승제다. 이 경기는 1세트 라그나로크를 임요환 선수가 이긴 뒤 열리는 2세트다.",
+            "이근택 선수는 16강 D조와 8강 A조를 모두 재경기 끝에 조 2위로 통과했다.",
+            "임요환 선수는 8강 B조를 3승으로 마쳤다."
+          ],
+          "script": [
+            {
+              "who": "caster",
+              "text": "4강 B조 2세트! 1세트를 가져간 임요환 선수, 여기서 이기면 결승입니다!"
+            },
+            {
+              "who": "analyst",
+              "text": "이근택 선수는 16강과 8강을 모두 재경기 끝에 통과했습니다. 고비를 여러 번 넘긴 선수입니다."
+            },
+            {
+              "who": "caster",
+              "text": "맵은 네오 홀 오브 발할라! 결승 티켓이 걸린 한 판입니다!"
+            },
+            {
+              "who": "analyst",
+              "text": "임요환 선수는 8강을 3전 전승으로 마쳤습니다. 이근택 선수로서는 반드시 잡아야 3세트로 이어 갑니다."
+            }
+          ]
+        },
+        {
+          "id": "t4",
+          "stage": "final",
+          "stageName": "결승",
+          "set": 1,
+          "opponent": {
+            "name": "홍진호",
+            "race": "Zerg"
+          },
+          "map": "neo_hall_of_valhalla",
+          "start": {
+            "player": "NW",
+            "opponent": "SE"
+          },
+          "strength": {
+            "tier": 5,
+            "style": "standard"
+          },
+          "bracketRef": "final.final.s1",
+          "history": {
+            "kind": "real",
+            "date": "2001-09-08",
+            "result": "win",
+            "note": "실제로도 임요환 선수가 이겼다."
+          },
+          "talkingPoints": [
+            "결승은 5전 3선승제이고, 장소는 서울 장충체육관이다.",
+            "두 선수는 8강 B조에서 만났고, 그때 네오 홀 오브 발할라에서 임요환 선수가 이겼다.",
+            "홍진호 선수는 4강에서 조정현 선수를 2:0으로 이기고 올라왔다."
+          ],
+          "script": [
+            {
+              "who": "caster",
+              "text": "여기는 장충체육관! 2001 코카콜라배 온게임넷 스타리그 결승, 임요환 대 홍진호! 테란과 저그의 맞대결입니다!"
+            },
+            {
+              "who": "analyst",
+              "text": "5전 3선승제입니다. 두 선수는 8강 B조에서 한 번 만났는데, 그때도 이 네오 홀 오브 발할라였고 임요환 선수가 이겼습니다."
+            },
+            {
+              "who": "caster",
+              "text": "홍진호 선수는 4강에서 조정현 선수를 2:0으로 꺾고 올라왔습니다!"
+            },
+            {
+              "who": "analyst",
+              "text": "1세트의 흐름이 남은 세트에 그대로 이어지기 쉽습니다. 첫 판이 정말 중요합니다."
+            }
+          ]
+        },
+        {
+          "id": "t5",
+          "stage": "final",
+          "stageName": "결승",
+          "set": 2,
+          "opponent": {
+            "name": "홍진호",
+            "race": "Zerg"
+          },
+          "map": "neo_jungle_story",
+          "start": {
+            "player": "SW",
+            "opponent": "NE"
+          },
+          "strength": {
+            "tier": 6,
+            "style": "rush"
+          },
+          "bracketRef": "final.final.s2",
+          "history": {
+            "kind": "real",
+            "date": "2001-09-08",
+            "result": "loss",
+            "note": "실제로는 홍진호 선수가 이겼다."
+          },
+          "talkingPoints": [
+            "임요환 선수가 1세트를 이겨 1:0이다.",
+            "2세트 맵 네오 정글 스토리는 결승에서 처음 나오는 맵이다."
+          ],
+          "script": [
+            {
+              "who": "caster",
+              "text": "결승 2세트! 1세트를 가져간 임요환 선수가 1:0으로 앞서 있습니다!"
+            },
+            {
+              "who": "analyst",
+              "text": "맵은 네오 정글 스토리입니다. 이번 결승에서 처음 쓰는 맵이라 두 선수 모두 새로 판을 짜야 합니다."
+            },
+            {
+              "who": "caster",
+              "text": "임요환 선수가 2:0을 만드느냐, 홍진호 선수가 균형을 맞추느냐!"
+            },
+            {
+              "who": "analyst",
+              "text": "홍진호 선수도 한 세트만 따라가면 흐름은 다시 반반입니다. 끝까지 지켜보시죠."
+            }
+          ]
+        },
+        {
+          "id": "t6",
+          "stage": "final",
+          "stageName": "결승",
+          "set": 3,
+          "opponent": {
+            "name": "홍진호",
+            "race": "Zerg"
+          },
+          "map": "neo_legacy_of_char",
+          "start": {
+            "player": "SE",
+            "opponent": "NW"
+          },
+          "strength": {
+            "tier": 7,
+            "style": "macro"
+          },
+          "bracketRef": "final.final.s3",
+          "history": {
+            "kind": "real",
+            "date": "2001-09-08",
+            "result": "loss",
+            "note": "실제로는 홍진호 선수가 이겼고, 임요환 선수는 4세트 라그나로크와 5세트 네오 홀 오브 발할라를 이겨 3:2로 우승했다."
+          },
+          "talkingPoints": [
+            "임요환 선수가 2:0으로 앞서 있다. 이 세트를 이기면 우승이다.",
+            "임요환 선수는 16강에서 김신덕 선수를 이 네오 레가시 오브 차에서 이겼다."
+          ],
+          "script": [
+            {
+              "who": "caster",
+              "text": "결승 3세트! 임요환 선수가 2:0, 우승까지 단 한 세트입니다!"
+            },
+            {
+              "who": "analyst",
+              "text": "맵은 네오 레가시 오브 차입니다. 임요환 선수는 16강에서 이 맵으로 김신덕 선수를 이겼습니다."
+            },
+            {
+              "who": "caster",
+              "text": "홍진호 선수는 여기서 한 세트를 따라가야 합니다! 장충체육관이 들썩입니다!"
+            },
+            {
+              "who": "analyst",
+              "text": "앞선 두 세트를 진 쪽이 더 과감하게 나올 수 있습니다. 초반부터 눈을 떼지 마세요."
+            }
+          ]
+        }
+      ],
+      "ending": {
+        "text": "임요환 선수가 코카콜라 온게임넷 스타리그에서 우승하였습니다.",
+        "finePrint": null
+      }
+    },
+    "Zerg": {
+      "player": "홍진호",
+      "history": "alternate",
+      "story": "8강에서 1승 2패로 몰렸다가 재경기를 모두 이기고 결승까지 간 도전자. 실제 결승은 2:3 준우승이었다. 이 편에서는 결승에서 임요환 선수를 넘어 우승한다.",
+      "notice": {
+        "start": "이 편은 실제 역사와 다른 가상의 이야기입니다. 실제 2001년 대회에서 홍진호 선수는 준우승했고, 우승자는 임요환 선수입니다.",
+        "ending": "실제 역사와 다른 가상의 결말입니다. 2001년 대회 우승자는 임요환 선수입니다."
+      },
+      "bracketEdits": {
+        "note": "8강 B조는 홍진호 2승 1패가 되어 재경기가 없다(임성춘 0승 3패, 변길섭 1승 2패). 결승은 3:0으로 끝나 4·5세트가 없다.",
+        "advanced": {
+          "ro8.B": [
+            "임요환",
+            "홍진호"
+          ]
+        },
+        "drop": [
+          "ro8.B.rematch",
+          "final.final.s4",
+          "final.final.s5"
+        ],
+        "replace": []
+      },
+      "matches": [
+        {
+          "id": "z1",
+          "stage": "ro16",
+          "stageName": "16강 B조",
+          "set": null,
+          "opponent": {
+            "name": "김정민",
+            "race": "Terran"
+          },
+          "map": "ragnarok",
+          "start": {
+            "player": "NW",
+            "opponent": "SE"
+          },
+          "strength": {
+            "tier": 2,
+            "style": "macro"
+          },
+          "bracketRef": "ro16.B.g2",
+          "history": {
+            "kind": "real",
+            "date": "2001-06-22",
+            "result": "win",
+            "note": "실제로도 홍진호 선수가 이겼다."
+          },
+          "talkingPoints": [
+            "16강 B조는 박정석·조정현·홍진호·김정민 선수다. 조에서 저그는 홍진호 선수 혼자다.",
+            "홍진호 선수와 김정민 선수 모두 예선을 통과해 올라왔다.",
+            "이 경기가 두 선수의 16강 첫 경기다."
+          ],
+          "script": [
+            {
+              "who": "caster",
+              "text": "16강 B조! 홍진호 선수가 첫 경기에 나섭니다. 상대는 테란의 김정민 선수!"
+            },
+            {
+              "who": "analyst",
+              "text": "B조에서 저그는 홍진호 선수 혼자입니다. 테란 둘, 프로토스 하나를 상대로 길을 뚫어야 합니다."
+            },
+            {
+              "who": "caster",
+              "text": "맵은 라그나로크! 첫 단추를 누가 끼우느냐!"
+            },
+            {
+              "who": "analyst",
+              "text": "두 선수 모두 예선을 뚫고 올라왔습니다. 첫 승을 먼저 챙기는 쪽이 조 순위 싸움에서 훨씬 편해집니다."
+            }
+          ]
+        },
+        {
+          "id": "z2",
+          "stage": "ro8",
+          "stageName": "8강 B조",
+          "set": null,
+          "opponent": {
+            "name": "임성춘",
+            "race": "Protoss"
+          },
+          "map": "neo_hall_of_valhalla",
+          "start": {
+            "player": "SW",
+            "opponent": "NE"
+          },
+          "strength": {
+            "tier": 3,
+            "style": "standard"
+          },
+          "bracketRef": "ro8.B.g5",
+          "history": {
+            "kind": "real",
+            "date": "2001-08-17",
+            "result": "loss",
+            "note": "실제로는 임성춘 선수가 이겼다. 홍진호 선수는 재경기(8월 22일)를 모두 이기고 조 2위로 4강에 올랐다."
+          },
+          "talkingPoints": [
+            "홍진호 선수는 8강 B조에서 변길섭 선수를 이기고, 임요환 선수에게 져 1승 1패로 이 경기에 나선다.",
+            "임성춘 선수는 8강에 남은 유일한 프로토스다.",
+            "이 경기가 홍진호 선수의 8강 마지막 경기다."
+          ],
+          "script": [
+            {
+              "who": "caster",
+              "text": "8강 B조 마지막 날! 1승 1패의 홍진호 선수, 프로토스의 임성춘 선수와 만납니다!"
+            },
+            {
+              "who": "analyst",
+              "text": "홍진호 선수는 변길섭 선수를 이기고 임요환 선수에게 졌습니다. 이 경기를 이기면 4강이 보입니다."
+            },
+            {
+              "who": "caster",
+              "text": "맵은 네오 홀 오브 발할라! 저그 대 프로토스!"
+            },
+            {
+              "who": "analyst",
+              "text": "임성춘 선수는 8강에 남은 유일한 프로토스입니다. 두 선수 모두 물러설 곳이 없는 경기입니다."
+            }
+          ]
+        },
+        {
+          "id": "z3",
+          "stage": "semi",
+          "stageName": "4강",
+          "set": null,
+          "opponent": {
+            "name": "조정현",
+            "race": "Terran"
+          },
+          "map": "neo_legacy_of_char",
+          "start": {
+            "player": "NE",
+            "opponent": "SW"
+          },
+          "strength": {
+            "tier": 4,
+            "style": "rush"
+          },
+          "bracketRef": "semi.A.s2",
+          "history": {
+            "kind": "real",
+            "date": "2001-08-24",
+            "result": "win",
+            "note": "실제 4강은 3전 2선승제였다. 홍진호 선수가 1세트 네오 홀 오브 발할라, 2세트 네오 레가시 오브 차를 이겨 2:0으로 결승에 올랐다. 이 경기는 2세트 자리다."
+          },
+          "talkingPoints": [
+            "4강 A조는 3전 2선승제다. 이 경기는 1세트를 홍진호 선수가 이긴 뒤 열리는 2세트다.",
+            "두 선수는 16강 B조에서 만났고, 그때는 조정현 선수가 이겼다.",
+            "조정현 선수는 8강 A조를 3승으로 마치고 조 1위로 올라왔다."
+          ],
+          "script": [
+            {
+              "who": "caster",
+              "text": "4강 A조 2세트! 1세트를 가져간 홍진호 선수, 결승까지 한 세트 남았습니다!"
+            },
+            {
+              "who": "analyst",
+              "text": "두 선수는 16강 B조에서 한 번 만났고, 그때는 조정현 선수가 이겼습니다. 조정현 선수는 8강을 3전 전승으로 마쳤습니다."
+            },
+            {
+              "who": "caster",
+              "text": "맵은 네오 레가시 오브 차! 결승 티켓의 주인은 누구일까요!"
+            },
+            {
+              "who": "analyst",
+              "text": "조정현 선수는 이 세트를 이겨야 3세트로 갑니다. 초반부터 강하게 부딪칠 수 있습니다."
+            }
+          ]
+        },
+        {
+          "id": "z4",
+          "stage": "final",
+          "stageName": "결승",
+          "set": 1,
+          "opponent": {
+            "name": "임요환",
+            "race": "Terran"
+          },
+          "map": "neo_hall_of_valhalla",
+          "start": {
+            "player": "NW",
+            "opponent": "SE"
+          },
+          "strength": {
+            "tier": 5,
+            "style": "rush"
+          },
+          "bracketRef": "final.final.s1",
+          "history": {
+            "kind": "real",
+            "date": "2001-09-08",
+            "result": "loss",
+            "note": "실제로는 임요환 선수가 이겼다."
+          },
+          "talkingPoints": [
+            "결승은 5전 3선승제이고, 장소는 서울 장충체육관이다.",
+            "두 선수는 8강 B조에서 이 네오 홀 오브 발할라에서 만났고, 그때는 임요환 선수가 이겼다.",
+            "임요환 선수는 이 대회 시드자이고, 대회 2연패에 도전한다."
+          ],
+          "script": [
+            {
+              "who": "caster",
+              "text": "장충체육관입니다! 2001 코카콜라배 온게임넷 스타리그 결승, 홍진호 대 임요환!"
+            },
+            {
+              "who": "analyst",
+              "text": "5전 3선승제입니다. 1세트 맵 네오 홀 오브 발할라는 두 선수가 8강에서 만났던 바로 그 맵입니다. 그때는 임요환 선수가 이겼습니다."
+            },
+            {
+              "who": "caster",
+              "text": "같은 맵, 같은 상대! 홍진호 선수에게는 설욕의 무대입니다!"
+            },
+            {
+              "who": "analyst",
+              "text": "임요환 선수는 대회 2연패에 도전합니다. 첫 세트부터 최고의 테란을 상대해야 합니다."
+            }
+          ]
+        },
+        {
+          "id": "z5",
+          "stage": "final",
+          "stageName": "결승",
+          "set": 2,
+          "opponent": {
+            "name": "임요환",
+            "race": "Terran"
+          },
+          "map": "neo_jungle_story",
+          "start": {
+            "player": "SW",
+            "opponent": "NE"
+          },
+          "strength": {
+            "tier": 6,
+            "style": "standard"
+          },
+          "bracketRef": "final.final.s2",
+          "history": {
+            "kind": "real",
+            "date": "2001-09-08",
+            "result": "win",
+            "note": "실제로도 홍진호 선수가 이겼다."
+          },
+          "talkingPoints": [
+            "홍진호 선수가 1세트를 이겨 1:0이다.",
+            "2세트 맵 네오 정글 스토리는 결승에서 처음 나오는 맵이다."
+          ],
+          "script": [
+            {
+              "who": "caster",
+              "text": "결승 2세트! 홍진호 선수가 1:0으로 앞서 갑니다!"
+            },
+            {
+              "who": "analyst",
+              "text": "맵은 네오 정글 스토리입니다. 이번 결승에서 처음 쓰는 맵입니다."
+            },
+            {
+              "who": "caster",
+              "text": "임요환 선수가 반격하느냐, 홍진호 선수가 2:0을 만드느냐!"
+            },
+            {
+              "who": "analyst",
+              "text": "임요환 선수는 이 세트를 잡아야 흐름을 돌릴 수 있습니다. 더 공격적으로 나올 수 있습니다."
+            }
+          ]
+        },
+        {
+          "id": "z6",
+          "stage": "final",
+          "stageName": "결승",
+          "set": 3,
+          "opponent": {
+            "name": "임요환",
+            "race": "Terran"
+          },
+          "map": "neo_legacy_of_char",
+          "start": {
+            "player": "SE",
+            "opponent": "NW"
+          },
+          "strength": {
+            "tier": 7,
+            "style": "macro"
+          },
+          "bracketRef": "final.final.s3",
+          "history": {
+            "kind": "real",
+            "date": "2001-09-08",
+            "result": "win",
+            "note": "실제로도 홍진호 선수가 이겨 2:1이 되었지만, 임요환 선수가 4·5세트를 이겨 3:2로 우승했다."
+          },
+          "talkingPoints": [
+            "홍진호 선수가 2:0으로 앞서 있다. 이 세트를 이기면 우승이다.",
+            "홍진호 선수는 4강에서 조정현 선수를 이 네오 레가시 오브 차에서 이겼다."
+          ],
+          "script": [
+            {
+              "who": "caster",
+              "text": "결승 3세트! 홍진호 선수가 2:0, 우승까지 단 한 세트!"
+            },
+            {
+              "who": "analyst",
+              "text": "맵은 네오 레가시 오브 차입니다. 홍진호 선수는 4강에서 이 맵으로 결승 진출을 확정했습니다."
+            },
+            {
+              "who": "caster",
+              "text": "임요환 선수가 여기서 버텨 낼 수 있을까요! 장충체육관이 숨을 죽입니다!"
+            },
+            {
+              "who": "analyst",
+              "text": "한 세트를 내주면 흐름이 넘어갈 수도 있습니다. 홍진호 선수가 끝까지 집중해야 합니다."
+            }
+          ]
+        }
+      ],
+      "ending": {
+        "text": "홍진호 선수가 코카콜라 온게임넷 스타리그에서 우승하였습니다.",
+        "finePrint": "실제 역사와 다른 가상의 결말입니다. 2001년 대회 우승자는 임요환 선수입니다."
+      }
+    },
+    "Protoss": {
+      "player": "박정석",
+      "history": "alternate",
+      "story": "첫 스타리그에 나선 신예. 실제로는 16강 B조에서 1승 2패로 탈락했다. 이 편은 \"16강을 전승했다면\"이라는 가정에서 조 1위 조정현 선수의 자리를 이어받아 저그 둘을 넘고, 결승에서 임요환 선수와 만난다.",
+      "notice": {
+        "start": "이 편은 실제 역사와 다른 가상의 이야기입니다. 실제 2001년 대회에서 박정석 선수는 16강 B조에서 1승 2패로 탈락했고, 우승자는 임요환 선수입니다. 8강부터의 대진은 실제 조 1위 조정현 선수의 자리를 이어받은 것입니다.",
+        "ending": "실제 역사와 다른 가상의 결말입니다. 2001년 대회 우승자는 임요환 선수입니다."
+      },
+      "bracketEdits": {
+        "note": "16강 B조를 박정석 3승으로 둔다(조정현·홍진호·김정민 1승 2패). 이때 생기는 재경기는 결과를 알 수 없으니 경기 없이 \"재경기로 홍진호 2위\"로만 그린다. 8강부터 조정현 선수의 자리와 그 경기 결과를 박정석 선수가 이어받는다. 3·4위전은 실제와 대진이 달라져 비워 둔다. 결승은 3:0으로 끝나 4·5세트가 없다.",
+        "advanced": {
+          "ro16.B": [
+            "박정석",
+            "홍진호"
+          ]
+        },
+        "assumedWins": [
+          "ro16.B.g1",
+          "ro16.B.g5"
+        ],
+        "assumedRematch": {
+          "ro16.B": "조정현·홍진호·김정민 재경기 끝에 홍진호 2위 (가정)"
+        },
+        "drop": [
+          "third.third",
+          "final.final.s4",
+          "final.final.s5"
+        ],
+        "replace": [
+          {
+            "from": "조정현",
+            "to": "박정석",
+            "fromStage": "ro8"
+          }
+        ],
+        "unknown": [
+          "semi.A.s2"
+        ]
+      },
+      "matches": [
+        {
+          "id": "p1",
+          "stage": "ro16",
+          "stageName": "16강 B조",
+          "set": null,
+          "opponent": {
+            "name": "김정민",
+            "race": "Terran"
+          },
+          "map": "neo_legacy_of_char",
+          "start": {
+            "player": "NW",
+            "opponent": "SE"
+          },
+          "strength": {
+            "tier": 2,
+            "style": "macro"
+          },
+          "bracketRef": "ro16.B.g3",
+          "history": {
+            "kind": "real",
+            "date": "2001-06-29",
+            "result": "win",
+            "note": "실제로도 박정석 선수가 이겼다. 박정석 선수의 실제 16강 성적은 1승 2패(조정현·홍진호 선수에게 패)다."
+          },
+          "talkingPoints": [
+            "박정석 선수는 이 대회의 프로토스 두 명 가운데 한 명이다(다른 한 명은 임성춘 선수).",
+            "16강 B조는 박정석·조정현·홍진호·김정민 선수다.",
+            "박정석 선수와 김정민 선수 모두 예선을 통과해 올라왔다."
+          ],
+          "script": [
+            {
+              "who": "caster",
+              "text": "16강 B조! 프로토스의 박정석 선수, 테란의 김정민 선수와 맞붙습니다!"
+            },
+            {
+              "who": "analyst",
+              "text": "이번 대회 프로토스는 박정석, 임성춘 선수 두 명뿐입니다. 박정석 선수의 어깨가 무겁습니다."
+            },
+            {
+              "who": "caster",
+              "text": "맵은 네오 레가시 오브 차! 프로토스 대 테란!"
+            },
+            {
+              "who": "analyst",
+              "text": "두 선수 모두 예선을 뚫고 올라왔습니다. 조 순위 싸움에서 한 판 한 판이 정말 소중합니다."
+            }
+          ]
+        },
+        {
+          "id": "p2",
+          "stage": "ro8",
+          "stageName": "8강 A조",
+          "set": null,
+          "opponent": {
+            "name": "성준모",
+            "race": "Zerg"
+          },
+          "map": "ragnarok",
+          "start": {
+            "player": "SW",
+            "opponent": "NE"
+          },
+          "strength": {
+            "tier": 3,
+            "style": "standard"
+          },
+          "bracketRef": "ro8.A.g4",
+          "history": {
+            "kind": "hypothetical",
+            "date": "2001-08-10",
+            "result": null,
+            "realSeat": "조정현",
+            "note": "가정한 경기. 실제 이 자리는 조정현 대 성준모였고 조정현 선수가 이겼다. 실제 맵은 원문에서 정할 수 없어 라그나로크로 정했다(1차안의 추정)."
+          },
+          "talkingPoints": [
+            "8강 A조는 박정석·성준모·이근택·장진남 선수다. 박정석 선수 말고는 모두 저그다.",
+            "성준모 선수는 16강 A조를 재경기 끝에 조 1위로 통과했다.",
+            "박정석 선수는 16강 B조를 3승 조 1위로 통과했다(이 편의 가정)."
+          ],
+          "script": [
+            {
+              "who": "caster",
+              "text": "8강 A조! 16강을 3전 전승으로 통과한 박정석 선수, 저그의 성준모 선수를 만납니다!"
+            },
+            {
+              "who": "analyst",
+              "text": "8강 A조는 박정석 선수를 빼면 모두 저그입니다. 성준모 선수는 16강 A조를 재경기 끝에 1위로 통과했습니다."
+            },
+            {
+              "who": "caster",
+              "text": "맵은 라그나로크! 프로토스 대 저그!"
+            },
+            {
+              "who": "analyst",
+              "text": "저그 셋을 연달아 상대하는 일정입니다. 박정석 선수가 이 경기를 잡으면 4강이 한결 가까워집니다."
+            }
+          ]
+        },
+        {
+          "id": "p3",
+          "stage": "semi",
+          "stageName": "4강",
+          "set": null,
+          "opponent": {
+            "name": "홍진호",
+            "race": "Zerg"
+          },
+          "map": "neo_hall_of_valhalla",
+          "start": {
+            "player": "NE",
+            "opponent": "SW"
+          },
+          "strength": {
+            "tier": 4,
+            "style": "rush"
+          },
+          "bracketRef": "semi.A.s1",
+          "history": {
+            "kind": "hypothetical",
+            "date": "2001-08-24",
+            "result": null,
+            "realSeat": "조정현",
+            "note": "가정한 경기. 실제 이 자리는 4강 A조 1세트 조정현 대 홍진호였고 홍진호 선수가 이겼다."
+          },
+          "talkingPoints": [
+            "4강 A조는 3전 2선승제다. 이 경기는 1세트다.",
+            "두 선수는 16강 B조에서 만났다(이 편에서는 박정석 선수가 이겼다).",
+            "홍진호 선수는 8강 B조를 재경기 끝에 조 2위로 통과했다."
+          ],
+          "script": [
+            {
+              "who": "caster",
+              "text": "4강 A조 1세트! 박정석 선수와 홍진호 선수, 16강 B조 이후 다시 만납니다!"
+            },
+            {
+              "who": "analyst",
+              "text": "16강에서는 박정석 선수가 이겼습니다. 홍진호 선수는 8강 B조를 재경기 끝에 2위로 통과했습니다."
+            },
+            {
+              "who": "caster",
+              "text": "맵은 네오 홀 오브 발할라! 결승으로 가는 첫 세트입니다!"
+            },
+            {
+              "who": "analyst",
+              "text": "3전 2선승제에서 1세트를 잡으면 큰 힘이 됩니다. 프로토스 대 저그, 시작부터 집중해서 보시죠."
+            }
+          ]
+        },
+        {
+          "id": "p4",
+          "stage": "final",
+          "stageName": "결승",
+          "set": 1,
+          "opponent": {
+            "name": "임요환",
+            "race": "Terran"
+          },
+          "map": "neo_hall_of_valhalla",
+          "start": {
+            "player": "NW",
+            "opponent": "SE"
+          },
+          "strength": {
+            "tier": 5,
+            "style": "rush"
+          },
+          "bracketRef": "final.final.s1",
+          "history": {
+            "kind": "hypothetical",
+            "date": "2001-09-08",
+            "result": null,
+            "realSeat": "홍진호",
+            "note": "가정한 경기. 실제 결승은 임요환 대 홍진호였고, 1세트는 임요환 선수가 이겼다."
+          },
+          "talkingPoints": [
+            "결승은 5전 3선승제이고, 장소는 서울 장충체육관이다.",
+            "임요환 선수는 이 대회 시드자이고, 대회 2연패에 도전한다.",
+            "임요환 선수는 4강에서 이근택 선수를 2:0으로 이기고 올라왔다."
+          ],
+          "script": [
+            {
+              "who": "caster",
+              "text": "장충체육관입니다! 2001 코카콜라배 온게임넷 스타리그 결승, 박정석 대 임요환!"
+            },
+            {
+              "who": "analyst",
+              "text": "5전 3선승제입니다. 첫 스타리그에서 결승까지 올라온 박정석 선수, 상대는 대회 2연패에 도전하는 임요환 선수입니다."
+            },
+            {
+              "who": "caster",
+              "text": "프로토스 대 테란! 1세트 맵은 네오 홀 오브 발할라!"
+            },
+            {
+              "who": "analyst",
+              "text": "임요환 선수는 4강에서 이근택 선수를 2:0으로 이겼습니다. 첫 세트부터 흐름 싸움입니다."
+            }
+          ]
+        },
+        {
+          "id": "p5",
+          "stage": "final",
+          "stageName": "결승",
+          "set": 2,
+          "opponent": {
+            "name": "임요환",
+            "race": "Terran"
+          },
+          "map": "neo_jungle_story",
+          "start": {
+            "player": "SW",
+            "opponent": "NE"
+          },
+          "strength": {
+            "tier": 6,
+            "style": "standard"
+          },
+          "bracketRef": "final.final.s2",
+          "history": {
+            "kind": "hypothetical",
+            "date": "2001-09-08",
+            "result": null,
+            "realSeat": "홍진호",
+            "note": "가정한 경기. 실제 결승 2세트는 홍진호 선수가 이겼다."
+          },
+          "talkingPoints": [
+            "박정석 선수가 1세트를 이겨 1:0이다.",
+            "2세트 맵 네오 정글 스토리는 결승에서 처음 나오는 맵이다."
+          ],
+          "script": [
+            {
+              "who": "caster",
+              "text": "결승 2세트! 박정석 선수가 1:0으로 앞서 갑니다!"
+            },
+            {
+              "who": "analyst",
+              "text": "맵은 네오 정글 스토리입니다. 이번 결승에서 처음 쓰는 맵입니다."
+            },
+            {
+              "who": "caster",
+              "text": "신예의 기세가 이어지느냐, 임요환 선수가 균형을 맞추느냐!"
+            },
+            {
+              "who": "analyst",
+              "text": "임요환 선수는 이 세트를 잡아야 흐름을 되찾습니다. 더 날카롭게 나올 수 있습니다."
+            }
+          ]
+        },
+        {
+          "id": "p6",
+          "stage": "final",
+          "stageName": "결승",
+          "set": 3,
+          "opponent": {
+            "name": "임요환",
+            "race": "Terran"
+          },
+          "map": "neo_legacy_of_char",
+          "start": {
+            "player": "SE",
+            "opponent": "NW"
+          },
+          "strength": {
+            "tier": 7,
+            "style": "macro"
+          },
+          "bracketRef": "final.final.s3",
+          "history": {
+            "kind": "hypothetical",
+            "date": "2001-09-08",
+            "result": null,
+            "realSeat": "홍진호",
+            "note": "가정한 경기. 실제 결승 3세트는 홍진호 선수가 이겼다."
+          },
+          "talkingPoints": [
+            "박정석 선수가 2:0으로 앞서 있다. 이 세트를 이기면 우승이다.",
+            "박정석 선수는 16강에서 김정민 선수를 이 네오 레가시 오브 차에서 이겼다."
+          ],
+          "script": [
+            {
+              "who": "caster",
+              "text": "결승 3세트! 박정석 선수가 2:0, 우승까지 단 한 세트!"
+            },
+            {
+              "who": "analyst",
+              "text": "맵은 네오 레가시 오브 차입니다. 박정석 선수가 16강에서 김정민 선수를 이겼던 맵입니다."
+            },
+            {
+              "who": "caster",
+              "text": "임요환 선수가 여기서 버텨 낼 수 있을까요! 장충체육관이 숨을 죽입니다!"
+            },
+            {
+              "who": "analyst",
+              "text": "한 세트를 내주면 흐름이 바뀔 수 있습니다. 박정석 선수가 끝까지 집중해야 합니다."
+            }
+          ]
+        }
+      ],
+      "ending": {
+        "text": "박정석 선수가 코카콜라 온게임넷 스타리그에서 우승하였습니다.",
+        "finePrint": "실제 역사와 다른 가상의 결말입니다. 2001년 대회 우승자는 임요환 선수입니다."
+      }
+    }
+  },
+  "endingArt": {
+    "note": "실제 선수의 얼굴이나 사진을 쓰지 않는다. 트로피, 꽃가루, 관중석과 무대 조명, 선수 종족 문양을 2001년 방송 화면 같은 질감으로. 세 편 모두 같은 구성에 종족 색만 다르게.",
+    "file": null
+  }
+}
