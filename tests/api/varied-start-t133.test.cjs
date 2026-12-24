@@ -2,7 +2,7 @@
 //   - 20 starts of each scenario × race (earth_invasion, taros_iv, valkarion_sector × 3 races) give several layouts
 //     and first battles, and every one keeps the rules: each faction's city count in its range (default: the
 //     written count ±1), its land joined by routes where it must be, its tag, the player with a city and the first
-//     battle an enemy city on the player's border (Earth: the Zerg invasion starts from one city, the Protoss
+//     battle an enemy city on the player's border, on land when the border has any (T137) (Earth: the Zerg invasion starts from one city, the Protoss
 //     arrive later, the Terran hold three joined cities with a capital)
 //   - the same seed gives the same layout; three_kingdoms (no startLayout) stays as written
 //   - valkarion's next continents draw their layout under the same rules
@@ -87,6 +87,10 @@ function problems(sc, map, race, l) {
   if (!mineP.length) out.push("player has no city");
   if (!l.firstBattle || owners[l.firstBattle] === l.player) out.push("first battle not an enemy city");
   else if (!mineP.some(id => adj.get(id).has(l.firstBattle))) out.push("first battle not on the player's border");
+  // T137: an island first battle only when the border offers no city on land
+  const isIsland = id => !!map.nodes.find(n => n.id === id).isIsland;
+  const border = Object.keys(owners).filter(id => owners[id] !== l.player && mineP.some(p => adj.get(p).has(id)));
+  if (l.firstBattle && isIsland(l.firstBattle) && border.some(id => !isIsland(id))) out.push(`island first battle ${l.firstBattle} with land on the border`);
   return out;
 }
 

@@ -140,7 +140,7 @@ class Program
             }
             case "pick-base-maps":
             {
-                // ScxTool pick-base-maps <mapsDir> <times> [missionType] [usedMap,usedMap,...] [tileset] [missionNumber] [missionLimit] [missionRole]
+                // ScxTool pick-base-maps <mapsDir> <times> [missionType] [usedMap,usedMap,...] [tileset] [missionNumber] [missionLimit] [missionRole] [island]
                 // Picks a map that many times (fresh random each time) and prints JSON counts per map, for tests.
                 var cat = BaseMapCatalog.Load(args[1]) ?? throw new InvalidOperationException("no catalog.json in " + args[1]);
                 var files = Directory.GetFiles(args[1], "*.scx").Select(Path.GetFileName).Cast<string>().ToList();
@@ -154,7 +154,8 @@ class Program
                         MissionType = args.Length >= 4 ? args[3] : null, UsedMaps = used, Tileset = args.Length >= 6 ? args[5] : null, MinPlayers = 3, Seed = i,
                         MissionNumber = args.Length >= 7 ? int.Parse(args[6]) : 0,
                         MissionLimit = args.Length >= 8 && int.TryParse(args[7], out int lim) ? lim : null,
-                        MissionRole = args.Length >= 9 && args[8].Length > 0 ? args[8] : "normal"
+                        MissionRole = args.Length >= 9 && args[8].Length > 0 ? args[8] : "normal",
+                        NodeIsIsland = args.Length >= 10 && args[9] == "island"   // T137
                     });
                     if (picked != null) counts[picked.File] = counts.GetValueOrDefault(picked.File) + 1;
                 }
