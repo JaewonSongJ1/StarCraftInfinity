@@ -949,9 +949,11 @@ class Program
                         9 => $"DisplayText('{strx.Get((int)txt)}')",
                         10 => $"CenterView(loc={loc})",
                         12 => "SetMissionObjectives",
+                        13 => $"SetSwitch({g2}, {(trig[ao + 27] == 4 ? "set" : trig[ao + 27] == 5 ? "clear" : trig[ao + 27].ToString())})",   // T146
                         15 => $"RunAI('{Encoding.ASCII.GetString(BitConverter.GetBytes(g2))}')",   // T139: without a location
                         16 => $"RunAI('{Encoding.ASCII.GetString(BitConverter.GetBytes(g2))}', loc={loc})",
                         26 => $"SetRes(P{g1 + 1}, {g2}, type={u})",
+                        44 => $"Create(P{g1 + 1}, u={u}, n={trig[ao + 27]}, loc={loc})",   // T142
                         _ => $"a{at}"
                     };
                     acts.Add(s);
