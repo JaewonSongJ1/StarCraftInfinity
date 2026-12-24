@@ -19,6 +19,7 @@ const STAGE_ORDER = ["ro16", "ro8", "semi", "final", "final", "final"];
 const mapIds = new Set(sc.tournament.maps.map(m => m.id));
 const raceOf = new Map(sc.entrants.map(e => [e.name, e.race]));
 const stageById = new Map(sc.bracket.stages.map(st => [st.id, st]));
+const excluded = new Set(sc.entrants.filter(e => e.excluded).map(e => e.name));
 
 // "ro16.A.g5", "ro8.B.rematch", "semi.A.s2", "final.final.s1"
 function resolve(ref) {
@@ -97,7 +98,10 @@ test("each race's route is six matches, 16강 to the final's third set, all on k
       assert.notEqual(m.opponent.race, race, `${where}: no mirror match (사용자 결정)`);
       assert.ok(STARTS.includes(m.start.player) && STARTS.includes(m.start.opponent) && m.start.player !== m.start.opponent, where);
       assert.ok(Number.isInteger(m.strength.tier) && STYLES.includes(m.strength.style), where);
-      assert.ok(m.script.length >= 2 && m.script.every(l => l.who === "caster" || l.who === "analyst"), where);
+      assert.ok(m.script.length >= 3 && m.script.length <= 4, `${where}: 3~4 lines`);
+      assert.deepEqual([...new Set(m.script.map(l => l.who))].sort(), ["analyst", "analyst2", "caster"], where);
+      assert.equal(m.strength.tier, m.stage === "final" ? 5 + m.set : { ro16: 2, ro8: 3, semi: 5 }[m.stage], `${where}: tier`);
+      assert.ok(!excluded.has(m.opponent.name), `${where}: excluded entrant`);
       assert.ok(["real", "hypothetical"].includes(m.history.kind), where);
       assert.ok(/^\d{4}-\d{2}-\d{2}$/.test(m.history.date), where);
     }
@@ -127,15 +131,46 @@ test("each match points at its place in the real bracket, and real results are t
   }
 });
 
-test("the alternate routes say they differ from history; the real champion's does not", () => {
-  assert.equal(sc.tournament.realChampion, "임요환");
-  assert.equal(sc.routes.Terran.history, "real");
-  assert.equal(sc.routes.Terran.ending.finePrint, null);
-  for (const race of ["Zerg", "Protoss"]) {
+test("notices are gone but the select-screen line; the three casters and the strength table are T147's", () => {
+  assert.equal(sc.selectNote, "본 시나리오는 실제 스타리그 역사에 기반해서 재구성되었습니다.");
+  for (const race of RACES) {
     const route = sc.routes[race];
-    assert.equal(route.history, "alternate");
-    assert.match(route.notice.start, /실제 역사와 다른 가상의 이야기/);
-    assert.equal(route.ending.finePrint, "실제 역사와 다른 가상의 결말입니다. 2001년 대회 우승자는 임요환 선수입니다.");
+    assert.deepEqual(route.notice, { start: null, ending: null }, race);
+    assert.equal(route.ending.finePrint, null, race);
   }
-  assert.equal(sc.tournament.strength.provisional, true);
+  assert.deepEqual([sc.broadcast.caster.name, sc.broadcast.analyst.name, sc.broadcast.analyst2.name], ["정일훈", "엄재경", "김태형"]);
+  assert.deepEqual(sc.tournament.strength.byStage, { ro16: 2, ro8: 3, semi: 5, final: [6, 7, 8] });
+  assert.equal("provisional" in sc.tournament.strength, false);
+  assert.equal(sc.players.Terran.gameId, "SlayerS_`BoxeR`");
+  assert.equal(sc.players.Zerg.gameId, "[NC]...YellOw");
+});
+
+test("an excluded entrant keeps the bracket's shape but no name", () => {
+  assert.deepEqual([...excluded], ["기록 제외"]);
+  const e = sc.entrants.find(x => x.excluded);
+  assert.equal(e.style, null);
+  assert.equal(e.gameId, null);
+});
+
+test("styles and map balance come with a source, and the casters say only what the data backs on that day", () => {
+  for (const e of sc.entrants) if (e.style) assert.ok(e.style.text && e.style.source, e.name);
+  for (const m of sc.tournament.maps) {
+    for (const t of m.traits) assert.ok(t.text && t.source, m.id);
+    assert.ok(m.record.source, m.id);
+  }
+  const mapById = new Map(sc.tournament.maps.map(m => [m.id, m]));
+  const styled = new Map(sc.entrants.map(e => [e.name, !!e.style]));
+  for (const race of RACES) {
+    const route = sc.routes[race];
+    for (const m of route.matches) {
+      const races = [race, m.opponent.race].map(r => r[0]).sort().join("v");
+      const ok = mapById.get(m.map).edges.some(x => x.matchup === races && m.history.date >= x.from);
+      const said = m.script.some(l => l.text.includes("이번 대회에서"));
+      assert.ok(!said || ok, `${race} ${m.id}: balance said without data for that day`);
+      for (const n of [route.player, m.opponent.name]) {
+        const styleLine = m.script.some(l => l.who === "analyst2" && l.text.startsWith(n) && /스타일|강점|장기|유명|정석/.test(l.text));
+        assert.ok(!styleLine || styled.get(n), `${race} ${m.id}: style of ${n} has no source`);
+      }
+    }
+  }
 });
