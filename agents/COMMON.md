@@ -107,7 +107,7 @@ node tests/run.cjs --unit   # 지도·점령 규칙만 (수 초)
 ```
 
 ```powershell
-dotnet run --project tools/ScxTool -c Release -- serve . 5061 -debug=true
+dotnet run --project tools/ScxTool -c Release -- serve . 5080 -debug=true
 ```
 
 포트는 역할별로 나눕니다: 서버 5061, 클라이언트 5062, 콘텐츠 5063, 디자인 5064, 검수 5065.
