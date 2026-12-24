@@ -176,3 +176,122 @@ bracket.stages[]:
 - 박정석 편 8강 경기의 맵(라그나로크)은 1차안의 추정이다. 원문으로는 정할 수 없는 칸이라 가정한 경기의 게임 설정으로 쓴다(`history.note`).
 - 시작 위치는 자료에 없어 게임 설정으로 정했다.
 - 실명과 대회·후원사 이름을 그대로 쓴다. 웹에 올리기 전에 사용자에게 한 번 더 여쭙는다(P020).
+
+## 13. 서버 요청·응답 (T144)
+
+서버-AI가 정한 대회 타입의 주소와 모양이다. 클라이언트·디자인은 이 절을 보고 화면을 준비한다. 전쟁 타입의 주소(`/api/start-campaign`, `/api/complete-mission`, `/api/scenario-state`, `/api/generate-next-mission`)는 대회 타입을 받지 않는다(404). 대회는 아래 `/api/tournament/...`만 쓴다.
+
+### 13.1 켜는 방법 (지금은 숨김)
+
+- 서버는 `scenarios/<id>/scenario.json`을 읽을 때 `type`을 먼저 본다. 없거나 `"war"`이면 지금처럼 전쟁 타입, `"tournament"`이면 대회 타입, 그 밖의 값은 목록에서 뺀다.
+- `scenario.tournament.json`은 환경 변수 **`SCX_TOURNAMENT_PREVIEW=1`** 일 때만 읽는다. **온라인 모드에서는 이 값이 있어도 켜지지 않는다.** 테스트와 로컬 확인용이다.
+- 켜져 있으면 `GET /api/scenarios` 목록에 대회 항목이 붙는다. 전쟁 항목에는 `type: "war"`가 붙는다.
+
+```
+{ id, name, subtitle, description, type: "tournament", status, playableRaces,
+  matchCount: 6, hasProgress, completed, completedMissions(이긴 경기 수), playerRace }
+```
+
+### 13.2 공통: 대회 보기(`tournament`)
+
+시작, 상태, 결과 보고 응답은 모두 `tournament` 객체를 같은 모양으로 돌려준다. 진행이 없으면 `progress`가 null이다.
+
+```
+tournament: {
+  scenarioId, name, subtitle, description, status,
+  info: { name, endingName, period: {start, end}, finalVenue, loseRule: "retry",
+          stages: [...], maps: [{id, name, version}], styleNote },
+  broadcast: { caster: {name, role}, analyst: {name, role} },
+  races: { Terran: { player: {name, race, handle, seed}, history: "real" | "alternate",
+                     story, notice: {start, ending} }, Zerg: {...}, Protoss: {...} },
+  progress: null | {
+    race, player: {name, race, handle, seed}, history: "real" | "alternate",
+    phase: "ready_to_play" | "champion",
+    currentMatchId,            // 우승 뒤에는 null
+    today,                     // 지금 경기의 날짜(YYYY-MM-DD). 우승 뒤에는 대회 마지막 날
+    wins, totalMatches,        // 이긴 경기 수, 전체 경기 수
+    matches: [ {
+      id, stage, stageName, set, date,
+      status: "won" | "current" | "upcoming",
+      opponent: {name, race} | null,       // upcoming이면 null (아직 누가 올라올지 모르는 날)
+      map: {id, name} | null,              // upcoming이면 null
+      historyKind: "real" | "hypothetical",
+      realSeat,                            // 가정한 경기에서 플레이어가 대신 앉은 실제 선수, 아니면 null
+      realRecord,                          // history.note. 이긴 경기에서만 채운다(그 전에는 결과가 드러나서 null)
+      wins, losses                         // 이 경기를 이긴 수(0 또는 1), 진 수(재도전 횟수)
+    } ],
+    currentMatch: null | {
+      id, stageName, set, date, opponent, map: {id, name},
+      start: { player, opponent },          // SW·NW·NE·SE
+      strength: { tier, style, builtLevel },  // builtLevel = 실제로 만든 단계(지금 빌더는 1~5)
+      attempt,                              // 몇 번째 도전인가(1부터)
+      mission: { fileName, downloadUrl, scxSizeBytes, baseMap, simulated, deployPath, deployWarning, generatedAtUtc },
+      briefing: { source: "ai" | "script", lines: [ {who: "caster" | "analyst", name, role, text} ], note }
+    },
+    ending: null | { text, finePrint, art: {note, file} },   // 우승했을 때만
+    history: [ {matchId, outcome: "victory" | "defeat", atUtc, duration, apm, source} ]
+  },
+  bracket: null | 대진표(13.6)
+}
+```
+
+### 13.3 대회 시작
+
+`POST /api/tournament/start` `{ scenarioId, race }`
+
+- 종족마다 정해진 선수와 길로 시작하고 첫 경기의 미션 파일을 만든다. 같은 대회의 저장이 있으면 새로 시작한다(전쟁 타입의 시작과 같다).
+- 응답: `{ ok, action: "started", tournament, aiUsed, aiProvider, aiModel, aiNote, aiMode, aiSource, aiSourceReason, trial, aiQuotaExceeded, aiNotice }`
+- 오류: 404 `tournament_not_found`(대회가 없거나 꺼져 있음), 400 `race_not_playable`, 401 `login_required`(온라인에서 계정이 아님, 전쟁 타입과 같음), 500 `tournament_map_missing`(맵 파일이 없음. 디버그 모드에서는 맵 없이 `simulated: true`로 계속한다)
+
+### 13.4 상태
+
+`GET /api/tournament/state?scenarioId=starleague_2001` → `{ ok, hasProgress, tournament }`
+
+- AI를 부르지 않고 저장을 바꾸지 않는다.
+
+### 13.5 결과 보고와 재도전, 엔딩
+
+`POST /api/tournament/report` `{ scenarioId, outcome: "victory" | "defeat", replayBase64?, replayFileName? }`
+
+- 경기 기록(시간, APM)은 전쟁 타입처럼 읽는다: 올린 리플레이, 없으면 로컬의 LastReplay.rep, 디버그 모드의 `?debugWin=true`는 모의 승리. 리플레이가 미션보다 오래되었으면 409 `notPlayed`.
+- **이겼을 때**: 그 경기를 이긴 것으로 적고 다음 경기의 미션과 브리핑을 만든다. 응답 `action: "next_match"`.
+  마지막 경기를 이기면 미션을 만들지 않고 `action: "champion"`, `progress.phase: "champion"`, `progress.ending`이 채워진다.
+- **졌을 때(재도전)**: 진 횟수만 올린다. 미션 파일과 브리핑은 같은 것을 그대로 쓴다(AI를 다시 부르지 않고 체험 횟수를 쓰지 않는다. 전쟁 타입의 패배 뒤 재도전과 같다). 응답 `action: "retry"`, `currentMatch.attempt`가 하나 늘어난다. 따로 부를 재도전 주소는 없다.
+- 우승한 뒤의 보고는 409 `tournament_finished`.
+- 응답: `{ ok, action, tournament, duration, apm, source, ai... }` (ai 칸은 새 브리핑을 만들었을 때만 의미가 있다)
+
+처음부터 다시 하기는 전쟁 타입과 같은 `POST /api/reset-campaign` `{ scenarioId }`이다.
+
+### 13.6 대진표(`bracket`)
+
+`bracket`(6절)에 `bracketEdits`(7.3절)와 플레이어가 이긴 경기를 서버가 덮어 준다. 화면은 이것만 그리면 된다.
+
+- 모양은 6절과 같고, 칸마다 `ref`(예: `ro16.A.g5`)와 `status`가 붙는다.
+  - `played`: 실제 기록(또는 이 길의 기록)을 보여 준다
+  - `player_win`: 플레이어가 이긴 경기 / `assumed`: 이 길의 가정으로 플레이어가 이긴 칸(`assumedWins`)
+  - `current`: 지금 치를 경기 / `upcoming`: 아직 열리지 않은 경기(`winner` null)
+  - `unknown`: 이 길에서 결과를 알 수 없는 칸(`unknown`), `winner` null
+- **가리기**: 지금 경기의 날짜(`today`)와 같거나 뒤인 경기의 결과는 `winner: null`, `status: "upcoming"`이다(같은 날의 다른 경기도 가린다. 하루 안의 순서를 모르기 때문). 플레이어가 이긴 경기만 예외다. 조의 `advanced`는 그 조의 경기(재경기 포함)가 모두 `today` 전일 때만 채운다. 다전제의 `score`는 보이는 세트만 센다. 우승하면 모두 보인다.
+- 덮어쓰는 순서: `replace`(`fromStage`부터 이름 바꾸기) → 플레이어 경기의 `realSeat`을 그 칸에서 플레이어로 바꾸기 → `drop`(칸 지우기) → `advanced` → `assumedWins` → `assumedRematch`(조의 `rematch`를 `{ assumed: true, note, games: [] }`로) → `unknown` → 플레이어가 이긴 경기 → 다전제 점수와 승자 다시 세기 → 가리기.
+- 다전제의 승자: 세트를 과반 이긴 쪽. 플레이어의 길이 그 다전제에서 대표 경기만 치르는 경우(4강)는 그 경기를 이기면 플레이어가 승자다.
+
+### 13.7 저장
+
+- 진행은 `TournamentState`(`stateType: "tournament"`) 하나다: 종족, 지금 경기 id, 경기별 승패 수, 지금 미션과 브리핑, 기록.
+- 로컬: `campaign/.../scenarios/<id>/tournament_state.json`. 온라인(Supabase): 전쟁 타입과 같은 `campaign_states` 표의 `world_state_json` 칸에 이 객체를 넣는다. **표는 바꾸지 않는다.** 시나리오 id가 달라 전쟁 캠페인의 행과 겹치지 않는다.
+- 미션 파일은 전쟁 타입과 같은 곳(로컬 폴더, 온라인은 Storage `missions` 버킷)에 둔다. 로컬에서는 StarCraft Maps의 시나리오 폴더(`SCI_<id>`)에도 복사한다.
+
+### 13.8 경기 전 브리핑
+
+- 재료: 대회 이름, 경기 날짜, `stageName`과 세트, 플레이어와 상대(이름, 종족), 맵 이름, `talkingPoints`, 이 길에서 앞서 이긴 경기(단계, 상대, 맵), 중계진의 이름·역할·말투, `broadcast.rules`(그대로). `story`와 `history.note`는 넣지 않는다(뒤의 일이나 실제 결과가 들어 있다).
+- AI는 중계진 둘의 대화만 쓴다(JSON `{"lines":[{"who":"caster"|"analyst","text":"..."}]}`). 서버가 검사해서 문제가 있으면 문제를 알려 주고 한 번 더 묻고, 그래도 문제가 있거나 AI를 쓰지 않으면 `script`를 쓴다(`source: "script"`).
+- 검사: 말하는 사람은 `caster`·`analyst`뿐, 3~8줄, 한 줄 160자 이하, 상대 이름과 맵 이름을 한 번은 말한다, 따옴표 인용과 "~라고 말했다"·각오·다짐·소감 같은 선수의 말과 생각을 대신하는 표현 금지, 재료에 없는 대회 참가자 이름 금지, "우승했다"처럼 아직 일어나지 않은 결과 금지.
+- 체험 횟수·본인 키·AI 품질(높음/낮음) 규칙은 전쟁 타입 미션과 같다. 품질 낮음이면 AI를 부르지 않고 `script`를 쓴다. AI가 쓴 대본이 실제로 쓰였을 때만 체험 1회로 센다.
+- 미션 파일의 게임 안 브리핑에도 같은 대화를 글로 넣는다(초상화 없이 "윤태하(캐스터): …").
+
+### 13.9 경기 미션에 넘기는 값 (T146 준비)
+
+- 서버는 경기마다 `LadderMatch`에 넘길 값을 미리 정해 `currentMatch.matchArgs`로도 돌려준다: `{ playerName, opponentName, opponentGameId, decidesTitle }`.
+- `opponentGameId`: 상대의 게임 아이디. `entrants[].gameId`(또는 `players[종족].gameId`)를 읽고, 없거나 null이면 상대 이름을 쓴다. 이 칸은 콘텐츠가 넣을 예정이다.
+- `decidesTitle`: 이기면 우승하는 경기(그 길의 마지막 경기, 지금은 결승 3세트)이면 true.
+- 미션 파일에 실제로 넣는 일(상대가 gg를 치고 끝나기)은 서버-맵의 T146이 `LadderMatch`를 고친 뒤에 이 값을 잇는다.
