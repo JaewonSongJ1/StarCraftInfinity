@@ -58,6 +58,19 @@ function scriptFor(prompt) {
   const m = DATA.routes[race].matches.find(x => x.opponent.name === opp && `${x.stageName}${x.set ? ` ${x.set}세트` : ""}` === stage);
   return m.script.map(l => ({ who: l.who, text: l.text }));
 }
+// T159: a talk of six lines, each taking up the one before, a speaker twice but never two lines in a row
+function SIX(prompt) {
+  const opp = (prompt.match(/^Opponent: (\S+)/m) || [])[1] || "상대";
+  const map = (prompt.match(/^Map: (.+)$/m) || [])[1] || "맵";
+  return [
+    { who: "caster", text: `${opp} 선수와의 경기, 맵은 ${map}입니다. 엄재경 해설위원, 이 맵 어떻습니까?` },
+    { who: "analyst", text: "자원 지대가 많아서 확장 싸움이 중요한 맵입니다." },
+    { who: "analyst2", text: "그렇다면 드랍십을 잘 쓰는 쪽이 재미를 볼 수 있겠네요." },
+    { who: "caster", text: "김태형 해설위원, 초반은 어떻게 보십니까?" },
+    { who: "analyst2", text: "초반 견제를 얼마나 잘 막느냐가 관건입니다." },
+    { who: "analyst", text: "네, 지켜보시죠." }
+  ];
+}
 function answer(prompt) {
   if (!/PRE-MATCH INTRODUCTION/.test(prompt)) return "{}";
   ai.calls++;
@@ -82,6 +95,8 @@ function answer(prompt) {
     case "excluded": lines[1].text = `${EXCLUDED[0] || "기록 제외"} 선수와의 경기가 생각납니다.`; return json();
     case "garbage": return "중계를 준비 중입니다";
     case "line": lines[1].text = ai.line; return json();
+    case "six": return JSON.stringify({ lines: SIX(prompt) });
+    case "seven": return JSON.stringify({ lines: [...SIX(prompt), { who: "caster", text: "잠시 뒤 경기 시작합니다." }] });
     case "script": return JSON.stringify({ lines: scriptFor(prompt) });
     default: throw new Error(ai.mode);
   }
@@ -656,6 +671,71 @@ test("a tournament match on Neo Hall of Valhalla runs the island AI with air wav
     if (i < route.matches.length - 1) t = (await report(S, who, "victory", NONE)).tournament;
   }
   assert.ok(seen.neo_hall_of_valhalla >= 1 && seen.ragnarok >= 1, JSON.stringify(seen));
+});
+
+// T159: the match's in-game briefing, as the dump-briefing command lists it (type 5 show portrait, 6 hide, 8 transmission)
+function briefingActions(file) {
+  const r = spawnSync("dotnet", [SCXTOOL, "dump-briefing", file], { encoding: "utf8" });
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  return r.stdout.split(/\r?\n/).map(l => l.match(/type=(\d+) time=(\d+) slot=(\d+) num=\d+ unit=(\d+) .* text=(.*)$/)).filter(Boolean)
+    .map(m => ({ type: +m[1], time: +m[2], slot: +m[3], unit: +m[4], text: m[5] }));
+}
+
+test("the commentators talk in the match's briefing with portraits: a slot each, a transmission a line, then they leave (T159)", { skip: !enabled || !HAS_MAPS }, async () => {
+  const who = "portraits";
+  ai.mode = "six"; ai.calls = 0;
+  const t = (await start(S, who, "Terran")).tournament;
+  const b = t.progress.currentMatch.briefing;
+  assert.equal(b.source, "ai", b.note);
+  assert.equal(b.lines.length, 6);
+  assert.equal(ai.calls, 1);
+  // the prompt asks for a talk of 5~6 lines and lets them call each other
+  assert.match(ai.prompts.at(-1), /5~6줄의 대화/);
+  assert.match(ai.prompts.at(-1), /엄재경 해설위원/);
+  const acts = briefingActions(await download(S, who, t.progress.currentMatch.mission));
+  assert.ok(acts.length <= 64, `${acts.length} actions`);
+  const order = ["caster", "analyst", "analyst2"];
+  const shows = acts.filter(a => a.type === 5);
+  // each speaker in their own slot, three different stock faces (the defaults: Civilian, Science Vessel, Battlecruiser)
+  assert.deepEqual(shows.map(a => [a.slot, a.unit]), [[0, 15], [1, 9], [2, 12]]);
+  const talks = acts.filter(a => a.type === 8);
+  assert.equal(talks.length, 6);
+  b.lines.forEach((l, i) => {
+    const c = DATA.broadcast[l.who];
+    assert.equal(talks[i].slot, order.indexOf(l.who), `line ${i + 1} slot`);
+    assert.ok(talks[i].text.includes(`${c.name}(${c.role}): `), talks[i].text);
+    // a portrait shows before its first line
+    assert.ok(acts.indexOf(shows[order.indexOf(l.who)]) < acts.indexOf(talks[i]), `line ${i + 1} before its portrait`);
+  });
+  const hides = acts.filter(a => a.type === 6);
+  assert.deepEqual(hides.map(a => a.slot).sort(), [0, 1, 2]);
+  assert.ok(acts.indexOf(hides[0]) > acts.indexOf(talks.at(-1)), "they leave after the talk");
+  assert.match(acts.filter(a => a.type === 3).at(-1).text, /곧 경기가 시작됩니다/);
+  // seven lines are too many: asked again, then the script
+  ai.mode = "seven"; ai.calls = 0;
+  const s7 = (await start(S, who, "Terran")).tournament.progress.currentMatch.briefing;
+  assert.equal(s7.source, "script");
+  assert.equal(ai.calls, 2);
+  assert.match(ai.prompts.at(-1), /3~6줄/);
+  ai.mode = "good";
+});
+
+test("a portrait unit in the data is used when it is a stock face, else the default; the same unit twice still gives three faces (T159)", { skip: !enabled || !HAS_MAPS }, async () => {
+  const file = path.join(S.ws, "scenarios", SC, "scenario.tournament.json");
+  const kept = fs.readFileSync(file);
+  const d = JSON.parse(kept.toString("utf8").replace(/^\uFEFF/, ""));
+  d.broadcast.caster.portraitUnitId = 34;      // Medic: a stock face
+  d.broadcast.analyst.portraitUnitId = 20;     // a named hero: not used
+  d.broadcast.analyst2.portraitUnitId = 34;    // the caster's again
+  try {
+    fs.writeFileSync(file, JSON.stringify(d));
+    ai.mode = "six";
+    const t = (await start(S, "portraits2", "Terran")).tournament;
+    const shows = briefingActions(await download(S, "portraits2", t.progress.currentMatch.mission)).filter(a => a.type === 5);
+    assert.equal(shows[0].unit, 34);
+    assert.equal(shows[1].unit, 9);
+    assert.equal(new Set(shows.map(a => a.unit)).size, 3, JSON.stringify(shows));
+  } finally { fs.writeFileSync(file, kept); ai.mode = "good"; }
 });
 
 test("the older data reads too: one analyst with a voice, plain-text traits, notices and fine print (T144)", { skip: !enabled }, async () => {
