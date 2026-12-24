@@ -6,7 +6,7 @@
 //   - border.scx: a high strip and two walls: score 25-45, border
 //   - rich.scx: half high, walls with ramps across the map: normal
 //   - terrain-sheet: the listed maps' terrain minimaps on one page, no script
-//   - the import leaves out the maps the user took out, with the user's reason
+//   - the import leaves out the maps the user took out (the 14 clear ones), with the user's reason, and keeps a border map
 "use strict";
 
 const test = require("node:test");
@@ -149,7 +149,9 @@ test("the import leaves out the maps the user took out for their terrain (T118)"
   const sha256 = buf => crypto.createHash("sha256").update(buf).digest("hex");
   const maps = [
     ["flatlands.scx", fs.readFileSync(path.join(REPO_MAPS, "(4)Original_Jungle.scx")), "flatlands_9c87e3ff90.scx"],
-    ["keep.scx", fs.readFileSync(path.join(REPO_MAPS, "(4)Original_Desert.scx")), "keep_1111111111.scx"]
+    ["neo.scx", fs.readFileSync(path.join(REPO_MAPS, "(4)Original_Ice.scx")), "Neo Nazi_0932378ed4.scx"],
+    // a border map the user keeps
+    ["fortress.scx", fs.readFileSync(path.join(REPO_MAPS, "(4)Original_Desert.scx")), "(4)The Fortress SE2.0_bc4977042f.scx"]
   ];
   writeZip(path.join(dir, "resources", "maps.zip"), maps.map(([n, d]) => [n, d]));
   const list = { version: 1, archiveRoot: "..", entryIndexBase: 0, zipLegacyEncoding: null, maps: maps.map(([name, data, file], i) => ({
@@ -161,7 +163,8 @@ test("the import leaves out the maps the user took out for their terrain (T118)"
   const out = path.join(dir, "official");
   const r = spawnSync("dotnet", [SCXTOOL, "import-official-maps", out, listPath], { encoding: "utf8", cwd: dir });
   assert.equal(r.status, 0, (r.stdout || "") + (r.stderr || ""));
-  assert.deepEqual(fs.readdirSync(out).filter(f => f.endsWith(".scx")), ["keep_1111111111.scx"]);
+  assert.deepEqual(fs.readdirSync(out).filter(f => f.endsWith(".scx")), ["(4)The Fortress SE2.0_bc4977042f.scx"]);
   const report = JSON.parse(fs.readFileSync(path.join(out, "import_report.json"), "utf8"));
-  assert.match(report.Rejected.find(x => x.includes("flatlands")) || "", /지형 요소 부족 \(사용자 판단\)/);
+  for (const name of ["flatlands", "neo.scx"])
+    assert.match(report.Rejected.find(x => x.includes(name)) || "", /지형 요소 부족 \(사용자 판단\)/, name);
 });
