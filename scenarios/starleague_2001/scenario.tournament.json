@@ -195,7 +195,7 @@
       "race": "Protoss",
       "handle": null,
       "seed": false,
-      "gameId": null
+      "gameId": "[OOPS]REACH"
     }
   },
   "entrants": [
@@ -236,7 +236,7 @@
       "race": "Zerg",
       "seed": false,
       "ro16": "A",
-      "gameId": null,
+      "gameId": "SinDoki",
       "style": null
     },
     {
@@ -244,7 +244,7 @@
       "race": "Protoss",
       "seed": false,
       "ro16": "B",
-      "gameId": null,
+      "gameId": "[OOPS]REACH",
       "style": null
     },
     {
@@ -253,7 +253,7 @@
       "seed": false,
       "ro16": "B",
       "handle": "VGundam",
-      "gameId": null,
+      "gameId": "V",
       "style": null
     },
     {
@@ -276,7 +276,7 @@
       "race": "Terran",
       "seed": false,
       "ro16": "B",
-      "gameId": null,
+      "gameId": "TheMarine",
       "style": {
         "text": "안전한 빌드오더로 단단하게 운영하는 정석적인 테란이다.",
         "source": [
@@ -321,7 +321,7 @@
       "race": "Protoss",
       "seed": false,
       "ro16": "D",
-      "gameId": null,
+      "gameId": "IntoTheRain",
       "style": {
         "text": "질럿, 아칸, 하이템플러를 모아 한 번에 밀어붙이는 '한 방 러시'로 유명하다.",
         "source": [
@@ -336,7 +336,7 @@
       "seed": false,
       "ro16": "D",
       "handle": "Isaac",
-      "gameId": null,
+      "gameId": "Tis)Isaac",
       "style": null
     },
     {
