@@ -110,7 +110,7 @@ test("terrain-sheet puts the listed maps' terrain minimaps on one page (T118)", 
   assert.equal((html.match(/data:image\/png;base64,/g) || []).length, 2);
   assert.match(html, /<h2>분명<\/h2>/);
   assert.match(html, /지형 점수 0<br>/);
-  assert.match(html, /높은 땅/);
+  assert.match(html, /청록 점: 미네랄 덩어리/);
   assert.doesNotMatch(html, /<script/i);
   const png = Buffer.from(html.match(/base64,([^"]+)"/)[1], "base64");
   assert.equal(png.readUInt32BE(0), 0x89504e47);

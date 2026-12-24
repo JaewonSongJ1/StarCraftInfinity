@@ -211,60 +211,7 @@ public static class MapTerrainStats
     }
 
     /// <summary>
-    /// A terrain minimap (T118): ground nobody walks dark blue, low ground dark green, middle ground olive, high ground
-    /// sand, ramps orange; a dark line where one kind meets another (cliff edges and shores), chokes red, starts yellow.
-    /// At most <paramref name="side"/> pixels on the longer side.
-    /// </summary>
-    public static byte[] RenderPng(TerrainLayers layers, ChkDocument? doc, int side = 256)
-    {
-        var walk = layers.Bytes("walk8")!;
-        var height = layers.Bytes("height")!;
-        var ramp = layers.Bytes("ramp");
-        int mw = layers.MiniWidth, mh = layers.MiniHeight;
-        double scale = (double)side / Math.Max(layers.Width, layers.Height);
-        int w = Math.Max(1, (int)(layers.Width * scale)), h = Math.Max(1, (int)(layers.Height * scale));
-        int KindAt(int x, int y)
-        {
-            int mx = Math.Min(mw - 1, (int)(x / scale * 4)), my = Math.Min(mh - 1, (int)(y / scale * 4));
-            int i = my * mw + mx;
-            if (walk[i] == 0) return -1;
-            if (ramp != null && ramp[i] != 0) return 3;
-            return Math.Min(2, (int)height[i]);
-        }
-        var kinds = new int[w * h];
-        for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) kinds[y * w + x] = KindAt(x, y);
-        byte[][] colors = { new byte[] { 24, 36, 70 }, new byte[] { 62, 104, 52 }, new byte[] { 140, 136, 70 }, new byte[] { 222, 204, 150 }, new byte[] { 230, 130, 50 } };
-        var rgb = new byte[w * h * 3];
-        for (int y = 0; y < h; y++)
-            for (int x = 0; x < w; x++)
-            {
-                int k = kinds[y * w + x];
-                bool edge = x + 1 < w && kinds[y * w + x + 1] != k && !(k == 3 || kinds[y * w + x + 1] == 3)
-                         || y + 1 < h && kinds[(y + 1) * w + x] != k && !(k == 3 || kinds[(y + 1) * w + x] == 3);
-                var c = colors[k + 1];
-                int o = (y * w + x) * 3;
-                if (edge) { rgb[o] = 10; rgb[o + 1] = 10; rgb[o + 2] = 10; }
-                else { rgb[o] = c[0]; rgb[o + 1] = c[1]; rgb[o + 2] = c[2]; }
-            }
-        void Dot(double px, double py, double r, byte cr, byte cg, byte cb)
-        {
-            double cx = px / 32 * scale, cy = py / 32 * scale;
-            for (int y = (int)(cy - r - 1); y <= (int)(cy + r + 1); y++)
-                for (int x = (int)(cx - r - 1); x <= (int)(cx + r + 1); x++)
-                {
-                    if (x < 0 || y < 0 || x >= w || y >= h || (x - cx) * (x - cx) + (y - cy) * (y - cy) > r * r) continue;
-                    int o = (y * w + x) * 3; rgb[o] = cr; rgb[o + 1] = cg; rgb[o + 2] = cb;
-                }
-        }
-        foreach (var c in layers.Chokes) Dot(c.XPx, c.YPx, 2.2, 230, 30, 30);
-        if (doc != null)
-            foreach (var st in MissionSpecBuilder.PlayableStarts(ChkUnit.ParseAll(doc.GetSectionData("UNIT") ?? Array.Empty<byte>())))
-                Dot(st.X, st.Y, Math.Max(2.5, scale * 1.5), 255, 230, 0);
-        return TerrainLayersTool.Png(w, h, rgb);
-    }
-
-    /// <summary>
-    /// ScxTool terrain-sheet &lt;dir&gt; &lt;names.txt&gt; &lt;out.html&gt; (T118): one page with the terrain minimap, name and figures
+    /// ScxTool terrain-sheet &lt;dir&gt; &lt;names.txt&gt; &lt;out.html&gt; (T118): one page with the resource minimap (as resource-sheet draws it), name and terrain figures
     /// of each listed map (one file name a line; "# title" lines start a group; "dir2/name.scx" reads another folder
     /// next to dir), the pictures inside the page and no script.
     /// </summary>
@@ -275,12 +222,8 @@ public static class MapTerrainStats
         var sb = new StringBuilder("<!DOCTYPE html>\n<html lang=\"ko\"><head><meta charset=\"utf-8\"><title>T118 지형 요소 확인</title><style>"
             + "body{font-family:sans-serif;background:#222;color:#eee;margin:16px}h2{margin:24px 0 8px}.g{display:flex;flex-wrap:wrap;gap:12px}"
             + ".m{background:#333;padding:8px;width:256px;font-size:12px;line-height:1.4}.m img{display:block;image-rendering:pixelated;margin-bottom:4px}"
-            + ".n{font-weight:bold;font-size:13px;word-break:break-all}.k{display:inline-block;width:10px;height:10px;margin:0 3px 0 8px;vertical-align:middle}</style></head><body>\n"
-            + "<p><span class=\"k\" style=\"background:#182446\"></span>지나갈 수 없는 곳(물·공간·절벽)"
-            + "<span class=\"k\" style=\"background:#3e6834\"></span>낮은 땅<span class=\"k\" style=\"background:#8c8846\"></span>중간 땅"
-            + "<span class=\"k\" style=\"background:#decc96\"></span>높은 땅<span class=\"k\" style=\"background:#e68232\"></span>언덕길"
-            + "<span class=\"k\" style=\"background:#0a0a0a\"></span>절벽·물가 경계<span class=\"k\" style=\"background:#e61e1e\"></span>길목"
-            + "<span class=\"k\" style=\"background:#ffe600\"></span>시작 위치</p>\n"
+            + ".n{font-weight:bold;font-size:13px;word-break:break-all}</style></head><body>\n"
+            + "<p>청록 점: 미네랄 덩어리(클수록 양이 많음) · 초록: 가스 · 노란 원: 본진 반경 12타일 · 회색: 땅 · 어두운 곳: 절벽·물·공간</p>\n"
             + "<p>지형 점수 0~100 = (높이 단계 + 경계 + 막힌 땅) / 3. 높이 단계: 가장 넓은 단계 밖의 땅 50% → 100. 경계(절벽·물가·벽): 100타일당 20 → 100. "
             + "막힌 땅: 100 − 트인 땅(지나갈 수 없는 곳에서 4타일 이상 떨어진 땅) 비율.</p>\n");
         bool open = false;
@@ -303,7 +246,7 @@ public static class MapTerrainStats
             if (layers == null) { Console.WriteLine($"[지형 확인] {line}: 지형 층이 없고 타일셋 파일도 없음"); continue; }
             var s = Measure(layers, doc, Path.GetFileName(path))!;
             var r = MapResourceStats.Measure(doc, s.File);
-            string img = Convert.ToBase64String(RenderPng(layers, doc));
+            string img = Convert.ToBase64String(MapResourceStats.RenderPng(path, 256));
             string name = System.Text.RegularExpressions.Regex.Replace(Path.GetFileNameWithoutExtension(path), "_[0-9a-f]{10}$", "");
             sb.Append("<div class=\"m\"><img alt=\"\" src=\"data:image/png;base64,").Append(img).Append("\">")
               .Append("<div class=\"n\">").Append(H(name)).Append("</div>")
