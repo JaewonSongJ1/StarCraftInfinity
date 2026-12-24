@@ -1,730 +1,3091 @@
 {
   "version": 1,
-  "generatedBy": "ScxTool catalog-base-maps",
+  "generatedBy": "T125: 36 maps picked from the official pool (ScxTool import-official-maps catalog entries)",
   "maps": [
     {
-      "file": "(3)Original_Ashworld_Triangle96.scx",
-      "title": "StarCraft Infinity Original: Ashworld Caldera Triangle 96",
+      "file": "(3)OutsiderSE2.2_ad777cad69.scx",
+      "title": "(3)OutsiderSE2.2",
       "tileset": "Ashworld",
-      "width": 96,
-      "height": 96,
-      "startLocations": 3,
-      "expansions": 7,
-      "mineralFields": 80,
-      "geysers": 10,
-      "totalMinerals": 151000,
-      "neutralObstacles": 36,
-      "terrain": "choke",
-      "tags": [
-        "choke",
-        "ashworld",
-        "small",
-        "rich",
-        "many_expansions"
-      ]
-    },
-    {
-      "file": "(3)Original_Badlands_Triangle192.scx",
-      "title": "StarCraft Infinity Original: Badlands Ridge Triangle 192",
-      "tileset": "Badlands",
-      "width": 192,
-      "height": 192,
-      "startLocations": 3,
-      "expansions": 7,
-      "mineralFields": 80,
-      "geysers": 10,
-      "totalMinerals": 151000,
-      "neutralObstacles": 56,
-      "terrain": "fortress",
-      "tags": [
-        "fortress",
-        "badlands",
-        "choke",
-        "large",
-        "rich",
-        "many_expansions"
-      ]
-    },
-    {
-      "file": "(3)Original_Desert_Triangle128.scx",
-      "title": "StarCraft Infinity Original: Desert Dunes Triangle 128",
-      "tileset": "Desert",
       "width": 128,
       "height": 128,
       "startLocations": 3,
-      "expansions": 4,
-      "mineralFields": 56,
-      "geysers": 7,
-      "totalMinerals": 88000,
-      "neutralObstacles": 50,
-      "terrain": "fortress",
+      "expansions": 12,
+      "mineralFields": 114,
+      "geysers": 12,
+      "totalMinerals": 131952,
+      "neutralObstacles": 3,
+      "terrain": "open",
       "tags": [
-        "fortress",
-        "desert",
-        "choke",
-        "medium"
-      ]
+        "open",
+        "ashworld",
+        "medium",
+        "rich",
+        "many_expansions"
+      ],
+      "tier": "extended",
+      "suggestedMissions": [
+        "annihilation",
+        "resource_quota"
+      ],
+      "starts": [
+        {
+          "slot": 0,
+          "xPx": 3136,
+          "yPx": 272,
+          "quadrant": "NE",
+          "minerals": 10,
+          "gas": 1
+        },
+        {
+          "slot": 2,
+          "xPx": 288,
+          "yPx": 1680,
+          "quadrant": "NW",
+          "minerals": 10,
+          "gas": 1
+        },
+        {
+          "slot": 1,
+          "xPx": 3136,
+          "yPx": 3824,
+          "quadrant": "SE",
+          "minerals": 10,
+          "gas": 1
+        }
+      ],
+      "fourCorners": false,
+      "allGroundConnected": true,
+      "equalMainResources": true,
+      "listTitle": "(3)OutsiderSE2.2",
+      "sha256": "ad777cad69dc261c85d472cc1c4dbca096dbddc64b887a70d86d7034aefc12da",
+      "source": "resources/공식맵 2013-2019(20260720).zip/2017/(3)OutsiderSE2.2.scx",
+      "placement": "v1:128x128:pZfNjts4DIApxDorwMRnv8Ic2nMcLOZcFWOd/Qp9g75agb0W6D6Kiti3FFqS+qMcT4LFCvObT6RIiqSkgw9x+HAAHwaA/AEPMPXvvyGE4RUkDiZsB4THo9V/P7rH3D2R75/I2/Hx8nb9b5z/PdOP3/g96NtmPltjPiECb/wL7HJAoxSM+OuOLyQO0AEPf+c9cZDjXv+54SigspJZjz+2HMgclTkgD7rh3kBOEqOB/FctB2uiGQCTvu7wlCU4a+L8mWFrQeExZXb4hAur13Dd4WSbsSuUVNuRDzbO5J1TO7yH4iXL03wbA/EjnK8NfwdwhNY5rU/8WDk6csKouBTJQDycNe8FjYH4TLPnKhSgcBJDJQScc2tRWriCDv9fPuIGrA+zCw0/oEHXsn7O6splLml43XJUPxY+wyi58ZxTzDnAoEFy8iSHB/zsTF0q8phjkR/ni6m2OBpwUaMqHJMQlSlXB7h+6pP7Coz7otCBhjvaL8u+n8AFQG0V64nmQPbpd4yF4CiqmlIbLIwN35YiGjDd8yWFhxeI3BK3+GWjf6m/grK2cI7RseWNgcQVJ2qoudS1nCT+kQ7APRetTrkd/UuQCxTjmFuQJ4nJ9r1lblL8N/brzIcS/9ggndjgN+SHJr4o3dfVdbLvKpanqMoUIP5a5ScHDec9qgYoi/xd8GPLUb+U/+ygjR9xs1Vf4+fU6Hp4wDFYMgArSgAVdT6UsF7KBvVcorKTDGhJ5usceRDxg3ENY+KlxEX8iGMDjCtjI3Gp6Wf9ihsubwASU3hpP8yV3epfxI2A8iHax5ManrewjDQ/t+dz+Ek9ruGqHlIo/zO3jjedeG3f2K0q11keK3wU7mVeE6jGL/6eW66f8H7jn+Ar/XipC9CB4TfLO10XGDx6e8dF/SvM9sndr5/rfzjZXb6K+rHufoHSv8yx6X82Baj2t7a/pv7b9i/7hFcDR84kLfvH0HDOxLS//t4B7N6skm85aDhJx8lz4sAqIwc+nmKyRY6lElXy+QOxVkch73pf8h++qjgl7rFm/U7xoUz15ZF7xDrnAJ7M1h1vVMBs/6y410PlBuVvbHT1fsOh4UEL/7hUIV0qRPuVnEOrKs/NPvLov+TQcCD+6xbKoR8DmPk5c5MbjImnJTA31IsT95LjEgbjx9cw/njMPN7fjtB17/yXjp/D0N7/pkNnj/CpFD6Y3fvhCeCb+yO5vB/i++EC3yzz3Bnmze1xgBNe481CleuF/eV6+r2/0Z3fJN7cPzvmaMZSuMTp/fPXhfW6rfx6kKfucSIXvueLKy0+XkJzLeH3gbZl9UU+HtL9H/eDFWAJGd/yfAecqWF8fg1m8z5ZSo5gQ1t8MNP6wXMxvjyN/YgH9zUedTvvJ/n+e/L+7J+9H5+9T43/f+/bzfvz+uT9DNfH+kG1kRi6RsHI/Ey54rmXvnRg6h6fx38B",
+      "layers": {
+        "version": 3,
+        "file": "(3)OutsiderSE2.2_ad777cad69.layers",
+        "bytes": 35030,
+        "walkPct": 78.27,
+        "buildPct": 50.03,
+        "regions": 29,
+        "chokes": 22,
+        "rampChokes": 9,
+        "plateaus": 20,
+        "startCount": 3,
+        "joinedStarts": 3
+      }
     },
     {
-      "file": "(3)Original_Ice_Triangle192.scx",
-      "title": "StarCraft Infinity Original: Ice Glacier Triangle 192",
+      "file": "(3)Plasma1.0_4dc2e235e4.scx",
+      "title": "(3)Plasma1.0",
+      "tileset": "Badlands",
+      "width": 96,
+      "height": 128,
+      "startLocations": 3,
+      "expansions": 9,
+      "mineralFields": 87,
+      "geysers": 9,
+      "totalMinerals": 130500,
+      "neutralObstacles": 24,
+      "terrain": "choke",
+      "tags": [
+        "choke",
+        "badlands",
+        "medium",
+        "rich",
+        "many_expansions"
+      ],
+      "tier": "unranked",
+      "suggestedMissions": [],
+      "starts": [
+        {
+          "slot": 0,
+          "xPx": 512,
+          "yPx": 496,
+          "quadrant": "NW",
+          "minerals": 9,
+          "gas": 1
+        },
+        {
+          "slot": 2,
+          "xPx": 2528,
+          "yPx": 2064,
+          "quadrant": "SE",
+          "minerals": 9,
+          "gas": 1
+        },
+        {
+          "slot": 1,
+          "xPx": 512,
+          "yPx": 3568,
+          "quadrant": "SW",
+          "minerals": 9,
+          "gas": 1
+        }
+      ],
+      "fourCorners": false,
+      "allGroundConnected": true,
+      "equalMainResources": true,
+      "listTitle": "(3)Plasma1.0",
+      "sha256": "4dc2e235e4c2738fe2820f36aae96d312c9353401177660e9cf3af0c89b8915f",
+      "source": "resources/공식맵 2020-2026(20260920).zip/2020/(3)Plasma1.0.scx",
+      "placement": "v1:96x128:jVbBkiMhCMWazNkccvcj9gO0v2Dnsuf51Rz2g6zSuW2VKyCIdu9kk0qnm34iIDwobf94qAHySdxc6j84y6G2Fqa8KL7iBRXmE74FvKFFkb4IRRgg3C4ohPdAr5bdUT8k0r7s0PG+qyasXdD1Q3KBoL6qOEBFj1mCb4cDPqH2FlheTXgAbirPVp5u1/iaZUeLf5LDG747/6SHTT+Af/a/Hxu+w+HZ2kkPxmqTh243Hqt/jpXjiv5QmNIIx4gh4kl0DJWZj8Gn4ziMnI4m00JPeCcmZ3yFQj/xPbj+g7ILXwqezr/daOu3Y0APidQ7mfpsEy8r8Ca3Hc9m/VnwmpjQLvHstttzRlzKcmfxRXyPO77BF/k+i6HjY3/6CT1ro01Wxn9CWgvoDpqd4iitE5xbKjTQEeJCeNSxaSF5OjhWlGtR7AmYwaPWV+tvQzvU1Vt2ElD9KTpMDWIl4cezbHPCw8oVgnfVahn4X8N6s6DbE1FurIyMzwRxG31JFPnPsMUAsv2gJ+/vlTajrGA+SsxOMO0alMT0wzoDNOGjlDiTQPCDj/omVNTEB2E89KduAosy2yN80UMz+QDLUur5GPKR/17kwGdHL99M/R9DnlmufJT+Dx9e4q39U3+vA2N/Vvxgbr64pHyE8QHtEqB8hIncl38mjSfzETCVwIw/HwpVN9zha54X85GkvVa9h/ds86Es+RA1f6Lkp/+QVOz5Fpf8NPWy5afJ/7Lii6mX+n29xIWtXtfXYg95BFv9MvBwKC+WT8bNY+GHgC0hdgGYRkkw5iWfw60ule2EgreJ4p4G1WrnK4YP3ddGw8Pjn7BPE+hx6fRZpX9ZvmXtbmUI7QKH3Zj1+3zqI04vr/rLP/uRv+hfk2/ekuKj9PS9P2pPP/VT5Zul/8amfINnDAav80+Qvs+NSvnAy5yQtvnh0T9ow28rz7PXX80hqAzlJfp1zhnzzOX8Q9CLeQku5qVv5iv2b+JlroMHgJl/TCZh2XAivM9GFGgc9jr/2Pmz90nmmw8zkfDspHxT8I00JSwHD2st6PwMa8q7/GJ+tnkd5/zcth7K83NZGaGfM3oL6S8=",
+      "layers": {
+        "version": 3,
+        "file": "(3)Plasma1.0_4dc2e235e4.layers",
+        "bytes": 22297,
+        "walkPct": 86.22,
+        "buildPct": 76.85,
+        "regions": 9,
+        "chokes": 9,
+        "rampChokes": 6,
+        "plateaus": 12,
+        "startCount": 3,
+        "joinedStarts": 2
+      }
+    },
+    {
+      "file": "(3)Whiteout1.2_cfb1933bde.scx",
+      "title": "(3)Whiteout1.2",
+      "tileset": "Ice",
+      "width": 128,
+      "height": 128,
+      "startLocations": 3,
+      "expansions": 12,
+      "mineralFields": 108,
+      "geysers": 15,
+      "totalMinerals": 153000,
+      "neutralObstacles": 0,
+      "terrain": "open",
+      "tags": [
+        "open",
+        "ice",
+        "medium",
+        "rich",
+        "many_expansions"
+      ],
+      "tier": "extended",
+      "suggestedMissions": [
+        "annihilation",
+        "resource_quota"
+      ],
+      "starts": [
+        {
+          "slot": 2,
+          "xPx": 320,
+          "yPx": 1424,
+          "quadrant": "NW",
+          "minerals": 9,
+          "gas": 1
+        },
+        {
+          "slot": 1,
+          "xPx": 3776,
+          "yPx": 752,
+          "quadrant": "NE",
+          "minerals": 9,
+          "gas": 1
+        },
+        {
+          "slot": 0,
+          "xPx": 2624,
+          "yPx": 3824,
+          "quadrant": "SE",
+          "minerals": 9,
+          "gas": 1
+        }
+      ],
+      "fourCorners": false,
+      "allGroundConnected": true,
+      "equalMainResources": true,
+      "listTitle": "(3)Whiteout1.2",
+      "sha256": "cfb1933bde914fdf46faeb78fede1bbd0f754ea3c0d8e1ec7d8c9d7a4bd4013a",
+      "source": "resources/공식맵 2013-2019(20260720).zip/2019/(3)Whiteout1.2.scx",
+      "placement": "v1:128x128:hZfNatxIEICrkYUvXlpiR7cN8wo2Q26Glgk+r0ym8SUwLxKYV5vg3Zthc3DOeYU2PWYvMr1V3dV/mlkSyMjSp6qurr8uAXQQ/3WTnvAyCeOcg9N/6+29xosW7jz/vdWef0Msz3DZTgtea/lTQOJETK3G7MI1cCQLM+Lr99+cskjM0sx4+7fnjUvcBEESEHhtiUvInK+Rr5xy7rfMDe8n3n/H66454d6ejvX9255yFf3ygs8HU3BliaPRbs0C8HU+4S7K/+VU94eruGMu4n6Nq9b33DB/qbkrOPuDd1dxF/Xja00Qt4mjXe/0wN+jd81CXsL4g+W9Owp+oOsNbAWg3+Prpfw1umI/Dl5SRDfQ74a48vudHoJmgGO2dkOKFCmAkVdm+fC7oR/kcDXCq4+wYvm0fuC38EQ7HN9QfsnJxCvwHtjq6KbGVZxiL6HXg8HaozDDgnco3/W4B+8EW/E1ucgS7wW7xxbLO3d3R8tB1xH33nQVJ3NUA32fuIUltwPzOYS15libWiDvtwM/CK65vY181B+IP/5QLvu3YW+Qb16Qdp4rnybs2cRXfZB3OduakosTrnxu/RPu+77mJnJ3yiUpnBVAoT9gEeXlBcFRRN4V8ja1t+MaOInGvhOBW9qfN52U3zEv1pfeM1dp8Y33RG3/Hq4K45Hz+qLx4VOPlMxgTngfZPaaiqWpcrgruNa6h2PNt2GBEW92Wg9CHCo+6iFy94jivThcGmqz7L+JnqETkFv/7sObyhxNfdQtyfsmTmsRdzaqN2gzKngNylaRu8zd4wBjEayHtw1kTpsWxC2VeOA3NX/n0mcuzObwGl8YQ5CPga8oU8W1+l7Uhy/Eo68syfL7LxDr5FNZLOsV8w8phMkS6bkI/Mp3HCw4GTamwv+1rxQA390cpRi9xv3WBU6leu1aBB/B8FGJ1NJP4jvMAtiHRLKFfYS7G3yMLRemV+aSzWN54tRzx58ytDwXLQj78xm+BXd4K3th5GQ/FQjEXknBJP81KX5a+pMCA/vCe19n/xMvtIbdkyL8S1yMuEDiz3ljLA/TwPIk8Vx0Mb7qh7O8C2GgVBz6UPrSWRXxZeSYy/d9yCYZdz3bz5iffcgkUkCnjQ2mN3MoOtGF+iIF8VjG29kvhUX3seNV3b7NXE5+Ke0LTLAJl/lYxiDg31SzBVcFb6lZyK0OaZHPfR8sVEuHygXGumgQnuPeFE6EZCpxzipIc4nEAGLZtzxc+qztP2vKZxsHu62+5+GMG1QMG805k27bNLzVXAW+FZmLSt7rT4tD7G/MTZijpmA8c5F5tC9xGxWktPKPp/s4egYDu8xlPXnuhnp/djG5ljykhSz5ZimvCgXGnOrHF0Qx9yYuoJorIM5X8QRrOH5xVMR9hYGmgxB+VGdcMVpPQ5w7ef7AgyePyshXx+iOvh+SzYr6cSFP2tB4QfMxNay1U5Efw0RE/Ua/p2nc7ov1LVvz4tI0nezTY97tHDstdvwor+9IYCdoUFQFj/5pW+LY6spOneXpc8GfWcIHzZzI4+cCnfc4G1Z83oevHbQAn67xbFLFXEzyYvTpO6Yh3ea5i7iapovi42U/K2sSN563ZQ7+nCWU3K1GXfDNJKDmbcXNwRX8+gsdiyU/PL2nrwa0740Gz4IfJB6XYzoKxhYz+FNb1UA1NjfIm7pGqGulXv50lh/S2N4sanDGRi7T2M9HNno3F8nzOfmKS56ez+mnZ20xkklzylN3ZA8vPk5pP//L5wV38AsuTcXpfK25//r+Dw==",
+      "layers": {
+        "version": 3,
+        "file": "(3)Whiteout1.2_cfb1933bde.layers",
+        "bytes": 45058,
+        "walkPct": 62.15,
+        "buildPct": 47.32,
+        "regions": 60,
+        "chokes": 28,
+        "rampChokes": 6,
+        "plateaus": 38,
+        "startCount": 3,
+        "joinedStarts": 3
+      }
+    },
+    {
+      "file": "(4)Arctic Station_0bc642822d.scx",
+      "title": "(4)Arctic Station",
       "tileset": "Ice",
       "width": 192,
       "height": 192,
-      "startLocations": 3,
-      "expansions": 4,
-      "mineralFields": 56,
-      "geysers": 7,
-      "totalMinerals": 88000,
-      "neutralObstacles": 56,
-      "terrain": "fortress",
-      "tags": [
-        "fortress",
-        "ice",
-        "choke",
-        "large"
-      ]
-    },
-    {
-      "file": "(3)Original_Jungle_Triangle128.scx",
-      "title": "StarCraft Infinity Original: Jungle Canopy Triangle 128",
-      "tileset": "Jungle",
-      "width": 128,
-      "height": 128,
-      "startLocations": 3,
-      "expansions": 7,
-      "mineralFields": 80,
-      "geysers": 10,
-      "totalMinerals": 151000,
-      "neutralObstacles": 81,
+      "startLocations": 4,
+      "expansions": 8,
+      "mineralFields": 96,
+      "geysers": 12,
+      "totalMinerals": 144000,
+      "neutralObstacles": 31,
       "terrain": "choke",
       "tags": [
         "choke",
+        "ice",
+        "large",
+        "many_expansions"
+      ],
+      "tier": "community",
+      "suggestedMissions": [
+        "annihilation",
+        "resource_quota",
+        "survival"
+      ],
+      "starts": [
+        {
+          "slot": 2,
+          "xPx": 5248,
+          "yPx": 624,
+          "quadrant": "NE",
+          "minerals": 11,
+          "gas": 1
+        },
+        {
+          "slot": 0,
+          "xPx": 320,
+          "yPx": 1648,
+          "quadrant": "NW",
+          "minerals": 11,
+          "gas": 1
+        },
+        {
+          "slot": 1,
+          "xPx": 5696,
+          "yPx": 4304,
+          "quadrant": "SE",
+          "minerals": 11,
+          "gas": 1
+        },
+        {
+          "slot": 3,
+          "xPx": 1024,
+          "yPx": 5520,
+          "quadrant": "SW",
+          "minerals": 11,
+          "gas": 1
+        }
+      ],
+      "listTitle": "(4)Arctic Station",
+      "sha256": "0bc642822d9b9b7c3e6f9484c80126c168a4860a7e0dd10b883b450ddbf90085",
+      "source": "external/community_scmaps2016.zip/(4)Arctic Station_0bc642822d.scx",
+      "origin": "gitlab.com/scmaps.net/starcraft_brood_war_maps_archive",
+      "originPath": "__#__/(4)Arctic Station.scx",
+      "placement": "v1:192x192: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",
+      "layers": {
+        "version": 3,
+        "file": "(4)Arctic Station_0bc642822d.layers",
+        "bytes": 89704,
+        "walkPct": 78.53,
+        "buildPct": 63.1,
+        "regions": 27,
+        "chokes": 19,
+        "rampChokes": 4,
+        "plateaus": 27,
+        "startCount": 4,
+        "joinedStarts": 4
+      }
+    },
+    {
+      "file": "(4)Avalon0.92_4002b1d9c8.scx",
+      "title": "(4)Avalon0.92",
+      "tileset": "Ice",
+      "width": 128,
+      "height": 128,
+      "startLocations": 4,
+      "expansions": 13,
+      "mineralFields": 124,
+      "geysers": 12,
+      "totalMinerals": 186000,
+      "neutralObstacles": 56,
+      "terrain": "choke",
+      "tags": [
+        "choke",
+        "ice",
+        "medium",
+        "rich",
+        "many_expansions"
+      ],
+      "tier": "extended",
+      "suggestedMissions": [
+        "survival",
+        "timed_raid",
+        "resource_quota"
+      ],
+      "starts": [
+        {
+          "slot": 1,
+          "xPx": 3360,
+          "yPx": 3184,
+          "quadrant": "SE",
+          "minerals": 9,
+          "gas": 1
+        },
+        {
+          "slot": 2,
+          "xPx": 3168,
+          "yPx": 720,
+          "quadrant": "NE",
+          "minerals": 9,
+          "gas": 1
+        },
+        {
+          "slot": 3,
+          "xPx": 736,
+          "yPx": 976,
+          "quadrant": "NW",
+          "minerals": 9,
+          "gas": 1
+        },
+        {
+          "slot": 0,
+          "xPx": 928,
+          "yPx": 3344,
+          "quadrant": "SW",
+          "minerals": 9,
+          "gas": 1
+        }
+      ],
+      "fourCorners": true,
+      "allGroundConnected": true,
+      "equalMainResources": true,
+      "listTitle": "(4)Avalon0.92",
+      "sha256": "4002b1d9c8d2f50e483cd40951b3b2509ba50b6ac66bf992ec1574bf05b3bcba",
+      "source": "resources/공식맵 2013-2019(20260720).zip/2015/(4)Avalon0.92.scx",
+      "placement": "v1:128x128:fZdNbus2EIBHsIm3ZDZa5woFiqwl4NV7BhXRTQAdJVdTT9AehQ+Odg5Yzi9HdlItbImfOByO5o9QYso5QG0X8A1UoMcIeJUInoe9tqFSp6vwGlPIWXlOdIfXLxIEtSyD4wsUfaGSiFLXWeU3TUbHUYW2VIXwCu3lCpcmAeDAUQrA8opPlxFSABIwyQuAd/CU3vHhMwCrXOuzcdIi8ZNwXBLKPztzXEVE8o4B6D+tytle187JbEvq82VTxOuJtzAVMhFNl01FWnzit18+eH/1ZQYREPlFMN3xcV11U8o35ifhacAVCuu/HTjKXzfTUMRsu3I04/r33lTihZn/K/NlU+1vEsVZzWUzgH83njnr/Pdn5pPjrLnIf+m8lAq3qktHsdNhPnPainBZuHHaM/Opy9cRtulZealsZz9DPgHzle08CJePuxmfz7KLmxm4lmocYPx/HhbiwckH420axmEbCKZf08i+Jnox8uT5fL4an5iPufP2VK+e53zJr46HpdYjbxEaQBdsGpk3Gs/DHb91/XJLFdlFQ87F+AnTQ+Njgs3z6DldnYdcv+dte0/he47BsAzGMaKVa1TeVpjQmz4ldIUHyor8LZt+sJ4qB33nmmia90TYf4DyxPKNV+TkF1/wQv7RZH/AQb7npOibJJ7FL295VCLXBPQs+DUX+ZpDI6sJ3UDBcdAAiCaeBNRZhUsArTo9iBsb51tyDbuC8cJ8zUv6gv+ekvDmuF5AkiIAgXe6LvkgX534Inw+4HwRPjVvBtrdkeNwwYXFnSMc5bONiAeO+bv56h/2OdIXfOOS/MgTj21rMv6wOF1BX+0f58DHdNbbdL96GwrLPJ6+4NmGhj0+ru90BimK+RteHA8PCmD+IM+bH8xH48RjVy55/4g4LBEizmN8lIzKhRvm8c78VAHbsEZJ8J83KC/hjGUfdTg458I8Fi0eRz6KWs1zjTv7hgS7L6Canpxtii/AJiAdPA8znmRmie/UTVtm0r+q+vdcyj22edXSQzqkj5eb5oB4/iI9YbVsqLqu6M65BuDc8w3fVs6v9d5BRb1tp4rNvMQjb9Pea/xobI9a9X161gYgJkuVrj6ANRB1cdbMh/rAfNSO87H+EO/SThAeeUS+9frI+hU3PyivmmKsP0DruVza5zse+m6Qp5w6p5ZoGRwfAe74U+rtEPcXeejJu1ABvOPBasuJexjrD7AIQBh9AxRrb4AS1/Rl8A2S4/ytR9NIOBw5+oJv0GpvZ6TVPjZ4nRdtxT2/6v6idgW06fsGVqORuXX4cer8zfpYcTnkbv7+SVwyopPPfz9DFU5a3nqDvTlrRK5GyFfUaDa+/rT5osCPlmbgt+N8AA3JCiNyuLrzgh1VKAY/dj5hwKGPsJMKvEmOoRvpI9QbTRAS3PiznCDkrBXxwHBlfgnllx2doOyYdf7i+Vf82Qdwl531ZpW/Ugkr2jUxj5z99OBVLA/Rua7uLXAocdZDDm7RPtBhMf6RkAMcc7B0Dg2kV3AnPxHwtGh73CoaHqWbEftpuMZ5XPpZOXHT5VX4Mzi+SBfavhAdYjHnDSFlPUuPymv/sKczzZ8oWSD/Dw==",
+      "layers": {
+        "version": 3,
+        "file": "(4)Avalon0.92_4002b1d9c8.layers",
+        "bytes": 53545,
+        "walkPct": 72.53,
+        "buildPct": 45.46,
+        "regions": 58,
+        "chokes": 24,
+        "rampChokes": 0,
+        "plateaus": 21,
+        "startCount": 4,
+        "joinedStarts": 4
+      }
+    },
+    {
+      "file": "(4)Avant-gardeⅡ2.0_f7c004bddc.scx",
+      "title": "(4)Avant-gardeⅡ2.0",
+      "tileset": "Ice",
+      "width": 128,
+      "height": 128,
+      "startLocations": 4,
+      "expansions": 10,
+      "mineralFields": 112,
+      "geysers": 10,
+      "totalMinerals": 168000,
+      "neutralObstacles": 6,
+      "terrain": "open",
+      "tags": [
+        "open",
+        "ice",
+        "medium",
+        "many_expansions"
+      ],
+      "tier": "extended",
+      "suggestedMissions": [
+        "annihilation"
+      ],
+      "starts": [
+        {
+          "slot": 1,
+          "xPx": 3680,
+          "yPx": 240,
+          "quadrant": "NE",
+          "minerals": 8,
+          "gas": 1
+        },
+        {
+          "slot": 0,
+          "xPx": 384,
+          "yPx": 304,
+          "quadrant": "NW",
+          "minerals": 8,
+          "gas": 1
+        },
+        {
+          "slot": 2,
+          "xPx": 288,
+          "yPx": 3696,
+          "quadrant": "SW",
+          "minerals": 8,
+          "gas": 1
+        },
+        {
+          "slot": 3,
+          "xPx": 3680,
+          "yPx": 3824,
+          "quadrant": "SE",
+          "minerals": 8,
+          "gas": 1
+        }
+      ],
+      "fourCorners": true,
+      "allGroundConnected": true,
+      "equalMainResources": true,
+      "listTitle": "(4)Avant-gardeⅡ2.0",
+      "sha256": "f7c004bddc85d9581d7d7734f29144ab7639437416064816756d2ac411ebf064",
+      "source": "resources/공식맵 1999-2006(20260720).zip/2002/(4)Avant-gardeⅡ2.0.scx",
+      "placement": "v1:128x128:nZdNb9swDIZfA/WZG9Cc/VPqAtt5GhCf8/9vCpqcNfFDEm1L2TADTZ08EkVRFD8oyUMI2zZH+xJmQN8pVj5vSIUzlm9TcvP3fP8Ans8nzgIKx9bnRT9sQDpx/CunMJBvCnS5bYAyyPwsH8rzv8QvfT4/s2q3sIUzF/n59w3r23Y2n+p3ZSPh0hGv/MKaz9cRzyO2mT9Gy2/6+N1Hx7cBZ2n0JrNFvJcfk9gsOxKy/FXEuO2zfwFBzueaBSP7hnmPjGFzg96iGjBzsG+SSc2T8rP+miEaZrQJlwWFBT6Q2wRdhkUEPiRZmbkql1RgyKvLIfLKc6S2zUlNMMe1cNGpWa9wuuY/0T7czxw6RhZbny/53gHUIJmx7rAZsZ0PVU7Rc95kqvuDXgBRP38sPMX2DxnreNRplKo40a8oQ3Wkrc1/1JSh6ISUc3RnXieVoWg+T7zHxptx8vNh76YUoQkI/q7zT0tZs+PtPrZ1uMUB/X8bcXOBdcDVLbMOlwP4MrmTHes1DR5npe6z30Z/uhNAj850u582no/myJO7zh9F+fKzO+hTxIl1LjojzKWmh4x99JRfYG7RmU7ljo84hH9+jo5Y+Hp0gSpJ1n9/HE3AIaO5dbrX1R7meRAz0z6El0korss+nu6Oo9yCwikuh93YdLuE33YxGE18ed0bo6pXeTx7StNvZ9K7KwPgnKW4wtI8rU4/HAmqyeMLnk477n3pTNkLizU4LXipTJWL2JdP34BRhOA503eIZTG4fVZ00IhPytG/P+yAQXJfOuXjlhSO2eJrHz0QRyFCfn1/H63PCixD63urjSIQ4TVPL6xfLdiz7tSyGmKHl6gAl3jgbgRaViv3eZeAXIIq3OvRMmLOj3p1Fx+F0LJops99mPzy83NqWU9hdKnxBTm1XBtPqzOnutclXVwAxIFTTS1w+QLxfOVwyrQjnqsIEXAb8MlCn2VFyyZ4Vn8gK88unq+lJMtDZ63WdlnxWkq6aPodAvYF0CYl4sABF+65ONTmo55lbBWglPBW3oJPKiOYhKnVwG2+LVX9FIrR/Ifkcy3Lb3Mtn+GTSilAhWv57B0S9ouW2EUATql289w/iwrMLVzdYOp1KFJgd/uD0iBxe9NrX7i81gaLQuj2H6XBG7dXWn6+ar/UV3rc9Y/d/uxv3LWP/8Wlv9LX2Rvw2fhs+/vhNkj3Jv+n1osIv/kckr8euv9J+Vp8rJxs7c+UqwvFtK9PgnkeoXVo+eMP",
+      "layers": {
+        "version": 3,
+        "file": "(4)Avant-gardeⅡ2.0_f7c004bddc.layers",
+        "bytes": 42071,
+        "walkPct": 82.92,
+        "buildPct": 70.15,
+        "regions": 35,
+        "chokes": 17,
+        "rampChokes": 8,
+        "plateaus": 23,
+        "startCount": 4,
+        "joinedStarts": 4
+      }
+    },
+    {
+      "file": "(4)Backrooms1.1_cf1ead4d7d.scx",
+      "title": "\u0007Backrooms \u00051.1",
+      "tileset": "Space Platform",
+      "width": 128,
+      "height": 128,
+      "startLocations": 4,
+      "expansions": 12,
+      "mineralFields": 116,
+      "geysers": 12,
+      "totalMinerals": 174000,
+      "neutralObstacles": 0,
+      "terrain": "open",
+      "tags": [
+        "open",
+        "space_platform",
+        "medium",
+        "rich",
+        "many_expansions"
+      ],
+      "tier": "primary",
+      "suggestedMissions": [
+        "annihilation",
+        "resource_quota"
+      ],
+      "starts": [
+        {
+          "slot": 3,
+          "xPx": 288,
+          "yPx": 272,
+          "quadrant": "NW",
+          "minerals": 9,
+          "gas": 1
+        },
+        {
+          "slot": 0,
+          "xPx": 3808,
+          "yPx": 272,
+          "quadrant": "NE",
+          "minerals": 9,
+          "gas": 1
+        },
+        {
+          "slot": 1,
+          "xPx": 3808,
+          "yPx": 3824,
+          "quadrant": "SE",
+          "minerals": 9,
+          "gas": 1
+        },
+        {
+          "slot": 2,
+          "xPx": 288,
+          "yPx": 3792,
+          "quadrant": "SW",
+          "minerals": 9,
+          "gas": 1
+        }
+      ],
+      "fourCorners": true,
+      "allGroundConnected": true,
+      "equalMainResources": true,
+      "listTitle": "(4)Backrooms1.1",
+      "sha256": "cf1ead4d7d0e31eb1b472c73f1dcff1ea9b1b615e871bdc875d1fe68dd5e325e",
+      "source": "resources/공식맵 2020-2026(20260920).zip/2026/(4)Backrooms1.1.scx",
+      "placement": "v1:128x128:vdfNbqMwEADgsSjq0V0pOedRoNLunUhYuayUR+HV2CdoL30PVwHthWrWM8b8GNtJ02o5EIcv42AzDAbRbkKpHEBTExTtS1xtC99h2vEeh7TLK55pPMuUcx+fcKnDXqt34PO9hBygVoJcesPLOAZKMTqEvTtUaccBs5CfutHRuv//qmfXzv3pP/XreN8fh3R8NvD4o/F0UCbiJaTjfS88PwBNzOiwdYp/TPjB5tfoSqlNvMs/usoLBxj4o2QHOuB5y+GVUnsjVW6TZOF2M/Fq6aanZvmLjWts/nCSWlfs1THPXRtrAeD5cg/kdMJmyGqzmW4qGKR1DHn5+4Mx7Eq1nHdxv4yOEcfPeX+eidv/2YPnxxcg4np2To/NBOsbnTIy5RBx3sayFcqPb3L4orfm5uSUv9tRJLwAuvv52HE/7+30mCls3qjcwGb6SrH0zfzmrX0qpR3jPqy89F1MTpW7mZPOtT5CbtrnpZtOmjbuZ7Mr2Cu//9w5zW/s/E6Th8c3eXa/2/S75v716/naZWv38oPnx+VJwDua31s9nH/f58H7R9/qTzwptZ//YwWRsfKBzstw+XEVTh7T/jIdrid/wtnj9X8swNH6/HW/3Bh/7fxSLq84RNw+fZs+VN+d6wLyoLfWzdJiP+aHoJ/lrg2anv7PwripdW598Stf5x8edsNfXj7x8sT59HSZl/8cwusXLp/0Tcxee949POx+/ph6cH4p7L2Qj9kj1q65ltMoOu/1g90uxcjB98Et1Uz8q2lHXdJHEXJ08ToQj87tKhh0zMf4Nh1ftOn44i0RT5VbJeLJ39J+ePVcrx3987MvLWqvr7jLGrjiXjzPJ7m0WeC5nPuUIReLF7+g48p7lCk3+SW6tM/Dewl6ien4mx3m8T3D+DqxcPgH",
+      "layers": {
+        "version": 3,
+        "file": "(4)Backrooms1.1_cf1ead4d7d.layers",
+        "bytes": 39487,
+        "walkPct": 80.28,
+        "buildPct": 45.05,
+        "regions": 93,
+        "chokes": 20,
+        "rampChokes": 8,
+        "plateaus": 52,
+        "startCount": 4,
+        "joinedStarts": 4
+      }
+    },
+    {
+      "file": "(4)BlockChain1.2_09ad737804.scx",
+      "title": "(4)BlockChain1.2",
+      "tileset": "Badlands",
+      "width": 128,
+      "height": 128,
+      "startLocations": 4,
+      "expansions": 14,
+      "mineralFields": 106,
+      "geysers": 14,
+      "totalMinerals": 159000,
+      "neutralObstacles": 40,
+      "terrain": "choke",
+      "tags": [
+        "choke",
+        "badlands",
+        "medium",
+        "rich",
+        "many_expansions"
+      ],
+      "tier": "extended",
+      "suggestedMissions": [
+        "survival",
+        "timed_raid",
+        "resource_quota"
+      ],
+      "starts": [
+        {
+          "slot": 2,
+          "xPx": 3808,
+          "yPx": 3824,
+          "quadrant": "SE",
+          "minerals": 9,
+          "gas": 1
+        },
+        {
+          "slot": 3,
+          "xPx": 288,
+          "yPx": 3792,
+          "quadrant": "SW",
+          "minerals": 9,
+          "gas": 1
+        },
+        {
+          "slot": 0,
+          "xPx": 288,
+          "yPx": 272,
+          "quadrant": "NW",
+          "minerals": 9,
+          "gas": 1
+        },
+        {
+          "slot": 1,
+          "xPx": 3808,
+          "yPx": 272,
+          "quadrant": "NE",
+          "minerals": 9,
+          "gas": 1
+        }
+      ],
+      "fourCorners": true,
+      "allGroundConnected": true,
+      "equalMainResources": true,
+      "listTitle": "(4)BlockChain1.2",
+      "sha256": "09ad737804a0c617a0ee3f913fa31fa43eb50cd6c43c60b68579f3ec18f3ba2a",
+      "source": "resources/공식맵 2013-2019(20260720).zip/2019/(4)BlockChain1.2.scx",
+      "placement": "v1:128x128:vVfJjtswDKWA6dkpIJ/1KZGAzjkzgH3Op/Tn2v9xAOcWgOWi3UqnG2okBs0naqGoJxJRHrOj8zjB7mBD840+Hlg/hGPAyZO0YfjOjTv86xrQACJ4lkY4YAjUS2BpgM+vaFj0LB3xM6w0A3oCSwP794h7lgb4a7Jnqcd58T6Oj/6O5uWA00/t2RnsjyM+kdZtz3HCuM1znO2HOIbWPnQwboxfaQE8+R0nPDyMz4jL/dh5xlfEdYxPLb71uG/xdn6TtRxZu1sQZxHA2moQoMfTn3fF7CQYVqgpwNsnyI+21Yf1Gzc08ml5EFqGCJD0PoRg6G18jOJJBC9Kgkhz+Ux2DngeYq+Cgy83+nqo8/VPsa+RkxR4FvzMJhsfH7ZngRSPgksEAuqSstDiTpenC9yPOPKEef08cxzg5FZgz4Ir5jVOszewTeCnKvZr3O3Oym/vcagmmUFRnl/26Jcel1Hcib6X2eQOTB4b/DLzZimeO8jmiltyxzKH0kExD8vMDpsIb5acnUH6LUX24LwVFW25jrvmF32XLuPJxivc4yue8s7e6f7vtf1K5yHZ17jYX9d1paXl8UN+qf11htXO1or99Z7GI4ntrV1e33mV8LJR+09vCSfJ7dOJo399Xe/EurwtxfUk0UYRE1+XleeHErkdzq6j+SX6uZetYenaEZA58kFHX/hTxV/bd4RUYnySlfQBJEdIIGEK2gVeXeRv3iRW8YG0igcZgLdczv/kg+JMORSq603sM+7gsnJQk5vZ7rLejK/313hSyQwSDboWT1pbxeAArw9vbKOT+DN8b6V/2v+T+YvfyBk9rv75Jf+J/83Y/zbtb79/aX9zfOz10l2Jj563nnzvg+X+z/jHlh86ez4ODT/kA7P+lB+En4hfwPS4hxMzs/ITMP80/ED8A5GfCv/V/Cr8p/yU+a/mV+U/5aeYGQ358yP+rfm75teGv/0hYF1Owfh+8Xi8X9Do/SJemI74JsyMlu+pAL7fPwOsNzbej/naKzep3o8aneXWbG9Sp/yRl1Ldv3oO7KMJFucLUXb5C7PfdNod3SXa5NHnBxDzBwfD/GEq+cc2wimONP+HsogKp3hJ+Y8tHVT5k49uyEKLS8oW97/MkPHLDar8bUpEApdbxE1K2Ur+xwrPeM4vfW1voOSd8DanjPTE9i/pa+H89IGxueS3kr83+W2kec2PNX8/5scp/y/5e/jd/Pyj/P4jXOoLzd+H9UWIJUwsXgIO6yMQ1/5B/RPtNzkhT/HI72Yb8nFI55/q1x6P9avWj8/rV60f/139em7rV6P9P69f2b/D+pXr95D8G+5D3Kf6XT/0+QE=",
+      "layers": {
+        "version": 3,
+        "file": "(4)BlockChain1.2_09ad737804.layers",
+        "bytes": 41656,
+        "walkPct": 83.79,
+        "buildPct": 68.07,
+        "regions": 10,
+        "chokes": 26,
+        "rampChokes": 10,
+        "plateaus": 35,
+        "startCount": 4,
+        "joinedStarts": 4
+      }
+    },
+    {
+      "file": "(4)DarkSauron2.0_23542af27d.scx",
+      "title": "(4)DarkSauron2.0",
+      "tileset": "Ashworld",
+      "width": 128,
+      "height": 128,
+      "startLocations": 4,
+      "expansions": 12,
+      "mineralFields": 104,
+      "geysers": 10,
+      "totalMinerals": 156000,
+      "neutralObstacles": 1,
+      "terrain": "open",
+      "tags": [
+        "open",
+        "ashworld",
+        "medium",
+        "rich",
+        "many_expansions"
+      ],
+      "tier": "unranked",
+      "suggestedMissions": [],
+      "starts": [
+        {
+          "slot": 3,
+          "xPx": 3808,
+          "yPx": 272,
+          "quadrant": "NE",
+          "minerals": 9,
+          "gas": 1
+        },
+        {
+          "slot": 0,
+          "xPx": 288,
+          "yPx": 304,
+          "quadrant": "NW",
+          "minerals": 9,
+          "gas": 1
+        },
+        {
+          "slot": 1,
+          "xPx": 288,
+          "yPx": 3824,
+          "quadrant": "SW",
+          "minerals": 9,
+          "gas": 1
+        },
+        {
+          "slot": 2,
+          "xPx": 3808,
+          "yPx": 3824,
+          "quadrant": "SE",
+          "minerals": 9,
+          "gas": 1
+        }
+      ],
+      "fourCorners": true,
+      "allGroundConnected": true,
+      "equalMainResources": true,
+      "listTitle": "(4)DarkSauron2.0",
+      "sha256": "23542af27dbdd7833826862ffe2add4de03ea30acd89b6ac8c2af28f20bc1bff",
+      "source": "resources/공식맵 1999-2006(20260720).zip/2005/(4)DarkSauron2.0.SCX",
+      "placement": "v1:128x128:lVfLjqQ2FL3WNGvXKMWaX2gpmjXmC2Kp8dr/v3MEXjvnPgwU1ZMolroLfPB9v5xSalhTJKLaZGU8Djs/JV666/DU+Fv5SUG/THq6Nf8s+qoH5FUoGM3poxg5OeIfu/Fqtnzpx5mAL+22sJOO9Q1OJZuETMCTbG72x3jrmjCfRm/ns8hFJHLWCz53HMfDsjgmcOLbeR7HodXEBDo+X+njuFjygp8fORD1YpSpXOh38p4glBq9ua+U6GYAxrtSrKr/v3j5d3wqUF+Zwrb5DaeILbU6FRAb6M6+BqcMqAUo+6oATvh9Korz0w3HG5R3LFkjfmpEr+xrSHnc4cQ6rTW55uliXdaeODx6iIHQlQGkT37AWcMjXHDVgJ2fXezhN1C9hkBLTnDmQPIvMB7SgfMm8JxGolVw/iod3IvENLyPzINoI2K9QSAy2yExc20BMhKbIiW3tT8bCIoKDuTw82PVqGBdRwaA09IeH7D3L7yFZCqxso6z1Qk7s4OYqGzHU2fd7Wy7bE26hB85exD2anAW4LPr3nFhv3JAj2wCd+SPpogX6YXA49BAgsXYRybvUS5qYQGGop4lS58fgjffWmkdv54P6RWHANs1QXmLeeaqsqTX+GWdhKYUifiG65GS4ddcfSd2RmCwoNPqxfhpgc4+TUVxv6dXBsRRheD5lPCsYFYZP2zzfLJF81AMj5UtSL0GBxZ7QE3X8K9bfHAMLN03yBzBo+HwEONVSpkIx3iB9zRDOp5NRz9kVt6vmbUHMBYvuDlBMoc2qaspfYkJ2V5+sHrMmeOa4VqHxV8Re5+KI3TTBW/0ESWcJH5BTcs/E2cB2AfkgXsKKNhBjvPKY6zyCQ4yy+BWGGrX44xw8RVGf1GakKyjGKrR34Yrf+swy5JhNhwi+tkEwfolX207uT1Xzp8V39AfjS2TQG1kMWor2IwD2YKhtnziCMLZ07mqNuMqSjS1gLTpSwLnLoDIeaYv1s4hmHk/jWz4bLjBYedcuOPYGhzDsX1Lf+4EeqpB9UM+S+rIgRJQtpVBSqA+HCMFBZcGeHF8UpkO+ww6U+yenutIMSx4X9yk9j280AqADGAVicQ/R3xk8V/msgv/DZBB8JndVgz3HFNcdBJn16jhY/Eh1XgVIImKkSu84MKC8SAZ+ND4iyBw4c/9U8ohHPBJmv0u1xPP1eoRqus893ozX+PbSgjneMhWDvD7VdnMbWO8OiloWlxGkglJ8tMXWi8lRvK3OvRfy+/ggiiiBRH5y8PFhK6r/kP/FYkiyv3kJP+iOMUpLvWEW1nV+s6NRsJCjVSlnsBwoc9bTsonthS3l9bxrkLs/Id0L7AswMD8WAypJ8PLhCTdKRw4vQ1IHef6rvhluMKDtRzuL9aMXsYvbZq9f4R0n2+sPwlerf9s77hMu+Xan67zGcqm4H59n+9UAMH9wT7cCNB+DDuMz0FSVPvEpavzU9Wpiuj51D5xNl1pz7IF6IkqJ33CiwBz7+RF2C99OOQODAITm2BnRrMOw+p/o4sJmEtuM+P6tcfH8NkncJ2P1DloY6bacFggLcsZG7HYaB6levljPjNFxj4/rVuTsDwWMmfjQcTm2ZXjRruuULfMYXxrOmxmzmhpsKgcRVOXzP4TzISJF11X51PizEFTfnYDLB7zbY02S8EhdL/hAGd2iuchvN2AnKhjeAIeym0+bwif/RzV9/YSgMzAaEoJvMbXrHg98N/dH/4Dr33+z++43G9EKrk+1Jv4s92fZL6934/O+1OzefR7vPb728twbmYgq6vUrve7Gej8+/vhxYLUrvfL9/vj9Ho//Wg3Ar+739ZewG7349Jl6TH2er9+HE33aKYafRaBdNzPdVjw56AAWv0Z4D8=",
+      "layers": {
+        "version": 3,
+        "file": "(4)DarkSauron2.0_23542af27d.layers",
+        "bytes": 44788,
+        "walkPct": 87.52,
+        "buildPct": 50.33,
+        "regions": 8,
+        "chokes": 26,
+        "rampChokes": 16,
+        "plateaus": 18,
+        "startCount": 4,
+        "joinedStarts": 4
+      }
+    },
+    {
+      "file": "(4)Dates peak 1.01_9b24330ceb.scx",
+      "title": "(4)Dates peak 1.01",
+      "tileset": "Jungle",
+      "width": 128,
+      "height": 128,
+      "startLocations": 4,
+      "expansions": 12,
+      "mineralFields": 120,
+      "geysers": 12,
+      "totalMinerals": 168000,
+      "neutralObstacles": 0,
+      "terrain": "open",
+      "tags": [
+        "open",
         "jungle",
         "medium",
         "rich",
         "many_expansions"
-      ]
+      ],
+      "tier": "primary",
+      "suggestedMissions": [
+        "annihilation",
+        "resource_quota"
+      ],
+      "starts": [
+        {
+          "slot": 0,
+          "xPx": 288,
+          "yPx": 272,
+          "quadrant": "NW",
+          "minerals": 9,
+          "gas": 1
+        },
+        {
+          "slot": 1,
+          "xPx": 3808,
+          "yPx": 784,
+          "quadrant": "NE",
+          "minerals": 9,
+          "gas": 1
+        },
+        {
+          "slot": 2,
+          "xPx": 3808,
+          "yPx": 3824,
+          "quadrant": "SE",
+          "minerals": 9,
+          "gas": 1
+        },
+        {
+          "slot": 3,
+          "xPx": 288,
+          "yPx": 3280,
+          "quadrant": "SW",
+          "minerals": 9,
+          "gas": 1
+        }
+      ],
+      "fourCorners": true,
+      "allGroundConnected": true,
+      "equalMainResources": true,
+      "listTitle": "(4)Dates peak 1.01",
+      "sha256": "9b24330cebbb063f9902e91ab059b41afc59c855320b08f91f25f2ef241fb16b",
+      "source": "resources/공식맵 2007-2012(20260720).zip/2010/(4)Dates peak 1.01.SCX",
+      "placement": "v1:128x128:lZfNiuQ2EIBlZn1WLk1OoR8izC2LDUvO45AWfQn4KebcrxaY6wZf0uxpySsY3CIXD0r9SiV1h2UNM+PR55JKVaWqUkr0OHj0LzwrvnsdTFvL0/fx9E3ucc1BxtxNZdZUeJlIhov0Y+6LOPLhnmdc5jL8uFYc/ttFPwTwLnxR/S2HQeVb5rBD4iPKH5XjvrMp3KSvB1ev7+KG8ygfJqM+rQufD96depEfY8PRwt79fUsPuLoF5KMITJlvyuFlvKrAKls3HMczT+3yzOP/8JVdCD9ziBUfxJW4ZA/DIYRWnrTBj2B4rrmHfYr1IQZgOOD0qfjb8DF0E/DnnflAfFo1us5T6IPwToNwPTjcPX77Aiu/zyqv3utp68gvwLe5Xj/t/Q85olCe9TtWsT1KoNHOAv72deyLHx7zpDyF1zAgj1a/bYBAnMktKMnmY/4z2x84D7Z8EwXWmSfNfK8VoEFWLRLfMpcpknIIn3AyB3rjD96Qo/2e8SuwFQd8PsLE5y6MsBNSxZdMs+zCz11wu/DOcFk/nuH/PSWxj9OjOiiXLCHxpRNg2NH+mMtWnX14MFAWmdU/5rmlzCd6vVBQ5IcXiCh0QgPCj7vjtPwYMEDTuebs9H9Amv2Uzr2zGi7EvzjHaoB4x/vymZ/APD3xboVA72xip/2Bkw+wejjAvy+hf8BhWnjgOKTfYbWh4RCBmYeWh8Jhfom2zKf3UOYPvItoEmvLJ96F8im8k8SgHLfRlXow0qEO8RJEv5H+5CLkPhBPmU84kS8cgo7CL/wqPDScnJ5eyL6Zu8JHcDgs/2Q4eHuVzPfkIOmG9FvvlMMHWJLFhBtyOByO+IF2RBE+JJOLUdDx/uFvlaHhbSgrUymiCKeUTUWJ4jPzK6VwU+lrDoVFgj13ArdQeHciHn3mm2cglrl+Jn60ncRoePiL3DUUjpn9Fec/kfxiziinID+VyMEUlCzfNYE1/E/Tv9Qcc4xssOZT4bHmk+Eb5yDujzZ2Ibjswvp3p2fmXZEHF4ft0o+0yoQ15qQpaJW6GBcuDWj/uU1RiTyuWt5z514p75KRHWebin/4SIVtPmiKi+lYyV93snkvp/kuBX6kUXI681jzX1KTYmOt3y4lCs7lLiXKJDBHbUWgUzCipuGtakyEz3GAFoDs9Jb7uoqDn/rN8CRr3BLXpWetY1LcbbOEPgk1N+0L5+h/cwmPbXtj+Nxwn7kp1P7WdBCGY73v1rp7JqstRbW6/RTVF2pR7jo4LWEpWX6rNzBLjozaia/6waI8Zk6GP1n9hj+ke/iKhu8waPu94Vjixy+64tx5V3QVLh0sc2c46ffjynY7Eu/VBK4T80HWpsT9RBK+sQ/1/F570VTbD3Pi3FEyesRpK7NLmljv5IVvNnG2PDi9Yhi+5H3OPffRjfwszewl/MS6u2r53fcY7M59ClcY3+qbGd1ZFl72FLQo6YbkKrFIJT246jbYcrnZUD++FG4qJV1yUm0e4Hs+qvnmmlp5r1cYve7l8rduMqm5BdrDsW5FXq87q706DRUX+Z1bS19dd7N+q1wd7XU0vzcXZ+bdN7i5Wn8H/w8=",
+      "layers": {
+        "version": 3,
+        "file": "(4)Dates peak 1.01_9b24330ceb.layers",
+        "bytes": 45419,
+        "walkPct": 72.66,
+        "buildPct": 48.46,
+        "regions": 73,
+        "chokes": 20,
+        "rampChokes": 12,
+        "plateaus": 13,
+        "startCount": 4,
+        "joinedStarts": 4
+      }
     },
     {
-      "file": "(3)Original_Twilight_Triangle96.scx",
-      "title": "StarCraft Infinity Original: Twilight Dusk Triangle 96",
+      "file": "(4)Deja Vu 1.1_4f9c11342d.scx",
+      "title": "\u0007D\u0006eja \u0007V\u0006u \u00051.1",
       "tileset": "Twilight",
-      "width": 96,
-      "height": 96,
-      "startLocations": 3,
-      "expansions": 4,
-      "mineralFields": 56,
-      "geysers": 7,
-      "totalMinerals": 88000,
-      "neutralObstacles": 57,
+      "width": 128,
+      "height": 128,
+      "startLocations": 4,
+      "expansions": 9,
+      "mineralFields": 104,
+      "geysers": 12,
+      "totalMinerals": 149188,
+      "neutralObstacles": 0,
+      "terrain": "open",
+      "tags": [
+        "open",
+        "twilight",
+        "medium",
+        "many_expansions"
+      ],
+      "tier": "primary",
+      "suggestedMissions": [
+        "annihilation"
+      ],
+      "starts": [
+        {
+          "slot": 1,
+          "xPx": 3808,
+          "yPx": 272,
+          "quadrant": "NE",
+          "minerals": 9,
+          "gas": 1
+        },
+        {
+          "slot": 2,
+          "xPx": 3808,
+          "yPx": 3760,
+          "quadrant": "SE",
+          "minerals": 9,
+          "gas": 1
+        },
+        {
+          "slot": 3,
+          "xPx": 288,
+          "yPx": 3760,
+          "quadrant": "SW",
+          "minerals": 9,
+          "gas": 1
+        },
+        {
+          "slot": 0,
+          "xPx": 288,
+          "yPx": 272,
+          "quadrant": "NW",
+          "minerals": 9,
+          "gas": 1
+        }
+      ],
+      "fourCorners": true,
+      "allGroundConnected": true,
+      "equalMainResources": true,
+      "listTitle": "(4)Deja Vu 1.1",
+      "sha256": "4f9c11342df34e315fd449761d77465824541230e9a43c943445034cb18e1e81",
+      "source": "resources/공식맵 2020-2026(20260920).zip/2024/(4)Deja Vu 1.1.scx",
+      "placement": "v1:128x128:nZe9buQ4DIA1GLg8KAuscaVfIc3WHmCx9XpwQ6TUo+TV0lx/Td5DA4+6DXgkJepvlGTvBMyP/Yk0RZEUjUjDmsHAatDlC5b7Mh/Xilda0j/fyH/E1zvuMl+H8viJfuVqoe351Mpb33H7Ocd3uB9xc2t5Z7+Vq3u+qoPMJd6seBbe6XO8hJpb5eqAv8Djc+Qw2J8Vp8KDdVPka1GwmMQ9TAamWn6XSco3MB3XHYoclD9W5tNzah6A5ffWgxV3MB1Mp57s/0M5rQF7rv4FdtMFG75X/MLy/+C78sK9PHCsP0Ruk/1e9FvlZ9gOiWPmekV8mdMessSe+UF+SPL6JadQFWclKpYlpwBvmvzP0cC/V5v5PudcP+WgZ5lN+M39yNxj1OZFyRbE4/art6bOCW/FcHMKUdv5ilUpmdWlUZ7UUdDawiF7FELUt2nQV3d5uNBUJuWCeJZ77ThrfmYOPOjvW8sZPb2y9JBvrJQ5xIFP2YBVMBhCIfPgiq3CZ0ob0gkc+DQ7PJe1WrQb3fYbsHiM4ICzr9brWIx8SpopAk7MKR2xlADhZDXA35zqPMHWFdxJuWPLaA1P91zKgawdk4+C1TBULr4J0RzlVTWMPJkz5Cr+OXcjzvapQ/hJI66J9DTgcYOi02puXmK56/mhHIQAtuNnqI9M4JzHYh7+SVWgkQfms6/5Yk7KyfLTueZI/GrErCQPC21yw5dYaXjciJO8qTleDzGaYnyyvKmKKeACDW/kmV9BojUZcGjkMclPeQHm7Gr9Wyvv4bQ0/AI4nwo3TuTz853sD+QFms08EL+13OUFSKjCFFpOKWcelD/U+xc5lSEKmhwnFU/x5XN9SPFdeLAjHj7gVfy6kf7f4SW/cMxLfo55m98+nT8p15OCOM+mKp9roE8gij9LISuc5r/xhAmRo0kqzparKDvFvDKP9YuUzDXnO9/hzWl9ZG457XysPzx+clVN5VUktrj9Zc8DZsx7lbY2H/Fqe+SBz6Omy3XKk0H10VROluji+N11ySX/nwEH3GV/2ZYv5leq0iW9aj5T752rOFU4mzJBA29+lKrnDnenvWychW/Snkg9iSdy2/Nv+6pN88OCVQvro47bjrmpvl7pO+im8vcv3NfMzddFHqL9CR779uqq7UdqfGKXZG/K546XBpu5Petx3vZnx8R/QMPXuj9jDvNYni9ZFKeK701/KacwwFh+1c5WuX3Btn2NnWMqWW94zK195lvNzXonL/qDctwH3KeSSvzW8CMX2WBc4Ze1l/ecJCZxu31buxfA8orC/MsjfsR/zqbX37wiubl7Aeo4bUT7gmfuXrFG3LzD7X/nvX1bz0fr+31uzL3//w83VYUu/OgTt4XPfvUp422x8l8=",
+      "layers": {
+        "version": 3,
+        "file": "(4)Deja Vu 1.1_4f9c11342d.layers",
+        "bytes": 46896,
+        "walkPct": 69.9,
+        "buildPct": 51.42,
+        "regions": 60,
+        "chokes": 23,
+        "rampChokes": 19,
+        "plateaus": 11,
+        "startCount": 4,
+        "joinedStarts": 4
+      }
+    },
+    {
+      "file": "(4)Hannibal1.1_a5783a5c84.scx",
+      "title": "(4)Hannibal1.1",
+      "tileset": "Jungle",
+      "width": 128,
+      "height": 128,
+      "startLocations": 4,
+      "expansions": 8,
+      "mineralFields": 104,
+      "geysers": 16,
+      "totalMinerals": 104000,
+      "neutralObstacles": 0,
+      "terrain": "open",
+      "tags": [
+        "open",
+        "jungle",
+        "medium",
+        "many_expansions"
+      ],
+      "tier": "primary",
+      "suggestedMissions": [
+        "annihilation"
+      ],
+      "starts": [
+        {
+          "slot": 0,
+          "xPx": 1248,
+          "yPx": 240,
+          "quadrant": "NW",
+          "minerals": 14,
+          "gas": 2
+        },
+        {
+          "slot": 2,
+          "xPx": 2816,
+          "yPx": 3824,
+          "quadrant": "SE",
+          "minerals": 14,
+          "gas": 2
+        },
+        {
+          "slot": 3,
+          "xPx": 288,
+          "yPx": 2768,
+          "quadrant": "SW",
+          "minerals": 14,
+          "gas": 2
+        },
+        {
+          "slot": 1,
+          "xPx": 3808,
+          "yPx": 1328,
+          "quadrant": "NE",
+          "minerals": 14,
+          "gas": 2
+        }
+      ],
+      "fourCorners": true,
+      "allGroundConnected": true,
+      "equalMainResources": true,
+      "listTitle": "(4)Hannibal1.1",
+      "sha256": "a5783a5c840ad169be25680de45a6a56bb4bda5f83b88b85f4eb4a3b7e43a4ff",
+      "source": "resources/공식맵 2007-2012(20260720).zip/2008/(4)Hannibal1.1.scx",
+      "placement": "v1:128x128:lZc7cu02DIbB8bjGKa5rbcFNatEriItwUnIp2Vo2cfeBGUldZhA8+AB1TpKJCvtIn0iCP/ESANCD2C8EaP+5FOYD7GKgo/PsP5yjYRLexr+18RtV5T5a3uuc+/xUL3vb7xGeuN8o3+U23e0LPI4P9q+cVq72N+vDfDriHPbLrrDzNMyjbr9w+9Wms+sY3OY/J6d1eV9/qML4yYudbf3JaeWq3xRNwW/TvN33P4fLA+PYzdtO4Dj8YHyXrU4uDhE5c0120jDt6dxHVGiuUi89WeFTaefJeSlFeNrDkZ08DouU26D2dGq3cuw75eGcOPlGMHefr7CPotaJeWFzQWau5eL/5jUFca5wjDK/3iG8nfMJL0LmpDyMaX7S1bCTIVnzaDpfw090t++id2pe+cdfbIJHnliVd5N/B/VgsRj6QQBneaPznPRR6Qs8CH/AmWa8vv00+y4+LOgpZf7aghpJ+VH6ArSdGeJe80+XrClA+GgL79Ez9MBsPYiD5ZWt8UskyqIGfvNytWAovIbinV+iEMPOT1eK8UPPfJojFmb6dw4r1/naI9rNgE++e8H062hAdXs3C6DDOc0MU+xinAGGnsR8gjp4tE9m2Dn34RqgzmPWt7dtuAUIhmTTgm+uXp44Rq7rb7RwhgTTPD3whe9y8zhdScsQ1fiS4KxGafTKJJeO55WDU5vkwnPlxW4sdbCWJqTUlH1z2Uw/37t5LCUO9WFOPDi95MMfbrw88RTrE5c2L/Z11AGGrJZDwNbtWcg2YGnX7+XFenVugiPbOTeOmUqpgb+j7Vr+eozRjSctQZdlHNsfpdv81HhP863kd/tAIqbEin6mOvcv9s+Sa35QM3Z9sP13VZtIiBj1u/HTXDacz43LCtk5Te5vUyuLsoE+zksIl+Gd2vWg9yzdDTDfUgHiNf0zRIfHMB/oHsatAi7RoTVQQ2bExxMnC5kyeVq9X16m7xmfLuvXyh8zvs0kSCunmR9YM2YwQQUgmvnFs9cwQfoetpDjYH9sOACO7rFXP5eY861fgVv61hcPHPyWo1uLes/F/4PTq1x+N6CufVsv+hZ7XptCDzOjh1oP2ELqVh7Au4DezaxcFvtxYt/B5fqGspm/viR6vIDKeejTD4iuJCebnR9t/cDzF1pb0FatRZX/Jm86vfOq4FF9qALFuuBfmmFZiixhSAL1svi6jp6tkMNW1KXN0/zEVcYcj1Ha3tkGe9O2KG0SzpdVJaQShaQaaq4nknItE8wOFp85R+HQK0xxIV7z4p89z/xhTZvxDUZp3eKHDfRuRxXLNyfUrXt8tbrx6/2DAa3CiUt6J61t7bF3A7bQsNv5wvefHJoiXLhO90G3hqUv1Vq8D/HpI+4Tbn3X4rP6PXKugRUPWkMF6R+5JVt4zan7CdxjNR/NMv2YKH39rfMdZn0J60dJe33AsH44ksFTOOpX3NvPszvC8ZrTYv4RuIwYbfwMAJuwDS/dfkyhbRsf4LMFRQgf4wwwOjce7eLn9GiBfwM=",
+      "layers": {
+        "version": 3,
+        "file": "(4)Hannibal1.1_a5783a5c84.layers",
+        "bytes": 40697,
+        "walkPct": 82.35,
+        "buildPct": 68.06,
+        "regions": 22,
+        "chokes": 22,
+        "rampChokes": 4,
+        "plateaus": 23,
+        "startCount": 4,
+        "joinedStarts": 4
+      }
+    },
+    {
+      "file": "(4)Hot Zone_62686ac600.scx",
+      "title": "(4)Hot Zone",
+      "tileset": "Desert",
+      "width": 128,
+      "height": 128,
+      "startLocations": 4,
+      "expansions": 16,
+      "mineralFields": 96,
+      "geysers": 11,
+      "totalMinerals": 144000,
+      "neutralObstacles": 0,
+      "terrain": "open",
+      "tags": [
+        "open",
+        "desert",
+        "medium",
+        "rich",
+        "many_expansions"
+      ],
+      "tier": "primary",
+      "suggestedMissions": [
+        "annihilation",
+        "resource_quota"
+      ],
+      "starts": [
+        {
+          "slot": 2,
+          "xPx": 3744,
+          "yPx": 272,
+          "quadrant": "NE",
+          "minerals": 6,
+          "gas": 1
+        },
+        {
+          "slot": 1,
+          "xPx": 352,
+          "yPx": 560,
+          "quadrant": "NW",
+          "minerals": 6,
+          "gas": 1
+        },
+        {
+          "slot": 0,
+          "xPx": 352,
+          "yPx": 3824,
+          "quadrant": "SW",
+          "minerals": 6,
+          "gas": 1
+        },
+        {
+          "slot": 3,
+          "xPx": 3744,
+          "yPx": 3856,
+          "quadrant": "SE",
+          "minerals": 6,
+          "gas": 1
+        }
+      ],
+      "fourCorners": true,
+      "allGroundConnected": true,
+      "equalMainResources": true,
+      "listTitle": "(4)Hot Zone",
+      "sha256": "62686ac60009edc30e7cd35e2394355edc0f41e041838e38d33b4b60c0da9b70",
+      "source": "resources/공식맵 1999-2006(20260720).zip/2000/(4)Hot Zone.scx",
+      "placement": "v1:128x128:hZfBjuMwCECpdnvmNOd+yuYTZqT1Of9/Y6Xm7I0xYMBOWo06jV8MGAPGAO5D1X5W+XgM9Z5TrXjDw7NyTBxN1CTATxg8Dy14DUMLjn4IZ86TyEtLmCe5B7rg8s40vXFaTgwc8IqzTQi/7/lGs+XOPoRLC7r9J0S/M9m+JziOaRtl4eAGfBxQ5N0QTOa2CL1yoUjpgi4c1YbhA2eE27F0o319l1u+fz0XXnK8iG+Ck9BzqMljnnsPDEf7tWNMoTu+JMlDk+aPPOzQl+NCfKTthdwQTFmEX2Xwh6qBzbT37RD/jEpgHlJO+lLpfsEa1sLxsbFBdT9OTbDgVXixzXW1Q60v5+eQWHIhAJqBO3NZx1g2WjgI95WRnCxoAkL8WAUheZkFjBSzF6m+TsO20wQxYD/28CYvFLqP2nc59vKAzKGOhbRwDUUTCeFtjijlGabzb3FqW0ax6eowskqzG2+Ws5AYoCxf6quWUXCcDZQcESv4wTa1WdA5ulPMBbh4h/r2kjpzVCqkIRIpVqJqB2tIFcd5s4a2Qyufcoq59k/WQKoJ6nQcsh0WGKlYEhSQHVYDUi6XZ1urjqomCPx83HqIyJs48o6LW1O7l2EAa3XlqI1yCCMFruXMcYQ64hNlPe1ZOdk+jH0/n1W92m/piV1BUfNIa5YoAZDA4RQb5yL4MCuds3oOOaz4/STHa8swpAdp3kp697qi8114CAfHSzgpVT2MzDtwS8nrU7EneWpPukSe1Ph+pFNIUwGaC9vHdkzSx84lqJLenDW/XDUSWU3B+QdaBy2o/rqAK67A6e6VY9DiRIrg8mMGayUNtfo0if//YT8d07nZTe6+6mHwipZr0IzGM/HUutiBl98biilyShwjR1cwYMFDA0B3XARMfEuNTz7sIPUHkBqDUy1KlD2GAWNdD/NdedZR3Gs8B7ib+jkUhVpmrpUdpHXjB8IRLviH/tF5ctF8zJ501RNifQU7nMBfX9z5r7UIlrcRraXk++TYQULk01LBr2Pm3TDAq4sAwSipl/JhbqDhnuO4/+WuNoSCFQF8ry9geo1Cur6ATXGUbiNQV/qNv2jNfZud/YfukuragCwAaG3+uOe+azjFpnsyrS8w4x6ds3C6R4fD/D8=",
+      "layers": {
+        "version": 3,
+        "file": "(4)Hot Zone_62686ac600.layers",
+        "bytes": 37896,
+        "walkPct": 78.92,
+        "buildPct": 70.9,
+        "regions": 13,
+        "chokes": 19,
+        "rampChokes": 4,
+        "plateaus": 16,
+        "startCount": 4,
+        "joinedStarts": 4
+      }
+    },
+    {
+      "file": "(4)Largo_1.5_4710fd3d82.scx",
+      "title": "(4)Largo_1.5",
+      "tileset": "Badlands",
+      "width": 128,
+      "height": 128,
+      "startLocations": 4,
+      "expansions": 12,
+      "mineralFields": 116,
+      "geysers": 12,
+      "totalMinerals": 174000,
+      "neutralObstacles": 0,
+      "terrain": "open",
+      "tags": [
+        "open",
+        "badlands",
+        "medium",
+        "rich",
+        "many_expansions"
+      ],
+      "tier": "primary",
+      "suggestedMissions": [
+        "annihilation",
+        "resource_quota"
+      ],
+      "starts": [
+        {
+          "slot": 0,
+          "xPx": 288,
+          "yPx": 272,
+          "quadrant": "NW",
+          "minerals": 9,
+          "gas": 1
+        },
+        {
+          "slot": 2,
+          "xPx": 3808,
+          "yPx": 3792,
+          "quadrant": "SE",
+          "minerals": 9,
+          "gas": 1
+        },
+        {
+          "slot": 1,
+          "xPx": 3808,
+          "yPx": 240,
+          "quadrant": "NE",
+          "minerals": 9,
+          "gas": 1
+        },
+        {
+          "slot": 3,
+          "xPx": 288,
+          "yPx": 3760,
+          "quadrant": "SW",
+          "minerals": 9,
+          "gas": 1
+        }
+      ],
+      "fourCorners": true,
+      "allGroundConnected": true,
+      "equalMainResources": true,
+      "listTitle": "(4)Largo_1.5",
+      "sha256": "4710fd3d828e3a2e09e07369bfdd47be77dcd761a907ec589b0c31bf70700ffa",
+      "source": "resources/공식맵 2020-2026(20260920).zip/2021/(4)Largo_1.5.scx",
+      "placement": "v1:128x128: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",
+      "layers": {
+        "version": 3,
+        "file": "(4)Largo_1.5_4710fd3d82.layers",
+        "bytes": 50500,
+        "walkPct": 73.65,
+        "buildPct": 54.27,
+        "regions": 69,
+        "chokes": 13,
+        "rampChokes": 1,
+        "plateaus": 16,
+        "startCount": 4,
+        "joinedStarts": 4
+      }
+    },
+    {
+      "file": "(4)Metaverse 1.2_c28ab403a8.scx",
+      "title": "\u0003M\u0004eta\u0003v\u0004erse \u00051.2",
+      "tileset": "Space Platform",
+      "width": 128,
+      "height": 128,
+      "startLocations": 4,
+      "expansions": 18,
+      "mineralFields": 128,
+      "geysers": 18,
+      "totalMinerals": 160792,
+      "neutralObstacles": 5,
+      "terrain": "open",
+      "tags": [
+        "open",
+        "space_platform",
+        "medium",
+        "rich",
+        "many_expansions"
+      ],
+      "tier": "extended",
+      "suggestedMissions": [
+        "annihilation",
+        "resource_quota"
+      ],
+      "starts": [
+        {
+          "slot": 1,
+          "xPx": 3776,
+          "yPx": 3824,
+          "quadrant": "SE",
+          "minerals": 9,
+          "gas": 1
+        },
+        {
+          "slot": 2,
+          "xPx": 320,
+          "yPx": 3824,
+          "quadrant": "SW",
+          "minerals": 9,
+          "gas": 1
+        },
+        {
+          "slot": 3,
+          "xPx": 320,
+          "yPx": 272,
+          "quadrant": "NW",
+          "minerals": 9,
+          "gas": 1
+        },
+        {
+          "slot": 0,
+          "xPx": 3776,
+          "yPx": 272,
+          "quadrant": "NE",
+          "minerals": 9,
+          "gas": 1
+        }
+      ],
+      "fourCorners": true,
+      "allGroundConnected": true,
+      "equalMainResources": true,
+      "listTitle": "(4)Metaverse 1.2",
+      "sha256": "c28ab403a8e7cc5c9e9b12130edc45de378f7d42e0fc156def46b90597c5924b",
+      "source": "resources/공식맵 2020-2026(20260920).zip/2022/(4)Metaverse 1.2.scx",
+      "placement": "v1:128x128:nZdLbtswEIaHgLmmC1hrHSLI2hRQry0B4i4Aj5Kr9Qa5CgNLOxfsPEiKkuUgjYA6Kj++NJz5ZwgxhhijghgNgDUBALABLLabWB7milo12D/C6weQ4wQT/YT8/+VpuX/FFb3WvIz3afwe50X1LqfGlrma8lTyvBQeZXws/GXDofzsc5z6LotUfFk/Gtp/iOv1ax7k3zPe4toCNjzbU/VaDL9rf7KAmna5SufRdfFLfhm+4BDPl+HGBnrCo3Pxx9xkHp7xM/HbHqfvRyN652Y23cb/DPdXwvlVDM4PzinuhAHQaxBXwgloL9TTqiOkQy8cmw9W0SoYNCq1tbYHOOQD5HbEYCFxbx2AU3PmQE8fuzzejK7pXRMy7zDYYI7XAbuNNN7xQ+MbbLp8YrBQ86xomhXXuA8/5y98c4/j3etiHu+0Ej574cfezTV3dAALB+seeFi4WfhH4nPLnKyNfPKb8TPFjWeDM+emFTc1D49cTQvHGH3gOjK/E48b/oZWgbiMj4ANlX165xpbczU6xzoS5yhf60Jcvo9Oki3CQ/CoHJ/qYj8z4ILA/u40OYEbPmt+bVKz434ADbX6gfiF3tzAzTjvIb2w/7leO1aANOw48DzoPjPrJ3PyL9+I89E2xQvZ53g99j8ZZtM8Ek1GWT0qG1LEybp4spn7xqJTj3Pmkxd365K6eJ4sGZ7cO3HWPeK8F5v4FAuPicuaiWeHns8iGTSe4s+m+Irx5tl88Zw46Gh17JPAR1QycCndhbxk3oyRhMgRTsrB/E6/Z+GWAaelcDPhjKskTaKZqcUkicG/Zkk/OQEFzha87Q2HDTd94kklMtdp/nOflkKVOt+SlOOm9F3wu4o113m8/XvjDu9j3Bsfm79pfrs/Xt2zuGY+ySklniXW5P2tv/+mv/v9z+wXpDMua5b0vYznbEoORSmDzkdyI4oDnQ8mE3K3E0u/7BwulDcGyF6Ajn1ynDFT+UBBcehVOYWuY//M/nUV//0s/rX4p3woK74q/nvL/m324iMU/y/x5ay22pX4Yq5mclM+Cq97N+q+8OBL/I5yMhzfzJscvyn+F33gb/E68aQvo1vrh2uyvlT6hKqH+iRKl/VJOOrbXOubF30jzlGGOrbmMm8QMeZ+D/rKVvEx6W8Tan0u+rvo91rfi34n/cf8UXPKD6/fzx/fyU/tlxw/fD8/5vyp1/m1f8y/08Lbh/zc6K62b9ePaw6/1vXBCRbu57cGTls+vub64jooOG7rjwPXJ+zm11zf4KlifXMp9Q/VLwesf6DUT1wflfrJRn3i+ivXR+Qyh/Ju+T7SwO9fx9J2PJS+p9/q1Jf6blu/4VCp76r62xxPY3M68GtVHy71a6ovn9SvLSc8TIfTz+rbNte308/ra6rfn/JO6vfup/U/SaB64B/V/cP0OtT3kfX9r2TMnfvft+5HlBHaLX9Z8Xt9//rf+53cH5/f77b3x63/8NQq7PFyv22/uN8+vf/m+3V4uF9D5V98y0H/rvwLas73ew21/8E/",
+      "layers": {
+        "version": 3,
+        "file": "(4)Metaverse 1.2_c28ab403a8.layers",
+        "bytes": 50016,
+        "walkPct": 82.98,
+        "buildPct": 60.13,
+        "regions": 73,
+        "chokes": 53,
+        "rampChokes": 23,
+        "plateaus": 25,
+        "startCount": 4,
+        "joinedStarts": 4
+      }
+    },
+    {
+      "file": "(4)Neo Arkanoid_2.2_3f4e84314b.scx",
+      "title": "(4)Neo Arkanoid_2.2",
+      "tileset": "Desert",
+      "width": 128,
+      "height": 128,
+      "startLocations": 4,
+      "expansions": 8,
+      "mineralFields": 88,
+      "geysers": 12,
+      "totalMinerals": 132000,
+      "neutralObstacles": 0,
+      "terrain": "open",
+      "tags": [
+        "open",
+        "desert",
+        "medium",
+        "many_expansions"
+      ],
+      "tier": "primary",
+      "suggestedMissions": [
+        "annihilation"
+      ],
+      "starts": [
+        {
+          "slot": 1,
+          "xPx": 3776,
+          "yPx": 272,
+          "quadrant": "NE",
+          "minerals": 10,
+          "gas": 1
+        },
+        {
+          "slot": 3,
+          "xPx": 320,
+          "yPx": 3792,
+          "quadrant": "SW",
+          "minerals": 10,
+          "gas": 1
+        },
+        {
+          "slot": 2,
+          "xPx": 3776,
+          "yPx": 3760,
+          "quadrant": "SE",
+          "minerals": 10,
+          "gas": 1
+        },
+        {
+          "slot": 0,
+          "xPx": 288,
+          "yPx": 240,
+          "quadrant": "NW",
+          "minerals": 10,
+          "gas": 1
+        }
+      ],
+      "fourCorners": true,
+      "allGroundConnected": true,
+      "equalMainResources": true,
+      "listTitle": "(4)Neo Arkanoid_2.2",
+      "sha256": "3f4e84314b43b23d35f21913c8a9616a3d0035ec8d98890053f3bf2b31ba3385",
+      "source": "resources/공식맵 2020-2026(20260920).zip/2022/(4)Neo Arkanoid_2.2.scx",
+      "placement": "v1:128x128:nVdBbuMwDGQQ5FZA9sHnfCFAH6AvxIee89U8oIC/okDrmwEtKZISJTvdRb3YxtGEFkUOyXFK5nJAV6DbmJrL80fGD2BZccW8WKTd88MBIM97j6e6/1vwk/E/adlSjG/t3+7/yQ4EtN9bg1cH+evuZEHwUL/GZmP72R3D04KX5//hrzvHdf/Q2tMmXtfl0/XHdPBq8UePTwbHx40NHgHtbzV+DhI5UM8Hw0P9Yny6IO4LByBM2WPJH8B8gmb74XWyeJicdQD3wwWDD/OU/Sn4zPaSH7hPc2t/fTiLD/PY4mEkh9MHur8R3u6vDm+OzDd8/og3vjnAhSw5/x8wnNr4LsAJcDV8S8efKyFnoGOV8EuA8becwIXCvsiPFzDcQwcgoEMO7aKDU14KhjsUuS1vrVFUDlFMbhoZxUPlEAaXblq8LBfuOMaZBUGWPcdOkq4HUg7gZ/QU7EsxZY9unEMKOeJ3IUvbUTCHjmtpGLto55LAHJ0gZjJ9iaebqUmM8Zq3jWg/Ffuov3Owyrbo3wueBSydcCb/fN4f2eLx1oX87yZWo9Na1ydhYDjOEb0aa00jeaS6nmeN8/0EQnEQ8pRERqaI5I+Kf5BUBA0jUUAOFWvb3JL+bRupa/oJJ83WlyQ/Vk4ag+/S79ZdPywPXXDXwni82RZv7dV5H5NlwrIZr+oTHUagLZ98JIPLmrVPZXBFgKPxhFarditzcs65lk7BPeVQayVfZ7x5pGs5+xUAD5IDDerg1bjHw1auYELmtIX3OD6+7H+AB6WnCz3cnXjb4+FgUre42q85tHvclZbl9v6BHNvnitZR8cP5U2dt0iJl5az1xmaUwJXtJb7Jac2SWcaTNldTBJvivuR3rx32dyWgseefT1vH756fvf5wIXJ0V7pbCv+/Ge4d8jv5EbW5LTSCgq0fbv5bndiiNw7qP2n9F3ejhyM9Asaa+4/HxEcXNu0/t9o8IMSYzNghBVLnz/2kKdf+6GiEsgu4wMM/FpyiPbxUSw0y/DGC5+c5MA9RQqxCFBIDUNJRDvDCke95fuTZW6IjbJlW6u80n76mvWjE8ceSwcyfrZAp0kBeZf7cedD0dBpmmW9kr1OPO0kORijzgwl3rvx78gF0fuTx5u38zXT+0vms0kJJKOU4Fs0q497gZv4zV0Q/lNKsIwBzFfD/PU97YP1xsfojQVTJovpltvrFCFTVP9dOP2PqJ6uf5k4/5XH5g/4CyDHepFegpIB293vRl6z/rpdWX17nS6M/11erH7MYMPpytJQhPc1ipOjTr05/3q0+9WhPEbT6emz1c2r0M4b9YTJD5O3wHL5Y8fb8SgZXWvG4f3+4WRyPH7tx0dj3A6W+99T3H3+Ih4P3I1p4/ogT2T6VH9+9/GAO2rYF798fc8f1v3j/lPP/Cvf/9f7r6jBM8R/4O/e74fMX",
+      "layers": {
+        "version": 3,
+        "file": "(4)Neo Arkanoid_2.2_3f4e84314b.layers",
+        "bytes": 46411,
+        "walkPct": 73.15,
+        "buildPct": 65.77,
+        "regions": 39,
+        "chokes": 17,
+        "rampChokes": 0,
+        "plateaus": 13,
+        "startCount": 4,
+        "joinedStarts": 4
+      }
+    },
+    {
+      "file": "(4)Neo Requiem2.1_f63bab5e93.scx",
+      "title": "(4)Neo Requiem2.1",
+      "tileset": "Ashworld",
+      "width": 128,
+      "height": 128,
+      "startLocations": 4,
+      "expansions": 13,
+      "mineralFields": 119,
+      "geysers": 12,
+      "totalMinerals": 160100,
+      "neutralObstacles": 14,
       "terrain": "choke",
       "tags": [
         "choke",
+        "ashworld",
+        "medium",
+        "rich",
+        "many_expansions"
+      ],
+      "tier": "extended",
+      "suggestedMissions": [
+        "survival",
+        "timed_raid",
+        "resource_quota"
+      ],
+      "starts": [
+        {
+          "slot": 1,
+          "xPx": 320,
+          "yPx": 2064,
+          "quadrant": "SW",
+          "minerals": 9,
+          "gas": 1
+        },
+        {
+          "slot": 3,
+          "xPx": 2112,
+          "yPx": 3824,
+          "quadrant": "SE",
+          "minerals": 9,
+          "gas": 1
+        },
+        {
+          "slot": 0,
+          "xPx": 2144,
+          "yPx": 272,
+          "quadrant": "NE",
+          "minerals": 9,
+          "gas": 1
+        },
+        {
+          "slot": 2,
+          "xPx": 3776,
+          "yPx": 2096,
+          "quadrant": "SE",
+          "minerals": 9,
+          "gas": 1
+        }
+      ],
+      "fourCorners": false,
+      "allGroundConnected": true,
+      "equalMainResources": true,
+      "listTitle": "(4)Neo Requiem2.1",
+      "sha256": "f63bab5e93329667d8083f2a9a18cc831bbb20da807e32bee75c218872241771",
+      "source": "resources/공식맵 2007-2012(20260720).zip/2008/(4)Neo Requiem2.1.scx",
+      "placement": "v1:128x128:bZe9kts6DIXBWaumi91ar7BN6qVn0kd3YtZ6/453Vqx5cQ5AitZeTSaJ/YkEiJ9DOGc8H4foUxufHf//yvbUtvNvCSKH8ZYXkWZ055rc2rqJFOftn+Ug170W/yrKzJN+gV3b7jZzgNE2XibHfzuH/Rc+lvLZinqdxscLj3c923KuN37ur0trC+f6iJMK/COP4HG2X/Dls04f8VKY+eSO89sIIIgUxgNGxNcPDkOyLQInq31sf5YXHtW9Fz6th/uxOM96sCuH+2XPahfc8rK+clGuDiiPnrdFttl9ICmaZNmMjwMzemvBUuVVePypAPgaeE04/11eC4TLaR8HyBr4w+0/z+W0X1GFrbsdPD8pe4hyPHg8T1vw/aVzxkA3cT7sL+5ffcP+GnarROU3vLCHQg7PwLEJag1tk8iZPphJaIKgjqLWarYKJGcFqyu6dv20VhHZZCkjfe6KBZFZhgOijie6/m2uOG/tGwG83eWd4bCjqKlcv8KGKGD9lr4e7dGP7/x+F0bh/X3Ttv0K7eTswvUI2kuS4luA5cBojFag56UdscT4ceiLO51Zy1jPAis4UNGPFV+U2DkiVFd9AQEpSDe+KL3mEHs9+yN41tXczmiZ/ZWc2bDQdsFyHjqPn5rcbJqFwokS0VJCHfPmLGbbOaL4hpBv7PKHeqRnq38zfMjq0ScrVrpsuce78ybTQ98fFvFqPRtn7sEcgqX18rLYg0HBSgzCuRyVsfgGWQ+VAvl9c75M2czfENpmTeO7y+B7xV75F3hVxbTHWoZ1T7GnqCNls+uxdPeZ/Tb2z87vT0uLxQY7Qs633Bbv/e3klF1cJ7iPdu9N1RiA/LdS8Sx+k/5/yG6ZbRscrNN15nyzyEc7BI2/cB4hV6+ydZtXj7hn7ZDCAJdXTNHKaBbjyysX356xgp8/uHTze4FcvP3gZbiHHmvh1XyJ8sKztMsjlld6SWm/8g3lv1iK8mjQibP1WrArp4RLAJ6Z/VW1zr/h8JXfNeCJOfyZPXI992/m8JTaK1cjaqMof7Tr/loA7c8TPazDygFJ+HE+RojdDXbdwDOkf8jz/3GcsVovXyPsvPaZqN+K5SwgOF+ZPfhbPbPYTtX1gGWbiSiwqfObyJ35p3P5Bx+dyAs1L7srYnvhCUpHbg2mx5eZc2JDE1bnYq473lKzBpy5RiimyTz9273DVzlU18PkXm3jCCaIGJlO8yZBjHE6Z8Zh3gqcX0efNHI4T5fEG0Dj2ye9/HZRWTtdrsFHhhgWqhRveXYwvFP18pt6gQwlCkr0G1Orp2B2Y4lkeFDPkRT/MmLajuy3/DGGqs699rNtUDvvry125+yZw0muG0S7l1fPh/IaD95mi3zO3GolcT5lv6ZHGPq1fzDUrupCA7dvOSfiZb400FHQkZPHRcz+zb7a1ULxSrOR1edI9wUeFm80zjxPP2Gxkb6Y5Ic+8xhPrg3QKHIZE3efU5OJNMZPbzSbuHvB2o+SGjH4sNFicsKZwGK9/0qoF0mMIjiT1sc4+tx5tZFNxIoyeYXDPgdd7IghpkzaFu+0D8FkK3W9WNyB+JmYYYQZ9jvfPYCce53Xia9uID1McNay5TgJHvm3j9FoVp3/bOI/HdACSWOmkKCNoldm5xqhtFUbo40z10PvEMFnlsE1DnKbOA5w5GUZM82Dc9jgK34JaevAQbvfBTPsEOyVo4GN0Z6IpBP2eWUuV74+EaIyOZg0+8cpzqzkC08v8n3h9uvKftp2/u9LANxe7ttPnAEIVq5WiqYwbf4t7D9H6t9qV274DG0KwLH0ibZm45f1TLJZzhfOFkGO6uDs/NtcIZE/TvJ/",
+      "layers": {
+        "version": 3,
+        "file": "(4)Neo Requiem2.1_f63bab5e93.layers",
+        "bytes": 44977,
+        "walkPct": 81.55,
+        "buildPct": 54.21,
+        "regions": 32,
+        "chokes": 17,
+        "rampChokes": 8,
+        "plateaus": 22,
+        "startCount": 4,
+        "joinedStarts": 4
+      }
+    },
+    {
+      "file": "(4)Octagon1.0_6aa644933c.scx",
+      "title": "\u0007Octagon \u00051.0",
+      "tileset": "Jungle",
+      "width": 128,
+      "height": 128,
+      "startLocations": 4,
+      "expansions": 12,
+      "mineralFields": 116,
+      "geysers": 12,
+      "totalMinerals": 174000,
+      "neutralObstacles": 0,
+      "terrain": "open",
+      "tags": [
+        "open",
+        "jungle",
+        "medium",
+        "rich",
+        "many_expansions"
+      ],
+      "tier": "primary",
+      "suggestedMissions": [
+        "annihilation",
+        "resource_quota"
+      ],
+      "starts": [
+        {
+          "slot": 0,
+          "xPx": 3808,
+          "yPx": 3824,
+          "quadrant": "SE",
+          "minerals": 9,
+          "gas": 1
+        },
+        {
+          "slot": 1,
+          "xPx": 288,
+          "yPx": 3824,
+          "quadrant": "SW",
+          "minerals": 9,
+          "gas": 1
+        },
+        {
+          "slot": 2,
+          "xPx": 3808,
+          "yPx": 272,
+          "quadrant": "NE",
+          "minerals": 9,
+          "gas": 1
+        },
+        {
+          "slot": 3,
+          "xPx": 288,
+          "yPx": 272,
+          "quadrant": "NW",
+          "minerals": 9,
+          "gas": 1
+        }
+      ],
+      "fourCorners": true,
+      "allGroundConnected": true,
+      "equalMainResources": true,
+      "listTitle": "(4)Octagon1.0",
+      "sha256": "6aa644933c7e76bdbe305517cf7fd67bc641ee64d903a43ee8ef9c4c6867fe05",
+      "source": "resources/공식맵 2020-2026(20260920).zip/2026/(4)Octagon1.0.scx",
+      "placement": "v1:128x128:nZfNitw4EIBlvM0enWUwe5xXaPDmtiBfcvcSiznuo/SrGfIAyWXew6DJrU1t/coltycbIpjpbn8uValUPxIAQMxxgS7QWLsVnvjbHWCAHHPGF5iv0IYx84dyiBAj0ECOAwG93RUOGXLN6eO2c8TxXR5Zw6N8DDFGlT/jt4QGK7cRNuH09HOiORxHG9Nm8veKsw0Zbp+2an6cEIxnfrR5+/DfoitXD51wlY/Z2wfsv6w8FwM9b0LU+XOOLJ6h3dCGRngQ+Symyxa0vbiVHoVKv4x2FD608tZzsb/mX3cOJ3yVzac13M94Fh5xKY6jle2YUvoYs8kXrqtoZ+IWXMIjR6bOP6c5fVd+3eUjuwlE3jjNGRYMb1VAfEop/KWcN2EhteaeENA+mrfIg3dAJzzIHrGT4Qv+2Iq48Mz8ypzke0IrL4m5jFVWFKZ/LvYIPF9szulSJLrpwGnS6Td9gr5IB94W+bdn5akXTq6iWBpTv6JiKFzVTcbZjPWcX+beONBeHTmpE457foecXl8q/ThkmVfcBZofua4gVVy8Bamf3+ND4RQA8C+iFf9mJ/+V7a/5YX4am6T/Uf9g3L1aeN4fvsrXF/+C59/lKxmQ0EviP9i5hhMbEMbeeDQO7l3HW7JxVy8GhGDexp28xuuuXgxA+Z1jzOzqxYDCJ+bjtKsnZZfmGr38NO7qyYAmKO+Efwi7ejKAYloi/3PWXd12fuNcEh61H82+3PSUhMaBNXzz/Pedg36peCc1xvOq4LU/wztrc7/IS//7MUdHXLtHHq00cn1r3pEv/fGBZ8/jD3k+41QftDvms/nVd//DoxbEX+XwM/xKH6+e/1nx8YG/MB+gBCEWS89TI3p3PtXxy6VwjB+F5yfkVfxLqRz7q/B2nOv86SXrSo6Oqc6/dODhmL9t6/jEvMr/2PIC5MAh8lX9sLhxvKo/FcflHOuXxZUvmL7+6eEo+Irq66e09i48Vlwtxdy9He/q+m15LnwWbvUfe4XFiZ+/9Kd3eOlv2KvQvhUO9h14MHlreI1w2stEOfWm8ug/7pl/OA6e7z254iuXsRfp5SecQ7PjU8BiuaQdtNeTnJ0SllKHhDeh/PpwsTNLxYOdbFgeTjj5H5/NPU0fha9cC5ivFq0bhREeowfV0wj3+fZFixTzNqT5slBbjnaGbcEd3Z5ofYsVp4FuOO2qPGr89Ys7vOs+tboO5LNyvh1FirNFlvfG94siLxZQHC+lFA3Em8VfHzx/xv8bNK5cReFa6roHzvJYa5j/Hc44HcGk1A2N8VgVxLveG0Dk5+P5HldpBXHEPLotrrmIg7MFAaHbUt2PeAPkSK482N0nwilPevTXAzrqP/DtaJ/csYx/2qr7Hc1P94e7m7/qb3fh1slu4eDf+2F+65/Z+l/I3j50qFxPsu5fufIW7i94sfSbWMlDxXPNo13Ao/I3uqQTp0u63H8GSqjRUhuBZXW440sQu/8A",
+      "layers": {
+        "version": 3,
+        "file": "(4)Octagon1.0_6aa644933c.layers",
+        "bytes": 43285,
+        "walkPct": 70.85,
+        "buildPct": 55.11,
+        "regions": 12,
+        "chokes": 20,
+        "rampChokes": 14,
+        "plateaus": 29,
+        "startCount": 4,
+        "joinedStarts": 4
+      }
+    },
+    {
+      "file": "(4)Pantheon1.0_d9b058da5e.scx",
+      "title": "\u0007Pantheon \u00051.0",
+      "tileset": "Space Platform",
+      "width": 128,
+      "height": 128,
+      "startLocations": 4,
+      "expansions": 12,
+      "mineralFields": 116,
+      "geysers": 12,
+      "totalMinerals": 174000,
+      "neutralObstacles": 0,
+      "terrain": "open",
+      "tags": [
+        "open",
+        "space_platform",
+        "medium",
+        "rich",
+        "many_expansions"
+      ],
+      "tier": "primary",
+      "suggestedMissions": [
+        "annihilation",
+        "resource_quota"
+      ],
+      "starts": [
+        {
+          "slot": 0,
+          "xPx": 288,
+          "yPx": 272,
+          "quadrant": "NW",
+          "minerals": 9,
+          "gas": 1
+        },
+        {
+          "slot": 1,
+          "xPx": 288,
+          "yPx": 3824,
+          "quadrant": "SW",
+          "minerals": 9,
+          "gas": 1
+        },
+        {
+          "slot": 3,
+          "xPx": 3808,
+          "yPx": 272,
+          "quadrant": "NE",
+          "minerals": 9,
+          "gas": 1
+        },
+        {
+          "slot": 2,
+          "xPx": 3808,
+          "yPx": 3792,
+          "quadrant": "SE",
+          "minerals": 9,
+          "gas": 1
+        }
+      ],
+      "fourCorners": true,
+      "allGroundConnected": true,
+      "equalMainResources": true,
+      "listTitle": "(4)Pantheon1.0",
+      "sha256": "d9b058da5ee71ec4b1c182fae55ae0a41ac3fa5212dcc033a022536378e9b0ae",
+      "source": "resources/공식맵 2020-2026(20260920).zip/2024/(4)Pantheon1.0.scx",
+      "placement": "v1:128x128:tZfBbtswDIZpDMKO7sXnPcQeQCmG3BXAOvtJir5a9wTrpee9ggFXtwSaSJGSJcvOumICYjv5QsoiKemX99h6mMMHAJ/DDU638IP3V88Nue8Sv/6I3Gf+7v034S94XdEl2nvhrxX3mevlmNOVnp345v51xe2x/WnDl4I/ENfcQ+CVf6veI97xb7v5sP8JjrlXRYDhZG2OP91afPaUxlk8Zg7nc+Dw9ITpNTfuKw2B7cEo5HAT9wt/4GztpeBFfujrZBVyY4Xr3EXkFrlNfKntLfZirTKV/0U4N4cGett/bFPkjfezwziMFf/dU7QiV0YZ9i/hmzrgzKT3Jy7xC4Oe+xaPDiRizC/nxEECn3j4JwbHMEe3oVknHCIH5txGesaBo6lV8YtQnMSZxyv+LfNQqxy7NXexkiRM/8yvLW6Fp/wU3Ar3h3w6VZxyx1e0NxVfN+SWawjafLJcooC+2hyXyB4w6nt8PubGtfgl8VgC+/Z7nNqamy0+MTdtPkDmA4xrpKTSqBmX7EMxpRyvOVfgDpeioDX3E9xJqu9xteWG3UsHzD3lXuXuZQT4Y5hafv7Vm7GT0X15EX4acAXvaXEfO4kOOowRPA2yxCTuvMYJM1XcZ97jspK4FHdYMseaD2Ex5bX3OddM5thu0fwe98qqLTfWyAbRtd9Ppue0Nz5Xjf8gPq34Itcz58c28jMvvZ9xCZZFo8rvnOs75v+oPv6mvj5bv8X8mD7Cq/mb5+cjPHbbmZ85SaUPc5u2EFYq0wG39ziuZecGD6WkhLfsQ371Dsd3ovrY4WsJsMftHS7iJvFq/5HWufb+lbTJ+6qotpyUxJQ29ooD/Dfe8xbOW4itVQSQIkk6Ykr6w7FfT5JyzaN+EY7zOrSXHuKyEEyDPgrbhXAzXH2SvBQi0k+Ji4jvEyf9FTnKpzzKLUc7l/Q3csf6023ktWeec58W34aEiFwX+vWNOOnP0p79v5LEiPqz4po5FO+/9h4YcdbfpNVX4j2euSiXpEaFa3n7cFh4i5zOB3QWKI9HPsm9Jp/96uCBUgG2PB1c8FrZm5RFyUx5PBrdMb/Yfb7gDgcFlwOppOh5gF17CqAquQ5n3aI+prb/fMRB8rXh/3vFdXN8kX9BsvjyeBdvGp5/alidD4VT5B/Cj48dp49OFjxjwob9Bw==",
+      "layers": {
+        "version": 3,
+        "file": "(4)Pantheon1.0_d9b058da5e.layers",
+        "bytes": 44819,
+        "walkPct": 77.93,
+        "buildPct": 41.19,
+        "regions": 134,
+        "chokes": 33,
+        "rampChokes": 25,
+        "plateaus": 26,
+        "startCount": 4,
+        "joinedStarts": 4
+      }
+    },
+    {
+      "file": "(4)Radeon 1.0_7633334f72.scx",
+      "title": "\u0007R\u0006a\u0007d\u0006e\u0007o\u0006n \u00051.0",
+      "tileset": "Space Platform",
+      "width": 128,
+      "height": 128,
+      "startLocations": 4,
+      "expansions": 10,
+      "mineralFields": 106,
+      "geysers": 14,
+      "totalMinerals": 159000,
+      "neutralObstacles": 0,
+      "terrain": "open",
+      "tags": [
+        "open",
+        "space_platform",
+        "medium",
+        "many_expansions"
+      ],
+      "tier": "primary",
+      "suggestedMissions": [
+        "annihilation"
+      ],
+      "starts": [
+        {
+          "slot": 3,
+          "xPx": 288,
+          "yPx": 272,
+          "quadrant": "NW",
+          "minerals": 9,
+          "gas": 1
+        },
+        {
+          "slot": 0,
+          "xPx": 3808,
+          "yPx": 272,
+          "quadrant": "NE",
+          "minerals": 9,
+          "gas": 1
+        },
+        {
+          "slot": 2,
+          "xPx": 288,
+          "yPx": 3792,
+          "quadrant": "SW",
+          "minerals": 9,
+          "gas": 1
+        },
+        {
+          "slot": 1,
+          "xPx": 3808,
+          "yPx": 3792,
+          "quadrant": "SE",
+          "minerals": 9,
+          "gas": 1
+        }
+      ],
+      "fourCorners": true,
+      "allGroundConnected": true,
+      "equalMainResources": true,
+      "listTitle": "(4)Radeon 1.0",
+      "sha256": "7633334f72c8169e43c72221c585fec61c6fb6719318cbefd2600e4f0f840937",
+      "source": "resources/공식맵 2020-2026(20260920).zip/2024/(4)Radeon 1.0.scx",
+      "placement": "v1:128x128:vZdNrpswEICNUtRNJYT0WHOIHgByAxaxuuQkVa6WG7Sb3sNRHnoboqlnxmOPgYRUqh5SIPaHsefH4xkAvFpXmexy1TvINQNUzv8U5R4kEMb7W+K+ocYDvT0vuNO8wNZB8AV5n3H6iJoe4JP47Tnv+C1DL2n5uEvE556cKwUUZlry0agFFr1dclsoXp2KsLy3t7DAvtEKbnrmPa/So+Kk5W+GO3z1wBut9Y/fcC4zPhYzmqcPYl6g66ec03jhfnzOIfJZeIbB3D/0+PPZwPZ42BzfmSU3c+Z/xtoi8cFak/lf63tKMQzxUvnvd6iYy/qx5Xw3e4j3AbMeb5iE6QMP24haagFGuJk7I9yAchrrL3yeGt2K17DmZc6nUXPfeo0fTSUfnPgP3keZzh3fKpkeSln4ALIAZ0kC2OIQ9IWRwP75YafER2wzcVABc5zRyp04QuQ3/J5fU0nrwPuE3+9o8IybdESJ1OVbE23t4CWbPHkXFIP0y3vevrfEUWUWhINFZQbe3fwfLypxvjxH2Ttk9GOfmcLi7Si+JLza4i6MhehTqGOl+xi92YnGxKcYhebkZCDKY9OYtANbat6Tes7UwTvkV+VsGh8EZJ9F+9HKyshZfWBSN754Eh8TM6RefhOIl2z/gTgoD7aoAUQ23FB6tUMmXIe2Lwo3Ju+HlnY4oE8B2snv7iuUKdzWQNqL3HtHnQIytPWV102c5PBdifv/7GHMybvaWnHs1xyfibtWvquf10rzOud1xmGcWn9iXM7I7wd/mlzHCV7n/H0+hfhZL+d/tr49+Xb1s6ffHfugfVdc2Zf8Y9D+UWb+YU5b/tUY5X9b/qmia7n27+T+wdOX+yP6v1P7R+2vwVYke+XG7f05xRxre3/q8+dRfOAIEc8AiS8xC5pV/FnHpxD/aAL3OL7dmINwYMlifOxYvTq+GoqvEv+i9VJ81uI9if+73M3w+HwB+LZ3PkHk6/MNSEUHB9vnY8iRn52vAMcY+5fnM9nAyPm9Ot/Zhv6Afy0/2MsvHvGQ3/qOJstvrM5v2638SBIwzKKKmH9J/lb2Kb+6bedvXbLvIn/rKcLfVvmf/v77Ij9d5pfwT7z4mfGPZf67zq9hO7+eN/PrkecX+XH+jDeBB/0iz/J7G+oDw7EA6wOr0+fBLOu//otb1Cc5z+qTvfqmGtb1UemW9VnO/2v99in1ZVbf5gZ+oX6GZ/Vzu67Ps/od+SHxS+Ce/AU=",
+      "layers": {
+        "version": 3,
+        "file": "(4)Radeon 1.0_7633334f72.layers",
+        "bytes": 43927,
+        "walkPct": 69.98,
+        "buildPct": 42.16,
+        "regions": 121,
+        "chokes": 21,
+        "rampChokes": 4,
+        "plateaus": 20,
+        "startCount": 4,
+        "joinedStarts": 4
+      }
+    },
+    {
+      "file": "(4)Retro1.2_a1f86f4a62.scx",
+      "title": "(4)Retro1.2",
+      "tileset": "Badlands",
+      "width": 128,
+      "height": 128,
+      "startLocations": 4,
+      "expansions": 9,
+      "mineralFields": 98,
+      "geysers": 12,
+      "totalMinerals": 144000,
+      "neutralObstacles": 0,
+      "terrain": "open",
+      "tags": [
+        "open",
+        "badlands",
+        "medium",
+        "many_expansions"
+      ],
+      "tier": "primary",
+      "suggestedMissions": [
+        "annihilation"
+      ],
+      "starts": [
+        {
+          "slot": 0,
+          "xPx": 288,
+          "yPx": 272,
+          "quadrant": "NW",
+          "minerals": 9,
+          "gas": 1
+        },
+        {
+          "slot": 1,
+          "xPx": 3808,
+          "yPx": 272,
+          "quadrant": "NE",
+          "minerals": 9,
+          "gas": 1
+        },
+        {
+          "slot": 3,
+          "xPx": 3808,
+          "yPx": 3792,
+          "quadrant": "SE",
+          "minerals": 9,
+          "gas": 1
+        },
+        {
+          "slot": 2,
+          "xPx": 288,
+          "yPx": 3792,
+          "quadrant": "SW",
+          "minerals": 9,
+          "gas": 1
+        }
+      ],
+      "fourCorners": true,
+      "allGroundConnected": true,
+      "equalMainResources": true,
+      "listTitle": "(4)Retro1.2",
+      "sha256": "a1f86f4a622a89f521b80ed4351caf960308eda0bef0e63bd8833c5d57787a30",
+      "source": "resources/공식맵 2020-2026(20260920).zip/2023/(4)Retro1.2.scx",
+      "placement": "v1:128x128:fZe9buQ2EIBHUNQZUIDD1vsKAuTtDqCucB0FayJNAL2qU6RWmtR5BQZz6gQw80eKlHxRYXn1ccjh/HEYIz8Oeqif71EfF5FfwGP4GSKO/A78FR0PMB5b5fTD3jzCpskcjQeb3WHmvXHsszyiTtFnHu0flncu2vr9cOFoqyMP6Xn4XeZH5Vgoh8qzPL9dLJ8+7Cee0cgj22CfM8e0+3HEUr9ghpT95w30MybuCo55fXgc9kvj4mHiftoyR1vHxbR7euYQd/k+FfsQrmvcBrMPTZTNl5zLtpvoQwPw+DUIH0xztFkW+JMGDeg8ZPfkHfBY+Iv+bC7eIDYDtEM8Pa0EnN86WJrgezhzsWD0/gn9G6sYKvXSB+/JeF624E4GNHlyzjuyiUM5e7KI9w8A8oVzFU+eI97p1mOlgHh+Fk6KjDGuGhE5OzwZltSK/vFU0zqOuD4pCK6Dd9ItelFklYgTh2oaklcX7z3MXXYdze+a9IM2u7Bq0KbMdcSXJueDcE3sSfUiD/Rv6IS3pHrmOuNCb/CU/OzrPiASbwp5scg720mSHc/yL1YDVvu0fyL/MRZJk+XJDl72Ah+x5io/E5158LiXvC/lid/C6k78kOdnU+P/YH12xprkp7z+9O2bzzye9LsdwjU3ed9M/sxdihzmt0O8mws+/bMLLx6e0+3tLjkPfq14l+vMi+7J42c8Nuax2eNa8ptynzg020WeU565Y09Oj3iWx/WupuHMm4cL97gobykh/Pycz/yp/nB8NNymDsrd08Kj+StFqzmWU1AIllwPN3X6ovIDZ7pxhMS1BniZbeus3jp18nRwkn96P+b5E/+bf/yWuEzwI07aPhrLv3sKvC3mSCKOYIfvLQVu4jTxvNE5jFqF59fuKv9YPGgFbOfNX+X9MoGF2CRfanlyQBOsdMNj6c7yMPedVVg6U3+/ykP7bgcM++oqD813PfhH0C+1fUrTEd/+j6OU7dp/xiV/hjR/4b9SPnjfVvGRMsBCY5BjZTrii2Z4NNvhWo2FKkEjVUcOXbANQFUc/OaIU+grp+p65vHLm+PUER4WX1QulWeXwDAqX3+5yD9z9qYzv+AdyVe93oWv7nnm1frU2Cj8WSwFl/Utaz7ch6NCXVTOblb5Xfiuda4ofckRseRV8bFIaoo+5hBWf2xlP3bwLmViJS+nW648Wf44bHP1+lyetjp/It8ad+4lBUcl7zIX43VZ/VKeEnBpxfhdDlyR/6pVi3qV7qfccBXyeA+9ylPLBaDR2qQzbtMOhPPTUW/YvxaNjnLqyLhXhpFbwnbANP+Q1m+sOEh4cVOzciGbKZWkEjhInf/APFidXnzcpZVxUHV3/8plgOsmW1taGTw6yF7b+VG5tEnWIrqiO+SYFn4/OmyTFzvjk01z6dC1Q6IDjQw5KKfMrPpD7sDicoNpVL5ArO83rMAyBy5FUtHDuX8lgWXa4PF8ROvu8gXLbhjQThRHccv6ViO0qYZ397Xf+BfGfPfSflJ436G0Ew5eY93At8KXRs8krj4x3eBynQwaINyufOmq9rm+u/xBlu7qHeYOGbRxk8MjaZDuJIVndplM1NMLWnW3STeqU4sdreiE0oKol5jy7pW5c2mRz3lh4xQwqYPO6yMe5iv+EfnaPqGcX244Lu/AOOa7XYN57ljcPZ3ZTy7Ecazt6+ydON+eJ7ljmv1GrRlcNO3s1zMeY329p5KcsvM/",
+      "layers": {
+        "version": 3,
+        "file": "(4)Retro1.2_a1f86f4a62.layers",
+        "bytes": 48834,
+        "walkPct": 69.65,
+        "buildPct": 45.47,
+        "regions": 57,
+        "chokes": 15,
+        "rampChokes": 1,
+        "plateaus": 17,
+        "startCount": 4,
+        "joinedStarts": 4
+      }
+    },
+    {
+      "file": "(4)Revolver1.0_009b746dc7.scx",
+      "title": "\u0006R\u0004evolver \u00051.0",
+      "tileset": "Space Platform",
+      "width": 128,
+      "height": 128,
+      "startLocations": 4,
+      "expansions": 14,
+      "mineralFields": 124,
+      "geysers": 14,
+      "totalMinerals": 166800,
+      "neutralObstacles": 0,
+      "terrain": "open",
+      "tags": [
+        "open",
+        "space_platform",
+        "medium",
+        "rich",
+        "many_expansions"
+      ],
+      "tier": "primary",
+      "suggestedMissions": [
+        "annihilation",
+        "resource_quota"
+      ],
+      "starts": [
+        {
+          "slot": 0,
+          "xPx": 320,
+          "yPx": 272,
+          "quadrant": "NW",
+          "minerals": 10,
+          "gas": 1
+        },
+        {
+          "slot": 1,
+          "xPx": 3776,
+          "yPx": 272,
+          "quadrant": "NE",
+          "minerals": 10,
+          "gas": 1
+        },
+        {
+          "slot": 2,
+          "xPx": 320,
+          "yPx": 3824,
+          "quadrant": "SW",
+          "minerals": 10,
+          "gas": 1
+        },
+        {
+          "slot": 3,
+          "xPx": 3776,
+          "yPx": 3824,
+          "quadrant": "SE",
+          "minerals": 10,
+          "gas": 1
+        }
+      ],
+      "fourCorners": true,
+      "allGroundConnected": true,
+      "equalMainResources": true,
+      "listTitle": "(4)Revolver1.0",
+      "sha256": "009b746dc73ecdfa04cebfa067dfa0e95feac33ace42e2b331999a7c21e9200a",
+      "source": "resources/공식맵 2020-2026(20260920).zip/2021/(4)Revolver1.0.scx",
+      "placement": "v1:128x128:xZdLjts4EIZJxFzTWWitK2TQyJpsdHodNmKuddXkBL4KG5TXTD1IsSQrciYIZmS0rPan4qse/JkKXSqVYpW6BDMofi6rS+PN6hhM9Amf/ZqryuFivmdfmJeNvVteF/z37V15YO8e9E+v2yS5Tc3+SndLiyI4/9+Hp+j9Dz5G/Z3aU14Or/KXEKP5sebSvkQTYlnzaxZ80v5WDuyLrj8LfpXcpjvuHnBs4JDTv8ec7DN84NvB1/74M6+rkw0u/Cb8UKZun+vvtG72fCIeN/6xKcRb51M0baDQ2QidpSlihzYY/F3FG7SoZn5lQF6MQucpvgfsUV3YJ5G4Veh8xffEnMc8JEovpV5fgdOdEswGzpS3d1o2/aXZf/S0kF8HGpIKN+Jmav3fmE8DZeo58Cpo+LMnbNN59rrBydq2BgZe+nAZPpWcl7WXnDq7xCSTR3ALRs5eaH10uue0WtA+olEtPNluDlkHUyyigWSrnzP7F/OL/XttccXc8JAbLzqs+KTnNR85TxrnXplTwJRzbByH4gXnp7PmsOJqGIYtv5i5cnjD+rhtP+pUKVyWZyftJ5VUv5Lb8myV5HnL3ZqXLS//B3dDjJcjez2P/oireQmdfd5jU/Jz6tWnJbY9LRjCo/4GPhsT1wwIkKXxKXIlQD4lTieoF9wFpXjmqjRTbKO5o3pShwb2XyNmL9pjBsf3wvWGw2/0mXnJY2HuOGKZQzEgnjhTyJ7nXMOfykILYnpcQP0K3TX4ZLY8rnn8t/xR+4fjs/5Zv0Ld4/lBBXx9ftZifuATnP9HVSAR1BeavxXrA/6bsFNcs9HjUG6lJXhdf26Z1p8DoK1/819xrvnP4af5b/F/Ef4vwv/QAviPYqLFF7YGY+nxV4MSgxf6oGRVp934t75vmf361JJ6HtMebz/6ZZH38sP9J/mf/377pwfcqvv6J+pnmvznLf8GS937lvW5Psn6DrprOz/SYbbvL1t7tdpf6obmFl7dDFjX/W1tX/c3D6OUwqnVz1bE0tj3V+rmMnipbuX+TBv3hTVD+uX+bnCr2dvfUSK7uv/f64NM+iFb1A/ErwtXNSk0pLA+BQjRd19ThfY1lEmkX16avvmncp6LfWN9w8rJ073qm4TdTMOMxXCS+gpzs4ysr6o+i1KfxabPrpSVXoO+M10/ghi0Xjd9V0bIOrXWhwoycV7kP9oFqT9N/XZdnyapP23Vp26lf3M/N1SeBXdQoJjv6+P8lJ9IP7tmn+/1/5H+3vLrjr0Jh/aTCf38cf2t88uKh7fBHNi/wDakl/ORe3C+yvfnM+TL+exJDmB7vts7v/7Z+fNP7d0De7d3/l7O1154X5y/l/P5nr1irqT9Tw==",
+      "layers": {
+        "version": 3,
+        "file": "(4)Revolver1.0_009b746dc7.layers",
+        "bytes": 48538,
+        "walkPct": 78.44,
+        "buildPct": 60.26,
+        "regions": 65,
+        "chokes": 37,
+        "rampChokes": 20,
+        "plateaus": 31,
+        "startCount": 4,
+        "joinedStarts": 4
+      }
+    },
+    {
+      "file": "(4)Tempest 1.1_75c14bb09b.scx",
+      "title": "\u0002T\u0006e\u0002m\u0006p\u0002e\u0006s\u0002t \u00051.1",
+      "tileset": "Twilight",
+      "width": 128,
+      "height": 128,
+      "startLocations": 4,
+      "expansions": 12,
+      "mineralFields": 124,
+      "geysers": 16,
+      "totalMinerals": 186000,
+      "neutralObstacles": 0,
+      "terrain": "open",
+      "tags": [
+        "open",
         "twilight",
+        "medium",
+        "rich",
+        "many_expansions"
+      ],
+      "tier": "primary",
+      "suggestedMissions": [
+        "annihilation",
+        "resource_quota"
+      ],
+      "starts": [
+        {
+          "slot": 0,
+          "xPx": 3808,
+          "yPx": 336,
+          "quadrant": "NE",
+          "minerals": 9,
+          "gas": 1
+        },
+        {
+          "slot": 1,
+          "xPx": 3808,
+          "yPx": 3760,
+          "quadrant": "SE",
+          "minerals": 9,
+          "gas": 1
+        },
+        {
+          "slot": 3,
+          "xPx": 288,
+          "yPx": 336,
+          "quadrant": "NW",
+          "minerals": 9,
+          "gas": 1
+        },
+        {
+          "slot": 2,
+          "xPx": 288,
+          "yPx": 3760,
+          "quadrant": "SW",
+          "minerals": 9,
+          "gas": 1
+        }
+      ],
+      "fourCorners": true,
+      "allGroundConnected": true,
+      "equalMainResources": true,
+      "listTitle": "(4)Tempest 1.1",
+      "sha256": "75c14bb09b4fea7d10437342a2e46003b16cdb393de314e989e60c0658387488",
+      "source": "resources/공식맵 2020-2026(20260920).zip/2023/(4)Tempest 1.1.scx",
+      "placement": "v1:128x128:hZdLbuQ4DIZlGMIsncVo3VdooKd2PbA32dtIEVn6KHW1GuQA05tgrqGG410VNPxJSn7ESYw8VP5ESaT4qpTwOOei/HWuJx42zqX14/SzS01PhGHzCb/yqH3HY+b+Y451yUdd6mB98F74O/mYR707lI9Z3obVMa/yTsOO6/8nz/wBI9ryaJsTJswpTUecD8/WI/D9+npm5gMN7o3H3TveyOUQze6vvX5Nub0HmlND0zue8u3yviOdfroPuJyNqCr2ND6xxQsfmW+O1/DsH8oFUBAdNrw2LsDv1jf1PuO2vwLvuo84wOh3+sWin+tnKOCPOexL4K9ufQJM/sb4T2CKKdBr61ZbYET8QnBwkW9RFIoLHyk/gecFMq92mRdMdYt17uasxov4iY+/4V2IzIs07qc5638JY+EqPhhv+6BcTuDzwYt8YjO8TsY5H6hZgvyoPPMlbht31rUZ02/jtDimcMWu+i5iAQaYgG7GIYvgiW1aFFQuHymwjEWnGMhGmFXnw4NPaTIO6zeQrwOW75TLhryaccifZWvmp8IhL0EF/gyHZj7lPFXt+YCTn8qdZ134gMohCM1rVQB3IVxwepUAj7AIT2jBg8njuTC3Yau72vrmXZdZ1VzS24Zfhjn9a1ODKghzepgqtY279PfMR+qFPy3y8IC7BojIgbej8lY5R1wVVRyvb3kg5/eSMvzvVMyiPBgn8AvNk7odSeSPap/rikO5Dgu4szo4+ATOAT0y58sRP/DIgD2Zr7SFwzbmJqnuRZ63qoX3dBJNcgxAHhd8TbVn508d3HkVJjs+gzcWJjjC37064zW13mHE7l4tvHKF86qc8HlOcmvu9K9kdbjqmaYV95mfp4bdUnjYcn3Bmrin5WNfsL7oKbo4lo8HnI8wwpCDflz4k+7KJm4rNcyWp5C5+Px7LmmQjb/ibuExgQX+fWlrOQ65a7fwJBzF9JqUB/+W15ckwPZJPLNwbivOC4eLe0Qt3ayuDj4+Fx7TxCUAZYT5D7WM/34hki3cbUriUspb4zE9k1MusXBPbDqyEOJ4jtPF68WnzJ3wGmWZPBe+P4R7iWS2zKjZwjzrhJk9EmHm9YZnFx8k9da/tJm5FcdX/phT/5Qu/l673Hdk7jRzt+CPnINve35W8Tam8b50Z0iwSCau6y0TvRXe2NXKTElUDb+bkRb3vJb8LW/m9J/lvC1HehOXS69WOldc8i/aE0Rt5jlytcl40DpAIYkdo5Z2NmtlTUoHD2OF539UTWTdLl+rcn2upc9EPiKXlrtgcwxhKVCSEDPPbUCQ+uCmDZ8qKdSD9hFWQDmH6/6t5lCuhIPyWny9cCwUaJUFKq0HCAfyt7RuQxAGfWmo1nyQ7WfcdRWNP8PB2SmskA9IWG/NucoVEdzpPpZDTfNOCwQqiptiKH1I6VC1CRrXGcL3cLZc3r5hB1HQ+gynYePW3Tms2uT+S5tIt2pfsXSwslQpb7e8w5aSmpzadPMNw/x+9KsmdNdBo69Mn/G8k/HmKx633wC62ZrQjzh9xeelCU573rifIxZQC1yXrzT2IGeRdBbGmy3HiiNCj4uZe0nveCeHS0tfsfsC+Qh5K4vxgJPxoNnxkHO+O3OG3n5jW60PI3TdPV/5hlc3yaleVD/geuZeg+SI34zH4lHH8jG9HPLbFzxqH8xBdsibwgXUx7zPbevC/wc=",
+      "layers": {
+        "version": 3,
+        "file": "(4)Tempest 1.1_75c14bb09b.layers",
+        "bytes": 53278,
+        "walkPct": 75.67,
+        "buildPct": 46.68,
+        "regions": 50,
+        "chokes": 23,
+        "rampChokes": 22,
+        "plateaus": 28,
+        "startCount": 4,
+        "joinedStarts": 4
+      }
+    },
+    {
+      "file": "(4)TheEye1.03_7749529460.scx",
+      "title": "(4)TheEye1.03",
+      "tileset": "Twilight",
+      "width": 128,
+      "height": 128,
+      "startLocations": 4,
+      "expansions": 13,
+      "mineralFields": 128,
+      "geysers": 12,
+      "totalMinerals": 176000,
+      "neutralObstacles": 0,
+      "terrain": "open",
+      "tags": [
+        "open",
+        "twilight",
+        "medium",
+        "rich",
+        "many_expansions"
+      ],
+      "tier": "primary",
+      "suggestedMissions": [
+        "annihilation",
+        "resource_quota"
+      ],
+      "starts": [
+        {
+          "slot": 0,
+          "xPx": 320,
+          "yPx": 240,
+          "quadrant": "NW",
+          "minerals": 9,
+          "gas": 1
+        },
+        {
+          "slot": 2,
+          "xPx": 3776,
+          "yPx": 240,
+          "quadrant": "NE",
+          "minerals": 9,
+          "gas": 1
+        },
+        {
+          "slot": 3,
+          "xPx": 3776,
+          "yPx": 3792,
+          "quadrant": "SE",
+          "minerals": 9,
+          "gas": 1
+        },
+        {
+          "slot": 1,
+          "xPx": 320,
+          "yPx": 3792,
+          "quadrant": "SW",
+          "minerals": 9,
+          "gas": 1
+        }
+      ],
+      "fourCorners": true,
+      "allGroundConnected": true,
+      "equalMainResources": true,
+      "listTitle": "(4)TheEye1.03",
+      "sha256": "7749529460f6f858a37c05d5dd12263e7b732f3f3e6559bfda1601cd45b66534",
+      "source": "resources/공식맵 1999-2006(20260720).zip/2006/(4)TheEye1.03.scx",
+      "placement": "v1:128x128:vZc7bhsxEEBHsFizElL6FCkDycXWYUHCpS4SQFfzJXIPGrA6Gwznx99yJTtAwmI/fCR3Zjg7nElJG0QL4AzgPa0bdjLHoWuOfRY53dcDaE3rTNTB4/KWrkTimjNIwMv8Cz65DepVYDe46vcX/NryM0ysj6OMgzQzYBFvQ0BIPU9f43bN4/rzx7z92QHeewFsmXSEsHeeOS0Vu4f0HAJACL/7acrhV2AefkDL82ayz3nlB3o/lV2mcQhC9l6Hd+j2GJ+Oud8H9H28myzjSfkBH5Cz7+MKyBN45u6VdQvAcuAT8p8mPZJ8tLXE+Wv8/XTeRVaP+IML4hv54YWdIE9Q211My91HsWG1XRAfQ02rDVnGi2qtlvjot/mZrKPrlwW0Hd3IzXvHgY3L+uMAeO/9C43m2X7G49jBv2kOcyif6rkhBLwBIwfe3GXhLV79H4C7G6jhDsPo3y50zQz+TZ1eoG+MWaUfWivhXQ5r3gkARawiaPN9G4k7Mg4agriNVfkZLybIQcet1zdOJazCLeXSiDBTrlURwmaDOr1a2NdXXEDcDdDrVTJ6VU4+gR2g+wvIyVci7bwB8ZzCyRA4g3YehOv6wnEiWRZklcJpJikGoNFk4KlyIy8UmjwrB/JPqJTpzHN3J75fk2qmwYL7n54qTyLzLU62qvxw2vmGo00XOXEWtDxzHxY5jRZzb/178g281U85CTCxj3Wfs+9tzi/r/eUpYG/7R+SZW/4Fn/DP1r+r54fWfzf/jyhuEprI45sgtRU8uhACW/831AOa48OCai8lPsTPxQ+NP0N8snEdv4Z////FTxKrid+mPwAs+1HdGxgOEDw/WDm6jufH/fNJzrdluXG+OTkfJ/Npzl7ORz+Yr5zPkoNPzmc/nt8H4bHhTf6g3Iqi5zF/uIpjSMaeQp+fhFSyeV7h3PNrk3ywo+za759qv457aPOnly5FrfmZ6s8hZczfOJIXS8DbkL/lvC9ayQM5f0tN/tbml03+liR/G/NPyt9EOnuldFH5d+x/fNOaKIqml+x52UoQUtedPyDlwDdwe7cXsfPR1Py/koVRK/l1HIqbNn/vSxwbR27j1+qH2NcndvTfk4YimE3XckHrnwTT8rHhcV5flZri9Wb9dq++m9SH15abmDYKtK359k79yV2i37R+7vi8Ptf6e1af29jU77X7Dw==",
+      "layers": {
+        "version": 3,
+        "file": "(4)TheEye1.03_7749529460.layers",
+        "bytes": 48658,
+        "walkPct": 82.73,
+        "buildPct": 48.22,
+        "regions": 19,
+        "chokes": 27,
+        "rampChokes": 4,
+        "plateaus": 21,
+        "startCount": 4,
+        "joinedStarts": 4
+      }
+    },
+    {
+      "file": "(4)TroySE2.0_6af96e5d17.scx",
+      "title": "\u0003T\u0006roy \u0004SE \u00052.0",
+      "tileset": "Desert",
+      "width": 128,
+      "height": 128,
+      "startLocations": 4,
+      "expansions": 16,
+      "mineralFields": 116,
+      "geysers": 16,
+      "totalMinerals": 170000,
+      "neutralObstacles": 0,
+      "terrain": "open",
+      "tags": [
+        "open",
+        "desert",
+        "medium",
+        "rich",
+        "many_expansions"
+      ],
+      "tier": "primary",
+      "suggestedMissions": [
+        "annihilation",
+        "resource_quota"
+      ],
+      "starts": [
+        {
+          "slot": 0,
+          "xPx": 288,
+          "yPx": 272,
+          "quadrant": "NW",
+          "minerals": 10,
+          "gas": 1
+        },
+        {
+          "slot": 1,
+          "xPx": 3808,
+          "yPx": 272,
+          "quadrant": "NE",
+          "minerals": 10,
+          "gas": 1
+        },
+        {
+          "slot": 2,
+          "xPx": 288,
+          "yPx": 3728,
+          "quadrant": "SW",
+          "minerals": 10,
+          "gas": 1
+        },
+        {
+          "slot": 3,
+          "xPx": 3808,
+          "yPx": 3760,
+          "quadrant": "SE",
+          "minerals": 10,
+          "gas": 1
+        }
+      ],
+      "fourCorners": true,
+      "allGroundConnected": true,
+      "equalMainResources": true,
+      "listTitle": "(4)TroySE2.0",
+      "sha256": "6af96e5d17aed10a80ec8f5c7a08b35925895c8cfc2b1832c2c8fa275900f235",
+      "source": "resources/공식맵 2020-2026(20260920).zip/2024/(4)TroySE2.0.scx",
+      "placement": "v1:128x128:rZdBbt04DEBtTLx2FhPM0lfoDeKPonsXCNGljpKrZdN1N8k9VIy1+wWHpEhRltyfBhgB/t/ms2SKokjqgtrmoWoxy37i5XKLIxaMY81X7Np7/Hz8P+YG7LUGL8MAWcy/dLu3fIM8Lg8AU8dj2HRU5mmOHQed1ii8meF84NS54Sw68KFRTxSr+X78vPCohuKn/fh5Udy4SXxxMl91fswPCo7Y8sffchr/is0Ex6vrr3qurX7H+TUG7uY/Nt6VF9YcrbPvCFBz2E65ze/3HCA7CLTrK+6jTsYOVKv/gxbI+KR/u4hz+y5cPPep4t+ZsSlZlvuvX8swEfli/hXuiEtH0m+5G/ITixFpQ7zoR91+0lgs2+XeeUIMxos4QMrba90A0aRIYt+Lf8nNNiFd8sJL2bNoHPFpivP2MOGjcnSOM/0CfXsFfo7OHzPnFvg5ya3wa9UfK98yjn/Cr8Ljkc/ORfBPy1/L/FjwDNEU1A/Br5p/Iw7OyYngrcQ07g4/2cra6PYL8AAW7L4BJAAwDrl5SNyyIFl3aZOHy026Uw/49Qy5e6j5CtoHUrmBKmDfpZ6HOh6rTggh6fglIisPWZgvUbXmSaQhc51qw9k+ScZH6R7bfJDnSK8Bv3PMN0MxWzA7KZ99BNMwG1rTiS1SRO2pf7OnIX2h5ixaPYQNujfJaqIktjlwjv9OO1hLy9YEwEDu4xwXEJFjCjc8681WAUTkHHb0xeNfEZX2mRQvPGv42d2RohPzBGg8gIhcfbofd3MNCMsqIk/dkS7nQNl4jo15omigX5+rHD7nB1EuJfWesurDouuX1P4Vt3SvQcPX170vFh6w+HdKTblhDhyYZ/8KR74zx+z/oXNv9S7RIchIHS/aB72dT/cXnO+vVFwHTvcn9Bzqcswci6dg4WWs44fvG/XwKr6U+JQ8PtE7bzYFiW9sOOYpx7fg8S3HR5JI3ynHx+DxUeNr0Cqyi6+fqviMxWlem/zTxO+pzQ/v8TzsA2XoG/klkE22dINz/3SafyigsWGGGVqu+VVKIDZTFN/z/Fryc0ys3MOg07b8rKUBewkXjYv5fBFvXD/IABySnn3R5e9K3uH1A8CzO81I0ZOU+PvNfbXyqvs33eHhVervzL/ksXnDvNYFrGrzBKrbflpfef3T1N9j5rvGVphO6zerf/v6bXzgSVp9tPUcbvO+Pm8OLx3v6u+mfu/q56p+7+vrqv4es8t9iJ+cD14+cr5Y+vp9/4h9WIEDf/d8tZ/x6nx2zu1813N1dy3/u/Mfiat6KXbny2PCuD85vy7HdPF/8cttfrlcc8w95otop4/Lfw==",
+      "layers": {
+        "version": 3,
+        "file": "(4)TroySE2.0_6af96e5d17.layers",
+        "bytes": 38261,
+        "walkPct": 69.95,
+        "buildPct": 49.44,
+        "regions": 63,
+        "chokes": 26,
+        "rampChokes": 10,
+        "plateaus": 27,
+        "startCount": 4,
+        "joinedStarts": 4
+      }
+    },
+    {
+      "file": "(5)Mount Xerxes_2a6489a03c.scx",
+      "title": "(5)Mount Xerxes",
+      "tileset": "Ice",
+      "width": 96,
+      "height": 96,
+      "startLocations": 5,
+      "expansions": 7,
+      "mineralFields": 83,
+      "geysers": 11,
+      "totalMinerals": 128500,
+      "neutralObstacles": 0,
+      "terrain": "open",
+      "tags": [
+        "open",
+        "ice",
         "small"
-      ]
+      ],
+      "tier": "community",
+      "suggestedMissions": [
+        "annihilation",
+        "resource_quota",
+        "survival"
+      ],
+      "starts": [
+        {
+          "slot": 1,
+          "xPx": 2208,
+          "yPx": 880,
+          "quadrant": "NE",
+          "minerals": 8,
+          "gas": 1
+        },
+        {
+          "slot": 0,
+          "xPx": 992,
+          "yPx": 880,
+          "quadrant": "NW",
+          "minerals": 8,
+          "gas": 1
+        },
+        {
+          "slot": 2,
+          "xPx": 2560,
+          "yPx": 1840,
+          "quadrant": "SE",
+          "minerals": 8,
+          "gas": 1
+        },
+        {
+          "slot": 3,
+          "xPx": 736,
+          "yPx": 1840,
+          "quadrant": "SW",
+          "minerals": 8,
+          "gas": 1
+        },
+        {
+          "slot": 4,
+          "xPx": 1536,
+          "yPx": 2576,
+          "quadrant": "SE",
+          "minerals": 8,
+          "gas": 1
+        }
+      ],
+      "listTitle": "(5)Mount Xerxes",
+      "sha256": "2a6489a03c973d10335d6c2f05bab21324f9e5f32b7d3dbfb23334b9d6b0e30e",
+      "source": "external/community_scmaps2016.zip/(5)Mount Xerxes_2a6489a03c.scx",
+      "origin": "gitlab.com/scmaps.net/starcraft_brood_war_maps_archive",
+      "originPath": "__#__/(5)Mount Xerxes.scx",
+      "placement": "v1:96x96:hZaxchsxDERXE6eGGtf3Kbo/SAr3+v8OGck1TQIguSAtR+PR3b0jQQLErlVK/0DRPtofBxchLjRA6YVqTLi3a8VX54A4P2Gz1ziCd+clrwt8ZL6+1sxFf+IRR3ThB/75rGUBQVm5TcA1+HzRhkYyd6RAWueop14HSeKR+oFy0ZVb6rheKb6OnY0lfN25s565P2m/k98xoY19iFIVMC8UZ3AZ+2nfdZtzAdqPztIr74eOJMWfxa2PhzI/BofyBkX/xyVzLDwn/BNHz+QYiRv0eraKz3mN2QScnLg4VwsrePbus16wu2gYRLfCc/eDdUFdgH7Oca7tsb/v/BkNCj7+2xQbWMXUt5OpRMEav5Pie10ar7GiX4u382GbbsKNeuksC6x7XQ9qf1GoAjYPGzrKbvxhg/U2xlileslp1+YhU8mg7JJtfesb0XJJpWWxhtRcKy+n49Vneots/uMq2XwsrGEL0/1n59FAZYsv5TuurIWNlxf++aoOG0cWc0q3G8lWHeK8DVBATDPEUF3WIvikvbDVl8Wm6ORWrc8yLG/wWrFr2XmdTI99RRMkulWR+aHN2E2oBRFN3FXXLvpg73LNuuLZG6v6/9pwUNnr/U3e3mojnRQ+bv40k4emY2oL3S/t3y+YRzl/taQ0qYq1P8N0fmoWlYB1hRd9V+tfVlMe/pS4P31g1fXTvt/p98GTfxfcsOhPy7IAwLKhOH4EXw==",
+      "layers": {
+        "version": 3,
+        "file": "(5)Mount Xerxes_2a6489a03c.layers",
+        "bytes": 35286,
+        "walkPct": 81.15,
+        "buildPct": 75.41,
+        "regions": 7,
+        "chokes": 21,
+        "rampChokes": 5,
+        "plateaus": 10,
+        "startCount": 5,
+        "joinedStarts": 5
+      }
     },
     {
-      "file": "(4)Original_Ashworld.scx",
-      "title": "StarCraft Infinity Original: Ashworld Caldera",
-      "tileset": "Ashworld",
+      "file": "(5)Sandstorm_964c917f73.scx",
+      "title": "(5)Sandstorm",
+      "tileset": "Desert",
       "width": 128,
-      "height": 128,
-      "startLocations": 4,
-      "expansions": 6,
-      "mineralFields": 76,
+      "height": 96,
+      "startLocations": 5,
+      "expansions": 5,
+      "mineralFields": 75,
       "geysers": 10,
-      "totalMinerals": 120000,
+      "totalMinerals": 112500,
       "neutralObstacles": 0,
       "terrain": "open",
       "tags": [
         "open",
-        "ashworld",
+        "desert",
         "medium"
-      ]
+      ],
+      "tier": "community",
+      "suggestedMissions": [
+        "annihilation",
+        "resource_quota",
+        "survival"
+      ],
+      "starts": [
+        {
+          "slot": 1,
+          "xPx": 3008,
+          "yPx": 496,
+          "quadrant": "NE",
+          "minerals": 9,
+          "gas": 1
+        },
+        {
+          "slot": 0,
+          "xPx": 960,
+          "yPx": 496,
+          "quadrant": "NW",
+          "minerals": 9,
+          "gas": 1
+        },
+        {
+          "slot": 2,
+          "xPx": 3552,
+          "yPx": 1808,
+          "quadrant": "SE",
+          "minerals": 9,
+          "gas": 1
+        },
+        {
+          "slot": 4,
+          "xPx": 608,
+          "yPx": 1840,
+          "quadrant": "SW",
+          "minerals": 9,
+          "gas": 1
+        },
+        {
+          "slot": 3,
+          "xPx": 1888,
+          "yPx": 2480,
+          "quadrant": "SW",
+          "minerals": 9,
+          "gas": 1
+        }
+      ],
+      "listTitle": "(5)Sandstorm",
+      "sha256": "964c917f73abfe3a98dbcead1782add22b86b5977897331b7627bf769015d20b",
+      "source": "external/community_scmaps2016.zip/(5)Sandstorm_964c917f73.scx",
+      "origin": "gitlab.com/scmaps.net/starcraft_brood_war_maps_archive",
+      "originPath": "__#__/(5)Sandstorm.scx",
+      "placement": "v1:128x96:lZZJchsxDEW/y84avoGOIh0hm6x9/x2q4j1CYiJAtqKkS6oeXoPEjAbGwTIP0jON+3kHfiAOxeKvBafg9jg5MR4CXSekSV/yZXSFcY8lbm8lJ98TeVHV0HvJx3KbezEtPZoppNdd3EwgtnPRsElDbRj/77hNcV+E9R2eP6nqu59oCus20jh8E1Gbie+oYnILNxIbl87jjHlBL7lg46HH1O+/eDspZ9v9KR/af34gE2dbf3iPNP5UOfFyU6RP5cggRSIF11OKq/WsUftRLOtRIuVvi6e4YPHimSMJuJh8walUBlm81430jLFMGiZ9W1hrOjc+kp1w8pmP43enVpVLAd9+FEyvhlDA03Eu13YPZyZ3qzYFLJAmyf6XcALYvaMWbPzm1UDw2gfvG2iWvUcdbtob9xLmlkQ1HEXqkh8BkaKlqfT1yyF2biFQPgOIZfrqWck5SmKcubjXOVn3tASeKexNkJVb8C2GkE9YQlgzU87s+YQpbf3BvWbrcxbMWOEjru+u9ANZypzpGj3aXHXH6sPBVwfFKpgRaVy4uvCLWBJnKzs4a4otvjxpK7N25MKp9XU1YnCUrOE6lsCNS59K4lzO/IupIXX/M6fueMq9lUyLin5dEaC1GapjFTm4Gqec7v7Ya3Ueb5o2HNtnG5o5FiPO4kprQFOZyO8cs1s14dpYx/FTXZnDO7KKc3br+IstGo+tKGfv4qso1ZlfXoZrDEQPGh8io5puncsjKxet1PcBuA2UXP8V560tH+v/brmFp+tvHHJwplmusg/WmrL0F3mJ3tLm814wvH+3bBznRKwVtTgfKd04veKP6+3rF4F/kTVxzDRQU9k/Bpu0rTCGIr9ZO/PpV7AK6giygsMm7p+B1o0ohmjjWF80dMFvM+k5uugsm+3gPs8Pjt6K8K/8Dw==",
+      "layers": {
+        "version": 3,
+        "file": "(5)Sandstorm_964c917f73.layers",
+        "bytes": 32109,
+        "walkPct": 73.64,
+        "buildPct": 68.24,
+        "regions": 16,
+        "chokes": 21,
+        "rampChokes": 0,
+        "plateaus": 22,
+        "startCount": 5,
+        "joinedStarts": 5
+      }
     },
     {
-      "file": "(4)Original_Ashworld_Close192.scx",
-      "title": "StarCraft Infinity Original: Ashworld Caldera Close 192",
+      "file": "(6)Burnout_ea13cba5c1.scx",
+      "title": "(6)Burnout",
       "tileset": "Ashworld",
       "width": 192,
       "height": 192,
-      "startLocations": 4,
-      "expansions": 5,
-      "mineralFields": 72,
-      "geysers": 9,
-      "totalMinerals": 112000,
+      "startLocations": 6,
+      "expansions": 39,
+      "mineralFields": 222,
+      "geysers": 26,
+      "totalMinerals": 333000,
+      "neutralObstacles": 24,
+      "terrain": "choke",
+      "tags": [
+        "choke",
+        "ashworld",
+        "large",
+        "rich",
+        "many_expansions"
+      ],
+      "tier": "community",
+      "suggestedMissions": [
+        "annihilation",
+        "resource_quota",
+        "survival"
+      ],
+      "starts": [
+        {
+          "slot": 0,
+          "xPx": 1728,
+          "yPx": 1360,
+          "quadrant": "NW",
+          "minerals": 7,
+          "gas": 1
+        },
+        {
+          "slot": 1,
+          "xPx": 4608,
+          "yPx": 1360,
+          "quadrant": "NE",
+          "minerals": 7,
+          "gas": 1
+        },
+        {
+          "slot": 2,
+          "xPx": 5728,
+          "yPx": 3120,
+          "quadrant": "SE",
+          "minerals": 7,
+          "gas": 1
+        },
+        {
+          "slot": 7,
+          "xPx": 448,
+          "yPx": 3248,
+          "quadrant": "SW",
+          "minerals": 7,
+          "gas": 1
+        },
+        {
+          "slot": 3,
+          "xPx": 4704,
+          "yPx": 5040,
+          "quadrant": "SE",
+          "minerals": 7,
+          "gas": 1
+        },
+        {
+          "slot": 4,
+          "xPx": 1824,
+          "yPx": 5136,
+          "quadrant": "SW",
+          "minerals": 7,
+          "gas": 1
+        }
+      ],
+      "listTitle": "(6)Burnout",
+      "sha256": "ea13cba5c1c18063c14a7a522798370a503445747267856b6fafc623bdfdbe33",
+      "source": "external/community_scmaps2016.zip/(6)Burnout_ea13cba5c1.scx",
+      "origin": "gitlab.com/scmaps.net/starcraft_brood_war_maps_archive",
+      "originPath": "__#__/(6)Burnout.scx",
+      "placement": "v1:192x192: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",
+      "layers": {
+        "version": 3,
+        "file": "(6)Burnout_ea13cba5c1.layers",
+        "bytes": 60588,
+        "walkPct": 71.93,
+        "buildPct": 41.7,
+        "regions": 90,
+        "chokes": 64,
+        "rampChokes": 12,
+        "plateaus": 113,
+        "startCount": 6,
+        "joinedStarts": 1
+      }
+    },
+    {
+      "file": "(6)Medusa-CompUSA_baa423fb24.scx",
+      "title": "(6)Medusa-CompUSA",
+      "tileset": "Twilight",
+      "width": 192,
+      "height": 192,
+      "startLocations": 6,
+      "expansions": 12,
+      "mineralFields": 120,
+      "geysers": 12,
+      "totalMinerals": 180000,
       "neutralObstacles": 0,
       "terrain": "open",
       "tags": [
         "open",
-        "ashworld",
+        "twilight",
+        "large",
+        "many_expansions"
+      ],
+      "tier": "community",
+      "suggestedMissions": [
+        "annihilation",
+        "resource_quota",
+        "survival"
+      ],
+      "starts": [
+        {
+          "slot": 1,
+          "xPx": 1504,
+          "yPx": 272,
+          "quadrant": "NW",
+          "minerals": 8,
+          "gas": 1
+        },
+        {
+          "slot": 2,
+          "xPx": 4704,
+          "yPx": 272,
+          "quadrant": "NE",
+          "minerals": 8,
+          "gas": 1
+        },
+        {
+          "slot": 3,
+          "xPx": 5824,
+          "yPx": 2960,
+          "quadrant": "NE",
+          "minerals": 8,
+          "gas": 1
+        },
+        {
+          "slot": 0,
+          "xPx": 320,
+          "yPx": 2992,
+          "quadrant": "NW",
+          "minerals": 8,
+          "gas": 1
+        },
+        {
+          "slot": 4,
+          "xPx": 4576,
+          "yPx": 5840,
+          "quadrant": "SE",
+          "minerals": 8,
+          "gas": 1
+        },
+        {
+          "slot": 5,
+          "xPx": 1536,
+          "yPx": 5840,
+          "quadrant": "SW",
+          "minerals": 8,
+          "gas": 1
+        }
+      ],
+      "listTitle": "(6)Medusa-CompUSA",
+      "sha256": "baa423fb24a5c33ae77f6c45ae6e44e7b5bffc57f30244c72c85a72f3d92bb21",
+      "source": "external/community_scmaps2016.zip/(6)Medusa-CompUSA_baa423fb24.scx",
+      "origin": "gitlab.com/scmaps.net/starcraft_brood_war_maps_archive",
+      "originPath": "__#__/(6)Medusa-CompUSA.scx",
+      "placement": "v1:192x192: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",
+      "layers": {
+        "version": 3,
+        "file": "(6)Medusa-CompUSA_baa423fb24.layers",
+        "bytes": 133797,
+        "walkPct": 63.42,
+        "buildPct": 55.25,
+        "regions": 113,
+        "chokes": 51,
+        "rampChokes": 30,
+        "plateaus": 90,
+        "startCount": 6,
+        "joinedStarts": 6
+      }
+    },
+    {
+      "file": "(6)Valley of Re_80c0c7a7e5.scx",
+      "title": "(6)Valley of Re",
+      "tileset": "Desert",
+      "width": 192,
+      "height": 192,
+      "startLocations": 6,
+      "expansions": 10,
+      "mineralFields": 114,
+      "geysers": 20,
+      "totalMinerals": 171000,
+      "neutralObstacles": 0,
+      "terrain": "open",
+      "tags": [
+        "open",
+        "desert",
         "large"
-      ]
+      ],
+      "tier": "community",
+      "suggestedMissions": [
+        "annihilation",
+        "resource_quota",
+        "survival"
+      ],
+      "starts": [
+        {
+          "slot": 4,
+          "xPx": 1824,
+          "yPx": 912,
+          "quadrant": "NW",
+          "minerals": 10,
+          "gas": 1
+        },
+        {
+          "slot": 5,
+          "xPx": 4320,
+          "yPx": 912,
+          "quadrant": "NE",
+          "minerals": 10,
+          "gas": 1
+        },
+        {
+          "slot": 0,
+          "xPx": 896,
+          "yPx": 3088,
+          "quadrant": "SW",
+          "minerals": 10,
+          "gas": 1
+        },
+        {
+          "slot": 2,
+          "xPx": 5248,
+          "yPx": 3088,
+          "quadrant": "SE",
+          "minerals": 10,
+          "gas": 1
+        },
+        {
+          "slot": 3,
+          "xPx": 1824,
+          "yPx": 5264,
+          "quadrant": "SW",
+          "minerals": 10,
+          "gas": 1
+        },
+        {
+          "slot": 1,
+          "xPx": 4320,
+          "yPx": 5264,
+          "quadrant": "SE",
+          "minerals": 10,
+          "gas": 1
+        }
+      ],
+      "listTitle": "(6)Valley of Re",
+      "sha256": "80c0c7a7e504ec6d11a11df2ccdc8f354840876f62aa7cc21c4fba58b9724c12",
+      "source": "external/community_scmaps2016.zip/(6)Valley of Re_80c0c7a7e5.scx",
+      "origin": "gitlab.com/scmaps.net/starcraft_brood_war_maps_archive",
+      "originPath": "__#__/(6)Valley of Re.scx",
+      "placement": "v1:192x192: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",
+      "layers": {
+        "version": 3,
+        "file": "(6)Valley of Re_80c0c7a7e5.layers",
+        "bytes": 77520,
+        "walkPct": 82.99,
+        "buildPct": 75.32,
+        "regions": 31,
+        "chokes": 43,
+        "rampChokes": 0,
+        "plateaus": 45,
+        "startCount": 6,
+        "joinedStarts": 6
+      }
     },
     {
-      "file": "(4)Original_Ashworld_Corners96.scx",
-      "title": "StarCraft Infinity Original: Ashworld Caldera Corners 96",
-      "tileset": "Ashworld",
-      "width": 96,
-      "height": 96,
-      "startLocations": 4,
-      "expansions": 9,
-      "mineralFields": 104,
-      "geysers": 13,
-      "totalMinerals": 196000,
-      "neutralObstacles": 58,
-      "terrain": "choke",
-      "tags": [
-        "choke",
-        "ashworld",
-        "small",
-        "rich",
-        "many_expansions"
-      ]
-    },
-    {
-      "file": "(4)Original_Ashworld_Pinwheel192.scx",
-      "title": "StarCraft Infinity Original: Ashworld Caldera Pinwheel 192",
-      "tileset": "Ashworld",
-      "width": 192,
-      "height": 192,
-      "startLocations": 4,
-      "expansions": 5,
-      "mineralFields": 72,
-      "geysers": 9,
-      "totalMinerals": 112000,
-      "neutralObstacles": 0,
-      "terrain": "open",
-      "tags": [
-        "open",
-        "ashworld",
-        "large"
-      ]
-    },
-    {
-      "file": "(4)Original_Ashworld_Sides128.scx",
-      "title": "StarCraft Infinity Original: Ashworld Caldera Sides 128",
-      "tileset": "Ashworld",
-      "width": 128,
-      "height": 128,
-      "startLocations": 4,
-      "expansions": 4,
-      "mineralFields": 52,
-      "geysers": 8,
-      "totalMinerals": 48000,
-      "neutralObstacles": 80,
-      "terrain": "fortress",
-      "tags": [
-        "fortress",
-        "ashworld",
-        "choke",
-        "medium",
-        "scarce"
-      ]
-    },
-    {
-      "file": "(4)Original_Badlands.scx",
-      "title": "StarCraft Infinity Original: Badlands Ridge",
-      "tileset": "Badlands",
-      "width": 128,
-      "height": 128,
-      "startLocations": 4,
-      "expansions": 6,
-      "mineralFields": 76,
-      "geysers": 10,
-      "totalMinerals": 120000,
-      "neutralObstacles": 0,
-      "terrain": "open",
-      "tags": [
-        "open",
-        "badlands",
-        "medium"
-      ]
-    },
-    {
-      "file": "(4)Original_Badlands_Close128.scx",
-      "title": "StarCraft Infinity Original: Badlands Ridge Close 128",
-      "tileset": "Badlands",
-      "width": 128,
-      "height": 128,
-      "startLocations": 4,
-      "expansions": 5,
-      "mineralFields": 72,
-      "geysers": 9,
-      "totalMinerals": 112000,
-      "neutralObstacles": 64,
-      "terrain": "choke",
-      "tags": [
-        "choke",
-        "badlands",
-        "medium"
-      ]
-    },
-    {
-      "file": "(4)Original_Badlands_Corners96.scx",
-      "title": "StarCraft Infinity Original: Badlands Ridge Corners 96",
-      "tileset": "Badlands",
-      "width": 96,
-      "height": 96,
-      "startLocations": 4,
-      "expansions": 4,
-      "mineralFields": 52,
-      "geysers": 8,
-      "totalMinerals": 48000,
-      "neutralObstacles": 0,
-      "terrain": "open",
-      "tags": [
-        "open",
-        "badlands",
-        "small",
-        "scarce"
-      ]
-    },
-    {
-      "file": "(4)Original_Badlands_Pinwheel128.scx",
-      "title": "StarCraft Infinity Original: Badlands Ridge Pinwheel 128",
-      "tileset": "Badlands",
-      "width": 128,
-      "height": 128,
-      "startLocations": 4,
-      "expansions": 5,
-      "mineralFields": 72,
-      "geysers": 9,
-      "totalMinerals": 112000,
-      "neutralObstacles": 95,
-      "terrain": "choke",
-      "tags": [
-        "choke",
-        "badlands",
-        "medium"
-      ]
-    },
-    {
-      "file": "(4)Original_Badlands_Sides96.scx",
-      "title": "StarCraft Infinity Original: Badlands Ridge Sides 96",
-      "tileset": "Badlands",
-      "width": 96,
-      "height": 96,
-      "startLocations": 4,
-      "expansions": 4,
-      "mineralFields": 52,
-      "geysers": 8,
-      "totalMinerals": 48000,
-      "neutralObstacles": 0,
-      "terrain": "open",
-      "tags": [
-        "open",
-        "badlands",
-        "small",
-        "scarce"
-      ]
-    },
-    {
-      "file": "(4)Original_Desert.scx",
-      "title": "StarCraft Infinity Original: Arid Basin",
+      "file": "(8)Beau Geste_a6f0ec6678.scx",
+      "title": "(8)Beau Geste",
       "tileset": "Desert",
-      "width": 128,
-      "height": 128,
-      "startLocations": 4,
-      "expansions": 6,
-      "mineralFields": 76,
-      "geysers": 10,
-      "totalMinerals": 120000,
-      "neutralObstacles": 0,
-      "terrain": "open",
-      "tags": [
-        "open",
-        "desert",
-        "medium"
-      ]
-    },
-    {
-      "file": "(4)Original_Desert_Close128.scx",
-      "title": "StarCraft Infinity Original: Desert Dunes Close 128",
-      "tileset": "Desert",
-      "width": 128,
-      "height": 128,
-      "startLocations": 4,
-      "expansions": 5,
-      "mineralFields": 72,
-      "geysers": 9,
-      "totalMinerals": 112000,
-      "neutralObstacles": 74,
-      "terrain": "fortress",
-      "tags": [
-        "fortress",
-        "desert",
-        "choke",
-        "medium"
-      ]
-    },
-    {
-      "file": "(4)Original_Desert_Corners192.scx",
-      "title": "StarCraft Infinity Original: Desert Dunes Corners 192",
-      "tileset": "Desert",
-      "width": 192,
-      "height": 192,
-      "startLocations": 4,
-      "expansions": 9,
-      "mineralFields": 104,
-      "geysers": 13,
-      "totalMinerals": 196000,
+      "width": 256,
+      "height": 256,
+      "startLocations": 8,
+      "expansions": 16,
+      "mineralFields": 178,
+      "geysers": 24,
+      "totalMinerals": 267000,
       "neutralObstacles": 0,
       "terrain": "open",
       "tags": [
         "open",
         "desert",
         "large",
+        "many_expansions"
+      ],
+      "tier": "community",
+      "suggestedMissions": [
+        "annihilation",
+        "resource_quota",
+        "survival"
+      ],
+      "starts": [
+        {
+          "slot": 0,
+          "xPx": 4384,
+          "yPx": 304,
+          "quadrant": "NE",
+          "minerals": 10,
+          "gas": 1
+        },
+        {
+          "slot": 7,
+          "xPx": 1408,
+          "yPx": 1488,
+          "quadrant": "NW",
+          "minerals": 10,
+          "gas": 1
+        },
+        {
+          "slot": 1,
+          "xPx": 6848,
+          "yPx": 1648,
+          "quadrant": "NE",
+          "minerals": 10,
+          "gas": 1
+        },
+        {
+          "slot": 6,
+          "xPx": 320,
+          "yPx": 4208,
+          "quadrant": "SW",
+          "minerals": 10,
+          "gas": 1
+        },
+        {
+          "slot": 2,
+          "xPx": 7776,
+          "yPx": 4400,
+          "quadrant": "SE",
+          "minerals": 10,
+          "gas": 1
+        },
+        {
+          "slot": 5,
+          "xPx": 1280,
+          "yPx": 6768,
+          "quadrant": "SW",
+          "minerals": 10,
+          "gas": 1
+        },
+        {
+          "slot": 3,
+          "xPx": 6560,
+          "yPx": 6800,
+          "quadrant": "SE",
+          "minerals": 10,
+          "gas": 1
+        },
+        {
+          "slot": 4,
+          "xPx": 4032,
+          "yPx": 7920,
+          "quadrant": "SW",
+          "minerals": 10,
+          "gas": 1
+        }
+      ],
+      "listTitle": "(8)Beau Geste",
+      "sha256": "a6f0ec66788d875800f53220930d63c65154a8664c2feec91b9405644eebba03",
+      "source": "external/community_scmaps2016.zip/(8)Beau Geste_a6f0ec6678.scx",
+      "origin": "gitlab.com/scmaps.net/starcraft_brood_war_maps_archive",
+      "originPath": "__#__/(8)Beau Geste.scx",
+      "placement": "v1:256x256:pVs7cxu7DoZmsjVSxLX+im5x+82Mtvb/71DINc+SeINcOTnHGSeyo0/AgngDbE2+gM6/kJp9wfnFPyKMr/DG+D79tf3VHBQ+yn84v28TnD/yAo8VDzOef0//DY//Ho9v8G3CL+RX5O/iLz8UOkn+/wGPf0q/vwfhW/lNeJEKXQpAhAguv59U8f3fJQPIbwDCqLQVzwdJMwP6Xlf1iic5JOSXmQG04z3/5TdnnQkg/6hIPkhXeCh4lxpSm1RtEsaMp6y26ajKJ1b4Eg+VvL0fL/BZZudRUQuSQEIVjX4V/cueB+1MVfDyF17g0d6RDkVOxmRwh4C/UxRIf4XhqFB9QXj0dsTTwwmfnKEIFYOi3R8by2qIR75NGZGSZp7kgsnIfz3zMwI83BrNo5FIbXxi9lOPzWU8zgTMm5n0TV4JL5I/vpJTUgmdfAQVE4dlePBjfxYd5dBw/v4r+i12WIyPJgPwpQajb2cGHh+PWzY6NWlKcBex4lnq+ybnBuqsxBFl6hYfov737wPUDMJhuquQLzQlR9f3jj82+Xijo/hKPdr246b4z1tm80Q+Zvx4aHx86fG/0D6w4qFBcReDfP/eD5b47TzyaJ3TJxR/wYfRPj+2/vZfr/vrdiePrjA9QcWzYn0eKrpThhQ1cUV+4GlYGRleThHVO82sBp9t4cEVG1g5f8hZfIArxeSdMEdX0wA0j/l5kDoJCWHRu2LVtGbGpe/4ONzkhyle4CULQMp42I/hC0Rru5qu8cEXn7qneOx4cOcLFiVzdFe86C+Z1GmdXyxeRgOnRjW3hAs8zVGx4GvUxaR+lPiv+EAM/hyPr0bzm2kS+hX+0dpFmvdneFrhgRaHfom/QU2Vl0pXz9/4v/+CX/Rv8d17tf+VWuMCP0mXzIHjpfzenA4jOYSvBfAWj/tmbgcu8df8w3GIJf3I/muJh4rH/TiUAcvbkb7H35T8th852Tssg1/ixbhByZ9JxBZj/X5+4kZr/PCIt4CHHioTA6c8DhEJZKcbw6/gO/nT150MqM333xwiEqSKbwFPQn64TE0X+sOc2QNzFPFsJM4AO5qdoxfII+NAjrxqKwmDPMotBWSUJz8ZGI88OB/+dvxHzFfaxH9jwszVeGQcH0MiBdbIEMBiXFcfqwwYfoPmcpnxGPAjDDMDMAh3NjjusFxWeHJ8z3eEgfMfPoiPQL6TqJlat1PJPUa+IwzgQw7i+XDyCU8WlVR8HPKYgft+Y8IPcPIRP/Ivr/k6nisOlrTaLsLm5AOeLBGN+JEUjoPHTWPO08kHPOeuVPDAtE4BfGq2jE8n73hJjx8Zz+RPdT+zqOB53RzBa2wNywguPyEPEM2/Q8wheRHvCkiKV/KhohYTVAYi3mN7Nf9Qkon3UwYqfjxAxJue5UrDrMI6Awi54iczX6rlPLlZgtUPoToK5ofF83qhI1YR/a3184IyZ8/brDrFih9AeQp0gUBlAN0rO/+eIltWay+PWIBa5pXtz/AtN4aYEOVHb7P9SdfCikS1h3wAFoer/VEL7k9ccIvuv8Rh0N+i4NFKyf79uZlBZPKC7wm0NSi8iWUWdHva+QdDdzyoD47aEpqGZ82v9qzSw2EEHPTG52Rti9lwLwaek/cfwUpijgZfx8d0A4Z55uPHXfSSQ4ibP4VumesOnBWrfhqTlNMGziWC+Yd2GXj+sLs9MUnwn4Y/MvMPzR6q+YsxAKYDwPHPzb9xR2ZOZazqBkt2JAyDB0WONc+vmsr316PqDpE/KT5Y+jE6ITUV7ko4qm5Ru4iXDhmfC0knZIG3ENH5j/hW/M/h3jLjzQBj7+7wrJAfgDshE74FA4wV8QHFAXAnpMFi0kGW/nlJI4IPFpjxgXwwQFeyfUtuwSyoNGflFJUOqkGiZIFCfkRlWDS3waXnnWjj38gfW5vxFPNScwDM+Th/90r776+Mx9IbdlNj78eeyZ5+dAen7kssrHdlYFQh4yRC+jHw+AbfSQV8JV+GA9zJgGBMXfscDxCdovsIsOSeMn5onxcdADX9yQOhmIvl6BOrII+JGHqIAW/W5NEnVUEWiJqSW+MLeTDlT1nBEk8zefc6uR4LOWQqfQp5z3oQIGcFlsNmfCXfc1/xOpEBpKkXWWKvvbp9TEewxsOS/JnQ7tn/FTxG+ftxu7ktdCAOiVosvSzIOCMfsGAg4nUWADH2aslF7YNwoYSUS1CbTVm41+ibHYK+qHjvPIJWjPzTRtkj6YsFHszZGh42q4QrJxPeOh8badZz6s5mDLA8HvJixkMIFiBpV6/5rRTvL+77b+ssy+FV8hzrVeuP3Urx8Ysf+kILlPtEHpqlXfdT+YUBbj7gJpyEFnPKhHYVPDNwKr/jR0UILNsZT+rx4lGfyn8zAQy8ng0s25LWZJGj3iG4Ys1C2C+8lvjQt+qS+wB3xZspyGoAbrnncXNF6Mr/yDFBe22wxJ+f/v/t1Votwzwm2Ihy3ZY9P/2Hvnpuc0hazOlrKrrHLLTGhAaLNnec5iJIEjoYACoFEQKt8d5dV/wdvPhw8gdc0KfWcs3dGTi2XBB5akBL8qnwVAYCea+nVsdnn56aDhqIxP5zEzAvr8SseTCgxYcee7f/A9q8QMKD5IJnBoT8bvY/P4B7/48yZQBtvllHSBLzOIi9e+fg+UjHbHYnguv2Xw5A5urAKeYD0jHbIzn+mPDaCxlavqVjdvwwYM8Dc/LL6efAPyc3FOtA1QUsmznceez/+czlD8JhU7eDq8hMHkP41ejiHc849xnaqORby+NAqUut0nCqqRfgYVnr85S+aYUVyLdYBqowWFsJ4qKFh//gbeI61VBlX13x1CV2vjsDwdnF8M7ppCo71kGuhX8Izg7jjFRzcW9heP5DHgBi+6XF/MT8YVqx0W6KB4AjL5FR6b+Nx8/zbse7wsUdANxjcobQVviaf8teyg6aB4UOwIwPETwFGpDaP3cAsOJ/vqwX4knmsDfnIhTgOPNvGUhiQLswW8iOKx4TPjEARj4Wxoz3Ta1YfxQGNqmAS2MM87JG3vUATXCs1tpho1UHXEcQuQBlIwAbc/en3yHWBlI9pf7BCyFq+q6bZkMI/UFGV4KV9IU5cxYBPAMDmyWXoxUF+yDPyyA2rsh4PL5CxwnCRhxp2kV9ONEbENExqQCO37EEbpCcAJ/KGIj3BkTcHlA3Z/IpDfhQGIyBeG9AXOAppDuss2kAgT25Gg2IzD+mBp5Vnjr/c7VgdZ/wstxkSawo/Z6YDA3AtsI/vzQuWAocuoBu2Z3IHSb8aOlN5VbJQRV/VDxyXgC5yop4739TGytq6dlGS896AD7/+/Amd2xLjxW1iH+xc+eyIsz/ePKWG0BjsaicDfWWHuNPHbf5H+cjGK1P+u/HF+Tty5s2YQBi02Hjg/B6XKLus0HJnXUAMNyzMKD5yJ76TzhW1EKDkzxSUG514jO0gEPojRuwtv/Yn2JK+Kfpm9lOjDPsEuYmUKtOGeIubUhdL5pAc09QC19/brJ+DtUm0MyA4G0drAxAsQ5galiCuMzuiQ8FJ57IYxgDeOH/kyw+YCjnqTSBUibMBTiUcDfW/e4U8Jl8R7kDDKugOpTTStwHwpE8WixqFtY0YYaWx58yQE3CHw2P0H+O06OAj/P7NP0bDY9QhXnsp+arinGgnMePo+AZNVeYPljiRhUPk653yx29D5s+YJ7dQ8VjHICNhoeVgWV6b6ureLH+AFzwpDIwbi9g2h+h7H9lB0B3UTT5efEwOvacQzM6DsCG88VdurBHqvtSzhqa4UHpuBiUutMcUFquD/jcBdpAi0GwThikpfGUM4d839ZvuBjUdhHWpXlMCUrqwrHOH6MY9FYglC0oiFcKMp6LkFEM+vIJ/TFeipA9PXjdmQ8LnJV/KULAHxzn7USk9fodWREi9U7/ftwW63GOmtYfR9UrTc9uca/7L1pcGgj46m1l4UEyltbahM/rl+X5tOCSgmeBx7f4ZkNvWWeFv8TbzIQu3oB5e3mN3zeYju09HvINC6B325tLfE4L29/jYXlF5Bs8LG6yrL7m2xszUXiDh+/xbzjAUjTN29PL2zTLT8Zr/bliAGvNMi8Hi748vurlJB38crIwX24a0cuOXxcBkq88NucCZny4mGKLAOn/x+C3pZq/LZbqiQf5VHqbEAa3Zf99Wsr/PJJPpTo4fo+nNyvJl+v7060AXK4Ur24fTAw8Ct8X5GsFr1v9vNyhSammXG+uL4QFTNBK0IakZCnjbbrA0dSxAnq3wa65hDVD/vrc8uOPGYyXErqJab0Du5ElgLGkZHdt4iQDw/q+XXMRxQndrr6khH5bi69nhVpmnJlec7FrRUHqTzAT1VIsMsDPfVtI96eYwJFCOOMecYkujcQn9eh2nco29KQPWoin0+U5oR9DHEV8jqezfRKUJSXvQWO6ACeKRxVv9x5D3hyEGWcO/c9jtZ+Smq8hPmG9/UhY7TPkJs0vaVENdCOHhzYfQMiOUXtTsBi/iX7RCl+8+52mrXzgeq4khS2l1+tkwWXzBo9l/7zOjyDvl6zxbYpaPhFoq9sxazzSdBevOsoVHtapybd4UI92kRk9vuE/J3JzhK8z4TUeaT19fXt5PF2Fnh70L/EXl+//HF/J/wM=",
+      "layers": {
+        "version": 3,
+        "file": "(8)Beau Geste_a6f0ec6678.layers",
+        "bytes": 254005,
+        "walkPct": 70.9,
+        "buildPct": 58.94,
+        "regions": 95,
+        "chokes": 73,
+        "rampChokes": 24,
+        "plateaus": 91,
+        "startCount": 8,
+        "joinedStarts": 8
+      }
+    },
+    {
+      "file": "(8)crux v.1.25_b994065f68.scx",
+      "title": "(8)crux v.1.25",
+      "tileset": "Twilight",
+      "width": 256,
+      "height": 256,
+      "startLocations": 8,
+      "expansions": 40,
+      "mineralFields": 324,
+      "geysers": 48,
+      "totalMinerals": 486600,
+      "neutralObstacles": 0,
+      "terrain": "open",
+      "tags": [
+        "open",
+        "twilight",
+        "large",
         "rich",
         "many_expansions"
-      ]
+      ],
+      "tier": "community",
+      "suggestedMissions": [
+        "annihilation",
+        "resource_quota",
+        "survival"
+      ],
+      "starts": [
+        {
+          "slot": 0,
+          "xPx": 7200,
+          "yPx": 688,
+          "quadrant": "NE",
+          "minerals": 6,
+          "gas": 1
+        },
+        {
+          "slot": 6,
+          "xPx": 1184,
+          "yPx": 784,
+          "quadrant": "NW",
+          "minerals": 6,
+          "gas": 1
+        },
+        {
+          "slot": 7,
+          "xPx": 4288,
+          "yPx": 944,
+          "quadrant": "NE",
+          "minerals": 6,
+          "gas": 1
+        },
+        {
+          "slot": 1,
+          "xPx": 7040,
+          "yPx": 3984,
+          "quadrant": "NE",
+          "minerals": 6,
+          "gas": 1
+        },
+        {
+          "slot": 5,
+          "xPx": 1248,
+          "yPx": 4016,
+          "quadrant": "NW",
+          "minerals": 6,
+          "gas": 1
+        },
+        {
+          "slot": 3,
+          "xPx": 4000,
+          "yPx": 7344,
+          "quadrant": "SW",
+          "minerals": 6,
+          "gas": 1
+        },
+        {
+          "slot": 2,
+          "xPx": 7104,
+          "yPx": 7376,
+          "quadrant": "SE",
+          "minerals": 6,
+          "gas": 1
+        },
+        {
+          "slot": 4,
+          "xPx": 992,
+          "yPx": 7408,
+          "quadrant": "SW",
+          "minerals": 6,
+          "gas": 1
+        }
+      ],
+      "listTitle": "(8)crux v.1.25",
+      "sha256": "b994065f688d243160113a6e5fc795650bd70f3e1d9d65ff486cb4888af8d711",
+      "source": "external/community_scmaps2016.zip/(8)crux v.1.25_b994065f68.scx",
+      "origin": "gitlab.com/scmaps.net/starcraft_brood_war_maps_archive",
+      "originPath": "__#__/(8)crux v.1.25.scx",
+      "placement": "v1:256x256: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",
+      "layers": {
+        "version": 3,
+        "file": "(8)crux v.1.25_b994065f68.layers",
+        "bytes": 314681,
+        "walkPct": 79.92,
+        "buildPct": 61.72,
+        "regions": 57,
+        "chokes": 89,
+        "rampChokes": 54,
+        "plateaus": 59,
+        "startCount": 8,
+        "joinedStarts": 8
+      }
     },
     {
-      "file": "(4)Original_Desert_Pinwheel96.scx",
-      "title": "StarCraft Infinity Original: Desert Dunes Pinwheel 96",
-      "tileset": "Desert",
-      "width": 96,
-      "height": 96,
-      "startLocations": 4,
-      "expansions": 4,
-      "mineralFields": 52,
-      "geysers": 8,
-      "totalMinerals": 48000,
-      "neutralObstacles": 54,
+      "file": "(8)Mallrats_fb069f7d24.scx",
+      "title": "(8)Mallrats",
+      "tileset": "Badlands",
+      "width": 256,
+      "height": 256,
+      "startLocations": 8,
+      "expansions": 77,
+      "mineralFields": 391,
+      "geysers": 44,
+      "totalMinerals": 586500,
+      "neutralObstacles": 19,
       "terrain": "choke",
       "tags": [
         "choke",
-        "desert",
-        "small",
-        "scarce"
-      ]
+        "badlands",
+        "large",
+        "rich",
+        "many_expansions"
+      ],
+      "tier": "community",
+      "suggestedMissions": [
+        "annihilation",
+        "resource_quota",
+        "survival"
+      ],
+      "starts": [
+        {
+          "slot": 0,
+          "xPx": 3968,
+          "yPx": 240,
+          "quadrant": "NW",
+          "minerals": 12,
+          "gas": 1
+        },
+        {
+          "slot": 7,
+          "xPx": 1344,
+          "yPx": 1808,
+          "quadrant": "NW",
+          "minerals": 12,
+          "gas": 1
+        },
+        {
+          "slot": 1,
+          "xPx": 6528,
+          "yPx": 1840,
+          "quadrant": "NE",
+          "minerals": 12,
+          "gas": 1
+        },
+        {
+          "slot": 2,
+          "xPx": 7840,
+          "yPx": 4272,
+          "quadrant": "SE",
+          "minerals": 12,
+          "gas": 1
+        },
+        {
+          "slot": 6,
+          "xPx": 416,
+          "yPx": 4272,
+          "quadrant": "SW",
+          "minerals": 12,
+          "gas": 1
+        },
+        {
+          "slot": 5,
+          "xPx": 1920,
+          "yPx": 6320,
+          "quadrant": "SW",
+          "minerals": 12,
+          "gas": 1
+        },
+        {
+          "slot": 3,
+          "xPx": 6368,
+          "yPx": 6416,
+          "quadrant": "SE",
+          "minerals": 12,
+          "gas": 1
+        },
+        {
+          "slot": 4,
+          "xPx": 4000,
+          "yPx": 7856,
+          "quadrant": "SW",
+          "minerals": 12,
+          "gas": 1
+        }
+      ],
+      "listTitle": "(8)Mallrats",
+      "sha256": "fb069f7d243962effc5a2e3cf1c30f97f3dd7d45bad82ceaaf518a8681f13b1d",
+      "source": "external/community_scmaps2016.zip/(8)Mallrats_fb069f7d24.scx",
+      "origin": "gitlab.com/scmaps.net/starcraft_brood_war_maps_archive",
+      "originPath": "__#__/(8)Mallrats.scx",
+      "placement": "v1:256x256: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",
+      "layers": {
+        "version": 3,
+        "file": "(8)Mallrats_fb069f7d24.layers",
+        "bytes": 80612,
+        "walkPct": 85.57,
+        "buildPct": 45.49,
+        "regions": 51,
+        "chokes": 36,
+        "rampChokes": 14,
+        "plateaus": 67,
+        "startCount": 8,
+        "joinedStarts": 1
+      }
     },
     {
-      "file": "(4)Original_Desert_Sides96.scx",
-      "title": "StarCraft Infinity Original: Desert Dunes Sides 96",
-      "tileset": "Desert",
-      "width": 96,
-      "height": 96,
-      "startLocations": 4,
-      "expansions": 4,
-      "mineralFields": 52,
-      "geysers": 8,
-      "totalMinerals": 48000,
-      "neutralObstacles": 22,
+      "file": "(8)Octopus_8c9dd81a02.scx",
+      "title": "(8)Octopus",
+      "tileset": "Twilight",
+      "width": 256,
+      "height": 256,
+      "startLocations": 8,
+      "expansions": 22,
+      "mineralFields": 232,
+      "geysers": 30,
+      "totalMinerals": 348000,
+      "neutralObstacles": 25,
       "terrain": "choke",
       "tags": [
         "choke",
-        "desert",
-        "small",
-        "scarce"
-      ]
+        "twilight",
+        "large",
+        "many_expansions"
+      ],
+      "tier": "community",
+      "suggestedMissions": [
+        "annihilation",
+        "resource_quota",
+        "survival"
+      ],
+      "starts": [
+        {
+          "slot": 3,
+          "xPx": 5568,
+          "yPx": 1232,
+          "quadrant": "NE",
+          "minerals": 11,
+          "gas": 1
+        },
+        {
+          "slot": 2,
+          "xPx": 2464,
+          "yPx": 1264,
+          "quadrant": "NW",
+          "minerals": 11,
+          "gas": 1
+        },
+        {
+          "slot": 4,
+          "xPx": 7904,
+          "yPx": 2352,
+          "quadrant": "NE",
+          "minerals": 11,
+          "gas": 1
+        },
+        {
+          "slot": 1,
+          "xPx": 288,
+          "yPx": 3536,
+          "quadrant": "NW",
+          "minerals": 11,
+          "gas": 1
+        },
+        {
+          "slot": 5,
+          "xPx": 7872,
+          "yPx": 4688,
+          "quadrant": "SE",
+          "minerals": 11,
+          "gas": 1
+        },
+        {
+          "slot": 0,
+          "xPx": 288,
+          "yPx": 5456,
+          "quadrant": "SW",
+          "minerals": 11,
+          "gas": 1
+        },
+        {
+          "slot": 6,
+          "xPx": 7136,
+          "yPx": 6480,
+          "quadrant": "SE",
+          "minerals": 11,
+          "gas": 1
+        },
+        {
+          "slot": 7,
+          "xPx": 4160,
+          "yPx": 6800,
+          "quadrant": "SE",
+          "minerals": 11,
+          "gas": 1
+        }
+      ],
+      "listTitle": "(8)Octopus",
+      "sha256": "8c9dd81a02238731deaad9a5523a945cdea013c5760e8f058a789129512757b8",
+      "source": "external/community_scmaps2016.zip/(8)Octopus_8c9dd81a02.scx",
+      "origin": "gitlab.com/scmaps.net/starcraft_brood_war_maps_archive",
+      "originPath": "__#__/(8)Octopus.scx",
+      "placement": "v1:256x256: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",
+      "layers": {
+        "version": 3,
+        "file": "(8)Octopus_8c9dd81a02.layers",
+        "bytes": 184184,
+        "walkPct": 74.92,
+        "buildPct": 60.35,
+        "regions": 73,
+        "chokes": 88,
+        "rampChokes": 0,
+        "plateaus": 137,
+        "startCount": 8,
+        "joinedStarts": 8
+      }
     },
     {
-      "file": "(4)Original_Ice.scx",
-      "title": "StarCraft Infinity Original: Glacial Expanse",
-      "tileset": "Ice",
-      "width": 128,
+      "file": "Clan[UED]Carthage_3cbfa5d63f.scx",
+      "title": "Clan[UED]Carthage",
+      "tileset": "Jungle",
+      "width": 112,
       "height": 128,
-      "startLocations": 4,
-      "expansions": 6,
+      "startLocations": 8,
+      "expansions": 10,
       "mineralFields": 76,
-      "geysers": 10,
-      "totalMinerals": 120000,
+      "geysers": 12,
+      "totalMinerals": 114000,
       "neutralObstacles": 0,
       "terrain": "open",
       "tags": [
         "open",
-        "ice",
-        "medium"
-      ]
-    },
-    {
-      "file": "(4)Original_Ice_Close192.scx",
-      "title": "StarCraft Infinity Original: Ice Glacier Close 192",
-      "tileset": "Ice",
-      "width": 192,
-      "height": 192,
-      "startLocations": 4,
-      "expansions": 5,
-      "mineralFields": 72,
-      "geysers": 9,
-      "totalMinerals": 112000,
-      "neutralObstacles": 75,
-      "terrain": "fortress",
-      "tags": [
-        "fortress",
-        "ice",
-        "choke",
-        "large"
-      ]
-    },
-    {
-      "file": "(4)Original_Ice_Corners96.scx",
-      "title": "StarCraft Infinity Original: Ice Glacier Corners 96",
-      "tileset": "Ice",
-      "width": 96,
-      "height": 96,
-      "startLocations": 4,
-      "expansions": 9,
-      "mineralFields": 104,
-      "geysers": 13,
-      "totalMinerals": 196000,
-      "neutralObstacles": 0,
-      "terrain": "open",
-      "tags": [
-        "open",
-        "ice",
-        "small",
-        "rich",
-        "many_expansions"
-      ]
-    },
-    {
-      "file": "(4)Original_Ice_Pinwheel128.scx",
-      "title": "StarCraft Infinity Original: Ice Glacier Pinwheel 128",
-      "tileset": "Ice",
-      "width": 128,
-      "height": 128,
-      "startLocations": 4,
-      "expansions": 4,
-      "mineralFields": 52,
-      "geysers": 8,
-      "totalMinerals": 48000,
-      "neutralObstacles": 95,
-      "terrain": "choke",
-      "tags": [
-        "choke",
-        "ice",
+        "jungle",
         "medium",
         "scarce"
-      ]
+      ],
+      "tier": "community",
+      "suggestedMissions": [
+        "annihilation",
+        "resource_quota",
+        "survival"
+      ],
+      "starts": [
+        {
+          "slot": 0,
+          "xPx": 704,
+          "yPx": 304,
+          "quadrant": "NW",
+          "minerals": 8,
+          "gas": 1
+        },
+        {
+          "slot": 1,
+          "xPx": 2880,
+          "yPx": 3824,
+          "quadrant": "SE",
+          "minerals": 8,
+          "gas": 1
+        },
+        {
+          "slot": 2,
+          "xPx": 832,
+          "yPx": 304,
+          "quadrant": "NW",
+          "minerals": 8,
+          "gas": 1
+        },
+        {
+          "slot": 3,
+          "xPx": 2752,
+          "yPx": 3824,
+          "quadrant": "SE",
+          "minerals": 8,
+          "gas": 1
+        },
+        {
+          "slot": 4,
+          "xPx": 736,
+          "yPx": 400,
+          "quadrant": "NW",
+          "minerals": 8,
+          "gas": 1
+        },
+        {
+          "slot": 5,
+          "xPx": 2880,
+          "yPx": 3920,
+          "quadrant": "SE",
+          "minerals": 8,
+          "gas": 1
+        },
+        {
+          "slot": 6,
+          "xPx": 864,
+          "yPx": 400,
+          "quadrant": "NW",
+          "minerals": 4,
+          "gas": 1
+        },
+        {
+          "slot": 7,
+          "xPx": 2752,
+          "yPx": 3920,
+          "quadrant": "SE",
+          "minerals": 5,
+          "gas": 1
+        }
+      ],
+      "listTitle": "Clan[UED]Carthage",
+      "sha256": "3cbfa5d63f662f006efa1762f0247d358745284954185ae6762a77a3bfafa0f4",
+      "source": "external/community_scmaps2016.zip/Clan[UED]Carthage_3cbfa5d63f.scx",
+      "origin": "gitlab.com/scmaps.net/starcraft_brood_war_maps_archive",
+      "originPath": "__C__/Clan[UED]Carthage.scx",
+      "placement": "v1:112x128:dZe9juM2EIAp3AppdqE0rv0KWyRIE0C64soAWpwGbmLoFRY4GKoMPVuqlHYRY5sYfgUGMqFGAjM//JO9VmFJ/DTkcGY4M1ZKW7nWSiu8nuhHBlVghZL3z9izuj5kQ6Yjs24Oxyx/tY5iCyarfsrOc2SDtYeU2ajnHSO5Qn0+J11fEjWTPSRy+o5VQRVb3rBSzQ9ZoUgwi8stmBpkDzqwyj1lgeFIoWX+uGunTGUsPd+xA95qeMAKRDmxlbpl+DUAKSvs6sJF9CtUCzT6XAeVD89eY2Xbii2wCtuhlUs3fcvzQeoQdfAsJyHwk66dVi0Y/M1RIQDvrsJpJQwiw0FmDQ0zg8i03GicWZsw+QBHkFlh25TZf/HVOEUBNgnTdqKZ3C6Wc+JGUC6fHjCcKsPf/+4YmnS7ga+TaAPfoVkwMtYVhVkud8x5uOs2+atnGYitC+8oPIMTsfZn9H4lEhmzruuUsbQPdHztY8LJdSPeidF7ZK8Ym72LbWFt8NAr/l7OLp4+eJ7AFrH2l5uMVxLWfryo2nAMSKQymzIWG3E9tFW+YIMyU991/U/oX3jLfRS79PTejRbOhfJRHc8f5kDbd3ChuKApU1aQHMDMDGKuw2/+LkgO4FR4QT0JK3t8YTnzQoHIzMmVGzLd1cs1YUG6VQZVa8aLyEVF6fbFZsccTnu/Xhbn1Fmb/4rqBUWT9ejwk6VwQdkg7SIwMiJkuhv3yu0w5jYFJzrk/daIopBXZhBWZzDvkZkNnHmFHmpw7Niay7jJ1W5LSQddOLacYuia5x52G4w1lqth3294j3RtL2dkaDdLcvWpxcl9uKPyYJDNYLFSwUxmcOiIm4YeGUqj45stmIsXPG7ZKCTX0JwW5Ta5sHoGA/2K5EiXI57mk2f4dNIdGfFP1KWiaU57x75B33fkX1yY9oDifed0qcCMvLgBsgVsj5fR2ZK9MJPtfwBQgJ7nGV7cYabjCyuWMzPtr3V5AJ2Ix/c7UMjs4HQRfwXWZu5Fb3Z7ZKcGmtynFfUkB0TtUYk6ZhY5FKua30dWCsB5QVhdMdtjxABUebNWz4EpYWiuPazqlV4rG2O0ZkXfWxjbVZ1r0HeMzDxvJQE79oVtQ6vjri8XtElzw2gTJDcXFE6xPBHMnaIo90vNgz6tVG6D3Ti3aJAyZYrYcQ+W5HSaJRx7x0w4zpZrVmQ1G/HoMpdngySLg6Xg7T4WjYw7n6Wd8tBj+MYpzDyg8UmuLJRvnK7JqnxLWCPNAtAxQS1DY8G6SzYBir/z+Wy9RXD0DVWvFZe931VoOoSRb2oul+W6PrFcqKNAZVdKaVEZb0Gpoxy4AxeoQv2z62LbJ5mG5NY02JiYVhLGSgDsHjGMCFMu2B9pBd79FpcTOWZATBfqng1U9jgQbxgOS0l0p7y4Y4b6D19HPctAmpNS2rrQ9sIbBkpj0tZUewNAVn3lwhZZaJEyWqL+Zuxhst4HoSduNEe1zQYba6VncsRAvi8WjHs/9JSMZT4OJ+XqMaaYp6SsBQ9T54gpJilBCeM+NJfH6a519EtTTf6EuS5t2f6m7PUzVgbW3zNxyuTP3mJO5Vnf2VSXIYTd7R+JhGl9J3fzJ+UxeyRXyZ+IYcniHyZMqsNiD0Vkxe3+Fuz6kNnUZv8D",
+      "layers": {
+        "version": 3,
+        "file": "Clan[UED]Carthage_3cbfa5d63f.layers",
+        "bytes": 63820,
+        "walkPct": 64.33,
+        "buildPct": 42.22,
+        "regions": 62,
+        "chokes": 26,
+        "rampChokes": 20,
+        "plateaus": 24,
+        "startCount": 8,
+        "joinedStarts": 8
+      }
     },
     {
-      "file": "(4)Original_Ice_Sides96.scx",
-      "title": "StarCraft Infinity Original: Ice Glacier Sides 96",
-      "tileset": "Ice",
+      "file": "StyxRiver_83078e4ee9.scx",
+      "title": "StyxRiver",
+      "tileset": "Jungle",
       "width": 96,
-      "height": 96,
-      "startLocations": 4,
-      "expansions": 9,
-      "mineralFields": 104,
-      "geysers": 13,
-      "totalMinerals": 196000,
-      "neutralObstacles": 0,
-      "terrain": "open",
-      "tags": [
-        "open",
-        "ice",
-        "small",
-        "rich",
-        "many_expansions"
-      ]
-    },
-    {
-      "file": "(4)Original_Jungle.scx",
-      "title": "StarCraft Infinity Original: Emerald Jungle",
-      "tileset": "Jungle",
-      "width": 128,
       "height": 128,
-      "startLocations": 4,
-      "expansions": 6,
-      "mineralFields": 76,
-      "geysers": 10,
-      "totalMinerals": 120000,
-      "neutralObstacles": 0,
-      "terrain": "open",
-      "tags": [
-        "open",
-        "jungle",
-        "medium"
-      ]
-    },
-    {
-      "file": "(4)Original_Jungle_Close128.scx",
-      "title": "StarCraft Infinity Original: Jungle Canopy Close 128",
-      "tileset": "Jungle",
-      "width": 128,
-      "height": 128,
-      "startLocations": 4,
-      "expansions": 5,
-      "mineralFields": 72,
-      "geysers": 9,
-      "totalMinerals": 112000,
-      "neutralObstacles": 0,
-      "terrain": "open",
-      "tags": [
-        "open",
-        "jungle",
-        "medium"
-      ]
-    },
-    {
-      "file": "(4)Original_Jungle_Corners128.scx",
-      "title": "StarCraft Infinity Original: Jungle Canopy Corners 128",
-      "tileset": "Jungle",
-      "width": 128,
-      "height": 128,
-      "startLocations": 4,
-      "expansions": 9,
-      "mineralFields": 104,
-      "geysers": 13,
-      "totalMinerals": 196000,
-      "neutralObstacles": 128,
+      "startLocations": 8,
+      "expansions": 10,
+      "mineralFields": 93,
+      "geysers": 8,
+      "totalMinerals": 117000,
+      "neutralObstacles": 12,
       "terrain": "choke",
       "tags": [
         "choke",
         "jungle",
         "medium",
-        "rich",
-        "many_expansions"
-      ]
-    },
-    {
-      "file": "(4)Original_Jungle_Pinwheel192.scx",
-      "title": "StarCraft Infinity Original: Jungle Canopy Pinwheel 192",
-      "tileset": "Jungle",
-      "width": 192,
-      "height": 192,
-      "startLocations": 4,
-      "expansions": 4,
-      "mineralFields": 52,
-      "geysers": 8,
-      "totalMinerals": 48000,
-      "neutralObstacles": 72,
-      "terrain": "fortress",
-      "tags": [
-        "fortress",
-        "jungle",
-        "choke",
-        "large",
         "scarce"
-      ]
-    },
-    {
-      "file": "(4)Original_Jungle_Sides192.scx",
-      "title": "StarCraft Infinity Original: Jungle Canopy Sides 192",
-      "tileset": "Jungle",
-      "width": 192,
-      "height": 192,
-      "startLocations": 4,
-      "expansions": 4,
-      "mineralFields": 52,
-      "geysers": 8,
-      "totalMinerals": 48000,
-      "neutralObstacles": 80,
-      "terrain": "fortress",
-      "tags": [
-        "fortress",
-        "jungle",
-        "choke",
-        "large",
-        "scarce"
-      ]
-    },
-    {
-      "file": "(4)Original_Twilight.scx",
-      "title": "StarCraft Infinity Original: Twilight Frontier",
-      "tileset": "Twilight",
-      "width": 128,
-      "height": 128,
-      "startLocations": 4,
-      "expansions": 6,
-      "mineralFields": 76,
-      "geysers": 10,
-      "totalMinerals": 120000,
-      "neutralObstacles": 0,
-      "terrain": "open",
-      "tags": [
-        "open",
-        "twilight",
-        "medium"
-      ]
-    },
-    {
-      "file": "(4)Original_Twilight_Close192.scx",
-      "title": "StarCraft Infinity Original: Twilight Dusk Close 192",
-      "tileset": "Twilight",
-      "width": 192,
-      "height": 192,
-      "startLocations": 4,
-      "expansions": 4,
-      "mineralFields": 52,
-      "geysers": 8,
-      "totalMinerals": 48000,
-      "neutralObstacles": 0,
-      "terrain": "open",
-      "tags": [
-        "open",
-        "twilight",
-        "large",
-        "scarce"
-      ]
-    },
-    {
-      "file": "(4)Original_Twilight_Corners128.scx",
-      "title": "StarCraft Infinity Original: Twilight Dusk Corners 128",
-      "tileset": "Twilight",
-      "width": 128,
-      "height": 128,
-      "startLocations": 4,
-      "expansions": 9,
-      "mineralFields": 104,
-      "geysers": 13,
-      "totalMinerals": 196000,
-      "neutralObstacles": 80,
-      "terrain": "fortress",
-      "tags": [
-        "fortress",
-        "twilight",
-        "choke",
-        "medium",
-        "rich",
-        "many_expansions"
-      ]
-    },
-    {
-      "file": "(4)Original_Twilight_Pinwheel192.scx",
-      "title": "StarCraft Infinity Original: Twilight Dusk Pinwheel 192",
-      "tileset": "Twilight",
-      "width": 192,
-      "height": 192,
-      "startLocations": 4,
-      "expansions": 4,
-      "mineralFields": 52,
-      "geysers": 8,
-      "totalMinerals": 48000,
-      "neutralObstacles": 0,
-      "terrain": "open",
-      "tags": [
-        "open",
-        "twilight",
-        "large",
-        "scarce"
-      ]
-    },
-    {
-      "file": "(4)Original_Twilight_Sides128.scx",
-      "title": "StarCraft Infinity Original: Twilight Dusk Sides 128",
-      "tileset": "Twilight",
-      "width": 128,
-      "height": 128,
-      "startLocations": 4,
-      "expansions": 9,
-      "mineralFields": 104,
-      "geysers": 13,
-      "totalMinerals": 196000,
-      "neutralObstacles": 76,
-      "terrain": "fortress",
-      "tags": [
-        "fortress",
-        "twilight",
-        "choke",
-        "medium",
-        "rich",
-        "many_expansions"
-      ]
+      ],
+      "tier": "community",
+      "suggestedMissions": [
+        "annihilation",
+        "resource_quota",
+        "survival"
+      ],
+      "starts": [
+        {
+          "slot": 0,
+          "xPx": 768,
+          "yPx": 208,
+          "quadrant": "NW",
+          "minerals": 15,
+          "gas": 1
+        },
+        {
+          "slot": 1,
+          "xPx": 2272,
+          "yPx": 3856,
+          "quadrant": "SE",
+          "minerals": 15,
+          "gas": 1
+        },
+        {
+          "slot": 2,
+          "xPx": 2288,
+          "yPx": 3848,
+          "quadrant": "SE",
+          "minerals": 15,
+          "gas": 1
+        },
+        {
+          "slot": 3,
+          "xPx": 2288,
+          "yPx": 3864,
+          "quadrant": "SE",
+          "minerals": 15,
+          "gas": 1
+        },
+        {
+          "slot": 4,
+          "xPx": 2288,
+          "yPx": 3880,
+          "quadrant": "SE",
+          "minerals": 15,
+          "gas": 1
+        },
+        {
+          "slot": 5,
+          "xPx": 2288,
+          "yPx": 3896,
+          "quadrant": "SE",
+          "minerals": 15,
+          "gas": 1
+        },
+        {
+          "slot": 6,
+          "xPx": 2288,
+          "yPx": 3912,
+          "quadrant": "SE",
+          "minerals": 15,
+          "gas": 1
+        },
+        {
+          "slot": 7,
+          "xPx": 2288,
+          "yPx": 3928,
+          "quadrant": "SE",
+          "minerals": 15,
+          "gas": 1
+        }
+      ],
+      "listTitle": "StyxRiver",
+      "sha256": "83078e4ee9cb183c2b224d88a86e12e38eea17f4270abfb26bf33a1013ff8efa",
+      "source": "external/community_scmaps2016.zip/StyxRiver_83078e4ee9.scx",
+      "origin": "gitlab.com/scmaps.net/starcraft_brood_war_maps_archive",
+      "originPath": "__S__/StyxRiver.scx",
+      "placement": "v1:96x128:dZY7biM5EIar0VZmgApsTKgrzAEGIG8wWkCEwz6Kr9YLpQMo8dyDhrqzNmrrSbIFrxNJn4vF4l8PEgAKyl+wT/oGiFA5Jue452CfN+PbA3d7fODb/3CG5VseABoPYLsO4qXxGlfB01PvB+wj4anZvx/0JIH21B0aBwSJEXGoPL7IZryGTgpVh5C+gixw2Xy79GUhhRnflYe0dtxkID/AvB0hLMoDnMuOF7QYXkG5bkYeRuUH293iLBI/lGJn5QX0OWv8/NXExCtv4fGXUnaqVk7/+Y7juGFfRR5PJz5t9DeYzkDmLLvYMv+J8Vk5YIF0lTXpX9I5mp7E2eNhQXyDLs4rRW4n+aGGyrEd9odKYVa8wnMNaBwCud+6GsBTAds5bJhbKWkh6u8pe8HdKy8BMWfErqJNOeXbwz/KTHyl4vLOwFpkE/PaYT2nP9pyH5Fzq38MtmAVrp6GxGe+8oqUOR7iUVN0KhrSJa+FV1BEN+ZWI4lshYuj07xZ3V1yPjSu9U8ueUsxyDitEcORE3C78ZZeiFMWlQO8FPkF2nRy6tOxnEBL/uD6cUwBtmCpcL0BhUs19XrTuTH33BakV9qBQg6tLOXvMhTROxqfgpkDSESe6RDMHOBMPCQsnRs2h5K5mnk4yaRzcw4kbtxCOjHdXGrsRRo7mp+PN+FZh4+lgMy/3hnQvjpLnH9o7Z9Jc6RKpr/zGticZtnA8WTvwsz8g789iaTMWWfhR8K/VWqeBjQsSVv2/ynmxCXJWsmcl6OYaxQcP6ZJ+PnzqXIO/wVQ0puylzDWLqrq8I8b9VG6B2tXUwei1fQQN06pm4P2DNX5wimt5vUSAy7MtZp7feAofHqFrpWJD6jFd9jzQO7HJfcV5wnHoXD1OdcNkhyZ+Or8rBOdJZKdaalMtcs6ET/yrCw6BKS6qNUoh3eggKQzVswiGLea3LQDObtLsOLrH04719nA8WzOM+eoaPz0yVpJl07cmXJ1/AmgF/skc0NSJ7NbeuOGNjgmOzXUUZ51oEAdtXY7GTeh7nU2iq5xCw/5kVAxzqGXFc0T3VGPPNpk9UTENkzZfeVLXXHNdDEVa9n2umGfI4l79YA01JMvveoCnsVIJJy1ddsrJMDzRW+XSBeU7UxaDggH+ZXGme6ucauX1zTY6pkKtvHCXIW8+vCiXPHNuIisgRaYcn+ItzcOpDKqQnoNhzrmnKcdr68Fjafji2fygZdlx+11x/0Xvf/0/pzlaqGj/xL804clH0GOHopMr+4Roxw0IH+CEJ8+oT1yRAeUC5htXR96u4xyZm6cQzd9OQj5Rhpf2iU7b/W58PzccYZkfYXdS9TfCsVavPHjUg27FzDxUt9QnXpVOL14Oz8y3uL+gRvFevfM7nhrgbHzw/z++FBWHvF7jt1orLr9Bw==",
+      "layers": {
+        "version": 3,
+        "file": "StyxRiver_83078e4ee9.layers",
+        "bytes": 59368,
+        "walkPct": 64.43,
+        "buildPct": 51.94,
+        "regions": 37,
+        "chokes": 28,
+        "rampChokes": 7,
+        "plateaus": 38,
+        "startCount": 8,
+        "joinedStarts": 8
+      }
     }
   ]
 }

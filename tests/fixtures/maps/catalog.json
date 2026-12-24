@@ -1,0 +1,481 @@
+{
+  "version": 1,
+  "generatedBy": "ScxTool catalog-base-maps",
+  "maps": [
+    {
+      "file": "(3)Original_Desert_Triangle128.scx",
+      "title": "StarCraft Infinity Original: Desert Dunes Triangle 128",
+      "tileset": "Desert",
+      "width": 128,
+      "height": 128,
+      "startLocations": 3,
+      "expansions": 4,
+      "mineralFields": 56,
+      "geysers": 7,
+      "totalMinerals": 88000,
+      "neutralObstacles": 50,
+      "terrain": "fortress",
+      "tags": [
+        "fortress",
+        "desert",
+        "choke",
+        "medium"
+      ],
+      "starts": [
+        {
+          "slot": 0,
+          "xPx": 416,
+          "yPx": 1229,
+          "quadrant": "NW",
+          "minerals": 9,
+          "gas": 1
+        },
+        {
+          "slot": 1,
+          "xPx": 3680,
+          "yPx": 1229,
+          "quadrant": "NE",
+          "minerals": 9,
+          "gas": 1
+        },
+        {
+          "slot": 2,
+          "xPx": 1720,
+          "yPx": 3680,
+          "quadrant": "SW",
+          "minerals": 9,
+          "gas": 1
+        }
+      ]
+    },
+    {
+      "file": "(4)Original_Ashworld.scx",
+      "title": "StarCraft Infinity Original: Ashworld Caldera",
+      "tileset": "Ashworld",
+      "width": 128,
+      "height": 128,
+      "startLocations": 4,
+      "expansions": 6,
+      "mineralFields": 76,
+      "geysers": 10,
+      "totalMinerals": 120000,
+      "neutralObstacles": 0,
+      "terrain": "open",
+      "tags": [
+        "open",
+        "ashworld",
+        "medium"
+      ],
+      "starts": [
+        {
+          "slot": 0,
+          "xPx": 480,
+          "yPx": 3616,
+          "quadrant": "SW",
+          "minerals": 9,
+          "gas": 1
+        },
+        {
+          "slot": 1,
+          "xPx": 480,
+          "yPx": 480,
+          "quadrant": "NW",
+          "minerals": 9,
+          "gas": 1
+        },
+        {
+          "slot": 2,
+          "xPx": 3616,
+          "yPx": 480,
+          "quadrant": "NE",
+          "minerals": 9,
+          "gas": 1
+        },
+        {
+          "slot": 3,
+          "xPx": 3616,
+          "yPx": 3616,
+          "quadrant": "SE",
+          "minerals": 9,
+          "gas": 1
+        }
+      ]
+    },
+    {
+      "file": "(4)Original_Badlands.scx",
+      "title": "StarCraft Infinity Original: Badlands Ridge",
+      "tileset": "Badlands",
+      "width": 128,
+      "height": 128,
+      "startLocations": 4,
+      "expansions": 6,
+      "mineralFields": 76,
+      "geysers": 10,
+      "totalMinerals": 120000,
+      "neutralObstacles": 0,
+      "terrain": "open",
+      "tags": [
+        "open",
+        "badlands",
+        "medium"
+      ],
+      "starts": [
+        {
+          "slot": 0,
+          "xPx": 480,
+          "yPx": 3616,
+          "quadrant": "SW",
+          "minerals": 9,
+          "gas": 1
+        },
+        {
+          "slot": 1,
+          "xPx": 480,
+          "yPx": 480,
+          "quadrant": "NW",
+          "minerals": 9,
+          "gas": 1
+        },
+        {
+          "slot": 2,
+          "xPx": 3616,
+          "yPx": 480,
+          "quadrant": "NE",
+          "minerals": 9,
+          "gas": 1
+        },
+        {
+          "slot": 3,
+          "xPx": 3616,
+          "yPx": 3616,
+          "quadrant": "SE",
+          "minerals": 9,
+          "gas": 1
+        }
+      ]
+    },
+    {
+      "file": "(4)Original_Desert.scx",
+      "title": "StarCraft Infinity Original: Arid Basin",
+      "tileset": "Desert",
+      "width": 128,
+      "height": 128,
+      "startLocations": 4,
+      "expansions": 6,
+      "mineralFields": 76,
+      "geysers": 10,
+      "totalMinerals": 120000,
+      "neutralObstacles": 0,
+      "terrain": "open",
+      "tags": [
+        "open",
+        "desert",
+        "medium"
+      ],
+      "starts": [
+        {
+          "slot": 0,
+          "xPx": 480,
+          "yPx": 3616,
+          "quadrant": "SW",
+          "minerals": 9,
+          "gas": 1
+        },
+        {
+          "slot": 1,
+          "xPx": 480,
+          "yPx": 480,
+          "quadrant": "NW",
+          "minerals": 9,
+          "gas": 1
+        },
+        {
+          "slot": 2,
+          "xPx": 3616,
+          "yPx": 480,
+          "quadrant": "NE",
+          "minerals": 9,
+          "gas": 1
+        },
+        {
+          "slot": 3,
+          "xPx": 3616,
+          "yPx": 3616,
+          "quadrant": "SE",
+          "minerals": 9,
+          "gas": 1
+        }
+      ]
+    },
+    {
+      "file": "(4)Original_Ice.scx",
+      "title": "StarCraft Infinity Original: Glacial Expanse",
+      "tileset": "Ice",
+      "width": 128,
+      "height": 128,
+      "startLocations": 4,
+      "expansions": 6,
+      "mineralFields": 76,
+      "geysers": 10,
+      "totalMinerals": 120000,
+      "neutralObstacles": 0,
+      "terrain": "open",
+      "tags": [
+        "open",
+        "ice",
+        "medium"
+      ],
+      "starts": [
+        {
+          "slot": 0,
+          "xPx": 480,
+          "yPx": 3616,
+          "quadrant": "SW",
+          "minerals": 9,
+          "gas": 1
+        },
+        {
+          "slot": 1,
+          "xPx": 480,
+          "yPx": 480,
+          "quadrant": "NW",
+          "minerals": 9,
+          "gas": 1
+        },
+        {
+          "slot": 2,
+          "xPx": 3616,
+          "yPx": 480,
+          "quadrant": "NE",
+          "minerals": 9,
+          "gas": 1
+        },
+        {
+          "slot": 3,
+          "xPx": 3616,
+          "yPx": 3616,
+          "quadrant": "SE",
+          "minerals": 9,
+          "gas": 1
+        }
+      ]
+    },
+    {
+      "file": "(4)Original_Jungle.scx",
+      "title": "StarCraft Infinity Original: Emerald Jungle",
+      "tileset": "Jungle",
+      "width": 128,
+      "height": 128,
+      "startLocations": 4,
+      "expansions": 6,
+      "mineralFields": 76,
+      "geysers": 10,
+      "totalMinerals": 120000,
+      "neutralObstacles": 0,
+      "terrain": "open",
+      "tags": [
+        "open",
+        "jungle",
+        "medium"
+      ],
+      "starts": [
+        {
+          "slot": 0,
+          "xPx": 480,
+          "yPx": 3616,
+          "quadrant": "SW",
+          "minerals": 9,
+          "gas": 1
+        },
+        {
+          "slot": 1,
+          "xPx": 480,
+          "yPx": 480,
+          "quadrant": "NW",
+          "minerals": 9,
+          "gas": 1
+        },
+        {
+          "slot": 2,
+          "xPx": 3616,
+          "yPx": 480,
+          "quadrant": "NE",
+          "minerals": 9,
+          "gas": 1
+        },
+        {
+          "slot": 3,
+          "xPx": 3616,
+          "yPx": 3616,
+          "quadrant": "SE",
+          "minerals": 9,
+          "gas": 1
+        }
+      ]
+    },
+    {
+      "file": "(4)Original_Jungle_Corners128.scx",
+      "title": "StarCraft Infinity Original: Jungle Canopy Corners 128",
+      "tileset": "Jungle",
+      "width": 128,
+      "height": 128,
+      "startLocations": 4,
+      "expansions": 9,
+      "mineralFields": 104,
+      "geysers": 13,
+      "totalMinerals": 196000,
+      "neutralObstacles": 128,
+      "terrain": "choke",
+      "tags": [
+        "choke",
+        "jungle",
+        "medium",
+        "rich",
+        "many_expansions"
+      ],
+      "starts": [
+        {
+          "slot": 0,
+          "xPx": 416,
+          "yPx": 3680,
+          "quadrant": "SW",
+          "minerals": 9,
+          "gas": 1
+        },
+        {
+          "slot": 1,
+          "xPx": 416,
+          "yPx": 416,
+          "quadrant": "NW",
+          "minerals": 9,
+          "gas": 1
+        },
+        {
+          "slot": 2,
+          "xPx": 3680,
+          "yPx": 416,
+          "quadrant": "NE",
+          "minerals": 9,
+          "gas": 1
+        },
+        {
+          "slot": 3,
+          "xPx": 3680,
+          "yPx": 3680,
+          "quadrant": "SE",
+          "minerals": 9,
+          "gas": 1
+        }
+      ]
+    },
+    {
+      "file": "(4)Original_Twilight.scx",
+      "title": "StarCraft Infinity Original: Twilight Frontier",
+      "tileset": "Twilight",
+      "width": 128,
+      "height": 128,
+      "startLocations": 4,
+      "expansions": 6,
+      "mineralFields": 76,
+      "geysers": 10,
+      "totalMinerals": 120000,
+      "neutralObstacles": 0,
+      "terrain": "open",
+      "tags": [
+        "open",
+        "twilight",
+        "medium"
+      ],
+      "starts": [
+        {
+          "slot": 0,
+          "xPx": 480,
+          "yPx": 3616,
+          "quadrant": "SW",
+          "minerals": 9,
+          "gas": 1
+        },
+        {
+          "slot": 1,
+          "xPx": 480,
+          "yPx": 480,
+          "quadrant": "NW",
+          "minerals": 9,
+          "gas": 1
+        },
+        {
+          "slot": 2,
+          "xPx": 3616,
+          "yPx": 480,
+          "quadrant": "NE",
+          "minerals": 9,
+          "gas": 1
+        },
+        {
+          "slot": 3,
+          "xPx": 3616,
+          "yPx": 3616,
+          "quadrant": "SE",
+          "minerals": 9,
+          "gas": 1
+        }
+      ]
+    },
+    {
+      "file": "(4)Original_Twilight_Corners128.scx",
+      "title": "StarCraft Infinity Original: Twilight Dusk Corners 128",
+      "tileset": "Twilight",
+      "width": 128,
+      "height": 128,
+      "startLocations": 4,
+      "expansions": 9,
+      "mineralFields": 104,
+      "geysers": 13,
+      "totalMinerals": 196000,
+      "neutralObstacles": 80,
+      "terrain": "fortress",
+      "tags": [
+        "fortress",
+        "twilight",
+        "choke",
+        "medium",
+        "rich",
+        "many_expansions"
+      ],
+      "starts": [
+        {
+          "slot": 0,
+          "xPx": 416,
+          "yPx": 3680,
+          "quadrant": "SW",
+          "minerals": 9,
+          "gas": 1
+        },
+        {
+          "slot": 1,
+          "xPx": 416,
+          "yPx": 416,
+          "quadrant": "NW",
+          "minerals": 9,
+          "gas": 1
+        },
+        {
+          "slot": 2,
+          "xPx": 3680,
+          "yPx": 416,
+          "quadrant": "NE",
+          "minerals": 9,
+          "gas": 1
+        },
+        {
+          "slot": 3,
+          "xPx": 3680,
+          "yPx": 3680,
+          "quadrant": "SE",
+          "minerals": 9,
+          "gas": 1
+        }
+      ]
+    }
+  ]
+}

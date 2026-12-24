@@ -120,16 +120,46 @@ function chkSection(buf, tag, accept) {
   return null;
 }
 
-// Clock label ("7시" ...) of player 1's start location in a mission file.
-function humanStartClock(buf) {
+// Corner of each of a base map's starts, as the server picks them (MapStartsToCorners): distinct starts to the
+// corners with the least total distance. A start near the middle line can get the corner across it (T125: the
+// community maps), so a plain quadrant would disagree with the server's clock.
+const CLOCK = { SW: "7시", NW: "11시", NE: "1시", SE: "5시" };
+function startCorners(starts, w, h) {
+  const ideal = { SW: [0, h], NW: [0, 0], NE: [w, 0], SE: [w, h] };
+  const names = Object.keys(ideal);
+  const slots = Math.min(starts.length, 4);
+  let best = null, bestCost = Infinity;
+  const walk = (cornersLeft, used, pairs, cost) => {
+    if (cost >= bestCost) return;
+    if (pairs.length === slots) { best = pairs; bestCost = cost; return; }
+    cornersLeft.forEach((c, ci) => starts.forEach((p, i) => {
+      if (used.has(i)) return;
+      const d = Math.hypot(p[0] - ideal[c][0], p[1] - ideal[c][1]);
+      walk(cornersLeft.slice(ci + 1), new Set([...used, i]), [...pairs, [i, c]], cost + d);
+    }));
+  };
+  walk(names, new Set(), [], 0);
+  const out = new Map();
+  for (const [i, c] of best) out.set(starts[i].join(","), c);
+  return out;
+}
+
+// Clock label ("7시" ...) of player 1's start location in a mission file built on the base map `baseMap`.
+function humanStartClock(buf, baseMap) {
   const dim = chkSection(buf, "DIM ", len => len === 4);
   const units = chkSection(buf, "UNIT", len => len > 0 && len % 36 === 0);
   assert.ok(dim && units, "DIM/UNIT sections not found");
-  const midX = dim.readUInt16LE(0) * 16, midY = dim.readUInt16LE(2) * 16;
+  const w = dim.readUInt16LE(0) * 32, h = dim.readUInt16LE(2) * 32;
+  const cat = JSON.parse(fs.readFileSync(path.join(WS, "base_maps", "original", "catalog.json"), "utf8"));
+  const entry = (cat.maps || []).find(m => m.file === baseMap);
+  const corners = entry ? startCorners(entry.starts.map(s => [s.xPx, s.yPx]), w, h) : new Map();
   for (let o = 0; o < units.length; o += 36) {
     if (units.readUInt16LE(o + 8) !== 214 || units[o + 16] !== 0) continue;
     const x = units.readUInt16LE(o + 4), y = units.readUInt16LE(o + 6);
-    return x < midX ? (y < midY ? "11시" : "7시") : (y < midY ? "1시" : "5시");
+    const real = corners.get(`${x},${y}`);
+    if (real) return CLOCK[real];
+    // a stand-in spot sits near its own corner
+    return CLOCK[(y < h / 2 ? "N" : "S") + (x < w / 2 ? "W" : "E")];
   }
   assert.fail("no start location for player 1");
 }
@@ -148,7 +178,7 @@ test("players starting the same mission at the same moment each get their own fi
     assert.equal(dl.status, 200);
     assert.equal(dl.bytes.length, mission.scxSizeBytes);
     // The start corner is random per build, so another player's file would usually disagree.
-    assert.equal(humanStartClock(dl.bytes), mission.startClock, `guest ${i + 1} got a file that is not their mission`);
+    assert.equal(humanStartClock(dl.bytes, mission.baseMap), mission.startClock, `guest ${i + 1} got a file that is not their mission`);
   }
 
   const outDir = path.join(WS, "output");

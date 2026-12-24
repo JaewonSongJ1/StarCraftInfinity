@@ -55,13 +55,16 @@ test.before(async () => {
 test.after(() => { if (proc && proc.exitCode === null) proc.kill(); });
 
 function readCatalog(file) {
-  return JSON.parse(fs.readFileSync(file, "utf8"));
+  return JSON.parse(fs.readFileSync(file, "utf8").replace(/^\uFEFF/, ""));
 }
 
 // Rewrites the test workspace catalog for one test and always puts the original back.
 async function withCatalog(mutate, fn) {
   const original = fs.readFileSync(WS_CATALOG, "utf8");
-  const cat = JSON.parse(original);
+  const cat = JSON.parse(original.replace(/^\uFEFF/, ""));
+  // The base maps come from the official pool (T125) and carry its list's hints (tier, suggested missions, ground
+  // joined, ...); the tests below set up the catalog features they need, so those hints are cleared first.
+  for (const m of cat.maps) for (const k of ["tier", "suggestedMissions", "fourCorners", "allGroundConnected", "equalMainResources"]) delete m[k];
   mutate(cat);
   fs.writeFileSync(WS_CATALOG, JSON.stringify(cat, null, 2));
   try {
@@ -125,15 +128,19 @@ test("tags matching the city win over plain maps", async () => {
   });
 });
 
+// two 128x128 four-start base maps with every start joined on the ground (T125: the base maps are pool maps)
+const TWO = ["(4)Retro1.2_a1f86f4a62.scx", "(4)Largo_1.5_4710fd3d82.scx"];
+
 test("the next mission avoids the map just played", async () => {
   await withCatalog(cat => {
     cat.maps.forEach((m, i) => {
-      m.startLocations = i < 2 ? 4 : 2; // only two eligible maps, otherwise identical
+      m.startLocations = TWO.includes(m.file) ? 4 : 2; // only two eligible maps, otherwise identical
+      m.terrain = "open";
       m.tileset = "Test";
       m.tags = ["open"];
     });
   }, async cat => {
-    const eligible = cat.maps.slice(0, 2).map(m => m.file);
+    const eligible = TWO;
     const first = await startCampaign();
     assert.ok(eligible.includes(first.baseMap), first.baseMap);
 
@@ -154,7 +161,8 @@ test("a map is never played twice in a row over a long campaign", async () => {
   // Two eligible maps: from the third mission on, a reused map must count as "just played" again.
   await withCatalog(cat => {
     cat.maps.forEach((m, i) => {
-      m.startLocations = i < 2 ? 4 : 2;
+      m.startLocations = TWO.includes(m.file) ? 4 : 2;
+      m.terrain = "open";
       m.tileset = "Test";
       m.tags = ["open"];
     });
@@ -191,7 +199,6 @@ test("without a catalog the server still picks a map the old way", async () => {
 
 // ---------------------------------------------------------------- varied map pool (T007)
 
-const LEGACY_MAPS = ["Twilight", "Badlands", "Ashworld", "Jungle", "Desert", "Ice"].map(t => `(4)Original_${t}.scx`);
 // run.cjs builds the server into <tmp>/server next to the workspaces.
 const SCXTOOL = path.join(WS, "..", "server", "ScxTool.dll");
 
@@ -211,31 +218,27 @@ function previewOf(file) {
   return { width: Number(w), height: Number(h), starts };
 }
 
-test("the pool has varied maps and keeps the six original file names", () => {
+test("the base maps are 36 varied maps from the official pool, with their terrain layers (T125)", () => {
   const cat = readCatalog(path.join(REPO_MAPS, "catalog.json"));
-  const files = cat.maps.map(m => m.file);
-  for (const f of LEGACY_MAPS) assert.ok(files.includes(f), `missing ${f} (running campaigns point at it)`);
-  assert.ok(cat.maps.length - LEGACY_MAPS.length >= 30, `only ${cat.maps.length - LEGACY_MAPS.length} new maps`);
-
+  assert.equal(cat.maps.length, 36);
   const set = key => new Set(cat.maps.map(key));
-  for (const size of [96, 128, 192]) assert.ok(set(m => m.width).has(size), `no ${size}x${size} map`);
-  for (const n of [3, 4]) assert.ok(set(m => m.startLocations).has(n), `no ${n}-start map`);
-  for (const t of ["open", "choke", "fortress"]) assert.ok(set(m => m.terrain).has(t), `no ${t} map`);
-  for (const tag of ["rich", "scarce", "small", "large"]) assert.ok(cat.maps.some(m => m.tags.includes(tag)), `no map tagged ${tag}`);
-  for (const ts of ["Badlands", "Ashworld", "Jungle", "Desert", "Ice", "Twilight"]) {
-    assert.ok(cat.maps.filter(m => m.tileset === ts).length >= 6, `${ts}: fewer than 6 maps`);
+  for (const size of [128, 192, 256]) assert.ok(set(m => m.width).has(size), `no ${size}-wide map`);
+  for (const n of [3, 4, 8]) assert.ok(set(m => m.startLocations).has(n), `no ${n}-start map`);
+  for (const ts of ["Badlands", "Space Platform", "Ashworld", "Jungle", "Desert", "Ice", "Twilight"]) {
+    assert.ok(cat.maps.filter(m => m.tileset === ts).length >= 4, `${ts}: fewer than 4 maps`);
   }
-  // Walls are obstacles, not income: a choke/fortress map has walls, an open one has none.
   for (const m of cat.maps) {
-    if (m.terrain === "open") assert.equal(m.neutralObstacles, 0, m.file);
-    else assert.ok(m.neutralObstacles >= 8 || m.terrain === "fortress", m.file);
+    // none of the maps the user took out of the pool (T118), and the layers made from this very file
+    assert.ok(!/Original_/.test(m.file), m.file);
+    assert.ok(fs.existsSync(path.join(REPO_MAPS, m.file.replace(/\.scx$/i, ".layers"))), `${m.file}: no .layers`);
+    if (fs.existsSync(SCXTOOL)) assert.equal(scxTool("layers-check", path.join(REPO_MAPS, m.file)).trim(), "1", `${m.file}: .layers made from another file`);
   }
 });
 
 for (const pick of [
-  { why: "a 3-start small map", match: m => m.startLocations === 3 && m.width === 96 },
+  { why: "a 3-start map", match: m => m.startLocations === 3 },
   { why: "a large map", match: m => m.width === 192 && m.startLocations === 4 },
-  { why: "a fortress map", match: m => m.terrain === "fortress" && m.width === 128 }
+  { why: "an 8-start map", match: m => m.startLocations === 8 }
 ]) {
   test(`missions build on ${pick.why} with one start per player, inside the map`, async () => {
     if (!fs.existsSync(SCXTOOL)) return; // only under tests/run.cjs

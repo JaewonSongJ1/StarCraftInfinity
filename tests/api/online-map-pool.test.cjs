@@ -17,6 +17,10 @@ const ONLINE_WS = process.env.SCI_ONLINE_WS;
 const SCXTOOL = ONLINE_WS ? path.join(ONLINE_WS, "..", "server", "ScxTool.dll") : "";
 const enabled = !!ONLINE_WS && fs.existsSync(SCXTOOL);
 const REPO_MAPS = path.resolve(__dirname, "..", "..", "base_maps", "original");
+// Small fixed maps (and their catalog) the pool tests copy under pool names (T125)
+const FIXTURES = path.resolve(__dirname, "..", "fixtures", "maps");
+const repoPool = () => JSON.parse(fs.readFileSync(path.join(REPO_MAPS, "catalog.json"), "utf8").replace(/^\uFEFF/, "")).maps;
+const isRepoMap = (file, tileset) => repoPool().some(m => m.file === file && (!tileset || m.tileset === tileset));
 const SCENARIO = "taros_iv";
 
 let fake, proc, B, WS, LOG;
@@ -39,8 +43,8 @@ function cleanEnv() {
 function makePool(dir, source, name) {
   fs.rmSync(dir, { recursive: true, force: true });
   fs.mkdirSync(dir, { recursive: true });
-  fs.copyFileSync(path.join(REPO_MAPS, source), path.join(dir, name));
-  const repoCatalog = JSON.parse(fs.readFileSync(path.join(REPO_MAPS, "catalog.json"), "utf8"));
+  fs.copyFileSync(path.join(FIXTURES, source), path.join(dir, name));
+  const repoCatalog = JSON.parse(fs.readFileSync(path.join(FIXTURES, "catalog.json"), "utf8").replace(/^\uFEFF/, ""));
   const entry = { ...repoCatalog.maps.find(m => m.file === source), file: name };
   fs.writeFileSync(path.join(dir, "catalog.json"), JSON.stringify({ ...repoCatalog, maps: [entry] }, null, 2));
 }
@@ -105,7 +109,7 @@ const log = () => fs.readFileSync(LOG, "latin1");
 // The tests below run in order and build on each other's Storage state.
 test("without a pool in Storage, missions use our original maps", { skip: !enabled }, async () => {
   const r = await mission();
-  assert.match(r.baseMap, /^\(\d\)Original_/);
+  assert.ok(isRepoMap(r.baseMap), r.baseMap);
 });
 
 test("the upload command only counts files unless --apply is given", { skip: !enabled }, async () => {
@@ -137,9 +141,10 @@ test("a pool map that cannot be downloaded falls back to an original map", { ski
   fake.buckets.get("base-maps").objects.delete("official/(4)Pool_Desert_bbbbbb.scx");
   const r = await mission();
   assert.ok(r.scxSizeBytes > 1000, "the mission was not built");
-  assert.match(log(), /\(4\)Pool_Desert_bbbbbb\.scx.*\(\d\)Original_Desert/);
+  // a stand-in of the same tileset from our base maps (base_maps/original)
+  assert.ok(isRepoMap(r.baseMap, "Desert"), r.baseMap);
+  assert.ok(log().includes("(4)Pool_Desert_bbbbbb.scx") && log().includes(r.baseMap), "the log names both maps");
   // T024: the response, the saved mission and the used-map list name the map really used.
-  assert.match(r.baseMap, /^\(\d\)Original_Desert/, "the response still names the map that was not downloaded");
   assert.match(r.baseMapReason, /Pool_Desert_bbbbbb/);
   const world = savedWorld(r.user);
   assert.equal(world.currentMission.baseMap, r.baseMap);
@@ -148,19 +153,19 @@ test("a pool map that cannot be downloaded falls back to an original map", { ski
   // The race change remembers the map it really used too, and drops the one it could not get.
   const sw = await call(B, "POST", "/api/switch-race", { headers: r.user.headers, body: { scenarioId: SCENARIO, race: "Zerg", missionLimit: 10 } });
   assert.equal(sw.status, 200, sw.text);
-  assert.match(sw.json.baseMap, /^\(\d\)Original_Desert/);
+  assert.ok(isRepoMap(sw.json.baseMap, "Desert"), sw.json.baseMap);
   const after = savedWorld(r.user);
   assert.equal(after.currentMission.baseMap, sw.json.baseMap);
   assert.ok(!after.usedMaps.includes("(4)Pool_Desert_bbbbbb.scx"), JSON.stringify(after.usedMaps));
   assert.equal(after.usedMaps.at(-1), sw.json.baseMap);
 
   // T025: next missions record the map they really used, and a run of failed downloads does not give
-  // the same stand-in map again while other maps of the tileset remain (6 desert originals).
+  // the same stand-in map again while other maps of the tileset remain (6 desert maps in base_maps/original).
   const seen = [sw.json.baseMap];
   for (let i = 0; i < 3; i++) {
     const next = await call(B, "POST", "/api/generate-next-mission", { headers: r.user.headers, body: { scenarioId: SCENARIO, missionLimit: 10 } });
     assert.equal(next.status, 200, next.text);
-    assert.match(next.json.baseMap, /^\(\d\)Original_Desert/, "next mission still names the map that was not downloaded");
+    assert.ok(isRepoMap(next.json.baseMap, "Desert"), "next mission still names the map that was not downloaded: " + next.json.baseMap);
     const w = savedWorld(r.user);
     assert.equal(w.currentMission.baseMap, next.json.baseMap);
     assert.equal(w.usedMaps.at(-1), next.json.baseMap);
@@ -189,18 +194,18 @@ test("when the pool is taken out of Storage, missions go back to original maps",
   fake.buckets.get("base-maps").objects.clear();
   fs.rmSync(path.join(WS, "work", "base_maps", "online-cache"), { recursive: true, force: true });
   const r = await mission();
-  assert.match(r.baseMap, /^\(\d\)Original_/);
+  assert.ok(isRepoMap(r.baseMap), r.baseMap);
 });
 
 test("catalog names that are not plain .scx files are left out of the pool (T024)", { skip: !enabled }, async () => {
-  const repoCatalog = JSON.parse(fs.readFileSync(path.join(REPO_MAPS, "catalog.json"), "utf8"));
+  const repoCatalog = JSON.parse(fs.readFileSync(path.join(FIXTURES, "catalog.json"), "utf8").replace(/^\uFEFF/, ""));
   const base = repoCatalog.maps.find(m => m.file === "(4)Original_Twilight.scx");
   const bad = [".", "..", "../escape.scx", "sub/inner.scx", "sub\\inner.scx", "C:evil.scx", "notes.txt", ".scx"];
   const good = "(4)Pool_Twilight_cccccc.scx";
   const objects = fake.buckets.get("base-maps").objects;
   objects.clear();
   fs.rmSync(path.join(WS, "work", "base_maps", "online-cache"), { recursive: true, force: true });
-  objects.set("official/" + good, fs.readFileSync(path.join(REPO_MAPS, "(4)Original_Twilight.scx")));
+  objects.set("official/" + good, fs.readFileSync(path.join(FIXTURES, "(4)Original_Twilight.scx")));
   objects.set("official/catalog.json", Buffer.from(JSON.stringify({ ...repoCatalog, maps: [...bad, good].map(file => ({ ...base, file })) })));
   const before = fake.state.calls.length;
 

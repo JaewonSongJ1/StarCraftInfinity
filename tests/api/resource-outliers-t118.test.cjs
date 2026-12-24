@@ -12,7 +12,7 @@ const { execFileSync } = require("node:child_process");
 const LOCAL_WS = process.env.SCI_LOCAL_WS;
 const SCXTOOL = LOCAL_WS ? path.join(LOCAL_WS, "..", "server", "ScxTool.dll") : "";
 const enabled = !!LOCAL_WS && fs.existsSync(SCXTOOL);
-const REPO_MAPS = path.resolve(__dirname, "..", "..", "base_maps", "original");
+const REPO_MAPS = path.resolve(__dirname, "..", "fixtures", "maps");
 
 function rows(csv) {
   const lines = fs.readFileSync(csv, "utf8").replace(/^\uFEFF/, "").trim().split(/\r?\n/);

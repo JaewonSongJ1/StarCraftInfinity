@@ -67,7 +67,10 @@ test.before(async () => {
   WS = path.join(LOCAL_WS, "..", "ws-oldmaps");
   fs.rmSync(WS, { recursive: true, force: true });
   for (const dir of ["client", "scenarios", "base_maps"]) fs.cpSync(path.join(LOCAL_WS, dir), path.join(WS, dir), { recursive: true });
+  // our own uncompressed fixture maps as this server's pool: their sections can be edited in place (T125)
   const maps = path.join(WS, "base_maps", "original");
+  fs.rmSync(maps, { recursive: true, force: true });
+  fs.cpSync(path.resolve(__dirname, "..", "fixtures", "maps"), maps, { recursive: true });
   for (const f of fs.readdirSync(maps).filter(f => f.endsWith(".scx"))) makeOld(path.join(maps, f));
   fs.mkdirSync(path.join(WS, "campaign"), { recursive: true });
   fs.writeFileSync(path.join(WS, "campaign", "settings.json"), JSON.stringify({
