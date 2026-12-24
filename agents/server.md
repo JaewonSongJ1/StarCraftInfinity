@@ -11,7 +11,7 @@
 
 | 영역 | 파일 |
 |---|---|
-| 맵 생성 | `MissionSpecCompiler.cs`, `MissionSpecBuilder.cs`, `Mission/`(스펙·기하·지형 층 배치), `MpqArchive.cs`, `ChkDocument.cs`(브리핑 액션 부분 제외), `OriginalBaseMapGenerator.cs`, `MapTopologyAnalyzer.cs`, `HeroDefaults.cs` |
+| 미션 맵 만들기 | `MissionSpecCompiler.cs`, `MissionSpecBuilder.cs`, `Mission/`(스펙·기하·지형 층 배치), `MpqArchive.cs`, `ChkDocument.cs`(브리핑 액션 부분 제외), `MapPreview.cs`, `MapTopologyAnalyzer.cs`, `HeroDefaults.cs` |
 | 지형 층 | `TerrainLayers.cs`, `TerrainLayersTool.cs`, `PlacementGrid.cs`, `tools/layers-compare.cjs`, `docs/TERRAIN_LAYERS_V2.md` |
 | 적 배치·난이도 | `DifficultyRules.cs`(규칙표 읽기), `EnemyForces.cs` |
 | 맵 풀 | `BaseMapCatalog.cs`, `OfficialMapImporter.cs`, `OnlineMapPool.cs`, `Server/BaseMapPicker.cs`, `Server/MissionFiles.cs`, `MissionCheck.cs`(미션·풀 점검), `base_maps/**` |
