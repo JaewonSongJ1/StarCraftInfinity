@@ -373,6 +373,7 @@ if (btnIntroBackEl) {
 document.getElementById("btnIntroStart").addEventListener("click", async () => {
   const sc = getScenario();
   const btn = document.getElementById("btnIntroStart");
+  if (isTournamentScenario(sc)) { await startTournamentFromIntro(sc, btn); return; }
   const sel = document.getElementById("missionCountSelect");
   const isFixed = sc.kind === "fixed";
   if (!canStartNewScenario(sc)) {
@@ -500,7 +501,12 @@ document.querySelectorAll(".nav-btn").forEach(btn => {
 
 // Mid-Campaign Switch Race Controls
 const btnWrSwitchRaceEl = document.getElementById("btnWrSwitchRace");
-if (btnWrSwitchRaceEl) btnWrSwitchRaceEl.addEventListener("click", openSwitchRaceView);
+if (btnWrSwitchRaceEl) btnWrSwitchRaceEl.addEventListener("click", () => {
+  // In a tournament another race is a new start, picked on the intro screen (T153).
+  const sc = getScenario();
+  if (isTournamentScenario(sc)) openTournamentRaceChange(sc);
+  else openSwitchRaceView();
+});
 
 document.querySelectorAll("#switchRacePicker .race-card").forEach(btn => {
   btn.addEventListener("click", () => {
@@ -672,6 +678,11 @@ if (window.AuthClient) {
 document.getElementById("btnUpdateBattlefield").addEventListener("click", () => onUpdateBattlefield());
 document.getElementById("btnDebugWin").addEventListener("click", onDebugWin);
 document.getElementById("btnNextMission").addEventListener("click", onNextMission);
+// Tournament match result (T153): the player says how the match went, then the server is told.
+document.getElementById("btnTournamentReport").addEventListener("click", openTournamentResultModal);
+document.getElementById("btnTournamentWin").addEventListener("click", () => onTournamentResultPicked("victory"));
+document.getElementById("btnTournamentLoss").addEventListener("click", () => onTournamentResultPicked("defeat"));
+document.getElementById("btnTournamentResultCancel").addEventListener("click", closeTournamentResultModal);
 document.getElementById("btnInfoClose").addEventListener("click", () => {
   document.getElementById("modalInfo").hidden = true;
 });
@@ -693,6 +704,14 @@ document.addEventListener("keydown", e => {
   }
   if (k === "escape" && !document.getElementById("modalContinue").hidden) {
     document.getElementById("btnContinueNo").click();
+    return;
+  }
+  if (k === "escape" && !document.getElementById("modalTournamentConfirm").hidden) {
+    document.getElementById("btnTournamentConfirmNo").click();
+    return;
+  }
+  if (k === "escape" && !document.getElementById("modalTournamentResult").hidden) {
+    document.getElementById("btnTournamentResultCancel").click();
     return;
   }
   if (k === "escape" && !document.getElementById("modalSwitchRaceConfirm").hidden) {

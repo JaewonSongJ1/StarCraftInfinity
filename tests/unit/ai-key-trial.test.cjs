@@ -405,7 +405,9 @@ test("the table's four situations: chips follow what the server says made the mi
   d.run(`saveAiKey("gemini", ${JSON.stringify(KEY)}, false)`);
   d.run(`localStorage.setItem(SETTINGS_KEY, JSON.stringify({ aiQuality: "none" }))`);
   d.run(`noteMissionAiResult("s1", { aiSource: "builtin_quality_none", trial: { total: 3, used: 1, remaining: 2 } })`);
-  assert.deepEqual(chips(d), ["낮은 성능 AI 미션 생성", "유저 AI 연결됨"]);
+  // The key is not sent while the quality is 낮음, so no "유저 AI 연결됨" beside it (T140 기록만 1, T153).
+  assert.deepEqual(chips(d), ["낮은 성능 AI 미션 생성", ""]);
+  assert.equal(d.el("missionAiChipStatus").hidden, true);
   // A key whose AI call failed is not shown as high performance.
   b.run(`noteMissionAiResult("s1", { aiSource: "builtin_ai_failed", aiSourceReason: "quota" })`);
   assert.deepEqual(chips(b), ["낮은 성능 AI 미션 생성", "유저 AI 연결됨"]);
