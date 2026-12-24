@@ -76,7 +76,7 @@ async function post(body) {
 }
 
 test("aiQuality alone keeps the key, provider, model and the other fields; the old aiThinkingLevel goes", { skip: !enabled }, async () => {
-  const r = await post({ aiQuality: "low" });
+  const r = await post({ aiQuality: "none" });
   assert.equal(r.status, 200, r.text);
   assert.equal(r.json.settings.aiApiKey, "");
   assert.equal(r.json.aiKeySaved, true);
@@ -85,7 +85,7 @@ test("aiQuality alone keeps the key, provider, model and the other fields; the o
   assert.equal(field(s, "aiProvider"), "gemini");
   assert.equal(field(s, "aiModel"), "gemini-4-helium");
   assert.equal(field(s, "aiSendMapImage"), false);
-  assert.equal(field(s, "aiQuality"), "low");
+  assert.equal(field(s, "aiQuality"), "none");
   assert.equal(field(s, "aiThinkingLevel"), undefined);
   assert.equal(field(s, "mapsDir"), MAPS);
   assert.equal(field(s, "deployFolderName"), "Keep");
@@ -100,7 +100,7 @@ test("the folders alone (the settings screen) keep every AI field", { skip: !ena
   assert.equal(field(s, "aiApiKey"), KEY);
   assert.equal(field(s, "aiProvider"), "gemini");
   assert.equal(field(s, "aiModel"), "gemini-4-helium");
-  assert.equal(field(s, "aiQuality"), "low");
+  assert.equal(field(s, "aiQuality"), "none");
   assert.equal(field(s, "aiSendMapImage"), false);
 });
 

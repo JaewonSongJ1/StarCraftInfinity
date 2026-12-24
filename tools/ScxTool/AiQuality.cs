@@ -1,12 +1,12 @@
 namespace ScxTool;
 
 /// <summary>
-/// The AI quality setting (T102, user 2026-12-24 after the T101 cost measure): three tiers in place of the four
-/// thinking levels.
+/// The AI quality setting (T102; T132: two tiers, as the page shows them since T131).
 ///   none: no AI call at all; the world situation, previews, missions and briefings come from the built-in logic.
-///   low:  every Gemini call goes to the light model, without thinkingConfig.
+///         The page calls it 낮음 (low-performance AI).
 ///   high: the world situation (turn plan) and previews go to the light model, without thinkingConfig; the mission
-///         (with its briefing, and its retry) goes to the heavy model with thinking "low". (default)
+///         (with its briefing, and its retry) goes to the heavy model with thinking "low". (default; the page's 높음)
+/// The old middle tier "low" (every call on the light model) is gone: a saved "low", or X-AI-Quality: low, reads as high.
 /// The model names live only here (T107: a light and a heavy model for each of the four providers a player may bring
 /// a key for: Gemini, Claude, OpenAI, DeepSeek). A model typed in the settings (aiModel) or sent as X-AI-Model is not
 /// used for them: the table decides. Ollama (local only) uses its own model for every call, without thinking.
@@ -15,21 +15,19 @@ namespace ScxTool;
 public static class AiQuality
 {
     public const string None = "none";
-    public const string Low = "low";
     public const string High = "high";
     public const string Default = High;
-    public static readonly string[] Tiers = { None, Low, High };
+    public static readonly string[] Tiers = { None, High };
 
-    /// <summary>The light Gemini model: every call of low, the turn plan and previews of high.</summary>
+    /// <summary>The light Gemini model: the turn plan and previews.</summary>
     public const string LightModel = "gemini-3.5-flash-lite";
-    /// <summary>The heavy Gemini model: the mission and its briefing in high.</summary>
+    /// <summary>The heavy Gemini model: the mission and its briefing.</summary>
     public const string HeavyModel = "gemini-4-helium";
     /// <summary>The thinking level the heavy model gets in high (T101: low thinks less and costs less than medium).</summary>
     public const string HeavyThinking = "low";
 
     /// <summary>
-    /// One provider's two models (T107): the light one (every call of low, the turn plan and previews of high) and
-    /// the heavy one (the mission of high), with the thinking each gets ("none" = as little as the model allows).
+    /// One provider's two models (T107): the light one (the turn plan and previews) and the heavy one (the mission), with the thinking each gets ("none" = as little as the model allows).
     /// Chosen from each company's model list on 2026-12-24 (prices and reasons in handoff/T107):
     ///   Gemini   gemini-3.5-flash-lite / gemini-4-helium (thinking low)            — T101/T102
     ///   Claude   claude-haiku-5-5 (thinking off) / claude-sonnet-5-5 (effort low)
@@ -56,6 +54,7 @@ public static class AiQuality
         public bool Calls => Provider != "none";
     }
 
+    /// <summary>none or high (T132: anything else, the old "low" included, is high).</summary>
     public static string Normalize(string? raw)
     {
         string v = (raw ?? "").Trim().ToLowerInvariant();
@@ -73,7 +72,7 @@ public static class AiQuality
         if (provider == "none" || tier == None) return new Route("none", "", "none");
         if (Table.TryGetValue(provider, out var m))
         {
-            bool heavy = tier == High && use is Use.Mission or Use.ConnectionTest;
+            bool heavy = use is Use.Mission or Use.ConnectionTest;
             return heavy ? new Route(provider, m.Heavy, m.HeavyThinking) : new Route(provider, m.Light, m.LightThinking);
         }
         string model = string.IsNullOrWhiteSpace(s.AiModel) ? AiMissionDirector.GetDefaultModel(provider) : s.AiModel.Trim();
