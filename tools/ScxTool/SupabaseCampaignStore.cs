@@ -156,7 +156,9 @@ public sealed class SupabaseCampaignStore : ICampaignStore
         try
         {
             var node = FetchSingleJsonField("campaign_states", "world_state_json", userId, scenarioId);
-            return node == null ? null : node.Deserialize<CampaignWorldState>(JsonOpts);
+            // T144: a tournament's progress lives in the same column; it is not a war campaign's world
+            if (node == null || TournamentRepository.IsTournamentState(node)) return null;
+            return node.Deserialize<CampaignWorldState>(JsonOpts);
         }
         catch
         {
@@ -169,6 +171,26 @@ public sealed class SupabaseCampaignStore : ICampaignStore
         world.UpdatedAtUtc = DateTime.UtcNow.ToString("o");
         UpsertJsonRow("campaign_states", "world_state_json", userId, world.ScenarioId, world);
     }
+
+    /// <summary>
+    /// T144: a tournament's progress in the war campaign's table (campaign_states.world_state_json), so the table
+    /// does not change. Its object says stateType "tournament"; a row that holds a war world reads as no progress.
+    /// </summary>
+    public string? LoadTournamentJson(string userId, string scenarioId)
+    {
+        try
+        {
+            var node = FetchSingleJsonField("campaign_states", "world_state_json", userId, scenarioId);
+            return node != null && TournamentRepository.IsTournamentState(node) ? node.ToJsonString() : null;
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    public void SaveTournamentJson(string userId, string scenarioId, string json) =>
+        UpsertJsonRow("campaign_states", "world_state_json", userId, scenarioId, JsonNode.Parse(json)!);
 
     public PlayerChoiceLedger LoadChoices(string userId, string scenarioId)
     {

@@ -51,7 +51,12 @@ public static partial class StrategicMapEngine
         if (!File.Exists(jsonPath))
             return null;
 
-        var def = JsonSerializer.Deserialize<ScenarioDefinition>(File.ReadAllText(jsonPath, Encoding.UTF8), ReadJson);
+        // T144: the type first. A tournament (or a type this server does not know) is not a war campaign: it is never
+        // read as ScenarioDefinition (its "routes" have another form) and stays out of the war lists.
+        var root = JsonNode.Parse(File.ReadAllText(jsonPath, Encoding.UTF8));
+        if (TournamentRepository.TypeOf(root) != TournamentRepository.TypeWar)
+            return null;
+        var def = root.Deserialize<ScenarioDefinition>(ReadJson);
         if (def != null)
             ScenarioCache[key] = def;
         return def;
