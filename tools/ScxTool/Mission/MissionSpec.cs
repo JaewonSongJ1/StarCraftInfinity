@@ -53,6 +53,11 @@ public static partial class MissionSpecBuilder
         public string? AiScript { get; set; }          // TMCx | PMCx | ZMCx | TLOf | PLOf | ZLOf | PMED ...
         public uint StartOre { get; set; }
         public uint StartGas { get; set; }
+        /// <summary>T139: a computer's resources added each minute of game time (first 45 minutes); 0 none.</summary>
+        public uint BonusOrePerMinute { get; set; }
+        public uint BonusGasPerMinute { get; set; }
+        /// <summary>T139: game seconds at which a computer sends all its units to attack (stock script "Suic").</summary>
+        public List<uint> AttackAtSeconds { get; set; } = new();
         public List<UnitGroupSpec> Units { get; set; } = new();
         /// <summary>An enemy computer's forces by the rule table (T052), placed on the map by the builder; null: Units only.</summary>
         public EnemyForces.Deployment? Deployment { get; set; }

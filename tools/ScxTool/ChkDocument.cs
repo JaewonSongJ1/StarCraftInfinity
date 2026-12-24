@@ -436,6 +436,8 @@ public struct TriggerAction
     public static TriggerAction DisplayText(uint textStrId) => new() { TextString = textStrId, ActionType = 9, Flags = 0x04 };
     public static TriggerAction CenterView(uint loc1Based) => new() { SourceLocation = loc1Based, ActionType = 10 };
     public static TriggerAction SetMissionObjectives(uint textStrId) => new() { TextString = textStrId, ActionType = 12 };
+    /// <summary>Run AI Script without a location (action 15), as real maps run "Suic" and "SuiR" (T139).</summary>
+    public static TriggerAction RunAiScript(string fourCC) => new() { SecondGroup = FourCC(fourCC), ActionType = 15 };
     public static TriggerAction RunAiScriptAtLocation(string fourCC, uint loc1Based)
         => new() { SourceLocation = loc1Based, SecondGroup = FourCC(fourCC), ActionType = 16 };
     public static TriggerAction SetResources(uint player, uint amount, ushort resType /* 0=Ore,1=Gas,2=Both */, byte modifier = 7 /* SetTo */)
