@@ -75,9 +75,12 @@ public static partial class MissionSpecBuilder
         /// troops appear there as each transport arrives (a transport shot down brings none), with the air wave of the same
         /// time as escort, which waits at the spot and attacks with them.</summary>
         public List<DropSpec> IslandDrops { get; set; } = new();
-        /// <summary>T156: an early drop with the transports the computer starts with (on any map), as the AI scripts of
-        /// ground maps never use transports; null none.</summary>
+        /// <summary>T156, T158: a drop with transports given to the computer (on any map), as the AI scripts of ground
+        /// maps never use transports; null none.</summary>
         public DropSpec? OpeningDrop { get; set; }
+        /// <summary>T158: units the computer gets at its main at a game second, while its main stands (e.g. two Dropships
+        /// at 8:00); not at the start, so nothing flies in early.</summary>
+        public List<GiftSpec> Gifts { get; set; } = new();
         public List<UnitGroupSpec> Units { get; set; } = new();
         /// <summary>An enemy computer's forces by the rule table (T052), placed on the map by the builder; null: Units only.</summary>
         public EnemyForces.Deployment? Deployment { get; set; }
@@ -150,6 +153,14 @@ public static partial class MissionSpecBuilder
     {
         public ushort UnitId { get; set; }
         public int Count { get; set; }
+    }
+
+    /// <summary>T158: so many units of a type given at a game second.</summary>
+    public class GiftSpec
+    {
+        public uint AtSeconds { get; set; }
+        public ushort UnitId { get; set; }
+        public int Count { get; set; } = 1;
     }
 
     /// <summary>T156: a mixed attack group made at a game second.</summary>

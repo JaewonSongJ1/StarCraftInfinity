@@ -43,63 +43,42 @@ public static class LadderMatch
     public static string IslandScript(string race) => (race switch { "Zerg" => "Z", "Protoss" => "P", _ => "T" }) + "MCx";
 
     /// <summary>
-    /// T149: on an island map the attack times bring air units made at the computer's main, so the level keeps its
-    /// weight while ground units wait for transports: from level 4 a few of the race's first air unit (Wraith,
-    /// Mutalisk, Scout) at each attack, more by level, and from 15:00 on levels 6-8 its heavy one (Battlecruiser,
-    /// Guardian; Protoss more Scouts, as made Carriers would need their Interceptors).
+    /// T149, T158: on an island map the attack times bring air units made at the computer's main. T158: only for zerg,
+    /// whose air units are its one way to the player (no drop: overlords without their speed upgrade, which no stock
+    /// trigger gives, would take minutes to cross). Terran and protoss get no trigger-made fighting air units (the user
+    /// found Wraiths flying in early too much): their drops come without escort, and the AI's own air units stay.
+    /// Zerg: none before 12:00, then a few Mutalisks by level, from 15:00 Guardians on levels 6-8 and a Devourer on 7-8.
     /// </summary>
     public static List<MissionSpecBuilder.AirWaveSpec> AirWaves(Strength s, string race)
     {
         var waves = new List<MissionSpecBuilder.AirWaveSpec>();
-        int light = s.Level switch { <= 3 => 0, 4 => 2, 5 => 3, 6 => 3, 7 => 4, _ => 5 };
-        int heavy = s.Level switch { <= 5 => 0, 8 => 2, _ => 1 };
-        if (light == 0) return waves;
-        if (race == "Zerg") return ZergAirWaves(s);
-        var (l, h) = race switch { "Zerg" => ((ushort)43, (ushort)44), "Protoss" => ((ushort)70, (ushort)70), _ => ((ushort)8, (ushort)12) };
-        foreach (uint at in s.AttackAt)
+        if (race != "Zerg") return waves;
+        int muta = s.Level switch { <= 3 => 0, 4 => 3, 5 => 4, 6 => 4, 7 => 5, _ => 6 };
+        int guardian = s.Level switch { <= 5 => 0, 6 => 1, _ => 2 };
+        int devourer = s.Level >= 7 ? 1 : 0;
+        if (muta == 0) return waves;
+        foreach (uint at in s.AttackAt.Where(t => t >= ZergAirFirstSeconds))
         {
-            waves.Add(new() { AtSeconds = at, UnitId = l, Count = light });
-            if (heavy > 0 && at >= 900)
-            {
-                if (h == l) waves[^1].Count += heavy * 2;
-                else waves.Add(new() { AtSeconds = at, UnitId = h, Count = heavy });
-            }
+            waves.Add(new() { AtSeconds = at, UnitId = 43, Count = muta });
+            if (at >= LateAttackSeconds && guardian > 0) waves.Add(new() { AtSeconds = at, UnitId = 44, Count = guardian });
+            if (at >= LateAttackSeconds && devourer > 0) waves.Add(new() { AtSeconds = at, UnitId = 62, Count = devourer });
         }
         return waves;
     }
 
-    /// <summary>
-    /// T156: zerg on an island map gets no drop (overlords without their speed upgrade, which no stock trigger gives,
-    /// would take minutes to cross), so its air waves are the mixed attack: Mutalisks with Scourge from level 6, and from
-    /// 15:00 Guardians with Devourers. All of one time are made together and fly together.
-    /// </summary>
-    public static List<MissionSpecBuilder.AirWaveSpec> ZergAirWaves(Strength s)
-    {
-        var waves = new List<MissionSpecBuilder.AirWaveSpec>();
-        int muta = s.Level switch { <= 3 => 0, 4 => 4, 5 => 5, 6 => 6, 7 => 7, _ => 8 };
-        int scourge = s.Level >= 6 ? 2 : 0;
-        int guardian = s.Level switch { <= 5 => 0, 6 => 2, 7 => 3, _ => 4 };
-        int devourer = s.Level switch { <= 5 => 0, 6 => 1, _ => 2 };
-        foreach (uint at in s.AttackAt)
-        {
-            double early = at < EarlyAttackSeconds ? 0.5 : 1;
-            void Add(ushort uid, int n) { int c = (int)Math.Ceiling(n * early); if (c > 0) waves.Add(new() { AtSeconds = at, UnitId = uid, Count = c }); }
-            Add(43, muta);
-            Add(47, scourge);
-            if (at >= LateAttackSeconds) { Add(44, guardian); Add(62, devourer); }
-        }
-        return waves;
-    }
-
-    /// <summary>T156: attacks before this second are early (a rush): half the group.</summary>
-    public const uint EarlyAttackSeconds = 420;
+    /// <summary>T158: no zerg air wave before this second.</summary>
+    public const uint ZergAirFirstSeconds = 720;
+    /// <summary>T158: no ground-map attack group before this second (the all-out attack of that time only).</summary>
+    public const uint SquadFirstSeconds = 420;
+    /// <summary>T158: no island drop before this second.</summary>
+    public const uint DropFirstSeconds = 540;
     /// <summary>T156: attacks from this second are late: the heavy units come along.</summary>
     public const uint LateAttackSeconds = 900;
 
     /// <summary>
     /// T156: the mixed group of a ground-map attack, by level: front (Marine, Zergling, Zealot), firepower (Siege Tank,
     /// Hydralisk, Dragoon), support (Medic; zerg Lurkers; protoss none), and from 15:00 a heavy unit (Goliath,
-    /// Ultralisk, Archon). Levels 1-3 have no timed attacks, so none. An early (rush) attack brings half.
+    /// Ultralisk, Archon). Levels 1-3 have no timed attacks, so none. T158: these are the size groups grow to.
     /// </summary>
     public static (int Front, int Fire, int Support, int Heavy) SquadSize(int level, string race) => race switch
     {
@@ -116,16 +95,21 @@ public static class LadderMatch
         _ => (0, 5, 34, 3),
     };
 
-    /// <summary>T156: the mixed group at each attack time on a ground map.</summary>
+    /// <summary>T158: the share of the full group the first, second and later groups bring.</summary>
+    public static readonly double[] SquadGrowth = { 0.5, 0.75, 1 };
+
+    /// <summary>T156, T158: the mixed group at each attack time on a ground map from 7:00: half the full size at first,
+    /// then three quarters, then full.</summary>
     public static List<MissionSpecBuilder.SquadSpec> Squads(Strength s, string race)
     {
         var list = new List<MissionSpecBuilder.SquadSpec>();
         var (f, fi, su, he) = SquadSize(s.Level, race);
         var (uf, ufi, usu, uhe) = SquadUnits(race);
         if (f + fi + su == 0) return list;
-        foreach (uint at in s.AttackAt)
+        int i = 0;
+        foreach (uint at in s.AttackAt.Where(t => t >= SquadFirstSeconds))
         {
-            double k = at < EarlyAttackSeconds ? 0.5 : 1;
+            double k = SquadGrowth[Math.Min(i++, SquadGrowth.Length - 1)];
             var sq = new MissionSpecBuilder.SquadSpec { AtSeconds = at };
             void Add(ushort uid, int n) { int c = (int)Math.Ceiling(n * k); if (c > 0) sq.Units.Add(new() { UnitId = uid, Count = c }); }
             Add(uf, f);
@@ -137,30 +121,30 @@ public static class LadderMatch
         return list;
     }
 
-    /// <summary>T156: transports of an island drop by level (Dropships, Shuttles): one more from 15:00 on levels 6-8,
-    /// half (at least one) for an early attack. Zerg: none (its air waves are its attack).</summary>
-    public static int DropTransports(int level, uint at)
+    /// <summary>T156, T158: the most transports of an island drop by level (Dropships, Shuttles), one more from 15:00 on
+    /// levels 6-8. Zerg: none (its air waves are its attack).</summary>
+    public static int DropTransportsMost(int level, uint at)
     {
-        int n = level switch { <= 3 => 0, 4 => 2, 5 => 2, 6 => 3, 7 => 3, _ => 4 };
-        if (n == 0) return 0;
-        if (at >= LateAttackSeconds && level >= 6) n++;
-        if (at < EarlyAttackSeconds) n = Math.Max(1, n / 2);
+        int n = level switch { <= 3 => 0, 4 => 2, 5 => 3, 6 => 3, 7 => 4, _ => 4 };
+        if (n > 0 && at >= LateAttackSeconds && level >= 6) n++;
         return n;
     }
 
     /// <summary>
-    /// T156: the island drops at the attack times, each transport a full load (8 slots). Terran: 6 Marines and 2 Medics,
-    /// then a Siege Tank with 2 Marines and 2 Medics, in turn. Protoss: 4 Zealots, then 2 Dragoons; from 15:00 an
-    /// Archon with 2 Zealots instead of the Dragoons.
+    /// T156, T158: the island drops at the attack times from 9:00, the first with 2 transports and each next one more up
+    /// to the level's most; each transport a full load (8 slots). Terran: 6 Marines and 2 Medics, then a Siege Tank with
+    /// 2 Marines and 2 Medics, in turn. Protoss: 4 Zealots, then 2 Dragoons; from 15:00 an Archon with 2 Zealots instead.
     /// </summary>
     public static List<MissionSpecBuilder.DropSpec> Drops(Strength s, string race)
     {
         var list = new List<MissionSpecBuilder.DropSpec>();
         if (race == "Zerg") return list;
-        foreach (uint at in s.AttackAt)
+        int k = 0;
+        foreach (uint at in s.AttackAt.Where(t => t >= DropFirstSeconds))
         {
-            int n = DropTransports(s.Level, at);
-            if (n == 0) continue;
+            int most = DropTransportsMost(s.Level, at);
+            if (most == 0) continue;
+            int n = Math.Min(most, 2 + k++);
             var d = new MissionSpecBuilder.DropSpec { AtSeconds = at, Transport = race == "Protoss" ? (ushort)69 : (ushort)11 };
             for (int i = 0; i < n; i++)
                 d.Loads.Add(race == "Protoss"
@@ -174,23 +158,22 @@ public static class LadderMatch
         return list;
     }
 
-    /// <summary>T156: the second of the early drop with the transports a computer starts with.</summary>
-    public const uint OpeningDropSeconds = 330;
+    /// <summary>T158: seconds after transports are given that they drop.</summary>
+    public const uint GiftDropDelaySeconds = 60;
 
     /// <summary>
-    /// T156: the early drop with start transports (Dropships, Shuttles): each brings a small load the player can hold,
-    /// 3 Marines and a Medic, or 2 Zealots. The ground-map AI scripts never load transports, so without it the start
-    /// transports would stay at home; on an island map the melee script may use them first. Null without transports.
+    /// T156, T158: the drop with given transports (Dropships, Shuttles), a minute after they come: each brings a small
+    /// load the player can hold, 3 Marines and a Medic, or 2 Zealots. The ground-map AI scripts never load transports,
+    /// so without it the given transports would stay at home. Null without transports among the gifts.
     /// </summary>
-    public static MissionSpecBuilder.DropSpec? OpeningDrop(IReadOnlyList<(ushort UnitId, int Count)>? start)
+    public static MissionSpecBuilder.DropSpec? GiftDrop(IReadOnlyList<MissionSpecBuilder.GiftSpec>? gifts)
     {
-        if (start == null) return null;
-        foreach (var (uid, count) in start)
+        foreach (var g in gifts ?? Array.Empty<MissionSpecBuilder.GiftSpec>())
         {
-            if (uid is not (11 or 69) || count <= 0) continue;
-            var d = new MissionSpecBuilder.DropSpec { AtSeconds = OpeningDropSeconds, Transport = uid, OwnTransports = true };
-            for (int i = 0; i < Math.Min(count, 4); i++)
-                d.Loads.Add(uid == 69 ? new() { new() { UnitId = 65, Count = 2 } } : new() { new() { UnitId = 0, Count = 3 }, new() { UnitId = 34, Count = 1 } });
+            if (g.UnitId is not (11 or 69) || g.Count <= 0) continue;
+            var d = new MissionSpecBuilder.DropSpec { AtSeconds = g.AtSeconds + GiftDropDelaySeconds, Transport = g.UnitId, OwnTransports = true };
+            for (int i = 0; i < Math.Min(g.Count, 4); i++)
+                d.Loads.Add(g.UnitId == 69 ? new() { new() { UnitId = 65, Count = 2 } } : new() { new() { UnitId = 0, Count = 3 }, new() { UnitId = 34, Count = 1 } });
             return d;
         }
         return null;
@@ -200,12 +183,14 @@ public static class LadderMatch
     public static MissionSpecBuilder.GgEndingSpec? GgFor(Players? who)
     {
         if (string.IsNullOrWhiteSpace(who?.AiName)) return null;
-        string winner = string.IsNullOrWhiteSpace(who.HumanName) ? "플레이어" : who.HumanName!.Trim(), loser = who.AiName!.Trim();
+        string loser = who.AiName!.Trim();
+        // T158: the caster's line after the gg, as the user asked: "gg!!!! 홍진호 선수가 승리합니다!"
+        string winner = string.IsNullOrWhiteSpace(who.HumanName) ? "플레이어가" : who.HumanName!.Trim() + " 선수가";
         return new MissionSpecBuilder.GgEndingSpec
         {
             Slot = 1,
             ChatName = string.IsNullOrWhiteSpace(who.AiId) ? loser : who.AiId!.Trim(),
-            Announce = who.Final ? $"{loser} GG!!! {winner} 감격적인 우승을 차지합니다!!!" : $"{loser} GG!!! {winner} 승리합니다!",
+            Announce = who.Final ? $"gg!!!! {winner} 감격적인 우승을 차지합니다!!!" : $"gg!!!! {winner} 승리합니다!",
         };
     }
 
@@ -274,11 +259,11 @@ public static class LadderMatch
     }
 
     /// <summary>A match spec: the human against one computer of the given level and style.</summary>
-    /// <remarks>T156: startUnits are the computer's extra units at its start (the match data's strength.startUnits);
-    /// transports among them also make the opening drop.</remarks>
+    /// <remarks>T158: gifts are units the computer gets at its main at a game second (the match data's strength.gifts);
+    /// transports among them also make a drop a minute later.</remarks>
     public static MissionSpecBuilder.MissionSpec Spec(string baseMap, string outputFile, string title,
         string humanRace, string humanCorner, string aiRace, string aiCorner, int level, string? style, Players? who = null,
-        IReadOnlyList<(ushort UnitId, int Count)>? startUnits = null)
+        IReadOnlyList<MissionSpecBuilder.GiftSpec>? gifts = null)
     {
         var gg = GgFor(who);
         var s = For(level, aiRace, style);
@@ -292,9 +277,8 @@ public static class LadderMatch
         ai.IslandAirWaves = AirWaves(s, aiRace);
         ai.AttackSquads = Squads(s, aiRace);
         ai.IslandDrops = Drops(s, aiRace);
-        foreach (var (uid, count) in startUnits ?? Array.Empty<(ushort, int)>())
-            if (count > 0) ai.Units.Add(new() { UnitId = uid, Count = Math.Min(count, 12) });
-        ai.OpeningDrop = OpeningDrop(startUnits);
+        ai.Gifts = (gifts ?? Array.Empty<MissionSpecBuilder.GiftSpec>()).Where(g => g.AtSeconds > 0 && g.Count > 0).ToList();
+        ai.OpeningDrop = GiftDrop(ai.Gifts);
         return new MissionSpecBuilder.MissionSpec
         {
             MissionId = Path.GetFileNameWithoutExtension(outputFile),
@@ -316,26 +300,28 @@ public static class LadderMatch
     /// <summary>
     /// ScxTool build-ladder-match &lt;mapsDir&gt; &lt;baseMap&gt; &lt;outDir&gt; &lt;outFile&gt; &lt;humanRace&gt; &lt;humanCorner&gt;
     /// &lt;aiRace&gt; &lt;aiCorner&gt; &lt;level 1-8&gt; [style] [title] [--ai-name=..] [--ai-id=..] [--player-name=..] [--final]
-    /// [--start-units=11x2]: builds a match and prints its path and the computer's settings. The name options give the gg
-    /// ending (T146); --start-units the computer's extra start units, unit id x count (T156).
+    /// [--gifts=480:11x2]: builds a match and prints its path and the computer's settings. The name options give the gg
+    /// ending (T146); --gifts units the computer gets at its main at a game second, second:unit id x count (T158).
     /// Corners are the map's start locations by corner (SW, NW, NE, SE), as the mission builder names them.
     /// </summary>
-    /// <summary>T156: "--start-units=11x2,8x1" (unit id x count) for the command line.</summary>
-    public static List<(ushort UnitId, int Count)> ParseStartUnits(string? text)
+    /// <summary>T158: "--gifts=480:11x2,900:8x1" (game second : unit id x count) for the command line.</summary>
+    public static List<MissionSpecBuilder.GiftSpec> ParseGifts(string? text)
     {
-        var list = new List<(ushort, int)>();
+        var list = new List<MissionSpecBuilder.GiftSpec>();
         foreach (var part in (text ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
         {
-            var xy = part.Split('x');
+            var tu = part.Split(':');
+            if (tu.Length != 2 || !uint.TryParse(tu[0], out uint at)) continue;
+            var xy = tu[1].Split('x');
             if (ushort.TryParse(xy[0], out ushort uid) && (xy.Length < 2 || int.TryParse(xy[1], out _)))
-                list.Add((uid, xy.Length < 2 ? 1 : int.Parse(xy[1])));
+                list.Add(new() { AtSeconds = at, UnitId = uid, Count = xy.Length < 2 ? 1 : int.Parse(xy[1]) });
         }
         return list;
     }
 
     public static int Command(string[] a)
     {
-        if (a.Length < 10) { Console.WriteLine("usage: build-ladder-match <mapsDir> <baseMap> <outDir> <outFile> <humanRace> <humanCorner> <aiRace> <aiCorner> <level> [style] [title] [--ai-name=..] [--ai-id=..] [--player-name=..] [--final] [--start-units=11x2]"); return 2; }
+        if (a.Length < 10) { Console.WriteLine("usage: build-ladder-match <mapsDir> <baseMap> <outDir> <outFile> <humanRace> <humanCorner> <aiRace> <aiCorner> <level> [style] [title] [--ai-name=..] [--ai-id=..] [--player-name=..] [--final] [--gifts=480:11x2]"); return 2; }
         int level = int.TryParse(a[9], out int l) ? l : 1;
         var opts = a.Skip(10).Where(x => x.StartsWith("--")).ToList();
         var rest = a.Skip(10).Where(x => !x.StartsWith("--")).ToList();
@@ -343,14 +329,14 @@ public static class LadderMatch
         string? style = rest.Count > 0 ? rest[0] : null;
         string title = rest.Count > 1 ? rest[1] : Path.GetFileNameWithoutExtension(a[4]);
         var who = new Players(Opt("ai-name"), Opt("ai-id"), Opt("player-name"), opts.Contains("--final"));
-        var start = ParseStartUnits(Opt("start-units"));
-        var spec = Spec(a[2], a[4], title, a[5], a[6], a[7], a[8], level, style, who, start);
+        var gifts = ParseGifts(Opt("gifts"));
+        var spec = Spec(a[2], a[4], title, a[5], a[6], a[7], a[8], level, style, who, gifts);
         var saved = Console.Out;
         string path;
         var log = new StringWriter();
         try { Console.SetOut(log); (path, _) = MissionSpecBuilder.BuildFromSpec(spec, a[1], a[3], randomizeCorners: false); }
         finally { Console.SetOut(saved); }
-        foreach (var line in log.ToString().Split('\n').Where(x => x.Contains("[확장]") || x.Contains("[섬]") || x.Contains("[드랍]") || x.Contains("[조합]"))) Console.WriteLine(line.Trim());
+        foreach (var line in log.ToString().Split('\n').Where(x => x.Contains("[확장]") || x.Contains("[섬]") || x.Contains("[드랍]") || x.Contains("[조합]") || x.Contains("[지원]"))) Console.WriteLine(line.Trim());
         var s = For(level, a[7], style);
         static string Times(IReadOnlyList<uint> t) => t.Count == 0 ? "없음" : string.Join(" ", t.Select(x => $"{x / 60}:{x % 60:D2}"));
         Console.WriteLine(path);

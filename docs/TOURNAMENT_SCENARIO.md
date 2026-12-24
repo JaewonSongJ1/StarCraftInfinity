@@ -117,7 +117,7 @@ bracket.stages[]:
 | `opponent` | `{name, race}`. `entrants`에 있어야 한다 |
 | `map` | `tournament.maps`의 id |
 | `start` | `{player, opponent}`: `SW`·`NW`·`NE`·`SE`(T139 `build-ladder-match`의 시작 위치 이름). **게임 설정이다.** 실제 경기의 시작 위치는 자료에 없다 |
-| `strength` | `{tier, style, startUnits}`. `tier`는 세기 단계, `style`은 `standard`·`rush`·`macro`(T139). `startUnits`(선택, T156)는 컴퓨터가 시작할 때 더 갖는 유닛 `[{unitId, count, note}]`다(`unitId`는 스타크래프트 유닛 번호, 드랍십 11, 셔틀 69). 수송선이 있으면 5:30에 그 수송선으로 작은 견제 드랍(수송선마다 마린 3·메딕 1, 또는 질럿 2)이 한 번 온다. 코드에 선수 이름을 넣지 않고 이 칸으로 정한다 |
+| `strength` | `{tier, style, gifts}`. `tier`는 세기 단계, `style`은 `standard`·`rush`·`macro`(T139). `gifts`(선택, T158)는 컴퓨터가 정한 시각에 본진에서 받는 유닛 `[{atSeconds, unitId, count, note}]`다(`atSeconds`는 게임 초, `unitId`는 스타크래프트 유닛 번호, 드랍십 11, 셔틀 69). 그 시각에 컴퓨터 본진이 살아 있고 플레이어 유닛이 그 자리에 없을 때만 생긴다. 수송선이면 1분 뒤 그 수송선으로 작은 견제 드랍(수송선마다 마린 3·메딕 1, 또는 질럿 2)이 한 번 온다. 코드에 선수 이름을 넣지 않고 이 칸으로 정한다. T156의 `startUnits`(시작 유닛)는 없앴다 |
 | `bracketRef` | 이 경기가 대진표의 어느 칸인지. 플레이어가 이기면 그 칸의 승자가 플레이어가 된다 |
 | `history` | `{kind, date, result, realSeat?, note}`. `kind`는 `real`(실제로 있었던 경기) 또는 `hypothetical`(가정한 경기). `result`는 실제 결과 `win`·`loss`, 가정한 경기는 null. `realSeat`은 가정한 경기에서 플레이어가 대신 앉은 실제 선수. `note`는 실제로 어떻게 되었는지 |
 | `talkingPoints` | 중계진이 소개할 거리. 그 경기에 쓸 수 있는 맵 `traits`·`edges`와 두 선수의 `style`(있는 것만), 필요하면 대진 사실 한 줄 |
