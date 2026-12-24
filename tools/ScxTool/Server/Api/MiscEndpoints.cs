@@ -36,7 +36,9 @@ public static partial class CampaignServer
                 version = GetAppVersion(workspaceRoot),
                 onlineMode = IsOnlineCloudMode,
                 storage = StrategicMapEngine.GetStore(workspaceRoot).ProviderName,
-                serverManagedAi = AiRuntimePolicy.HasServerManagedAi()
+                serverManagedAi = AiRuntimePolicy.HasServerManagedAi(),
+                app = "StarCraftInfinity",
+                activeRequests = System.Threading.Volatile.Read(ref _activeRequests)
             });
             return true;
         }
@@ -107,6 +109,8 @@ public static partial class CampaignServer
             System.Threading.Tasks.Task.Run(async () =>
             {
                 await System.Threading.Tasks.Task.Delay(250);
+                // T155: a mission being made or saved finishes first, so its files are whole.
+                WaitForOpenRequests(ShutdownRequestWait);
                 try { _app?.Lifetime.StopApplication(); } catch { Environment.Exit(0); }
             });
             return true;
