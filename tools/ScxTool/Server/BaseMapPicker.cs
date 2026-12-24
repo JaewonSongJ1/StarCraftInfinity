@@ -48,14 +48,14 @@ public static partial class CampaignServer
     {
         string originalDir = Path.Combine(workspaceRoot, "base_maps", "original");
         // Online: the pool in the private Storage bucket (T022); map files come down when first used.
-        if (IsOnlineCloudMode && OnlineMapPool.Files(workspaceRoot) is { Count: > 0 } onlineFiles)
+        if (IsOnlineCloudMode && KeptByUser(OnlineMapPool.Files(workspaceRoot)) is { Count: > 0 } onlineFiles)
             return (OnlineMapPool.CacheDir(workspaceRoot), onlineFiles, false);
         string officialDir = Path.Combine(workspaceRoot, "work", "base_maps", OfficialMapImporter.PoolFolderName);
         if (File.Exists(Path.Combine(officialDir, BaseMapCatalog.CatalogFileName)))
         {
-            var official = Directory.GetFiles(officialDir, "*.scx", SearchOption.TopDirectoryOnly)
+            var official = KeptByUser(Directory.GetFiles(officialDir, "*.scx", SearchOption.TopDirectoryOnly)
                 .Select(Path.GetFileName).Cast<string>()
-                .OrderBy(n => n, StringComparer.OrdinalIgnoreCase).ToList();
+                .OrderBy(n => n, StringComparer.OrdinalIgnoreCase));
             if (official.Count > 0) return (officialDir, official, false);
         }
         string[] candidateDirs =
@@ -73,12 +73,11 @@ public static partial class CampaignServer
             if (string.IsNullOrWhiteSpace(dir) || !Directory.Exists(dir)) continue;
             try
             {
-                var files = Directory.GetFiles(dir, "*.scx", SearchOption.TopDirectoryOnly)
+                var files = KeptByUser(Directory.GetFiles(dir, "*.scx", SearchOption.TopDirectoryOnly)
                     .Select(Path.GetFileName)
                     .Where(n => !string.IsNullOrWhiteSpace(n))
                     .Cast<string>()
-                    .OrderBy(n => n, StringComparer.OrdinalIgnoreCase)
-                    .ToList();
+                    .OrderBy(n => n, StringComparer.OrdinalIgnoreCase));
 
                 if (files.Count == 0 && dir.StartsWith(settings.InstallPath, StringComparison.OrdinalIgnoreCase))
                 {
@@ -103,6 +102,14 @@ public static partial class CampaignServer
 
         return (null, new List<string>(), false);
     }
+
+    /// <summary>
+    /// The maps of a pool without the ones the user left out (T118 list, MapTerrainStats.UserLeftOut): they stay
+    /// out of every pick even when a pool imported before the list still has them (T130). Missions already built
+    /// on them are files of their own and still open.
+    /// </summary>
+    internal static List<string> KeptByUser(IEnumerable<string>? files) =>
+        (files ?? Enumerable.Empty<string>()).Where(f => MapTerrainStats.LeftOutByUser(Path.GetFileName(f)) == null).ToList();
 
     /// <summary>
     /// Picks the base map for a mission: from the feature catalog (base_maps/original/catalog.json) when

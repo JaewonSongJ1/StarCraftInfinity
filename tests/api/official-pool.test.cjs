@@ -240,6 +240,8 @@ function freePort() {
   });
 }
 
+const LEFT_OUT = "flatlands_9c87e3ff90.scx";
+
 async function startServer() {
   WS = path.join(LOCAL_WS, "..", "ws-official");
   fs.rmSync(WS, { recursive: true, force: true });
@@ -256,6 +258,9 @@ async function startServer() {
     fs.copyFileSync(path.join(REPO_MAPS, f), path.join(pool, name));
     return { ...repoCatalog.maps.find(m => m.file === f), file: name };
   });
+  // T130: a map the user left out (T118 list) that an older import kept; it never reaches the pick
+  fs.copyFileSync(path.join(REPO_MAPS, picks[0]), path.join(pool, LEFT_OUT));
+  maps.push({ ...maps[0], file: LEFT_OUT });
   fs.writeFileSync(path.join(pool, "catalog.json"), JSON.stringify({ ...repoCatalog, maps }, null, 2));
   fs.mkdirSync(path.join(WS, "campaign"), { recursive: true });
   fs.writeFileSync(path.join(WS, "campaign", "settings.json"), JSON.stringify({
@@ -285,6 +290,7 @@ test("missions take their map from the official pool when there is one, and the 
   const bm = await call(B, "GET", "/api/base-maps");
   assert.match(bm.json.baseMapsDir, /work[\\/]base_maps[\\/]official$/);
   assert.equal(bm.json.count, 3);
+  assert.ok(!bm.json.maps.includes(LEFT_OUT), "a map the user left out is in the pool (T130)");
 
   for (const race of ["Terran", "Zerg"]) {
     await call(B, "POST", "/api/reset-campaign", { headers: USER, body: { scenarioId: "taros_iv" } });
