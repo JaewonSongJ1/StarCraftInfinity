@@ -64,12 +64,16 @@
 
 ## 4. 주요 지역 성격 (`regions`)
 
-- **북서부 산업 지대 (헬리온 권역)**: `north_basin`, `iron_plateau`, `orbital_ring`, `mining_sector_a`, `helix_spire`
+- **북서부 산업 지대**: `north_basin`, `iron_plateau`, `orbital_ring`, `mining_sector_a`, `helix_spire`
   - 광맥·궤도 승강기·정제소 중심. 자원 확보(`resource_quota`), 요충지 돌파(`annihilation`)에 적합.
-- **남서부 포자 늪지 (칼락스 권역)**: `kalax_core`, `spore_marsh`, `obsidian_ridge`, `crimson_hollow`, `acid_delta`
+- **남서부 포자 늪지**: `kalax_core`, `spore_marsh`, `obsidian_ridge`, `crimson_hollow`, `acid_delta`
   - 빠른 확산과 매복이 일어나는 지대. 생존 방어(`survival`), 침투·암살(`assassination`)에 적합.
-- **동부/남동부 수정 단층 (오린 권역)**: `equator_jungle`, `khaydarin_vein`, `twilight_gate`, `crystal_basin`, `sunken_archive`
+- **동부/남동부 수정 단층**: `equator_jungle`, `khaydarin_vein`, `twilight_gate`, `crystal_basin`, `sunken_archive`
   - 케이다린 수정과 고대 유적이 밀집. 거점 사수(`capture_hold`), 3파전 선택전(`three_way_choice`)에 적합.
+
+### 시작 판도 (`startLayout`)
+
+세 세력이 거의 동시에 상륙했으므로 누가 어느 지대에 자리 잡았는지는 새 캠페인마다 다릅니다. 지키는 것은 "세력마다 이어진 땅 한 덩어리"와 "세력마다 원래 거점 수 ±1"뿐입니다. 꼭 가져야 하는 거점은 없습니다. 오린 수호회가 지키려는 고대 균열도 케이다린 광맥을 차지하고 있다는 뜻이 아니라, 광맥을 노리는 채굴을 막는다는 목표입니다. 위 지대 이름은 지형의 성격이고 주인을 뜻하지 않습니다.
 
 ---
 

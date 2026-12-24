@@ -17,7 +17,7 @@ SKILL.md의 단계마다 읽을 곳과 자주 틀리는 점. 규격 자체는 �
 예시 시나리오:
 - `scenarios/taros_iv/` — 종족 시나리오의 가장 작은 완성 예(세 세력, 대륙 하나, 화상 회의).
 - `scenarios/valkarion_sector/` — 여러 행성·대륙(`sectorPlanets`, `continents/NN.json`).
-- `scenarios/earth_invasion/` — 실제 세계 지도, 늦게 등장하는 세력(`historicalEvents[].arrivals`), 종족별 시작 배치(`initialLayoutsByRace`), 외교하지 않는 세력(`noDiplomacy`).
+- `scenarios/earth_invasion/` — 실제 세계 지도, 늦게 등장하는 세력(`historicalEvents[].arrivals`), 종족별 시작 배치(`initialLayoutsByRace`, 판도를 바꿀 때의 종족별 규칙 `startLayout.byRace`), 외교하지 않는 세력(`noDiplomacy`).
 - `scenarios/three_kingdoms/` — 역사물(대면 회의, 연도, 세력 시대 `eras`, 세력이 많음). 개발 중(`in_development`)이라 빠진 것이 있다.
 
 ## 단계별로 볼 곳
@@ -43,6 +43,7 @@ SKILL.md의 단계마다 읽을 곳과 자주 틀리는 점. 규격 자체는 �
   지역 id 목록: `node -e "const vm=require('vm'),fs=require('fs');const c={window:{}};vm.runInNewContext(fs.readFileSync('client/data/maps.js','utf8'),c);console.log(c.window.MAP_GEOJSON.taros.map(f=>f.id+' '+f.name).join('\\n'))"`
 - **지도를 빌릴 때**: `mapBackdrop`의 `type`·`geoKey`·`bounds`는 그 지도를 쓰는 시나리오의 값을 그대로 쓴다. 도시의 `lon`·`lat`도 그 시나리오의 같은 지역 도시 좌표를 참고하면 지역 안에 들어간다. `map.geojson`은 빌린 지도의 지역(id와 도형)을 그대로 두고 `properties`만 `{ "name": 지역 이름, "owner": 처음 주인 }`으로 바꾼다(참고용 사본이고 서버·화면은 읽지 않는다). 검사 스크립트는 `geoKey`가 `maps.js`에 있으면 지역 id를 그 지도로 확인한다.
 - 외교(⑥): `diplomacyDefaults`가 모든 세력 쌍을 덮는 것이 좋다. 빠진 쌍은 서버 기본값.
+- `startLayout`(③ "시작 판도"): 타로스처럼 `{ "vary": true, "note": "…" }`만 두면 기본 규칙(원래 거점 수 ±1, 이어진 땅)으로 새 캠페인마다 판도가 바뀐다. 시작 형태가 이야기의 뼈대일 때만(지구 침공의 "한 곳에서 시작하는 침공") `factions`·`byRace`로 묶는다. `nodes[].owner`는 원래 판도이자 거점 수의 기준으로 그대로 적는다.
 - `territoryMap`: 도시가 있는 지역은 꼭, 도시가 없는 지역도 주인을 적으면 지도가 그 색으로 칠해진다.
 - 도시 수와 미션 수: 서버는 매 승리 뒤 적 도시를 남은 미션 수만큼 남겨 두려 한다(⑧). 도시가 아주 적으면(10개 미만) `missionCountOptions`를 작게(예: `[5, 10]`) 잡는다.
 
@@ -74,3 +75,4 @@ SKILL.md의 단계마다 읽을 곳과 자주 틀리는 점. 규격 자체는 �
 - 연도 규칙을 여러 곳에 따로 둠(삼국지 `timeline`, `campaignYears`, `chronicleCalendar`) → 새 시나리오는 `chronicleCalendar` 하나로 시작한다.
 - 같은 종족 세력을 `factions`에 하나 더 넣어 동족전을 만들려 함 → `traitorFactions`에 둔다.
 - 원작 집단 이름(네라짐, 탈다림 등)을 그대로 씀 → 새로 짓는다.
+- 시작 판도가 바뀌는데 도시 이름·설명에 주인을 적음("군체 핵심부", "강하 사령부", `mission: "EP01 M01"`, `strength: "초기 교두보"`)이나 이야기에 시작 도시를 적음("싱가포르에서 시작") → 장소와 시작 형태만 쓴다(T134).

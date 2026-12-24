@@ -59,7 +59,7 @@ window.SCENARIOS = [
         "race": "Terran",
         "color": "#3b82f6",
         "power": 50,
-        "status": "북서부 장악",
+        "status": "궤도 강하 완료",
         "leader": "사령관 마르쿠스 반",
         "doctrine": "공성·방어·채굴 — 베스핀-케이다린 혼합 광맥의 산업 독점과 궤도 보급선 장악을 최우선으로 합니다.",
         "finalGoal": "칼락스 군체와 오린 수호회를 축출하고 타로스-IV 산업 패권 확립",
@@ -86,7 +86,7 @@ window.SCENARIOS = [
         "race": "Protoss",
         "color": "#f59e0b",
         "power": 50,
-        "status": "북동부 장악",
+        "status": "관문 전개 완료",
         "leader": "집행관 세라엘",
         "doctrine": "정예·봉인·기습 — 케이다린 단층 아래 고대 균열의 폭주를 막고 타 종족의 무분별한 채굴을 저지합니다.",
         "finalGoal": "칼락스 군체와 헬리온 개척단을 제압하고 타로스-IV의 고대 균열을 완전 봉인",
@@ -235,6 +235,10 @@ window.SCENARIOS = [
       "oracle_isle": "orin_conclave",
       "prism_bay": "orin_conclave",
       "silent_plateau": "orin_conclave"
+    },
+    "startLayout": {
+      "vary": true,
+      "note": "세 세력이 거의 동시에 상륙했다. 누가 대륙의 어느 쪽에 자리 잡았는지는 정해져 있지 않다. 세력마다 이어진 땅 한 덩어리, 거점 수는 원래 ±1(기본값). 꼭 가져야 하는 거점은 없다."
     },
     "heroes": [
       {
@@ -805,13 +809,13 @@ window.SCENARIOS = [
       {
         "id": "kalax_core",
         "regionId": "kalax_core",
-        "name": "남서 군체 핵심부",
+        "name": "남서 균열 분지",
         "lon": 22.5,
         "lat": 18.8,
         "owner": "kalax_brood",
         "tileset": "Twilight",
-        "mission": "본거지",
-        "strength": "초기 교두보",
+        "mission": "핵심 분지",
+        "strength": "보통",
         "brief": "유기물과 고농도 베스핀 가스가 지하 균열에서 끊임없이 분출되는 남서부 핵심 분지입니다. 행성 남부 전역으로 이어지는 지하 굴착망과 생체 보급의 중추적 가치를 지닙니다.",
         "isIsland": false,
         "strategicTags": [
@@ -821,14 +825,14 @@ window.SCENARIOS = [
       {
         "id": "kalax_core_b",
         "regionId": "kalax_core",
-        "name": "남서 외곽 둥지",
+        "name": "남서 계단 암반",
         "lon": 25,
         "lat": 17.2,
         "owner": "kalax_brood",
         "tileset": "Twilight",
-        "mission": "외곽 둥지",
+        "mission": "외곽 관문",
         "strength": "보통",
-        "brief": "남서 핵심 분지의 동쪽 진입로를 감싸는 계단식 암반 지대입니다. 좁은 협곡과 천연 방벽이 겹쳐 있어 남서부 내륙을 지키는 관문 역할을 합니다.",
+        "brief": "남서 균열 분지의 동쪽 진입로를 감싸는 계단식 암반 지대입니다. 좁은 협곡과 천연 방벽이 겹쳐 있어 남서부 내륙을 지키는 관문 역할을 합니다.",
         "isIsland": false,
         "strategicTags": [
           "choke"
@@ -856,7 +860,7 @@ window.SCENARIOS = [
         "lat": 25.7,
         "owner": "kalax_brood",
         "tileset": "Twilight",
-        "mission": "전진 둥지",
+        "mission": "전진 고지",
         "strength": "보통",
         "brief": "화산 유리질 암석이 날카롭게 솟은 중서부 고지대 능선입니다. 북부 분지와 남서부 평야를 동시에 내려다보는 천연 관측 요충지입니다.",
         "isIsland": false,
@@ -946,14 +950,14 @@ window.SCENARIOS = [
       {
         "id": "south_vanguard",
         "regionId": "south_vanguard",
-        "name": "남동부 선발대",
+        "name": "남동 해안 절벽",
         "lon": 72.7,
         "lat": 19.4,
         "owner": "kalax_brood",
         "tileset": "Twilight",
         "mission": "보조 목표",
-        "strength": "구조 가능",
-        "brief": "남동부 해안 절벽 위에 설치된 독립 전초 구역입니다. 동부 내륙의 배후를 찌를 수 있는 희소한 남방 교두보로서 높은 전략 가치를 지닙니다.",
+        "strength": "보통",
+        "brief": "남동부 해안 절벽 위에 홀로 솟은 고지입니다. 동부 내륙의 배후를 찌를 수 있는 몇 안 되는 남쪽 발판이라 전략 가치가 높습니다.",
         "isIsland": false,
         "strategicTags": []
       },
@@ -966,7 +970,7 @@ window.SCENARIOS = [
         "owner": "helion_syndicate",
         "flashpoint": true,
         "tileset": "Twilight",
-        "mission": "EP01 M01",
+        "mission": "강하 평원",
         "strength": "중간",
         "file": "EP01_M01_TwilightLanding.scx",
         "brief": "평탄한 고원과 안정적인 대기층을 지닌 북서부 대표 강하 평원입니다. 궤도 수송선 착륙과 초기 기지 건설에 가장 적합한 타로스-IV 북부의 관문입니다.",
@@ -1612,6 +1616,10 @@ window.SCENARIOS = [
       "prism_bay": "valk_zerg",
       "silent_plateau": "valk_zerg"
     },
+    "startLayout": {
+      "vary": true,
+      "note": "세 세력 모두 궤도에서 내려왔다. 대륙마다 누가 어느 땅에 내려앉았는지는 정해져 있지 않다. 세력마다 이어진 땅 한 덩어리, 거점 수는 그 대륙의 원래 ±1(기본값). 꼭 가져야 하는 거점은 없다."
+    },
     "heroes": [
       {
         "id": "cross",
@@ -2184,14 +2192,14 @@ window.SCENARIOS = [
       {
         "id": "kalax_core",
         "regionId": "kalax_core",
-        "name": "여명 강하 사령부",
+        "name": "여명 분지",
         "lon": 23.5,
         "lat": 20.5,
         "owner": "valk_terran",
         "tileset": "Twilight",
-        "mission": "본거지",
-        "strength": "초기 교두보",
-        "brief": "성간 함대가 오리온-IX에 처음 궤도 강하한 남서부 분지입니다. 강하선 착륙장과 함대 지상 사령부가 들어서 있어 대륙 전역으로 뻗는 병참선의 출발점입니다.",
+        "mission": "핵심 분지",
+        "strength": "보통",
+        "brief": "오리온-IX 남서부의 넓고 평탄한 분지입니다. 강하선이 내려앉기 좋은 땅이라 대륙 전역으로 뻗는 병참선의 출발점이 됩니다.",
         "isIsland": false,
         "strategicTags": [
           "capital"
@@ -2200,14 +2208,14 @@ window.SCENARIOS = [
       {
         "id": "kalax_core_b",
         "regionId": "kalax_core",
-        "name": "강하장 외곽 방벽",
+        "name": "여명 분지 외곽 방벽",
         "lon": 29,
         "lat": 21.5,
         "owner": "valk_terran",
         "tileset": "Twilight",
         "mission": "외곽 방벽",
         "strength": "보통",
-        "brief": "강하 사령부 동쪽 진입로를 감싸는 계단식 암반 지대입니다. 좁은 협곡과 천연 방벽이 겹쳐 있어 남서부 내륙을 지키는 첫 방어선 역할을 합니다.",
+        "brief": "여명 분지 동쪽 진입로를 감싸는 계단식 암반 지대입니다. 좁은 협곡과 천연 방벽이 겹쳐 있어 남서부 내륙을 지키는 첫 방어선 역할을 합니다.",
         "isIsland": false,
         "strategicTags": [
           "choke"
@@ -2315,7 +2323,7 @@ window.SCENARIOS = [
         "tileset": "Twilight",
         "mission": "고립 거점",
         "strength": "보통",
-        "brief": "남서부 바다 너머에 홀로 떠 있는 외딴 섬입니다. 함대가 세운 항로 등대가 서해안의 공중·해상 보급로를 지켜봅니다.",
+        "brief": "남서부 바다 너머에 홀로 떠 있는 외딴 섬입니다. 오래된 항로 등대가 서해안의 공중·해상 보급로를 지켜봅니다.",
         "isIsland": true,
         "strategicTags": [
           "island",
@@ -2331,7 +2339,7 @@ window.SCENARIOS = [
         "owner": "valk_terran",
         "tileset": "Twilight",
         "mission": "보조 목표",
-        "strength": "구조 가능",
+        "strength": "보통",
         "brief": "남동부 해안 절벽 위에 세운 독립 초소입니다. 동부 내륙의 뒤를 찌를 수 있는 몇 안 되는 남쪽 발판입니다.",
         "isIsland": false,
         "strategicTags": []
@@ -2345,7 +2353,7 @@ window.SCENARIOS = [
         "owner": "valk_protoss",
         "flashpoint": true,
         "tileset": "Twilight",
-        "mission": "EP01 M01",
+        "mission": "강하 평원",
         "strength": "중간",
         "file": "EP01_M01_TwilightLanding.scx",
         "brief": "평탄한 고원과 고요한 대기를 지닌 북서부의 넓은 강하 평원입니다. 궤도 수송선이 내려앉기 쉬워 오리온-IX 북부로 들어가는 관문입니다.",
@@ -2390,7 +2398,7 @@ window.SCENARIOS = [
       {
         "id": "iron_plateau_b",
         "regionId": "iron_plateau",
-        "name": "고원 보급 성소",
+        "name": "고원 보급 단지",
         "lon": 42.5,
         "lat": 43.5,
         "owner": "valk_protoss",
@@ -3056,8 +3064,8 @@ window.SCENARIOS = [
           "overviews": [
             {
               "texts": [
-                "싱가포르 일대에 첫 포자 교두보를 뿌리내린 {player:이/가} 본격적으로 인류 문명권으로 세력을 넓히기 시작합니다. {owner:이/가} 대륙 방어망을 완성하기 전에 {node:을/를} 급습해 점막을 확장하십시오.",
-                "지구 침공의 서막이 올랐습니다. 싱가포르 거점에서 증식한 무리를 이끌고 {node}의 {feature:을/를} 돌파해 아시아·태평양 침식의 발판을 구축하는 공세입니다."
+                "첫 포자 교두보를 뿌리내린 {player:이/가} 본격적으로 인류 문명권으로 세력을 넓히기 시작합니다. {owner:이/가} 대륙 방어망을 완성하기 전에 {node:을/를} 급습해 점막을 확장하십시오.",
+                "지구 침공의 서막이 올랐습니다. 첫 교두보에서 증식한 무리를 이끌고 {node}의 {feature:을/를} 돌파해 인류 문명권 침식의 발판을 구축하는 공세입니다."
               ]
             }
           ]
@@ -3170,7 +3178,7 @@ window.SCENARIOS = [
             {
               "ownerRace": "Terran",
               "texts": [
-                "카이로 강하 교두보에서 세력을 전개하던 {player:이/가} 적대적인 테란 방어선({node})과 맞닥뜨렸습니다. 저항을 제압해 임시 보호령으로 병합하고 저그 박멸 작전의 안정적 기반을 확보해야 합니다."
+                "강하 교두보에서 세력을 전개하던 {player:이/가} 적대적인 테란 방어선({node})과 맞닥뜨렸습니다. 저항을 제압해 임시 보호령으로 병합하고 저그 박멸 작전의 안정적 기반을 확보해야 합니다."
               ]
             },
             {
@@ -3203,7 +3211,10 @@ window.SCENARIOS = [
             "factionId": "protoss_exped",
             "preferredNodes": [
               "cairo",
-              "sydney"
+              "sydney",
+              "delhi",
+              "saopaulo",
+              "london"
             ],
             "count": 2
           }
@@ -3261,6 +3272,83 @@ window.SCENARIOS = [
           "sydney": "zerg_swarm"
         },
         "flashpointId": "delhi"
+      }
+    },
+    "startLayout": {
+      "vary": true,
+      "note": "종족마다 시작 형태(한 곳에서 시작하는 침공, 남은 세 도시의 저항선, 강하 교두보 한 곳)만 지키고 장소는 캠페인마다 고른다. 꼭 가져야 하는 도시는 없다.",
+      "byRace": {
+        "Zerg": {
+          "factions": {
+            "zerg_swarm": {
+              "count": [
+                1,
+                1
+              ],
+              "reason": "저그 플레이는 한 도시에 떨어진 포자 교두보에서 시작하는 침공이다. 장소는 캠페인마다 다르다."
+            },
+            "protoss_exped": {
+              "count": [
+                0,
+                0
+              ],
+              "reason": "프로토스는 진행 30%에 historicalEvents로 강림한다."
+            },
+            "earth_un": {
+              "fill": true,
+              "contiguous": false,
+              "reason": "침공 초기라 인류가 나머지 지구를 모두 통제한다."
+            }
+          }
+        },
+        "Terran": {
+          "factions": {
+            "earth_un": {
+              "count": [
+                3,
+                3
+              ],
+              "requireTag": "capital",
+              "reason": "지구 대부분을 잃고 지휘부가 남은 도시 셋에서 반격한다. 이어진 세 도시가 한 방어선이다."
+            },
+            "protoss_exped": {
+              "count": [
+                0,
+                0
+              ],
+              "reason": "프로토스는 진행 30%에 historicalEvents로 강림한다."
+            },
+            "zerg_swarm": {
+              "fill": true,
+              "contiguous": false,
+              "reason": "저그가 이미 지구 대부분을 잠식했다."
+            }
+          }
+        },
+        "Protoss": {
+          "factions": {
+            "protoss_exped": {
+              "count": [
+                1,
+                1
+              ],
+              "reason": "작은 강하 교두보 한 곳에서 시작한다. 장소는 캠페인마다 다르다."
+            },
+            "earth_un": {
+              "count": [
+                3,
+                3
+              ],
+              "requireTag": "capital",
+              "reason": "인류는 지휘부가 남은 도시 셋에서 버티고 있다."
+            },
+            "zerg_swarm": {
+              "fill": true,
+              "contiguous": false,
+              "reason": "저그가 지구 대부분을 장악했다."
+            }
+          }
+        }
       }
     },
     "playerFactionId": "earth_un",
@@ -3880,9 +3968,9 @@ window.SCENARIOS = [
       }
     },
     "bonuses": [
-      "서울·도쿄 방어선 유지 시: 동아시아 보급선 확보",
-      "런던·뉴욕 연결 시: 대서양 함대 증원",
-      "카이로·뉴델리 돌파 시: 프로토스 관문 차단"
+      "동아시아 두 거점 연결 시: 동아시아 보급선 확보",
+      "런던·워싱턴 D.C. 연결 시: 대서양 함대 증원",
+      "프로토스 강하 교두보 차단 시: 궤도 증원 봉쇄"
     ],
     "routes": [
       [
@@ -3951,7 +4039,7 @@ window.SCENARIOS = [
         "lat": 33.4,
         "owner": "earth_un",
         "tileset": "Badlands",
-        "mission": "태평양 사령부",
+        "mission": "태평양 관문",
         "strength": "높음",
         "brief": "북미 서해안의 거대 항공우주 산업 단지와 태평양 해군 항만이 집결한 대도시입니다. 태평양 전역으로 향하는 보급선과 위성 통신망의 서쪽 관문입니다.",
         "isIsland": false,
@@ -3970,7 +4058,7 @@ window.SCENARIOS = [
         "lat": 34.1,
         "owner": "earth_un",
         "tileset": "Space Platform",
-        "mission": "연합 수도",
+        "mission": "북미 수도",
         "strength": "강함",
         "brief": "북미 동부 해안의 행정·지휘 중추이자 대서양 방위망의 심장부입니다. 범지구 전략 통신망과 궤도 방어 포대 통제 시설이 밀집한 핵심 수도입니다.",
         "isIsland": false,
@@ -3986,7 +4074,7 @@ window.SCENARIOS = [
         "lat": 11.6,
         "owner": "zerg_swarm",
         "tileset": "Jungle",
-        "mission": "남미 군체 둥지",
+        "mission": "남미 거점",
         "strength": "높음",
         "brief": "남미 최대의 메갈로폴리스이자 풍부한 열대 생물 자원과 산업 인프라가 공존하는 고원 도시입니다. 남대서양과 남미 대륙 전체를 관할하는 핵심 거점입니다.",
         "isIsland": false,
@@ -4020,7 +4108,7 @@ window.SCENARIOS = [
         "lat": 40.3,
         "owner": "zerg_swarm",
         "tileset": "Ice",
-        "mission": "북방 저그 전선",
+        "mission": "북방 전선",
         "strength": "매우 높음",
         "brief": "광활한 유라시아 북방 평원의 철도·에너지 수송망이 모이는 대륙 중심 도시입니다. 혹독한 한랭 기후와 거대한 중공업 단지가 특징적인 전략 요충입니다.",
         "isIsland": false,
@@ -4037,7 +4125,7 @@ window.SCENARIOS = [
         "lat": 30.6,
         "owner": "protoss_exped",
         "tileset": "Desert",
-        "mission": "프로토스 관문",
+        "mission": "삼대륙 관문",
         "strength": "높음",
         "brief": "나일강 삼각주와 수에즈 운하를 끼고 유럽·아시아·아프리카 세 대륙을 연결하는 관문입니다. 전 세계 해상 보급로의 목줄을 쥔 지정학적 핵심지입니다.",
         "isIsland": false,
@@ -4071,7 +4159,7 @@ window.SCENARIOS = [
         "lat": 34.8,
         "owner": "zerg_swarm",
         "tileset": "Twilight",
-        "mission": "동아시아 주둥지",
+        "mission": "동아시아 중심축",
         "strength": "매우 높음",
         "brief": "화북 평원 북단에 자리한 동아시아 최대 규모의 정치·교통·군수 허브입니다. 유라시아 동부와 한반도·태평양을 연결하는 대륙 전략의 중심축입니다.",
         "isIsland": false,
@@ -4089,8 +4177,8 @@ window.SCENARIOS = [
         "owner": "earth_un",
         "flashpoint": true,
         "tileset": "Badlands",
-        "mission": "1차 방어 결전지",
-        "strength": "최우선 사수",
+        "mission": "동아시아 요충",
+        "strength": "높음",
         "brief": "첨단 반도체·방산 산업과 험준한 산악 방어선이 어우러진 한반도의 핵심 메갈로폴리스입니다. 유라시아 대륙과 태평양 해역을 잇는 동아시아 최요충지입니다.",
         "isIsland": false,
         "strategicTags": [
@@ -4141,7 +4229,7 @@ window.SCENARIOS = [
         "lat": 7.9,
         "owner": "protoss_exped",
         "tileset": "Desert",
-        "mission": "남반구 교두보",
+        "mission": "남반구 거점",
         "strength": "높음",
         "brief": "천연 양항과 남반구 최대 우주 추적·통신 기지를 품은 오세아니아의 중심 도시입니다. 남태평양 전역의 궤도 감시와 후방 보급을 뒷받침하는 핵심 거점입니다.",
         "isIsland": true,
