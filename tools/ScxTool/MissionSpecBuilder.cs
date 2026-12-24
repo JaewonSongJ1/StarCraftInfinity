@@ -1481,7 +1481,7 @@ public static partial class MissionSpecBuilder
                     var ta = new ChkTrigger();
                     ta.Conditions.Add(TriggerCondition.ElapsedTimeAtLeast(at));
                     ta.Players[p.Slot] = 1;
-                    ta.Actions.Add(TriggerAction.RunAiScriptAtLocation(AiScriptAllOut, CornerToLoc(actualCorner)));
+                    ta.Actions.Add(TriggerAction.RunAiScript(AiScriptAllOut));   // action 15, as real maps run it
                     triggers.Add(ta);
                 }
         }

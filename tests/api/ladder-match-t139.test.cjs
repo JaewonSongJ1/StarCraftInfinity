@@ -32,6 +32,14 @@ function sections(file) {
 const units = u => { const o = []; for (let i = 0; i + 36 <= u.length; i += 36) o.push({ x: u.readUInt16LE(i + 4), y: u.readUInt16LE(i + 6), id: u.readUInt16LE(i + 8), owner: u[i + 16], amount: u.readUInt32LE(i + 20) }); return o; };
 const resources = list => list.filter(u => [176, 177, 178, 188].includes(u.id)).map(u => `${u.id},${u.x},${u.y},${u.amount}`).sort();
 
+// every trigger action's type (TRIG: 16 conditions of 20 bytes, then 64 actions of 32 bytes, a trigger 2400 bytes)
+function actionTypes(file) {
+  const trig = sections(file).TRIG, out = [];
+  for (let t = 0; t + 2400 <= trig.length; t += 2400)
+    for (let a = 0; a < 64; a++) { const o = t + 320 + a * 32, type = trig[o + 26]; if (type) out.push(type); }
+  return out;
+}
+
 function build(name, args) {
   fs.mkdirSync(DIR, { recursive: true });
   const r = scxTool("build-ladder-match", REPO_MAPS, MAP, DIR, name, ...args);
@@ -68,7 +76,13 @@ test("a 1:1 match starts each side with its main building, four workers and 50 m
 
 test("higher levels add the insane script, resources each minute and timed attacks; a style shifts them (T139)", { skip: !enabled }, () => {
   const l5 = build("T139_match_l5.scx", ["Zerg", "SW", "Terran", "NE", "5", "rush"]);
-  assert.match(l5.verify, /RunAI\('TSUx'/);
+  // the base script runs at the computer's start (action 16); the attack script without a location (action 15),
+  // as real maps run "Suic" (T139 review)
+  assert.match(l5.verify, /RunAI\('TSUx', loc=\d+\)/);
+  assert.match(l5.verify, /RunAI\('Suic'\)/);
+  assert.doesNotMatch(l5.verify, /RunAI\('Suic', loc=/);
+  const actions = actionTypes(l5.file);
+  assert.ok(actions.includes(16) && actions.includes(15), JSON.stringify([...new Set(actions)]));
   const lines = l5.verify.split(/\r?\n/).filter(l => /Trig\[\d+\] P\[1\]/.test(l));
   // 45 minutes of bonus: one trigger a minute, minerals and gas
   const bonus = lines.filter(l => /c12\(grp=0,amt=\d+/.test(l) && /SetRes\(P2, 300, type=0\); SetRes\(P2, 120, type=1\)/.test(l));

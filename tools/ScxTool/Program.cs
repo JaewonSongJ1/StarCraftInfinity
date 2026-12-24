@@ -949,6 +949,7 @@ class Program
                         9 => $"DisplayText('{strx.Get((int)txt)}')",
                         10 => $"CenterView(loc={loc})",
                         12 => "SetMissionObjectives",
+                        15 => $"RunAI('{Encoding.ASCII.GetString(BitConverter.GetBytes(g2))}')",   // T139: without a location
                         16 => $"RunAI('{Encoding.ASCII.GetString(BitConverter.GetBytes(g2))}', loc={loc})",
                         26 => $"SetRes(P{g1 + 1}, {g2}, type={u})",
                         _ => $"a{at}"
