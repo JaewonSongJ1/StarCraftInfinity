@@ -169,4 +169,8 @@ test("ground attack missions avoid maps whose starts the ground does not join (T
   const picks = type => JSON.parse(scxTool(TILES, {}, "pick-base-maps", pick.dir, "40", type).out.trim().split("\n").pop());
   for (const type of ["annihilation", "timed_raid"]) assert.deepEqual(Object.keys(picks(type)), ["(4)Joined.scx"], type);
   assert.deepEqual(Object.keys(picks("survival")).sort(), ["(4)Apart.scx", "(4)Joined.scx"]);
+  // T137: an island city may take a map whose starts are apart, but not on the first mission (no transport yet).
+  const islandPicks = n => JSON.parse(scxTool(TILES, {}, "pick-base-maps", pick.dir, "40", "annihilation", "", "", String(n), "10", "", "island").out.trim().split("\n").pop());
+  assert.deepEqual(Object.keys(islandPicks(1)), ["(4)Joined.scx"], "first mission on an island city");
+  assert.deepEqual(Object.keys(islandPicks(2)).sort(), ["(4)Apart.scx", "(4)Joined.scx"], "second mission on an island city");
 });

@@ -12,8 +12,14 @@ public static partial class StrategicMapEngine
     public static bool VariesStart(ScenarioDefinition sc) => sc.StartLayout?.Vary == true;
 
     /// <summary>The seed of a continent's layout: the campaign's seed for the first, a seed derived from it for the next.</summary>
-    public static int ContinentSeed(int seed, int continentIndex) =>
-        continentIndex <= 0 ? seed : Math.Abs(unchecked(seed * 31 + continentIndex * 7919)) % int.MaxValue + 1;
+    public static int ContinentSeed(int seed, int continentIndex)
+    {
+        if (continentIndex <= 0) return seed;
+        // T137: in long arithmetic, so no value overflows (Math.Abs(int.MinValue) would throw); 1..int.MaxValue-1.
+        long v = ((long)seed * 31 + (long)continentIndex * 7919) % (int.MaxValue - 1);
+        if (v < 0) v += int.MaxValue - 1;
+        return (int)v + 1;
+    }
 
     /// <summary>A new campaign's seed: 1..int.MaxValue-1 (0 means a fixed layout in the saved world).</summary>
     public static int NewStartSeed() => Random.Shared.Next(1, int.MaxValue);
@@ -222,7 +228,11 @@ public static partial class StrategicMapEngine
         NodeRuntimeState? fp;
         if (kind == "varied")
         {
-            fp = border.Count == 0 ? null : border[new Random(unchecked(seed ^ 0x5bd1e995) & 0x7FFFFFFF).Next(border.Count)];
+            // T137: an island city only when the border has nothing else (an island's first mission needs a transport).
+            var island = map.Nodes.Where(n => n.IsIsland).Select(n => n.Id).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            var land = border.Where(n => !island.Contains(n.Id)).ToList();
+            var pool = land.Count > 0 ? land : border;
+            fp = pool.Count == 0 ? null : pool[new Random(unchecked(seed ^ 0x5bd1e995) & 0x7FFFFFFF).Next(pool.Count)];
         }
         else
         {

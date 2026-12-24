@@ -484,8 +484,9 @@ public static class BaseMapCatalog
 
         // T059: the layers summary. Tier 3-4 on maps with chokes and plateaus enough for defenses at chokes and bases
         // on high ground; missions that send the player's ground army against the enemy not on maps where starts are
-        // cut apart (islands), unless the city itself is an island. Only when enough maps are left; maps with no
-        // summary stay in.
+        // cut apart (islands), unless the city itself is an island (T137: the first mission keeps the rule even on an
+        // island city, so the campaign never opens on a map that needs a transport). Only when enough maps are left;
+        // maps with no summary stay in.
         if (req.MissionNumber > 0
             && MissionSpecCompiler.ComputeDifficultyProfile(req.MissionNumber, req.MissionLimit, req.MissionRole).Tier >= 3)
         {
@@ -496,7 +497,7 @@ public static class BaseMapCatalog
                 sizeNote = (sizeNote == null ? "" : sizeNote + ", ") + $"길목 {MinChokesHard}·평지 {MinPlateausHard}개 이상";
             }
         }
-        if (!req.NodeIsIsland && GroundAttackMissions.Contains((req.MissionType ?? "").Trim().ToLowerInvariant()))
+        if ((!req.NodeIsIsland || req.MissionNumber == 1) && GroundAttackMissions.Contains((req.MissionType ?? "").Trim().ToLowerInvariant()))
         {
             var joined = candidates.Where(m => m.Layers?.StartsJoined != false).ToList();
             if (joined.Count > 0 && joined.Count < candidates.Count)
