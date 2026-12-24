@@ -130,9 +130,9 @@ test("/api/shutdown waits for an open request to finish before the server ends",
   assert.ok(exitAt >= done.at - 200, "the server did not end before the open request was answered");
 });
 
-test("Ctrl+C waits only a few seconds for open requests", () => {
+test("Ctrl+C waits only a few seconds for open requests on the local server; online keeps the default", () => {
   assert.match(SERVER_SRC, /ConsoleStopWait = TimeSpan\.FromSeconds\(3\)/);
-  assert.match(SERVER_SRC, /Configure<HostOptions>\(o => o\.ShutdownTimeout = ConsoleStopWait\)/);
+  assert.match(SERVER_SRC, /if \(!IsOnlineCloudMode\)\s*builder\.Services\.Configure<HostOptions>\(o => o\.ShutdownTimeout = ConsoleStopWait\)/);
 });
 
 test("the launcher frees the port before rebuilding, never kills a process, and waits for the server before the browser", () => {

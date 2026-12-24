@@ -81,7 +81,7 @@ public static partial class CampaignServer
     /// <summary>Requests being answered now, apart from /health and /api/shutdown (T155): a launcher-asked shutdown waits for these so a mission being saved is not cut off.</summary>
     private static int _activeRequests;
 
-    /// <summary>How long Ctrl+C or closing the console waits for open requests before the server ends (T155). A mission being made can take minutes; the user asked to stop.</summary>
+    /// <summary>How long Ctrl+C or closing the console waits for open requests before the local server ends (T155). A mission being made can take minutes; the user asked to stop. Online keeps the .NET default (30 s).</summary>
     private static readonly TimeSpan ConsoleStopWait = TimeSpan.FromSeconds(3);
 
     /// <summary>How long a launcher-asked /api/shutdown waits for open requests to finish (T155).</summary>
@@ -150,7 +150,9 @@ public static partial class CampaignServer
         builder.Logging.ClearProviders();
         builder.Logging.AddSimpleConsole(o => o.SingleLine = true);
         builder.Logging.SetMinimumLevel(LogLevel.Warning);
-        builder.Services.Configure<HostOptions>(o => o.ShutdownTimeout = ConsoleStopWait);
+        // Local only: online (Cloud Run) keeps .NET's 30 s so a web update does not cut a mission request sooner.
+        if (!IsOnlineCloudMode)
+            builder.Services.Configure<HostOptions>(o => o.ShutdownTimeout = ConsoleStopWait);
         builder.WebHost.ConfigureKestrel(o =>
         {
             o.AddServerHeader = false;
