@@ -77,8 +77,10 @@ public sealed class TournamentMapInfo
     public string? Version { get; set; }
     /// <summary>The map file in scenarios/&lt;id&gt;/maps/, filled once the maps are in the repository (null until then).</summary>
     public string? File { get; set; }
-    /// <summary>T147 (planned): what the map is known for, for the analysts; a string or a list of strings, or none.</summary>
+    /// <summary>T147: the map's traits, [{text, source}] (a string or a list of strings reads too), any day.</summary>
     public JsonNode? Traits { get; set; }
+    /// <summary>T147: what the commentators may say of the map's balance, [{text, matchup, from}]: only on a match day from "from" on, between those races.</summary>
+    public JsonNode? Edges { get; set; }
 }
 
 public sealed class TournamentPlayer
@@ -100,8 +102,10 @@ public sealed class TournamentEntrant
     public string? Handle { get; set; }
     /// <summary>T146 (planned): see <see cref="TournamentPlayer.GameId"/>.</summary>
     public string? GameId { get; set; }
-    /// <summary>T147 (planned): the player's style for the analysts; a string or a list of strings, or none.</summary>
+    /// <summary>T147: the player's style for the analysts, {text, source} (a string or a list reads too), or null.</summary>
     public JsonNode? Style { get; set; }
+    /// <summary>T147: a player left out of the scenario: the name is "기록 제외" everywhere; never in the briefing materials.</summary>
+    public bool Excluded { get; set; }
 }
 
 public sealed class TournamentBroadcast
@@ -124,11 +128,15 @@ public sealed class TournamentBroadcast
         _ => Caster
     };
 
-    /// <summary>A JSON string or list of strings as text items (T147 traits, style); empty for anything else.</summary>
-    public static List<string> Texts(JsonNode? n) => n switch
+    /// <summary>
+    /// Text items of a data field (T147 traits, edges, style): a string, an object with "text", or a list of either.
+    /// <paramref name="keep"/> picks the objects to keep (edges by day and races); empty for anything else.
+    /// </summary>
+    public static List<string> Texts(JsonNode? n, Func<JsonObject, bool>? keep = null) => n switch
     {
         JsonValue v when v.TryGetValue<string>(out var s) && !string.IsNullOrWhiteSpace(s) => new List<string> { s.Trim() },
-        JsonArray a => a.OfType<JsonValue>().Select(x => x.TryGetValue<string>(out var s) ? s.Trim() : "").Where(s => s.Length > 0).ToList(),
+        JsonObject o when (keep == null || keep(o)) && o["text"] is JsonValue tv && tv.TryGetValue<string>(out var t) && !string.IsNullOrWhiteSpace(t) => new List<string> { t.Trim() },
+        JsonArray a => a.SelectMany(x => Texts(x, keep)).ToList(),
         _ => new List<string>()
     };
 }
@@ -137,6 +145,8 @@ public sealed class TournamentCaster
 {
     public string Name { get; set; } = "";
     public string Role { get; set; } = "";
+    /// <summary>The line this commentator takes in the script (T147); the older data has a voice instead.</summary>
+    public string Part { get; set; } = "";
     public string Voice { get; set; } = "";
 }
 

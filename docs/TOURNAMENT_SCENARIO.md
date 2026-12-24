@@ -200,7 +200,7 @@ bracket.stages[]:
 - 켜져 있으면 `GET /api/scenarios` 목록에 대회 항목이 붙는다. 전쟁 항목에는 `type: "war"`가 붙는다.
 
 ```
-{ id, name, subtitle, description, type: "tournament", status, playableRaces,
+{ id, name, subtitle, description, selectNote, type: "tournament", status, playableRaces,
   matchCount: 6, hasProgress, completed, completedMissions(이긴 경기 수), playerRace }
 ```
 
@@ -210,12 +210,13 @@ bracket.stages[]:
 
 ```
 tournament: {
-  scenarioId, name, subtitle, description, status,
+  scenarioId, name, subtitle, description, status, selectNote,   // selectNote: 고르기 화면의 한 줄, 없으면 null
   info: { name, endingName, period: {start, end}, finalVenue, loseRule: "retry",
           stages: [...], maps: [{id, name, version}], styleNote },
-  broadcast: { caster: {name, role}, analyst: {name, role} },
+  broadcast: { caster: {name, role}, analyst: {name, role}, analyst2: {name, role} | null,
+               speakers: ["caster", "analyst", "analyst2"] },   // analyst2가 없는 데이터는 ["caster", "analyst"]
   races: { Terran: { player: {name, race, handle, seed}, history: "real" | "alternate",
-                     story, notice: {start, ending} }, Zerg: {...}, Protoss: {...} },
+                     story, notice: {start, ending} }, Zerg: {...}, Protoss: {...} },   // notice 칸은 null일 수 있다
   progress: null | {
     race, player: {name, race, handle, seed}, history: "real" | "alternate",
     phase: "ready_to_play" | "champion",
@@ -235,13 +236,14 @@ tournament: {
     currentMatch: null | {
       id, stageName, set, date, opponent, map: {id, name},
       start: { player, opponent },          // SW·NW·NE·SE
-      strength: { tier, style, builtLevel },  // builtLevel = 실제로 만든 단계(지금 빌더는 1~5)
+      strength: { tier, style, builtLevel },  // builtLevel = 실제로 만든 단계(빌더는 1~8, T142)
       attempt,                              // 몇 번째 도전인가(1부터)
+      matchArgs: { playerName, opponentName, opponentGameId, decidesTitle },   // 13.9
       mission: { fileName, downloadUrl, scxSizeBytes, baseMap, simulated, deployPath, deployWarning, generatedAtUtc },
-      briefing: { source: "ai" | "script", lines: [ {who: "caster" | "analyst", name, role, text} ], note }
+      briefing: { source: "ai" | "script", lines: [ {who: "caster" | "analyst" | "analyst2", name, role, text} ], note }
     },
-    ending: null | { text, finePrint, art: {note, file} },   // 우승했을 때만
-    history: [ {matchId, outcome: "victory" | "defeat", atUtc, duration, apm, source} ]
+    ending: null | { text, finePrint, art: {note, file} },   // 우승했을 때만. finePrint는 null일 수 있다
+    results: [ {matchId, outcome: "victory" | "defeat", atUtc, duration, apm, source} ]   // 보고한 경기 기록(재도전 포함)
   },
   bracket: null | 대진표(13.6)
 }
@@ -283,7 +285,8 @@ tournament: {
   - `player_win`: 플레이어가 이긴 경기 / `assumed`: 이 길의 가정으로 플레이어가 이긴 칸(`assumedWins`)
   - `current`: 지금 치를 경기 / `upcoming`: 아직 열리지 않은 경기(`winner` null)
   - `unknown`: 이 길에서 결과를 알 수 없는 칸(`unknown`), `winner` null
-- **가리기**: 지금 경기의 날짜(`today`)와 같거나 뒤인 경기의 결과는 `winner: null`, `status: "upcoming"`이다(같은 날의 다른 경기도 가린다. 하루 안의 순서를 모르기 때문). 플레이어가 이긴 경기만 예외다. 조의 `advanced`는 그 조의 경기(재경기 포함)가 모두 `today` 전일 때만 채운다. 다전제의 `score`는 보이는 세트만 센다. 우승하면 모두 보인다.
+- **가리기**: 지금 경기의 날짜(`today`)와 같거나 뒤인 경기의 결과는 `winner: null`, `status: "upcoming"`이다(같은 날의 다른 경기도 가린다. 하루 안의 순서를 모르기 때문). 예외는 둘: 플레이어가 이긴 경기, 그리고 플레이어가 지금 치르는 다전제에서 지금 세트보다 앞 세트(같은 날이어도 `played`로 보인다). 조의 `advanced`와 `note`는 그 조의 경기(재경기 포함)가 모두 `today` 전일 때만 채운다. 다전제의 `score`는 보이는 세트만 센다. 우승하면 모두 보인다.
+- **선수 자리 가리기**: 단계마다 `seated`(true/false)가 붙는다. 그 단계의 첫 날보다 앞선 경기가 모두 끝나야(`today` 전) true다. false이면 조의 `members`는 null, 조 경기와 다전제의 `a`·`b`는 null이다(시작할 때 결승 칸으로 결말이 드러나지 않게).
 - 덮어쓰는 순서: `replace`(`fromStage`부터 이름 바꾸기) → 플레이어 경기의 `realSeat`을 그 칸에서 플레이어로 바꾸기 → `drop`(칸 지우기) → `advanced` → `assumedWins` → `assumedRematch`(조의 `rematch`를 `{ assumed: true, note, games: [] }`로) → `unknown` → 플레이어가 이긴 경기 → 다전제 점수와 승자 다시 세기 → 가리기.
 - 다전제의 승자: 세트를 과반 이긴 쪽. 플레이어의 길이 그 다전제에서 대표 경기만 치르는 경우(4강)는 그 경기를 이기면 플레이어가 승자다.
 
@@ -291,19 +294,20 @@ tournament: {
 
 - 진행은 `TournamentState`(`stateType: "tournament"`) 하나다: 종족, 지금 경기 id, 경기별 승패 수, 지금 미션과 브리핑, 기록.
 - 로컬: `campaign/.../scenarios/<id>/tournament_state.json`. 온라인(Supabase): 전쟁 타입과 같은 `campaign_states` 표의 `world_state_json` 칸에 이 객체를 넣는다. **표는 바꾸지 않는다.** 시나리오 id가 달라 전쟁 캠페인의 행과 겹치지 않는다.
-- 미션 파일은 전쟁 타입과 같은 곳(로컬 폴더, 온라인은 Storage `missions` 버킷)에 둔다. 로컬에서는 StarCraft Maps의 시나리오 폴더(`SCI_<id>`)에도 복사한다.
+- 미션 파일은 전쟁 타입과 같은 곳(로컬 폴더, 온라인은 Storage `missions` 버킷)에 둔다. 로컬에서는 StarCraft Maps의 시나리오 폴더(`SCInfinity_Starleague2001`)에도 복사한다. 파일 이름은 `SL<경기 순서>_<종족>_<단계>.scx`(예: `SL01_Terran_Ro16.scx`).
+- 맵: `scenarios/<id>/maps/`에서 `maps[].file`, 없으면 `<맵 id>.scx`를 찾는다(T148). 일반 맵 풀(`base_maps`)에는 섞이지 않는다.
 
 ### 13.8 경기 전 브리핑
 
-- 재료: 대회 이름, 경기 날짜, `stageName`과 세트, 플레이어와 상대(이름, 종족), 맵 이름, `talkingPoints`, 이 길에서 앞서 이긴 경기(단계, 상대, 맵), 중계진의 이름·역할·말투, `broadcast.rules`(그대로). `story`와 `history.note`는 넣지 않는다(뒤의 일이나 실제 결과가 들어 있다).
-- AI는 중계진 둘의 대화만 쓴다(JSON `{"lines":[{"who":"caster"|"analyst","text":"..."}]}`). 서버가 검사해서 문제가 있으면 문제를 알려 주고 한 번 더 묻고, 그래도 문제가 있거나 AI를 쓰지 않으면 `script`를 쓴다(`source: "script"`).
-- 검사: 말하는 사람은 `caster`·`analyst`뿐, 3~8줄, 한 줄 160자 이하, 상대 이름과 맵 이름을 한 번은 말한다, 따옴표 인용과 "~라고 말했다"·각오·다짐·소감 같은 선수의 말과 생각을 대신하는 표현 금지, 재료에 없는 대회 참가자 이름 금지, "우승했다"처럼 아직 일어나지 않은 결과 금지.
+- 재료: 대회 이름, 경기 날짜, `stageName`과 세트, 플레이어와 상대(이름, 종족), 맵 이름(결승이면 장소), 맵의 `traits`, 그날 쓸 수 있는 `edges`(경기 날짜가 `from` 이후이고 두 종족이 `matchup`인 것만), 두 선수의 `style`, `talkingPoints`, 중계진의 이름·역할·`part`(옛 데이터는 말투), `broadcast.rules`(그대로). 없는 재료는 "말하지 않는다"고 적어 준다. `story`, `history.note`, `record`, `excluded` 선수는 넣지 않는다(뒤의 일, 실제 결과, 결승까지 든 숫자, 뺀 선수).
+- AI는 중계진의 대화만 쓴다(JSON `{"lines":[{"who":"caster"|"analyst"|"analyst2","text":"..."}]}`, `analyst2`는 데이터에 있을 때만). 서버가 검사해서 문제가 있으면 문제를 알려 주고 한 번 더 묻고, 그래도 문제가 있거나 AI를 쓰지 않으면 `script`를 쓴다(`source: "script"`).
+- 검사(중계진도 선수도 실존 인물이라 경기 소개만 남긴다): 3~4줄, 한 줄 100자 이하, 첫 줄은 캐스터, 같은 사람이 두 줄을 이어 말하지 않음, 중계진이 모두 한 번은 말함, 말하는 사람은 데이터의 중계진뿐, 상대 이름과 맵 이름을 한 번은 말함, 대사 앞에 이름을 붙이지 않음. 금지: 따옴표 인용, "~라고 말했다"·각오·다짐·소감 같은 남의 말과 생각, 유행어·명언·방송 멘트, 개인사(가족, 나이, 학교, 군대, 건강 등), 사람 평가(천재, 황제, 최강, 부진 등), 재료에 없는 대회 참가자와 `excluded` 선수의 이름, "우승했다"처럼 아직 일어나지 않은 결과.
 - 체험 횟수·본인 키·AI 품질(높음/낮음) 규칙은 전쟁 타입 미션과 같다. 품질 낮음이면 AI를 부르지 않고 `script`를 쓴다. AI가 쓴 대본이 실제로 쓰였을 때만 체험 1회로 센다.
-- 미션 파일의 게임 안 브리핑에도 같은 대화를 글로 넣는다(초상화 없이 "윤태하(캐스터): …").
+- 미션 파일의 게임 안 브리핑에도 같은 대화를 글로 넣는다(초상화 없이 "정일훈(캐스터): …", 맨 앞에 대회 이름과 단계 한 줄).
 
-### 13.9 경기 미션에 넘기는 값 (T146 준비)
+### 13.9 경기 미션에 넘기는 값 (T146)
 
 - 서버는 경기마다 `LadderMatch`에 넘길 값을 미리 정해 `currentMatch.matchArgs`로도 돌려준다: `{ playerName, opponentName, opponentGameId, decidesTitle }`.
-- `opponentGameId`: 상대의 게임 아이디. `entrants[].gameId`(또는 `players[종족].gameId`)를 읽고, 없거나 null이면 상대 이름을 쓴다. 이 칸은 콘텐츠가 넣을 예정이다.
+- `opponentGameId`: 상대의 게임 아이디. `entrants[].gameId`(또는 `players[종족].gameId`)를 읽고, 없거나 null이면 상대 이름을 쓴다.
 - `decidesTitle`: 이기면 우승하는 경기(그 길의 마지막 경기, 지금은 결승 3세트)이면 true.
-- 미션 파일에 실제로 넣는 일(상대가 gg를 치고 끝나기)은 서버-맵의 T146이 `LadderMatch`를 고친 뒤에 이 값을 잇는다.
+- 미션 파일에는 `LadderMatch.Players(AiName = 상대 이름, AiId = gameId 또는 null, HumanName = 플레이어 이름, Final = decidesTitle)`로 넘긴다(T146: 상대가 그 아이디로 gg를 치고 끝난다).

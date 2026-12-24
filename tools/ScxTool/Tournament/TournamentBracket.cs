@@ -101,7 +101,7 @@ public static class TournamentBracket
                     }
                     g["ref"] = $"{sid}.{gid}";
                     if (!groupDone) { g["advanced"] = null; g["note"] = null; }
-                    if (!seated) g["members"] = new JsonArray();
+                    if (!seated) g["members"] = null;
                     if (!seated) foreach (var x in games.OfType<JsonObject>()) { x["a"] = null; x["b"] = null; }
                 }
             if (st["series"] is JsonArray series)
@@ -112,8 +112,13 @@ public static class TournamentBracket
                     string seid = Str(se["id"]), date = Str(se["date"]);
                     string sref = $"{sid}.{seid}";
                     var sets = se["sets"] as JsonArray ?? new JsonArray();
+                    // in the series the player is playing now, the sets before the current one show, though on the same day
+                    int curSet = currentRef != null && currentRef.StartsWith(sref + ".s", StringComparison.Ordinal) && int.TryParse(currentRef[(sref.Length + 2)..], out int cs) ? cs : 0;
                     foreach (var x in sets.OfType<JsonObject>())
-                        Mark(x, $"{sref}.s{x["set"]}", date);
+                    {
+                        int n = x["set"] is JsonValue nv && nv.TryGetValue<int>(out int k) ? k : 0;
+                        Mark(x, $"{sref}.s{n}", n > 0 && n < curSet ? "" : date);
+                    }
                     string a = Str(se["a"]), b = Str(se["b"]);
                     int wa = sets.OfType<JsonObject>().Count(x => Str(x["winner"]) == a && a.Length > 0);
                     int wb = sets.OfType<JsonObject>().Count(x => Str(x["winner"]) == b && b.Length > 0);

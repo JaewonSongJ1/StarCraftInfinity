@@ -137,23 +137,20 @@ public static class TournamentRepository
         Path.Combine(workspaceRoot, "scenarios", StrategicMapEngine.SanitizeId(scenarioId), "maps");
 
     /// <summary>
-    /// The folder and file name of a match's map, or null when it is not there. The tournament's own maps folder first
-    /// (the map's "file", or else a file whose name holds the map id's words, as "(4)Neo Legacy Of Char 2.0.scx" holds
-    /// neo_legacy_of_char); locally, SCX_TOURNAMENT_MAPS_DIR next (a copy of the maps for testing before they are in
-    /// the repository).
+    /// The folder and file name of a match's map in the tournament's own maps folder, or null when it is not there:
+    /// the map's "file", else "&lt;map id&gt;.scx" (T148: ragnarok.scx ...), else a file whose name holds the map id's
+    /// words (as "(4)Neo Legacy Of Char 2.0.scx" holds neo_legacy_of_char).
     /// </summary>
     public static (string Dir, string File)? FindMap(string workspaceRoot, TournamentDefinition def, string mapId)
     {
         var map = def.Map(mapId);
         if (map == null) return null;
-        var dirs = new List<string> { MapsDir(workspaceRoot, def.Id) };
-        string extra = (Environment.GetEnvironmentVariable("SCX_TOURNAMENT_MAPS_DIR") ?? "").Trim();
-        if (!CampaignServer.IsOnlineCloudMode && extra.Length > 0) dirs.Add(extra);
-        foreach (string dir in dirs)
+        foreach (string dir in new[] { MapsDir(workspaceRoot, def.Id) })
         {
             if (!Directory.Exists(dir)) continue;
             if (!string.IsNullOrWhiteSpace(map.File) && File.Exists(Path.Combine(dir, Path.GetFileName(map.File))))
                 return (dir, Path.GetFileName(map.File));
+            if (File.Exists(Path.Combine(dir, map.Id + ".scx"))) return (dir, map.Id + ".scx");
             string want = Squash(map.Id);
             var hit = Directory.GetFiles(dir, "*.sc?")
                 .Select(Path.GetFileName).Where(f => f != null).Select(f => f!)

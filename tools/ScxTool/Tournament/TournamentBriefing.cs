@@ -89,8 +89,10 @@ public static class TournamentBriefing
         var def = m.Def; var match = m.Match; var bc = def.Broadcast;
         string mapName = def.Map(match.Map)?.Name ?? match.Map;
         var traits = TournamentBroadcast.Texts(def.Map(match.Map)?.Traits);
+        var edges = UsableEdges(def, match, m.PlayerRace);
         var playerStyle = TournamentBroadcast.Texts(def.Entrant(m.Route.Player)?.Style);
         var oppStyle = TournamentBroadcast.Texts(def.Entrant(match.Opponent.Name)?.Style);
+        var excluded = Excluded(def);
         var sb = new StringBuilder();
         sb.AppendLine("PRE-MATCH INTRODUCTION (Korean, polite speech)");
         sb.AppendLine($"Tournament: {def.Tournament.Name}");
@@ -101,21 +103,17 @@ public static class TournamentBriefing
         sb.AppendLine($"Map: {mapName}");
         if (match.Stage == "final" && !string.IsNullOrWhiteSpace(def.Tournament.FinalVenue)) sb.AppendLine($"Venue: {def.Tournament.FinalVenue}");
         sb.AppendLine(traits.Count > 0 ? $"Map traits: {string.Join(" / ", traits)}" : "Map traits: (none given: say nothing about how the map plays)");
+        sb.AppendLine(edges.Count > 0 ? $"Map balance for this pairing: {string.Join(" / ", edges)}" : "Map balance for this pairing: (none given: say nothing about which race the map favors)");
         sb.AppendLine(playerStyle.Count > 0 ? $"{m.Route.Player} style: {string.Join(" / ", playerStyle)}" : $"{m.Route.Player} style: (none given: say nothing about it)");
         sb.AppendLine(oppStyle.Count > 0 ? $"{match.Opponent.Name} style: {string.Join(" / ", oppStyle)}" : $"{match.Opponent.Name} style: (none given: say nothing about it)");
         sb.AppendLine("Talking points (facts the commentators may use; nothing else about real records):");
-        foreach (string t in match.TalkingPoints) sb.AppendLine($"- {t}");
-        if (m.WonBefore.Count > 0)
-        {
-            sb.AppendLine($"Earlier on this path, {m.Route.Player} won:");
-            foreach (var w in m.WonBefore)
-                sb.AppendLine($"- {w.StageName}{(w.Set is int ws ? $" {ws}세트" : "")}: {w.Opponent.Name} ({RaceKo(w.Opponent.Race)}), {def.Map(w.Map)?.Name ?? w.Map}");
-        }
-        sb.AppendLine("Speakers (the who field):");
-        sb.AppendLine($"- \"caster\": {bc.Caster.Name} {bc.Caster.Role}. Introduces the pairing and the map.");
-        sb.AppendLine($"- \"analyst\": {bc.Analyst.Name} {bc.Analyst.Role}. The map's traits and the players' styles, only as given above.");
+        // a player left out of the scenario is never in the materials (T147)
+        foreach (string t in match.TalkingPoints.Where(t => !excluded.Any(x => t.Contains(x, StringComparison.Ordinal)))) sb.AppendLine($"- {t}");
+        sb.AppendLine("Speakers (the who field), each one line:");
+        sb.AppendLine($"- \"caster\": {bc.Caster.Name} {bc.Caster.Role}. {Part(bc.Caster, "Introduces the pairing and the map.")}");
+        sb.AppendLine($"- \"analyst\": {bc.Analyst.Name} {bc.Analyst.Role}. {Part(bc.Analyst, bc.Speakers.Contains("analyst2") ? "The map's traits or balance, only as given above." : "The map's traits and the players' styles, only as given above.")}");
         if (bc.Speakers.Contains("analyst2"))
-            sb.AppendLine($"- \"analyst2\": {bc.Analyst2!.Name} {bc.Analyst2.Role}. The same as the analyst, a different point.");
+            sb.AppendLine($"- \"analyst2\": {bc.Analyst2!.Name} {bc.Analyst2.Role}. {Part(bc.Analyst2, "The players' styles, only as given above.")}");
         sb.AppendLine("Rules (keep every one):");
         foreach (string r in bc.Rules) sb.AppendLine($"- {r}");
         sb.AppendLine($"- {MinLines}~{MaxLines}줄. 첫 줄은 캐스터가 대진과 맵을 소개한다. 한 줄은 {MaxChars}자 이하의 짧은 문장.");
@@ -125,6 +123,23 @@ public static class TournamentBriefing
         sb.AppendLine("- 위에 나오지 않은 다른 선수의 이름을 말하지 않는다. 오늘 경기와 그 뒤의 결과(우승했다 등)를 말하지 않는다.");
         sb.AppendLine("- 말하는 사람의 이름을 대사 앞에 붙이지 않는다(who 칸이 정한다).");
         return sb.ToString();
+    }
+
+    private static string Part(TournamentCaster c, string fallback) => !string.IsNullOrWhiteSpace(c.Part) ? c.Part : fallback;
+
+    private static List<string> Excluded(TournamentDefinition def) => def.Entrants.Where(e => e.Excluded && e.Name.Length > 0).Select(e => e.Name).Distinct().ToList();
+
+    /// <summary>The map's edges this match may use: from its day on, between its two races (matchup letters in abc order, as "TvZ").</summary>
+    internal static List<string> UsableEdges(TournamentDefinition def, TournamentMatch match, string playerRace)
+    {
+        string pair = string.Join("v", new[] { playerRace, match.Opponent.Race }.Select(r => string.IsNullOrEmpty(r) ? "?" : r[..1].ToUpperInvariant()).OrderBy(c => c, StringComparer.Ordinal));
+        return TournamentBroadcast.Texts(def.Map(match.Map)?.Edges, o =>
+        {
+            string mu = o["matchup"] is JsonValue mv && mv.TryGetValue<string>(out var s) ? s : "";
+            string from = o["from"] is JsonValue fv && fv.TryGetValue<string>(out var f) ? f : "";
+            string norm = string.Join("v", mu.Split('v', 'V').Select(x => x.Trim().ToUpperInvariant()).OrderBy(c => c, StringComparer.Ordinal));
+            return norm == pair && (from.Length == 0 || string.CompareOrdinal(from, match.History.Date) <= 0);
+        });
     }
 
     private static string RaceKo(string race) => race switch { "Zerg" => "저그", "Protoss" => "프로토스", _ => "테란" };
@@ -175,10 +190,11 @@ public static class TournamentBriefing
         string mapName = def.Map(match.Map)?.Name ?? match.Map;
         // names the materials give: the player, the opponent, the commentators, anyone in the talking points or earlier matches
         var casterNames = new[] { bc.Caster.Name, bc.Analyst.Name, bc.Analyst2?.Name ?? "" }.Where(n => n.Length > 0).ToList();
-        string known = string.Join("\n", match.TalkingPoints.Concat(m.WonBefore.Select(w => w.Opponent.Name))
+        var excluded = Excluded(def);
+        string known = string.Join("\n", match.TalkingPoints.Where(t => !excluded.Any(x => t.Contains(x, StringComparison.Ordinal)))
             .Append(m.Route.Player).Append(match.Opponent.Name).Concat(casterNames));
         var strangers = def.Entrants.Select(e => e.Name).Concat(def.Players.Values.Select(p => p.Name))
-            .Where(n => n.Length >= 2 && !known.Contains(n, StringComparison.Ordinal)).Distinct().ToList();
+            .Where(n => n.Length >= 2 && !known.Contains(n, StringComparison.Ordinal)).Concat(excluded).Distinct().ToList();
         string namePrefix = $@"^\s*({string.Join("|", casterNames.Select(Regex.Escape))}|캐스터|해설)\s*[:：(]";
         for (int i = 0; i < lines.Count; i++)
         {
@@ -197,6 +213,10 @@ public static class TournamentBriefing
                 problems.Add($"{at}: 재료에 없는 선수 {s}을(를) 말함");
             if (Regex.IsMatch(l.Text, namePrefix)) problems.Add($"{at}: 대사 앞에 말하는 사람 이름을 붙임");
         }
+        for (int i = 1; i < lines.Count; i++)
+            if (lines[i].Who == lines[i - 1].Who) problems.Add($"사건 {i + 1}: 같은 사람이 두 줄을 이어 말함(한 사람이 한 줄씩)");
+        if (lines.Count >= speakers.Count)
+            foreach (string sp in speakers.Where(sp => !lines.Any(l => l.Who == sp))) problems.Add($"{sp}이(가) 한 줄도 말하지 않음");
         string all = string.Join("\n", lines.Select(l => l.Text));
         if (!all.Contains(match.Opponent.Name, StringComparison.Ordinal)) problems.Add($"상대 선수 {match.Opponent.Name}을(를) 말하지 않음");
         if (!all.Contains(mapName, StringComparison.Ordinal)) problems.Add($"맵 {mapName}을(를) 말하지 않음");

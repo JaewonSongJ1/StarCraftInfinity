@@ -1,10 +1,7 @@
 // T144: the tournament scenario type on the server (docs/TOURNAMENT_SCENARIO.md 13): start, report and retry, the
 // ending, the bracket with results hidden by the match day, saves (local files and Supabase), the pre-match briefing
 // by a fake AI, and the hidden draft (scenario.tournament.json opens only with SCX_TOURNAMENT_PREVIEW=1, never online).
-//
-// Real maps: the four StarLeague maps in scenarios/starleague_2001/maps/ (once there), else a copy given by
-// SCI_TOURNAMENT_MAPS or the repository's work/T139-maps (not in Git). Without any, the debug server goes on without a
-// map file (simulated), and the tests that need a mission file are skipped.
+// The match missions are built on the four maps in scenarios/starleague_2001/maps/ (T148).
 "use strict";
 
 const test = require("node:test");
@@ -24,9 +21,9 @@ const enabled = !!LOCAL_WS && fs.existsSync(SCXTOOL);
 const SC = "starleague_2001";
 const REPO = path.resolve(__dirname, "..", "..");
 const DATA = JSON.parse(fs.readFileSync(path.join(REPO, "scenarios", SC, "scenario.tournament.json"), "utf8").replace(/^\uFEFF/, ""));
-const MAPS = [process.env.SCI_TOURNAMENT_MAPS, path.join(REPO, "scenarios", SC, "maps"), path.join(REPO, "work", "T139-maps")]
-  .find(d => d && fs.existsSync(d) && fs.readdirSync(d).some(f => f.endsWith(".scx")));
+const HAS_MAPS = fs.existsSync(path.join(REPO, "scenarios", SC, "maps", "ragnarok.scx"));
 const RACES = ["Terran", "Zerg", "Protoss"];
+const EXCLUDED = DATA.entrants.filter(e => e.excluded).map(e => e.name);
 
 const servers = [];
 let fake, fakeAi;
@@ -41,15 +38,18 @@ function freePort() {
   });
 }
 
-// ---- fake AI: answers the pre-match prompt with commentator lines built from its materials ----
+// ---- fake AI: answers the pre-match prompt with one line per commentator, built from its materials ----
 function linesFor(prompt) {
   const opp = (prompt.match(/^Opponent: (\S+)/m) || [])[1] || "상대";
   const map = (prompt.match(/^Map: (.+)$/m) || [])[1] || "맵";
-  return [
+  const lines = [
     { who: "caster", text: `오늘은 ${opp} 선수와의 경기, 맵은 ${map}입니다!` },
-    { who: "analyst", text: `${map}에서 두 선수가 어떻게 풀어 갈지 보시죠.` },
-    { who: "caster", text: "곧 경기 시작합니다!" }
+    { who: "analyst", text: `${map}의 특징을 잘 살리는 쪽이 유리합니다.` }
   ];
+  lines.push(/^- "analyst2":/m.test(prompt)
+    ? { who: "analyst2", text: "두 선수의 스타일이 어떻게 맞붙을지 보시죠." }
+    : { who: "caster", text: "곧 경기 시작합니다!" });
+  return lines;
 }
 function answer(prompt) {
   if (!/PRE-MATCH INTRODUCTION/.test(prompt)) return "{}";
@@ -68,15 +68,17 @@ function answer(prompt) {
     case "judgment": lines[1].text = "천재라는 말이 아깝지 않은 선수입니다."; return json();
     case "catch": lines[1].text = "그 유명한 유행어가 생각나는 경기입니다."; return json();
     case "speaker": lines[1].who = "player"; return json();
+    case "twice": lines[1].who = "caster"; return json();
     case "long": lines[1].text = "가".repeat(130); return json();
     case "future": lines[2].text = "결국 이 대회에서 우승했던 선수죠."; return json();
-    case "stranger": lines[1].text = "장진남 선수도 이 경기를 지켜봅니다."; return json();
+    case "stranger": lines[1].text = `${ai.stranger} 선수도 이 경기를 지켜봅니다.`; return json();
+    case "excluded": lines[1].text = `${EXCLUDED[0] || "기록 제외"} 선수와의 경기가 생각납니다.`; return json();
     case "garbage": return "중계를 준비 중입니다";
     default: throw new Error(ai.mode);
   }
 }
 
-async function startServer(name, { online = false, preview = true, supabase = false, keep = false, extra = {} } = {}) {
+async function startServer(name, { online = false, preview = true, supabase = false, keep = false } = {}) {
   const ws = path.join(LOCAL_WS, "..", `ws-${name}`);
   if (!keep) {
     fs.rmSync(ws, { recursive: true, force: true });
@@ -91,9 +93,8 @@ async function startServer(name, { online = false, preview = true, supabase = fa
   }
   const env = { ...process.env };
   for (const k of Object.keys(env)) if (/^(SERVER_AI_|SUPABASE_|SCX_|GEMINI|OPENAI|ANTHROPIC)/i.test(k)) delete env[k];
-  Object.assign(env, { DOTNET_CLI_TELEMETRY_OPTOUT: "1" }, extra);
+  env.DOTNET_CLI_TELEMETRY_OPTOUT = "1";
   if (preview) env.SCX_TOURNAMENT_PREVIEW = "1";
-  if (MAPS) env.SCX_TOURNAMENT_MAPS_DIR = MAPS;
   if (online) env.SCX_ONLINE_MODE = "true";
   if (supabase) Object.assign(env, { SUPABASE_URL: fake.url, SUPABASE_SECRET_KEY: fake.key });
   const port = await freePort();
@@ -102,20 +103,19 @@ async function startServer(name, { online = false, preview = true, supabase = fa
   const args = [SCXTOOL, "serve", ws, String(port)];
   if (!online) args.push("-debug=true");
   const proc = spawn("dotnet", args, { cwd: ws, env, stdio: ["ignore", out, out], windowsHide: true });
+  const exited = new Promise(r => proc.once("exit", r));
   const B = `http://127.0.0.1:${port}`;
   const deadline = Date.now() + 60000;
   while (Date.now() < deadline) {
-    try { if ((await fetch(B + "/health")).ok) { const s = { B, ws, proc, logFile, name }; servers.push(s); return s; } } catch { /* starting */ }
+    try { if ((await fetch(B + "/health")).ok) { const s = { B, ws, proc, exited, logFile, name }; servers.push(s); return s; } } catch { /* starting */ }
     await new Promise(r => setTimeout(r, 300));
   }
   throw new Error(`${name} server did not start\n${fs.readFileSync(logFile, "utf8").slice(-2000)}`);
 }
 
 async function stopServer(s) {
-  if (s.proc.exitCode !== null) return;
-  const done = new Promise(r => s.proc.once("exit", r));
-  s.proc.kill();
-  await done;
+  if (s.proc.exitCode === null && s.proc.signalCode === null) s.proc.kill();
+  await s.exited;
 }
 
 let S;   // the main test server: local, debug, preview on
@@ -127,7 +127,7 @@ test.before(async () => {
     req.on("end", () => {
       let content = "{}";
       try { content = answer((JSON.parse(body).messages || []).filter(m => m.role === "user").map(m => m.content).join("\n")); } catch { content = "{}"; }
-      res.writeHead(200, { "Content-Type": "application/json" });
+      res.writeHead(200, { "Content-Type": "application/json", Connection: "close" });
       res.end(JSON.stringify({ message: { role: "assistant", content } }));
     });
   });
@@ -138,33 +138,32 @@ test.before(async () => {
 
 test.after(async () => {
   for (const s of servers) await stopServer(s);
-  if (fakeAi) fakeAi.close();
-  if (fake) await fake.close?.();
+  if (fakeAi) { fakeAi.closeAllConnections?.(); fakeAi.close(); }
+  if (fake) { await Promise.race([fake.close(), new Promise(r => setTimeout(r, 2000))]); }
 });
 
 const user = id => ({ "X-User-Id": id });
 const NONE = { "X-AI-Quality": "none" };
 
-async function start(s, who, race, headers = {}) {
-  const r = await call(s.B, "POST", "/api/tournament/start", { headers: { ...user(who), ...headers }, body: { scenarioId: SC, race } });
+async function start(s, who, race, headers = {}, sc = SC) {
+  const r = await call(s.B, "POST", "/api/tournament/start", { headers: { ...user(who), ...headers }, body: { scenarioId: sc, race } });
   assert.equal(r.status, 200, r.text);
   return r.json;
 }
-async function report(s, who, outcome, headers = {}) {
-  const r = await call(s.B, "POST", "/api/tournament/report?debugWin=true", { headers: { ...user(who), ...headers }, body: { scenarioId: SC, outcome } });
+async function report(s, who, outcome, headers = {}, sc = SC) {
+  const r = await call(s.B, "POST", "/api/tournament/report?debugWin=true", { headers: { ...user(who), ...headers }, body: { scenarioId: sc, outcome } });
   assert.equal(r.status, 200, r.text);
   return r.json;
 }
-async function state(s, who, sc = SC) {
-  const r = await call(s.B, "GET", `/api/tournament/state?scenarioId=${sc}`, { headers: user(who) });
-  return r;
-}
+const state = (s, who, sc = SC) => call(s.B, "GET", `/api/tournament/state?scenarioId=${sc}`, { headers: user(who) });
 
-// Every cell dated on or after today shows no result, except the player's won matches; groups not finished show no
-// advancers; seats of a stage not yet reached are empty; upcoming matches name no opponent (13.6, 13.2).
+// Every cell dated on or after today shows no result, except the player's won matches and the sets before the
+// current one in the series being played; groups not finished show no advancers; seats of a stage not yet reached
+// are empty; upcoming matches name no opponent (13.6, 13.2).
 function assertHidden(t) {
   const p = t.progress, today = p.today, champion = p.phase === "champion";
   const seen = d => champion || d < today;
+  const cur = p.currentMatch ? DATA.routes[p.race].matches.find(m => m.id === p.currentMatch.id).bracketRef : "";
   for (const st of t.bracket.stages) {
     for (const g of st.groups || []) {
       for (const x of g.games) if (!seen(x.date) && x.status !== "player_win") assert.equal(x.winner, null, `${x.ref} shows ${x.winner} on ${today}`);
@@ -172,10 +171,12 @@ function assertHidden(t) {
       if (rm && !rm.assumed) for (const x of rm.games) if (!seen(rm.date)) assert.equal(x.winner, null, `${x.ref} rematch shows a result on ${today}`);
       const last = [...g.games.map(x => x.date), ...(rm && rm.date ? [rm.date] : [])].sort().pop();
       if (last && !seen(last)) assert.equal(g.advanced, null, `${g.ref} shows its advancers on ${today}`);
+      if (!st.seated) { assert.equal(g.members, null, `${g.ref} members shown before ${st.id} is reached`); for (const x of g.games) assert.equal(x.a, null); }
     }
     for (const se of st.series || []) {
-      if (!seen(se.date)) for (const x of se.sets) if (x.status !== "player_win") assert.equal(x.winner, null, `${x.ref} shows ${x.winner} on ${today}`);
-      if (!st.seated) assert.equal(se.a, null, `${se.ref} seats shown before ${st.id} is reached`);
+      const curSet = cur.startsWith(se.ref + ".s") ? Number(cur.slice(se.ref.length + 2)) : 0;
+      if (!seen(se.date)) for (const x of se.sets) if (x.status !== "player_win" && !(x.set < curSet)) assert.equal(x.winner, null, `${x.ref} shows ${x.winner} on ${today}`);
+      if (!st.seated) { assert.equal(se.a, null, `${se.ref} seats shown before ${st.id} is reached`); assert.equal(se.b, null); }
     }
   }
   for (const m of p.matches) {
@@ -222,6 +223,7 @@ test("the draft stays hidden: not listed and not opened without the preview sett
   assert.ok(t, "not listed with the preview setting");
   assert.equal(t.type, "tournament");
   assert.equal(t.matchCount, 6);
+  assert.equal(t.selectNote, DATA.selectNote);
   assert.deepEqual(t.playableRaces, RACES);
   assert.equal(pl.json.scenarios.at(-1).id, SC);
 });
@@ -244,12 +246,12 @@ for (const race of RACES) {
   test(`${race}: start, six wins and the ending, the bracket hiding what has not happened (T144)`, { skip: !enabled }, async () => {
     const who = `champ-${race.toLowerCase()}`;
     const route = DATA.routes[race];
-    ai.mode = "good";
     let r = await start(S, who, race, NONE);
     assert.equal(r.action, "started");
     let t = r.tournament;
     assert.equal(t.progress.race, race);
     assert.equal(t.progress.player.name, DATA.players[race].name);
+    assert.equal(t.races[race].notice.start, route.notice.start);
     for (let i = 0; i < route.matches.length; i++) {
       const m = route.matches[i];
       const cur = t.progress.currentMatch;
@@ -260,16 +262,20 @@ for (const race of RACES) {
       assert.equal(cur.map.id, m.map);
       assert.deepEqual(cur.start, m.start);
       assert.equal(cur.strength.tier, m.strength.tier);
+      assert.equal(cur.strength.builtLevel, m.strength.tier);
       assert.equal(cur.attempt, 1);
+      const opp = DATA.entrants.find(e => e.name === m.opponent.name);
       assert.equal(cur.matchArgs.opponentName, m.opponent.name);
-      assert.equal(cur.matchArgs.opponentGameId, m.opponent.name, "no gameId in the data: the name");
+      assert.equal(cur.matchArgs.opponentGameId, opp?.gameId || m.opponent.name, "the opponent's gameId, else the name");
+      assert.equal(cur.matchArgs.playerName, route.player);
       assert.equal(cur.matchArgs.decidesTitle, i === route.matches.length - 1);
       // without the AI (quality low) the match's script goes in, with the commentators' names
       assert.equal(cur.briefing.source, "script");
-      assert.deepEqual(cur.briefing.lines.map(l => l.text), m.script.map(l => l.text));
-      assert.equal(cur.briefing.lines[0].name, DATA.broadcast.caster.name);
-      assert.equal(cur.mission.simulated, !MAPS);
-      if (MAPS && i === 0) {
+      assert.deepEqual(cur.briefing.lines.map(l => [l.who, l.text]), m.script.map(l => [l.who, l.text]));
+      for (const l of cur.briefing.lines) assert.equal(l.name, DATA.broadcast[l.who].name);
+      assert.equal(cur.mission.simulated, !HAS_MAPS);
+      if (HAS_MAPS) assert.equal(cur.mission.baseMap, `${m.map}.scx`);
+      if (HAS_MAPS && (i === 0 || i === route.matches.length - 1)) {
         const file = await download(S, who, cur.mission);
         const chk = spawnSync("dotnet", [SCXTOOL, "check-mission", file], { encoding: "utf8" });
         assert.equal(chk.status, 0, chk.stdout + chk.stderr);
@@ -309,23 +315,28 @@ for (const race of RACES) {
   });
 }
 
-test("the bracket follows each route's edits: Protoss takes 조정현's seat from the round of 8, assumed wins, an assumed rematch (T144)", { skip: !enabled }, async () => {
+test("the bracket follows each route's edits; the seats of a stage not yet reached and same-day results stay hidden (T144)", { skip: !enabled }, async () => {
   const who = "edits-protoss";
   let t = (await start(S, who, "Protoss", NONE)).tournament;
-  // on the first match day (06-29) the 06-15 assumed win shows, the later one does not; ro8 seats are not known yet
+  // at the start nobody of the round of 8 on is shown: the final does not give the ending away
+  for (const id of ["ro8", "semi", "final"]) assert.equal(t.bracket.stages.find(s => s.id === id).seated, false, id);
+  assert.equal(cell(t, "final.final").a, null);
+  assert.equal(cell(t, "ro8.A").members, null);
+  // on the first match day (06-29) the 06-15 assumed win shows, the later one does not
   assert.equal(cell(t, "ro16.B.g1").winner, "박정석");
   assert.equal(cell(t, "ro16.B.g1").status, "assumed");
   assert.equal(cell(t, "ro16.B.g5").winner, null);
   assert.equal(cell(t, "ro16.B").advanced, null);
-  assert.equal(t.bracket.stages.find(s => s.id === "ro8").seated, false);
-  t = (await report(S, who, "victory", NONE)).tournament;   // → p2, 08-10
+  t = (await report(S, who, "victory", NONE)).tournament;   // → p2, ro8.A.g2 on 08-03
+  assert.equal(t.bracket.stages.find(s => s.id === "ro8").seated, true);
+  assert.equal(t.bracket.stages.find(s => s.id === "semi").seated, false);
   assert.deepEqual(cell(t, "ro16.B").advanced, ["박정석", "홍진호"]);
   assert.equal(cell(t, "ro16.B").rematch.assumed, true);
   assert.equal(cell(t, "ro16.B.g5").status, "assumed");
   const ro8a = cell(t, "ro8.A");
   assert.ok(ro8a.members.includes("박정석") && !ro8a.members.includes("조정현"), JSON.stringify(ro8a.members));
-  assert.equal(cell(t, "ro8.A.g2").winner, "박정석", "a game before today in 조정현's seat");
-  assert.equal(cell(t, "ro8.A.g4").status, "current");
+  assert.equal(cell(t, "ro8.A.g2").status, "current");
+  assert.equal(cell(t, "ro8.A.g1").winner, null, "another game of the same day shows its result");
   // the third place match is dropped on this route
   assert.equal(t.bracket.stages.find(s => s.id === "third").series.length, 0);
   t = (await report(S, who, "victory", NONE)).tournament;   // → p3 semi.A.s1 (08-24)
@@ -338,9 +349,19 @@ test("the bracket follows each route's edits: Protoss takes 조정현's seat fro
   assert.equal(fin.b, "박정석", "the player takes 홍진호's seat in the final");
   assert.equal(fin.winner, null);
   assertHidden(t);
-  // Terran: the group's rematch is dropped and the advancers are the route's
-  const tt = (await start(S, "edits-terran", "Terran", NONE)).tournament;
+
+  // Terran: the group's rematch is dropped; in the semi the player plays set 2, and set 1 of the same day shows
+  const tw = "edits-terran";
+  let tt = (await start(S, tw, "Terran", NONE)).tournament;
   assert.equal(cell(tt, "ro16.A").rematch, null);
+  tt = (await report(S, tw, "victory", NONE)).tournament;
+  tt = (await report(S, tw, "victory", NONE)).tournament;   // → t3, semi.B.s2
+  assert.equal(tt.progress.currentMatch.id, "t3");
+  assert.equal(cell(tt, "semi.B.s2").status, "current");
+  assert.equal(cell(tt, "semi.B.s1").status, "played");
+  assert.equal(cell(tt, "semi.B.s1").winner, DATA.bracket.stages.find(s => s.id === "semi").series.find(x => x.id === "B").sets[0].winner);
+  assert.equal(cell(tt, "semi.A.s1").winner, null, "the other semi of the same day shows its result");
+  assertHidden(tt);
 });
 
 test("a defeat replays the same match: same file and briefing, no AI call, the attempt counts up (T144)", { skip: !enabled }, async () => {
@@ -378,8 +399,43 @@ test("a defeat replays the same match: same file and briefing, no AI call, the a
   assert.equal(noRace.json.code, "race_not_playable");
 });
 
+test("the AI gets the match's materials: one line per commentator, map traits, the day's map balance, styles; never the story, the real result or an excluded player (T144)", { skip: !enabled }, async () => {
+  const who = "materials";
+  ai.mode = "good";
+  ai.prompts = [];
+  const route = DATA.routes.Zerg;
+  let t = (await start(S, who, "Zerg")).tournament;
+  for (let i = 0; i < route.matches.length; i++) {
+    const m = route.matches[i], prompt = ai.prompts.at(-1);
+    const cur = t.progress.currentMatch;
+    assert.equal(cur.briefing.source, "ai", `${m.id}: ${JSON.stringify(cur.briefing)}`);
+    assert.deepEqual(cur.briefing.lines.map(l => l.who), ["caster", "analyst", "analyst2"]);
+    assert.deepEqual(cur.briefing.lines.map(l => l.name), ["caster", "analyst", "analyst2"].map(k => DATA.broadcast[k].name));
+    for (const rule of DATA.broadcast.rules) assert.ok(prompt.includes(rule), "a rule is missing: " + rule);
+    for (const k of ["caster", "analyst", "analyst2"]) assert.ok(prompt.includes(`"${k}": ${DATA.broadcast[k].name}`), `${k} is missing`);
+    assert.ok(!prompt.includes(route.story), "the story reaches the AI");
+    assert.ok(!prompt.includes(m.history.note), "the real result reaches the AI");
+    for (const x of EXCLUDED) assert.ok(!prompt.includes(x), `the excluded player (${x}) reaches the AI`);
+    const map = DATA.tournament.maps.find(x => x.id === m.map);
+    for (const tr of map.traits || []) assert.ok(prompt.includes(tr.text), `${m.id}: a map trait is missing`);
+    const pair = ["Z", m.opponent.race[0]].sort().join("v");
+    for (const e of map.edges || []) {
+      const usable = e.matchup === pair && e.from <= m.history.date;
+      assert.equal(prompt.includes(e.text), usable, `${m.id}: the edge "${e.text}" (${e.matchup} from ${e.from}) ${usable ? "is missing" : "is given before its day"}`);
+    }
+    const style = DATA.entrants.find(x => x.name === m.opponent.name)?.style;
+    if (style) assert.ok(prompt.includes(style.text), `${m.id}: the opponent's style is missing`);
+    else assert.match(prompt, new RegExp(`${m.opponent.name} style: \\(none given`));
+    if (i < route.matches.length - 1) t = (await report(S, who, "victory")).tournament;
+  }
+});
+
 test("the AI's lines are checked: a broken answer is asked for again, and the script goes in when it still breaks a rule (T144)", { skip: !enabled }, async () => {
   const who = "aicheck";
+  const m = DATA.routes.Terran.matches[0];
+  const known = [...m.talkingPoints, DATA.routes.Terran.player, m.opponent.name].join("\n");
+  ai.stranger = DATA.entrants.map(e => e.name).find(n => !e_excluded(n) && !known.includes(n));
+  function e_excluded(n) { return EXCLUDED.includes(n); }
   // a quote first, then a good answer: two calls, the AI's lines go in
   ai.mode = "quote-then-good";
   ai.calls = 0;
@@ -388,16 +444,8 @@ test("the AI's lines are checked: a broken answer is asked for again, and the sc
   assert.equal(ai.calls, 2);
   assert.match(ai.prompts.at(-1), /YOUR PREVIOUS ANSWER BROKE THESE RULES/);
   assert.match(ai.prompts.at(-1), /따옴표/);
-  // what the commentators get: the rules as written, the match materials; not the story nor the real result
-  const prompt = ai.prompts.at(-1), m = DATA.routes.Terran.matches[0];
-  for (const rule of DATA.broadcast.rules) assert.ok(prompt.includes(rule), "a rule is missing: " + rule);
-  for (const tp of m.talkingPoints) assert.ok(prompt.includes(tp));
-  assert.ok(!prompt.includes(DATA.routes.Terran.story), "the story reaches the AI");
-  assert.ok(!prompt.includes(m.history.note), "the real result reaches the AI");
-  assert.match(prompt, /analyst2|"analyst"/);
-  assert.doesNotMatch(prompt, /"analyst2"/, "a second analyst offered while the data has one");
   // every way of breaking a rule ends in the script after two calls
-  for (const mode of ["quote", "speech", "private", "judgment", "catch", "speaker", "long", "future", "stranger", "three", "garbage"]) {
+  for (const mode of ["quote", "speech", "private", "judgment", "catch", "speaker", "twice", "long", "future", "stranger", "excluded", "garbage"]) {
     ai.mode = mode;
     ai.calls = 0;
     b = (await start(S, who, "Terran")).tournament.progress.currentMatch.briefing;
@@ -409,51 +457,45 @@ test("the AI's lines are checked: a broken answer is asked for again, and the sc
   ai.mode = "good";
 });
 
-test("the newer data reads too: a second analyst, map traits, player styles, game ids, a select note, no fine print (T144, T147)", { skip: !enabled }, async () => {
-  const id = "starleague_t147";
+test("the older data reads too: one analyst with a voice, plain-text traits, notices and fine print (T144)", { skip: !enabled }, async () => {
+  const id = "starleague_old";
   const d = JSON.parse(JSON.stringify(DATA));
   d.id = id;
-  d.selectNote = "본 시나리오는 실제 스타리그 역사에 기반해서 재구성되었습니다.";
-  d.broadcast.caster = { name: "해설가가", role: "캐스터", voice: "" };
-  d.broadcast.analyst = { name: "해설가나", role: "해설", voice: "" };
-  d.broadcast.analyst2 = { name: "해설가다", role: "해설", voice: "" };
-  for (const mp of d.tournament.maps) mp.traits = [`${mp.name}은 시험용 특징이 있다`];
-  for (const e of d.entrants) { e.style = `${e.name} 시험용 스타일`; e.gameId = `id_${e.name}`; }
-  for (const rt of Object.values(d.routes)) { rt.notice = { start: null, ending: null }; rt.ending.finePrint = null; }
+  delete d.selectNote;
+  delete d.broadcast.analyst2;
+  d.broadcast.caster = { name: "가상캐스터", role: "캐스터", voice: "빠른 말투" };
+  d.broadcast.analyst = { name: "가상해설", role: "해설", voice: "차분한 말투" };
+  for (const mp of d.tournament.maps) { mp.traits = `${mp.name} 시험용 특징`; delete mp.edges; }
+  for (const e of d.entrants) { delete e.style; delete e.gameId; }
+  for (const rt of Object.values(d.routes)) {
+    rt.notice = { start: "시험용 안내", ending: "시험용 끝 안내" };
+    rt.ending.finePrint = "시험용 작은 글씨";
+    for (const mt of rt.matches) mt.script = mt.script.filter(l => l.who !== "analyst2");
+  }
   fs.mkdirSync(path.join(S.ws, "scenarios", id), { recursive: true });
   fs.writeFileSync(path.join(S.ws, "scenarios", id, "scenario.tournament.json"), JSON.stringify(d, null, 2));
-  const list = await call(S.B, "GET", "/api/scenarios", { headers: user("t147") });
-  assert.equal(list.json.scenarios.find(x => x.id === id).selectNote, d.selectNote);
-
-  ai.mode = "three";
-  ai.calls = 0;
-  const r = await call(S.B, "POST", "/api/tournament/start", { headers: user("t147"), body: { scenarioId: id, race: "Zerg" } });
-  assert.equal(r.status, 200, r.text);
-  let t = r.json.tournament;
-  assert.equal(t.selectNote, d.selectNote);
-  assert.equal(t.broadcast.analyst2.name, "해설가다");
-  assert.deepEqual(t.broadcast.speakers, ["caster", "analyst", "analyst2"]);
+  ai.mode = "good";
+  let t = (await start(S, "old1", "Zerg", {}, id)).tournament;
+  assert.equal(t.selectNote, null);
+  assert.equal(t.broadcast.analyst2, null);
+  assert.deepEqual(t.broadcast.speakers, ["caster", "analyst"]);
+  assert.equal(t.races.Zerg.notice.start, "시험용 안내");
   const cur = t.progress.currentMatch;
   assert.equal(cur.briefing.source, "ai", JSON.stringify(cur.briefing));
-  assert.equal(ai.calls, 1);
-  assert.deepEqual(cur.briefing.lines.map(l => l.who), ["caster", "analyst", "analyst2", "caster"]);
-  assert.equal(cur.briefing.lines[2].name, "해설가다");
-  const m = d.routes.Zerg.matches[0];
-  assert.equal(cur.matchArgs.opponentGameId, `id_${m.opponent.name}`);
+  assert.deepEqual(cur.briefing.lines.map(l => l.who), ["caster", "analyst", "caster"]);
   const prompt = ai.prompts.at(-1);
-  assert.match(prompt, /"analyst2": 해설가다/);
-  assert.ok(prompt.includes(`${d.tournament.maps.find(x => x.id === m.map).name}은 시험용 특징이 있다`), "the map's traits are missing");
-  assert.ok(prompt.includes(`${m.opponent.name} 시험용 스타일`), "the opponent's style is missing");
-  assert.equal(t.races.Zerg.notice.start, null);
+  assert.doesNotMatch(prompt, /^- "analyst2":/m, "a second analyst offered while the data has one");
+  assert.ok(prompt.includes(`${d.tournament.maps.find(x => x.id === cur.map.id).name} 시험용 특징`));
+  assert.equal(cur.matchArgs.opponentGameId, cur.opponent.name);
+  // a second analyst's line is refused with one analyst
+  ai.mode = "three";
+  ai.calls = 0;
+  t = (await start(S, "old1", "Zerg", {}, id)).tournament;
+  assert.equal(t.progress.currentMatch.briefing.source, "script");
+  assert.equal(ai.calls, 2);
   ai.mode = "good";
-  for (let i = 0; i < 6; i++) {
-    const w = await call(S.B, "POST", "/api/tournament/report?debugWin=true", { headers: user("t147"), body: { scenarioId: id, outcome: "victory" } });
-    assert.equal(w.status, 200, w.text);
-    t = w.json.tournament;
-  }
-  assert.equal(t.progress.phase, "champion");
-  assert.equal(t.progress.ending.finePrint, null);
-  assert.equal(t.progress.ending.text, d.routes.Zerg.ending.text);
+  for (let i = 0; i < 6; i++) t = (await report(S, "old1", "victory", NONE, id)).tournament;
+  assert.equal(t.progress.ending.finePrint, "시험용 작은 글씨");
 });
 
 test("a saved tournament goes on after the server restarts; war campaigns and the tournament do not touch each other (T144)", { skip: !enabled }, async () => {
@@ -507,13 +549,17 @@ test("with Supabase the progress lives in campaign_states (no new table) and rea
   assert.equal(row.world_state_json.currentMatchId, "t2");
   assert.ok(![...fake.tables.keys()].some(k => /tournament/i.test(k)), "a new table was used");
   // the mission file went to Storage like a war mission's
-  if (MAPS) assert.ok([...(fake.buckets?.get?.("missions")?.objects?.keys?.() || [])].some(k => k.startsWith(`${who}/${SC}/`)), "no mission file in Storage");
+  if (HAS_MAPS) assert.ok([...(fake.buckets.get("missions")?.objects?.keys() || [])].some(k => k.startsWith(`${who}/${SC}/`)), "no mission file in Storage");
   await stopServer(s);
   fs.rmSync(path.join(s.ws, "campaign", "users"), { recursive: true, force: true });   // nothing left on this disk
   s = await startServer("tournament-sb", { supabase: true, keep: true });
   const st = await state(s, who);
   assert.equal(st.json.hasProgress, true);
   assert.equal(st.json.tournament.progress.currentMatchId, "t2");
+  if (HAS_MAPS) {
+    const dl = await call(s.B, "GET", st.json.tournament.progress.currentMatch.mission.downloadUrl, { headers: user(who), raw: true });
+    assert.equal(dl.status, 200, "the mission file does not come back from Storage");
+  }
   // a war campaign of the same account keeps its own row, and the war read of the tournament row finds nothing
   assert.equal((await call(s.B, "GET", `/api/scenario-state?scenarioId=${SC}`, { headers: user(who) })).status, 404);
   const war = await call(s.B, "POST", "/api/start-campaign", { headers: user(who), body: { scenarioId: "taros_iv", race: "Zerg", missionLimit: 10, enableVoice: false } });
