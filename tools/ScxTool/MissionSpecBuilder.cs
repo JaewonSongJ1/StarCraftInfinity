@@ -72,8 +72,12 @@ public static partial class MissionSpecBuilder
     public static ushort[] GgTownHalls(string race) => race switch { "Zerg" => new ushort[] { 131, 132, 133 }, "Protoss" => new ushort[] { 154 }, _ => new ushort[] { 106 } };
     /// <summary>T156: a race's army buildings (terran barracks, factory, starport; protoss gateway, robotics facility, stargate).</summary>
     public static ushort[] GgProduction(string race) => race switch { "Protoss" => new ushort[] { 160, 155, 167 }, _ => new ushort[] { 111, 113, 114 } };
-    /// <summary>T146: milliseconds to read the chat line, then the announcer's line, before the victory.</summary>
-    public const uint GgChatMs = 2500, GgAnnounceMs = 5000;
+    /// <summary>T146, T158: milliseconds after the gg line (three seconds with nothing else) and after the caster's line (time to
+    /// read it) before the victory. A trigger Wait counts real milliseconds, not game time, so these hold at Fastest too.</summary>
+    public const uint GgChatMs = 3000, GgAnnounceMs = 5000;
+    /// <summary>T158: the game's own short beep played with the gg (sfxdata.tbl #23, 0.18 s at about 1.2 kHz), called by
+    /// its path in the game data; nothing is put in the map.</summary>
+    public const string GgChatWav = @"sound\Misc\Transmission.wav";
     /// <summary>Text colour codes of the player colours (red, blue, teal, purple, orange, brown, white, yellow).</summary>
     private static readonly byte[] PlayerTextColors = { 0x08, 0x0E, 0x0F, 0x10, 0x11, 0x15, 0x16, 0x17 };
 
@@ -1603,6 +1607,22 @@ public static partial class MissionSpecBuilder
             }
 
             uint homeLoc = CornerToLoc(actualCorner), humanLoc = CornerToLoc(assignedCorners.GetValueOrDefault(human.Slot, "SW"));
+            // T158: units given at a game second at the computer's main (two Dropships at 8:00), as the bases: only while
+            // its main stands, the player has nothing there (nothing appears in front of the player), before a gg
+            if (p.Type == "Computer" && p.Slot != human.Slot)
+                foreach (var g in p.Gifts.Where(g => g.AtSeconds > 0 && g.Count > 0))
+                {
+                    var tg = new ChkTrigger();
+                    tg.Conditions.Add(TriggerCondition.ElapsedTimeAtLeast(g.AtSeconds));
+                    tg.Conditions.Add(TriggerCondition.ElapsedTimeAtMost(g.AtSeconds + ExpandWindowSeconds));
+                    tg.Conditions.Add(TriggerCondition.BringAtLeast((uint)p.Slot, COND_BUILDINGS, homeLoc, 1));
+                    tg.Conditions.Add(TriggerCondition.BringAtMost(humanSlot, COND_ANY_UNIT, homeLoc, 0));
+                    if (spec.TypeConfig.GgEnding != null) tg.Conditions.Add(TriggerCondition.SwitchIs(GgSwitch, false));
+                    tg.Players[p.Slot] = 1;
+                    tg.Actions.Add(TriggerAction.CreateUnits((uint)p.Slot, g.UnitId, (byte)Math.Clamp(g.Count, 1, 12), homeLoc));
+                    triggers.Add(tg);
+                    Console.WriteLine($"  [지원] P{p.Slot + 1}: {g.AtSeconds / 60}:{g.AtSeconds % 60:D2}에 유닛 {g.UnitId} {g.Count}기");
+                }
             // T156: on a ground map each attack time also brings a mixed group made at the computer's main (front, firepower,
             // support), sent at the player's start with the all-out attack: no attack of one or two units. As the bases,
             // only while its main stands, the player has nothing there and before a gg.
@@ -1987,13 +2007,16 @@ public static partial class MissionSpecBuilder
                     byte color = PlayerTextColors[Math.Clamp(loser.Color, 0, 7)];
                     int sChat = strx.Add($"{(char)color}{gg.ChatName}: {gg.Chat}");
                     int sAnnounce = strx.Add($"{gg.Announce}");
+                    int sWavChat = strx.Add(GgChatWav);
+                    // T158: the chat beep with the gg, then three seconds of nothing, the caster's line, time to read it,
+                    // and the victory (no alarm sound: it does not suit the caster's line)
                     void Concede(ChkTrigger t)
                     {
                         t.Players[humanSlot] = 1;
                         t.Actions.Add(TriggerAction.SetSwitch(GgSwitch));
+                        t.Actions.Add(TriggerAction.PlayWav((uint)sWavChat));
                         t.Actions.Add(TriggerAction.DisplayText((uint)sChat));
                         t.Actions.Add(TriggerAction.Wait(GgChatMs));
-                        t.Actions.Add(TriggerAction.PlayWav((uint)sWavAlert));
                         t.Actions.Add(TriggerAction.DisplayText((uint)sAnnounce));
                         t.Actions.Add(TriggerAction.Wait(GgAnnounceMs));
                         t.Actions.Add(TriggerAction.Victory());

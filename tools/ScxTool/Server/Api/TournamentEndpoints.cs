@@ -246,9 +246,10 @@ public static partial class CampaignServer
         {
             // T146: the computer types gg with the opponent's in-game id (its name when the data has none); the last match decides the title
             var who = new LadderMatch.Players(match.Opponent.Name, GameIdOrNull(def, match.Opponent.Name), route.Player, route.Matches[^1].Id == match.Id);
-            // T156: the computer's extra start units from the match data (e.g. two Dropships)
-            var startUnits = match.Strength.StartUnits.Where(u => u.UnitId is >= 0 and < 228 && u.Count > 0).Select(u => ((ushort)u.UnitId, u.Count)).ToList();
-            var spec = LadderMatch.Spec(found!.Value.File, fileName, title, state.Race, match.Start.Player, match.Opponent.Race, match.Start.Opponent, builtLevel, match.Strength.Style, who, startUnits);
+            // T158: units given to the computer at a game second from the match data (e.g. two Dropships at 8:00)
+            var gifts = match.Strength.Gifts.Where(g => g.AtSeconds > 0 && g.UnitId is >= 0 and < 228 && g.Count > 0)
+                .Select(g => new MissionSpecBuilder.GiftSpec { AtSeconds = (uint)g.AtSeconds, UnitId = (ushort)g.UnitId, Count = g.Count }).ToList();
+            var spec = LadderMatch.Spec(found!.Value.File, fileName, title, state.Race, match.Start.Player, match.Opponent.Race, match.Start.Opponent, builtLevel, match.Strength.Style, who, gifts);
             spec.Briefing.Steps = TournamentBriefing.ToSteps(def, match, ai.Briefing);
             string? deployDir = null;
             if (!IsOnlineCloudMode)

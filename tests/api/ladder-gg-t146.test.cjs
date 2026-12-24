@@ -53,7 +53,7 @@ function triggers(trig, str) {
     }
     for (let a = 0; a < 64; a++) {
       const o = t + 320 + a * 32, type = trig[o + 26];
-      if (type) acts.push({ type, text: str[trig.readUInt32LE(o + 4)], time: trig.readUInt32LE(o + 12), g2: trig.readUInt32LE(o + 20), n: trig[o + 27], u: trig.readUInt16LE(o + 24) });
+      if (type) acts.push({ type, text: str[trig.readUInt32LE(o + 4)], wav: str[trig.readUInt32LE(o + 8)], time: trig.readUInt32LE(o + 12), g2: trig.readUInt32LE(o + 20), n: trig[o + 27], u: trig.readUInt16LE(o + 24) });
     }
     out.push({ conds, acts, players: [...trig.subarray(t + 2372, t + 2380)] });
   }
@@ -72,7 +72,7 @@ const sw = (t, n, set) => t.conds.some(c => c.type === 11 && c.sw === n && c.cmp
 const setsGg = t => t.acts.some(a => a.type === 13 && a.g2 === GG && a.n === 4);
 const victory = m => m.trig.filter(t => t.acts.some(a => a.type === 1));
 
-test("a crushed computer types gg under its id in its colour, the announcer calls the win, then victory (T146)", { skip: !enabled }, () => {
+test("a crushed computer types gg under its id in its colour with the chat sound, three seconds later the announcer calls the win, then victory (T146, T158)", { skip: !enabled }, () => {
   const m = build("T146_t.scx", ["Zerg", "SW", "Terran", "NE", "6", "standard", "결승 1세트", "--ai-name=임요환", `--ai-id=${BOXER}`, "--player-name=홍진호"]);
   // "a base": 12 SCVs and 5 buildings at once, then the built switch
   const built = m.trig.find(t => t.acts.some(a => a.type === 13 && a.g2 === BUILT && a.n === 4));
@@ -84,12 +84,15 @@ test("a crushed computer types gg under its id in its colour, the announcer call
   for (const t of wins) {
     assert.equal(t.players[0], 1);
     assert.ok(sw(t, GG, false) && setsGg(t), "the gg shows once: it needs and sets the switch");
-    const [set, chat, wait1, , announce, wait2, win] = t.acts;
-    assert.deepEqual([set.type, chat.type, wait1.type, announce.type, wait2.type, win.type], [13, 9, 4, 9, 4, 1]);
+    // T158: the chat beep with the gg, three seconds of nothing, the announcer's line, about five to read it, victory
+    const [set, beep, chat, wait1, announce, wait2, win] = t.acts;
+    assert.deepEqual(t.acts.map(a => a.type), [13, 8, 9, 4, 9, 4, 1]);
+    assert.equal(beep.wav, "sound\\Misc\\Transmission.wav", "a game file by its path, nothing embedded");
     // the id in the computer's colour (blue 0x0E), the backtick kept, the text in white
     assert.equal(chat.text, `\x0e${BOXER}\x04: gg`);
-    assert.equal(announce.text, "\x03임요환 GG!!! 홍진호 승리합니다!");
-    assert.ok(wait1.time >= 2000 && wait2.time >= 4000, "time to read");
+    assert.equal(announce.text, "\x03gg!!!! 홍진호 선수가 승리합니다!");
+    assert.equal(wait1.time, 3000, "three seconds after the gg");
+    assert.ok(wait2.time >= 4000, "time to read");
   }
   // crushed: it once had a base, not before 5:00, at most 2 SCVs and 6 Men (SCVs included)
   const crushed = wins.find(t => sw(t, BUILT, true));
@@ -114,8 +117,8 @@ test("a crushed computer types gg under its id in its colour, the announcer call
 test("the title match calls the championship; a zerg is counted by its fighting units, not larvae or overlords (T146)", { skip: !enabled }, () => {
   const fin = build("T146_final.scx", ["Terran", "NW", "Zerg", "SE", "8", "standard", "결승 3세트", "--ai-name=홍진호", "--ai-id=[NC]...YellOw", "--player-name=임요환", "--final"]);
   const [w] = victory(fin);
-  assert.equal(w.acts[1].text, "\x0e[NC]...YellOw\x04: gg", "brackets and dots kept");
-  assert.equal(w.acts[4].text, "\x03홍진호 GG!!! 임요환 감격적인 우승을 차지합니다!!!");
+  assert.equal(w.acts[2].text, "\x0e[NC]...YellOw\x04: gg", "brackets and dots kept");
+  assert.equal(w.acts[4].text, "\x03gg!!!! 임요환 선수가 감격적인 우승을 차지합니다!!!");
   const crushed = victory(fin).find(t => sw(t, BUILT, true));
   const units = crushed.conds.filter(c => c.type === 2 && c.grp === 1 && c.cmp === 1).map(c => c.u);
   assert.ok(units.includes(41), "drones");
@@ -124,7 +127,7 @@ test("the title match calls the championship; a zerg is counted by its fighting 
   assert.ok(crushed.conds.length <= 16);
   // no id: the name types the gg
   const p = build("T146_p.scx", ["Zerg", "SW", "Protoss", "NE", "3", "standard", "8강", "--ai-name=임성춘", "--player-name=홍진호"]);
-  assert.equal(victory(p)[0].acts[1].text, "\x0e임성춘\x04: gg");
+  assert.equal(victory(p)[0].acts[2].text, "\x0e임성춘\x04: gg");
   assert.ok(victory(p).find(t => sw(t, BUILT, true)).conds.some(c => c.u === 64 && c.amt === 2), "probes");
 });
 
