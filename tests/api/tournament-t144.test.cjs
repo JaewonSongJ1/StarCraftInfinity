@@ -1,6 +1,6 @@
 // T144: the tournament scenario type on the server (docs/TOURNAMENT_SCENARIO.md 13): start, report and retry, the
 // ending, the bracket with results hidden by the match day, saves (local files and Supabase), the pre-match briefing
-// by a fake AI, and the hidden draft (scenario.tournament.json opens only with SCX_TOURNAMENT_PREVIEW=1, never online).
+// by a fake AI, and the draft (scenario.tournament.json opens locally unless SCX_TOURNAMENT_PREVIEW=0, never online; T157).
 // The match missions are built on the four maps in scenarios/starleague_2001/maps/ (T148).
 "use strict";
 
@@ -87,7 +87,7 @@ function answer(prompt) {
   }
 }
 
-async function startServer(name, { online = false, preview = true, supabase = false, keep = false } = {}) {
+async function startServer(name, { online = false, preview = null, supabase = false, keep = false } = {}) {
   const ws = path.join(LOCAL_WS, "..", `ws-${name}`);
   if (!keep) {
     fs.rmSync(ws, { recursive: true, force: true });
@@ -103,7 +103,7 @@ async function startServer(name, { online = false, preview = true, supabase = fa
   const env = { ...process.env };
   for (const k of Object.keys(env)) if (/^(SERVER_AI_|SUPABASE_|SCX_|GEMINI|OPENAI|ANTHROPIC)/i.test(k)) delete env[k];
   env.DOTNET_CLI_TELEMETRY_OPTOUT = "1";
-  if (preview) env.SCX_TOURNAMENT_PREVIEW = "1";
+  if (preview != null) env.SCX_TOURNAMENT_PREVIEW = preview;   // unset: the default (shown locally, T157)
   if (online) env.SCX_ONLINE_MODE = "true";
   if (supabase) Object.assign(env, { SUPABASE_URL: fake.url, SUPABASE_SECRET_KEY: fake.key });
   const port = await freePort();
@@ -127,7 +127,7 @@ async function stopServer(s) {
   await s.exited;
 }
 
-let S;   // the main test server: local, debug, preview on
+let S;   // the main test server: local, debug, no preview setting (the tournament is shown by default)
 test.before(async () => {
   if (!enabled) return;
   fakeAi = http.createServer((req, res) => {
@@ -218,25 +218,37 @@ async function download(s, who, mission) {
   return file;
 }
 
-test("the draft stays hidden: not listed and not opened without the preview setting, nor online with it (T144)", { skip: !enabled }, async () => {
-  // the shared local test server runs without SCX_TOURNAMENT_PREVIEW
-  const list = await call(LOCAL_BASE, "GET", "/api/scenarios", { headers: user("hide1") });
-  assert.equal(list.status, 200);
-  assert.ok(!list.json.scenarios.some(x => x.id === SC), "the draft is listed");
-  assert.ok(list.json.scenarios.every(x => x.type === "war"), "a war campaign without type war");
-  assert.equal((await call(LOCAL_BASE, "GET", `/api/tournament/state?scenarioId=${SC}`, { headers: user("hide1") })).status, 404);
-  assert.equal((await call(LOCAL_BASE, "POST", "/api/tournament/start", { headers: user("hide1"), body: { scenarioId: SC, race: "Terran" } })).status, 404);
-  // online, the preview setting does nothing
-  const on = await startServer("tournament-online", { online: true });
-  const ol = await call(on.B, "GET", "/api/scenarios", { headers: { "X-Guest-Id": "a".repeat(32) } });
-  assert.equal(ol.status, 200, ol.text);
-  assert.ok(!ol.json.scenarios.some(x => x.id === SC), "the draft is listed online");
-  assert.equal((await call(on.B, "GET", `/api/tournament/state?scenarioId=${SC}`, { headers: { "X-Guest-Id": "a".repeat(32) } })).status, 404);
-  await stopServer(on);
-  // with the preview setting, locally: listed after the war campaigns, as a tournament
+test("locally the tournament is listed with no setting and hidden with SCX_TOURNAMENT_PREVIEW=0; online it is never shown (T144, T157)", { skip: !enabled }, async () => {
+  // SCX_TOURNAMENT_PREVIEW=0 (or false) hides it locally
+  for (const v of ["0", "false"]) {
+    const off = await startServer(`tournament-off-${v}`, { preview: v });
+    const list = await call(off.B, "GET", "/api/scenarios", { headers: user("hide1") });
+    assert.equal(list.status, 200);
+    assert.ok(!list.json.scenarios.some(x => x.id === SC), `listed with ${v}`);
+    assert.ok(list.json.scenarios.every(x => x.type === "war"), "a war campaign without type war");
+    assert.equal((await call(off.B, "GET", `/api/tournament/state?scenarioId=${SC}`, { headers: user("hide1") })).status, 404);
+    assert.equal((await call(off.B, "POST", "/api/tournament/start", { headers: user("hide1"), body: { scenarioId: SC, race: "Terran" } })).status, 404);
+    await stopServer(off);
+  }
+  // online, never: with no setting and with SCX_TOURNAMENT_PREVIEW=1
+  for (const v of [null, "1"]) {
+    const on = await startServer(`tournament-online-${v ?? "unset"}`, { online: true, preview: v });
+    const g = { "X-Guest-Id": "a".repeat(32) };
+    const ol = await call(on.B, "GET", "/api/scenarios", { headers: g });
+    assert.equal(ol.status, 200, ol.text);
+    assert.ok(!ol.json.scenarios.some(x => x.id === SC), `listed online (${v})`);
+    assert.equal((await call(on.B, "GET", `/api/tournament/state?scenarioId=${SC}`, { headers: g })).status, 404);
+    for (const p of ["start", "report", "build"])
+      assert.ok([401, 404].includes((await call(on.B, "POST", `/api/tournament/${p}`, { headers: g, body: { scenarioId: SC, race: "Terran", outcome: "victory" } })).status), `${p} online (${v})`);
+    await stopServer(on);
+  }
+  // the shared local test server runs with no setting: listed
+  const sh = await call(LOCAL_BASE, "GET", "/api/scenarios", { headers: user("hide1") });
+  assert.ok(sh.json.scenarios.some(x => x.id === SC), "not listed locally with no setting");
+  // locally with no setting: listed after the war campaigns, as a tournament
   const pl = await call(S.B, "GET", "/api/scenarios", { headers: user("hide1") });
   const t = pl.json.scenarios.find(x => x.id === SC);
-  assert.ok(t, "not listed with the preview setting");
+  assert.ok(t, "not listed locally");
   assert.equal(t.type, "tournament");
   assert.equal(t.matchCount, 6);
   assert.equal(t.selectNote, DATA.selectNote);

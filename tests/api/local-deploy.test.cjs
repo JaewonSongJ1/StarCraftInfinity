@@ -149,7 +149,8 @@ test("each scenario gets its own Maps folder and EP01_<race>_<type> names (T030)
 
   // The scenario list and the scenario state name the folder for the screen.
   const list = await call(B, "GET", "/api/scenarios", { headers: DEV });
-  for (const sc of list.json.scenarios) {
+  // war campaigns (a tournament, listed locally since T157, names its folder in its own state)
+  for (const sc of list.json.scenarios.filter(s => s.type !== "tournament")) {
     const expected = "SCInfinity_" + sc.id.split("_").map(p => /^(?=[ivxlcdm])m{0,3}(cm|cd|d?c{0,3})(xc|xl|l?x{0,3})(ix|iv|v?i{0,3})$/i.test(p)
       ? p.toUpperCase() : p[0].toUpperCase() + p.slice(1).toLowerCase()).join("");
     assert.equal(sc.deployFolder, expected, sc.id);

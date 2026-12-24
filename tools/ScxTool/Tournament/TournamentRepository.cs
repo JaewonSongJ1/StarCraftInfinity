@@ -14,7 +14,7 @@ namespace ScxTool;
 /// T144: loading tournament scenarios and their saved progress (docs/TOURNAMENT_SCENARIO.md 13.1, 13.7).
 /// - scenario.json is read by its "type" first: none or "war" is a war campaign (ScenarioDefinition), "tournament" is
 ///   read here, any other value is left out of every list.
-/// - scenario.tournament.json (the hidden draft) is read only with SCX_TOURNAMENT_PREVIEW=1, and never online.
+/// - scenario.tournament.json (the draft) is read locally unless SCX_TOURNAMENT_PREVIEW=0 (T157), and never online.
 /// </summary>
 public static class TournamentRepository
 {
@@ -45,14 +45,18 @@ public static class TournamentRepository
         return string.IsNullOrWhiteSpace(t) ? TypeWar : t.Trim().ToLowerInvariant();
     }
 
-    /// <summary>The hidden tournament draft may be opened: SCX_TOURNAMENT_PREVIEW=1 (or true), and not online.</summary>
+    /// <summary>
+    /// The tournament draft may be opened: locally by default, so the game started from StarCraftInfinity.exe (and a
+    /// release built by scripts/build-release.ps1) lists it with no setting (T157); SCX_TOURNAMENT_PREVIEW=0 (or false)
+    /// hides it. Never online, whatever the setting: it names real players, and showing it there is the user's call.
+    /// </summary>
     public static bool PreviewEnabled
     {
         get
         {
             if (CampaignServer.IsOnlineCloudMode) return false;
             string v = (Environment.GetEnvironmentVariable("SCX_TOURNAMENT_PREVIEW") ?? "").Trim();
-            return v == "1" || v.Equals("true", StringComparison.OrdinalIgnoreCase);
+            return !(v == "0" || v.Equals("false", StringComparison.OrdinalIgnoreCase));
         }
     }
 

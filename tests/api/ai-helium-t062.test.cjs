@@ -187,7 +187,7 @@ test("a scenario in development refuses a new campaign and says so in the list",
   assert.equal(r.json.code, "scenario_in_development");
   assert.match(r.json.error, /개발 중/);
   const list = await call(B, "GET", "/api/scenarios", { headers: USER });
-  for (const s of list.json.scenarios) {
+  for (const s of list.json.scenarios.filter(x => x.type !== "tournament")) {   // a tournament has no scenario.json (T157)
     const status = readJson(path.join(WS, "scenarios", s.id, "scenario.json")).status;
     assert.equal(s.inDevelopment, status === "in_development", s.id);
   }
