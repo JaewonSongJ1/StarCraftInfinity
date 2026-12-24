@@ -159,7 +159,7 @@ function getActiveAiKey() {
   return isAiKeyModeAvailable() ? loadAiKey() : null;
 }
 
-// X-AI-Quality (low or high) is added by withByokQualityHeader (settings.js).
+// X-AI-Quality: high is added by withByokQualityHeader (settings.js).
 function buildAiKeyHeaders(provider, key) {
   return withByokQualityHeader({ "X-AI-Provider": provider, "X-AI-Key": key });
 }
@@ -222,55 +222,87 @@ function aiKeyProviderLabel(provider) {
   return AI_KEY_PROVIDER_NAMES[provider] || "";
 }
 
-// "AI 체험 2 / 3 남음", or "내 API 키 사용 중 (Gemini)" while a key is in use. "" when nothing applies.
+// The same words in the profile, the settings account and next to "미션이 생성되었습니다" (T131):
+// "유저 AI 연결됨" while the player's key is kept, else "높은 성능 AI 미션 체험 잔여 횟수 2/3", or that
+// the count cannot be read now (trial.unknown is not 0 left). "" when nothing applies (the local build,
+// a guest, a server without its own AI).
 function getAiTrialStatusText() {
   if (!isAiKeyModeAvailable()) return "";
-  const key = getActiveAiKey();
-  if (key) return t("ai_trial_using_key", { provider: aiKeyProviderLabel(key.provider) });
+  if (getActiveAiKey()) return t("ai_trial_using_key");
   if (!isOnlineSignedIn() || !serverTrialInfo) return "";
   if (serverTrialInfo.unknown) return t("ai_trial_unknown");
-  if (serverTrialInfo.remaining <= 0) return t("ai_trial_used_up_short", { total: serverTrialInfo.total });
   return t("ai_trial_remaining", { remaining: serverTrialInfo.remaining, total: serverTrialInfo.total });
 }
 
+// "key" | "used-up" | "unknown" | "left" | "" for the status text above, to colour it.
+function getAiTrialStatusKind() {
+  if (!getAiTrialStatusText()) return "";
+  if (getActiveAiKey()) return "key";
+  if (serverTrialInfo.unknown) return "unknown";
+  return serverTrialInfo.remaining <= 0 ? "used-up" : "left";
+}
+
 function renderAiTrialStatus() {
-  const text = getAiTrialStatusText();
-  const usedUp = !getActiveAiKey() && !!serverTrialInfo && !serverTrialInfo.unknown && serverTrialInfo.remaining <= 0;
-  const badge = document.getElementById("wrAiTrial");
-  if (badge) {
-    badge.hidden = !text;
-    badge.textContent = text;
-    badge.classList.toggle("used-up", usedUp);
-    badge.classList.toggle("own-key", !!getActiveAiKey());
-    badge.classList.toggle("unknown", !getActiveAiKey() && !!serverTrialInfo && !!serverTrialInfo.unknown);
-    badge.title = text ? t("ai_trial_badge_tip") : "";
-  }
-  const status = document.getElementById("byokStatus");
-  if (status) {
-    status.hidden = !text;
-    status.textContent = text;
-    status.classList.toggle("used-up", usedUp);
-  }
+  renderAccountAiStatus();
   renderMissionAiSource();
 }
 
-function aiSourceLabel(source) {
-  const s = String(source || "").toLowerCase();
-  if (!s) return "";
-  if (s === "trial") return t("ai_source_trial");
-  if (s === "byok") return t("ai_source_byok");
-  if (s.startsWith("builtin")) return t("ai_source_builtin");
-  return ""; // anything else (the local build's own AI, names added later) is not labelled
+// The profile dialog and the settings account box: the status line, and while the trial is what makes
+// AI missions, the note that low-performance AI takes over once it is used up.
+function renderAccountAiStatus() {
+  const text = getAiTrialStatusText();
+  const kind = getAiTrialStatusKind();
+  for (const prefix of ["profile", "settings"]) {
+    const box = document.getElementById(`${prefix}AiStatus`);
+    if (!box) continue;
+    box.hidden = !text;
+    const line = document.getElementById(`${prefix}AiStatusText`);
+    if (line) {
+      line.textContent = text;
+      line.dataset.kind = kind;
+    }
+    const note = document.getElementById(`${prefix}AiStatusNote`);
+    if (note) {
+      note.hidden = !text || kind === "key";
+      note.textContent = note.hidden ? "" : t("ai_trial_exhausted_note");
+    }
+  }
 }
 
+// What actually made the mission, from the server's aiSource, not from the setting (T131): the trial
+// and the player's key are high-performance AI; every builtin_* (no AI chosen, trial used up, an AI call
+// that failed) is low-performance AI. "high" | "low" | "" (the local build's own AI, names added later).
+function aiSourceTier(source) {
+  const s = String(source || "").toLowerCase();
+  if (s === "trial" || s === "byok") return "high";
+  if (s.startsWith("builtin")) return "low";
+  return "";
+}
+
+function aiSourceLabel(source) {
+  const tier = aiSourceTier(source);
+  return tier ? t(`ai_source_${tier}`) : "";
+}
+
+// Two chips next to "미션이 생성되었습니다": what made the mission, and the key or trial status.
 function renderMissionAiSource() {
   const el = document.getElementById("missionAiSource");
   if (!el) return;
   const source = typeof activeScenarioId !== "undefined" ? lastAiSourceByScenario[activeScenarioId] : "";
-  const label = isAiKeyModeAvailable() ? aiSourceLabel(source) : "";
-  el.hidden = !label;
-  el.textContent = label;
-  el.dataset.source = label ? String(source).toLowerCase().split("_")[0] : "";
+  const tier = isAiKeyModeAvailable() ? aiSourceTier(source) : "";
+  el.hidden = !tier;
+  const chipSource = document.getElementById("missionAiChipSource");
+  if (chipSource) {
+    chipSource.textContent = tier ? t(`ai_source_${tier}`) : "";
+    chipSource.dataset.tier = tier;
+  }
+  const chipStatus = document.getElementById("missionAiChipStatus");
+  if (chipStatus) {
+    const text = tier ? getAiTrialStatusText() : "";
+    chipStatus.hidden = !text;
+    chipStatus.textContent = text;
+    chipStatus.dataset.kind = text ? getAiTrialStatusKind() : "";
+  }
 }
 
 // Reason codes the server gives when the player's own key could not make the mission (T107).
@@ -468,6 +500,8 @@ async function confirmAiForNextMission() {
     try { await window.AuthClient.ensureFresh(); } catch {}
   }
   if (!isOnlineSignedIn() || getActiveAiKey()) return true;
+  // "낮음" makes the mission without AI anyway (T131): nothing to ask.
+  if (isOnlineNoAiQuality()) return true;
   // A count the server could not read is not a used-up trial: nothing to ask.
   if (!serverTrialInfo || serverTrialInfo.unknown || serverTrialInfo.remaining > 0) return true;
   if (isTrialPromptDismissed()) return true;
@@ -721,9 +755,6 @@ function initAiKeyUi() {
   if (clear) clear.addEventListener("click", onByokClear);
   const input = document.getElementById("cfgByokKey");
   if (input) input.addEventListener("input", () => setByokCheckResult(""));
-
-  const badge = document.getElementById("wrAiTrial");
-  if (badge) badge.addEventListener("click", openAiKeySettings);
 
   const btnKey = document.getElementById("btnTrialUsedKey");
   if (btnKey) btnKey.addEventListener("click", () => closeTrialUsedModal("key"));

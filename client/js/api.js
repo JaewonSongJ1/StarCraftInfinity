@@ -13,11 +13,13 @@ function getServerScenarioBundle(scId) {
 // quality is the local server's saved AI quality tier (T103); empty online.
 let serverAiInfo = { available: false, provider: "none", sendMapImage: false, quality: "" };
 
-// The player's own key (T108, ai-key.js) as X-AI-Provider / X-AI-Key, with the AI quality tier as
-// X-AI-Quality (T103). Empty when no key is kept in this browser, and always with the local build.
+// The player's own key (T108, ai-key.js) as X-AI-Provider / X-AI-Key, with X-AI-Quality: high (T103).
+// Online with the tier "낮음" (T131): X-AI-Quality: none alone, so the server calls no AI, spends no
+// trial, and the key is not sent. Empty with no key, and always with the local build.
 function getByokRequestHeaders() {
+  if (isOnlineNoAiQuality()) return { "X-AI-Quality": "none" };
   const saved = getActiveAiKey();
-  if (!saved) return withByokQualityHeader({});
+  if (!saved) return {};
   return buildAiKeyHeaders(saved.provider, saved.key);
 }
 

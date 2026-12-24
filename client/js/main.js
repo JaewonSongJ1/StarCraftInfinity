@@ -222,7 +222,7 @@ document.getElementById("btnSettingsSave").addEventListener("click", async () =>
   };
   // T103: with the local build the AI quality tier is saved to its server, the one place it takes
   // effect there. The server keeps every AI setting the request leaves out (T077), so the key is not
-  // touched. Online the tier only goes with the player's own key (X-AI-Quality, T108), so it stays in
+  // touched. Online the tier goes with each AI request as X-AI-Quality (T108, T131), so it stays in
   // this browser and is not posted. The old aiThinkingLevel is no longer written.
   const qualityField = document.getElementById("fieldAiQuality");
   const qualityEl = document.getElementById("cfgAiQuality");
@@ -622,8 +622,11 @@ document.getElementById("btnProfileClose")?.addEventListener("click", () => {
   document.getElementById("modalProfile").hidden = true;
 });
 document.getElementById("btnProfileLogin")?.addEventListener("click", () => startLogin());
-document.getElementById("btnProfileLogout")?.addEventListener("click", () => signOut());
-document.getElementById("btnSettingsLogout")?.addEventListener("click", () => signOut());
+// Both sign-out buttons ask first (T131); only "예" signs out.
+document.getElementById("btnProfileLogout")?.addEventListener("click", () => { confirmSignOut(); });
+document.getElementById("btnSettingsLogout")?.addEventListener("click", () => { confirmSignOut(); });
+document.getElementById("btnLogoutYes")?.addEventListener("click", () => closeLogoutConfirm(true));
+document.getElementById("btnLogoutNo")?.addEventListener("click", () => closeLogoutConfirm(false));
 
 const btnLoginDevEl = document.getElementById("btnLoginDev");
 if (btnLoginDevEl) btnLoginDevEl.addEventListener("click", async () => {
@@ -703,6 +706,10 @@ document.addEventListener("keydown", e => {
   }
   if (k === "escape" && !document.getElementById("modalExitConfirm").hidden) {
     document.getElementById("btnExitNo").click();
+    return;
+  }
+  if (k === "escape" && !document.getElementById("modalLogoutConfirm").hidden) {
+    document.getElementById("btnLogoutNo").click();
     return;
   }
   if (k === "escape" && !document.getElementById("modalProfile").hidden) {

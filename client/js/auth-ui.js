@@ -62,6 +62,7 @@ function renderProfileModal(state) {
   document.getElementById("profileGuestBox").hidden = authed;
   document.getElementById("btnProfileLogout").hidden = !authed;
   document.getElementById("profileAvatarLg").classList.toggle("signed-in", authed);
+  if (typeof renderAccountAiStatus === "function") renderAccountAiStatus();
 }
 
 function openProfileModal() {
@@ -113,6 +114,7 @@ function syncAuthUi(state) {
     if (sName) sName.textContent = name;
     if (sEmail) sEmail.textContent = user.email || "";
   }
+  if (typeof renderAccountAiStatus === "function") renderAccountAiStatus();
 }
 
 const ENTER_MENU_AFTER_LOGIN_KEY = "sc_infinity_enter_menu_after_login";
@@ -133,6 +135,27 @@ function startLogin({ enterMenuAfter = false } = {}) {
   }
   enterMenuAfterDevLogin = enterMenuAfter;
   openLoginModal();
+}
+
+// Sign-out asks first (T131): "아니요" changes nothing, the player's key included.
+let logoutConfirmResolve = null;
+
+function confirmSignOut() {
+  const modal = document.getElementById("modalLogoutConfirm");
+  if (!modal) return signOut();
+  if (logoutConfirmResolve) logoutConfirmResolve(false);
+  modal.hidden = false;
+  const no = document.getElementById("btnLogoutNo");
+  if (no && typeof no.focus === "function") { try { no.focus(); } catch {} }
+  return new Promise(resolve => { logoutConfirmResolve = resolve; }).then(yes => (yes ? signOut().then(() => true) : false));
+}
+
+function closeLogoutConfirm(yes) {
+  const modal = document.getElementById("modalLogoutConfirm");
+  if (modal) modal.hidden = true;
+  const resolve = logoutConfirmResolve;
+  logoutConfirmResolve = null;
+  if (resolve) resolve(!!yes);
 }
 
 async function signOut() {
