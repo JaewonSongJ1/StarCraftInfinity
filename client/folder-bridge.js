@@ -443,6 +443,7 @@
     scenarioDeployFolder,
     safeFolderName,
     readLastReplay,
+    bytesToBase64,
     onChange
   };
 })();

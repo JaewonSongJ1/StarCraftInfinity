@@ -504,7 +504,11 @@ test("the four situations: chips follow what the server says made the mission (T
 
 test("server aiSource names (T163 5) map to the three labels", async () => {
   const app = await loadReady();
-  const label = s => app.run(`aiSourceLabel(${JSON.stringify(s)})`);
+  // The chip beside "미션이 생성되었습니다" says what made the mission.
+  const label = s => {
+    app.run(`activeScenarioId = "s1"; delete lastAiSourceByScenario.s1; noteMissionAiResult("s1", { aiSource: ${JSON.stringify(s)} })`);
+    return app.el("missionAiSource").hidden ? "" : app.el("missionAiChipSource").textContent;
+  };
   assert.equal(label("byok"), "AI 높음으로 생성");
   assert.equal(label("server"), "AI 낮음으로 생성");
   assert.equal(label("local"), "", "the local build's own AI is not labelled");
@@ -834,7 +838,7 @@ test("serverAi.unknown (count unreadable) shows as unavailable, not used up, and
   assert.equal(app.el("settingsAiStatus").hidden, false);
   assert.equal(await app.run("confirmAiForNextMission()"), true);
   assert.notEqual(app.el("modalAiLimit").hidden, false);
-  assert.equal(app.run(`aiSourceLabel("builtin_unavailable")`), "AI 없이 생성");
+  assert.equal(app.run(`aiSourceTier("builtin_unavailable")`), "none");
   app.run(`applyLanguage("en")`);
   assert.equal(app.el("profileAiStatusText").textContent, "AI missions left today: can't check right now");
 });

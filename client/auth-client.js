@@ -72,17 +72,23 @@
     try { return localStorage.getItem(key) || ""; } catch { return ""; }
   }
 
-  // The "exp" claim of a JWT access token (seconds), or 0. Only the expiry is read.
-  function jwtExp(tok) {
+  // The claims of a JWT access token, read without checking the signature, or null.
+  function jwtClaims(tok) {
     try {
       const part = String(tok || "").split(".")[1];
-      if (!part) return 0;
+      if (!part) return null;
       const b64 = part.replace(/-/g, "+").replace(/_/g, "/");
       const json = JSON.parse(atob(b64 + "===".slice((b64.length + 3) % 4)));
-      return Number(json && json.exp) || 0;
+      return json && typeof json === "object" ? json : null;
     } catch {
-      return 0;
+      return null;
     }
+  }
+
+  // The "exp" claim of a JWT access token (seconds), or 0. Only the expiry is read.
+  function jwtExp(tok) {
+    const json = jwtClaims(tok);
+    return Number(json && json.exp) || 0;
   }
 
   // Keeps the access token, its refresh token and expiry together. The access token is written last,
@@ -91,15 +97,8 @@
   // signature: only ever used to decide that two tokens need NOT wait for the server to say whose they
   // are (T117), never to treat anyone as signed in. The server checks every token it is sent.
   function jwtSub(tok) {
-    try {
-      const part = String(tok || "").split(".")[1];
-      if (!part) return "";
-      const b64 = part.replace(/-/g, "+").replace(/_/g, "/");
-      const json = JSON.parse(atob(b64 + "===".slice((b64.length + 3) % 4)));
-      return json && typeof json.sub === "string" ? json.sub : "";
-    } catch {
-      return "";
-    }
+    const json = jwtClaims(tok);
+    return json && typeof json.sub === "string" ? json.sub : "";
   }
 
   // Both tokens name the same Supabase account (a refresh in another tab). Test tokens have no sub.
@@ -585,19 +584,6 @@
     return res.ok ? "ok" : "failed";
   }
 
-  async function syncGuestProgress(overwrite = false) {
-    if (!state.authenticated) return { ok: false, error: "로그인이 필요합니다." };
-    try {
-      const res = await fetch("/api/auth/sync-guest", {
-        method: "POST",
-        headers: { "Content-Type": "application/json", ...getAuthHeaders() },
-        body: JSON.stringify({ overwrite })
-      });
-      return await res.json();
-    } catch {
-      return { ok: false, error: "동기화 중 서버 오류가 발생했습니다." };
-    }
-  }
 
 
   function onChange(fn) {
@@ -676,7 +662,6 @@
     loginWithGoogle,
     loginDev,
     logout,
-    syncGuestProgress,
     onChange,
     onExternalChange,
     onSessionExpired,

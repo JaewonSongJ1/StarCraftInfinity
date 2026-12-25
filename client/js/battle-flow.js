@@ -13,13 +13,7 @@ async function handleReplayFileObject(file) {
   }
   try {
     const buf = await file.arrayBuffer();
-    const bytes = new Uint8Array(buf);
-    let binary = "";
-    const chunk = 0x8000;
-    for (let i = 0; i < bytes.length; i += chunk) {
-      binary += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk));
-    }
-    const replayBase64 = btoa(binary);
+    const replayBase64 = window.LocalFolderBridge.bytesToBase64(new Uint8Array(buf));
     // A tournament asked for the file after the player picked the outcome (T153).
     if (isTournamentScenario(getScenario())) {
       const outcome = takePendingTournamentOutcome();
