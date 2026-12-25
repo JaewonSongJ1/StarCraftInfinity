@@ -15,8 +15,16 @@ const tournamentChampionView = new Map();
 // the outcome picked before the replay file picker opened (online, no LastReplay.rep)
 let pendingTournamentOutcome = null;
 // One start, report or rebuild at a time: a second click before the answer would make a second mission
-// and use a second free trial (T144 검수 기록 2).
+// (T144 검수 기록 2).
 let tournamentRequestBusy = false;
+
+// T162: a tournament match calls no AI, so nothing about trials or keys is asked; only a sign-in about to run out
+// is refreshed before the request goes (as confirmAiForNextMission does for a war mission).
+async function refreshTournamentSignIn() {
+  if (window.AuthClient && typeof window.AuthClient.ensureFresh === "function") {
+    try { await window.AuthClient.ensureFresh(); } catch {}
+  }
+}
 
 // Runs fn unless another tournament request is still waiting for its answer.
 async function runTournamentRequest(fn) {
@@ -476,16 +484,15 @@ async function startTournamentNow(sc, btn) {
     return;
   }
   if (!ensureSignedInForOnlinePlay()) return;
-  if (!(await confirmAiForNextMission())) return;
+  await refreshTournamentSignIn();
   if (!(await ensureMissionFolderReady(btn))) return;
   const race = selectedIntroRace;
-  let started = null;
   if (btn) btn.disabled = true;
   showBusyOverlay(t("tn_busy_start_title"), t("tn_busy_start_text"));
   try {
     const res = await fetch("/api/tournament/start", {
       method: "POST",
-      headers: getAiApiJsonHeaders(),
+      headers: getApiJsonHeaders(),
       body: JSON.stringify({ scenarioId: sc.id, race })
     });
     let data = null;
@@ -495,7 +502,6 @@ async function startTournamentNow(sc, btn) {
       return;
     }
     if (!res.ok || !data || !data.ok || !data.tournament) {
-      if (data && data.trial) applyTrialInfo(data.trial);
       showInfo(t("info_title"), `${serverReplyErrorText(res, data, t("toast_server_fail"))}\n(HTTP ${res.status})`);
       return;
     }
@@ -505,7 +511,6 @@ async function startTournamentNow(sc, btn) {
     saveRaceMap(raceMap);
     const mission = data.tournament.progress && data.tournament.progress.currentMatch ? data.tournament.progress.currentMatch.mission : null;
     await deployTournamentMission(sc, mission);
-    started = data;
   } catch (err) {
     console.error("[tournament start] error:", err);
     showInfo(t("info_title"), t("toast_server_fail"));
@@ -515,7 +520,6 @@ async function startTournamentNow(sc, btn) {
     if (btn) btn.disabled = false;
   }
   await enterTournamentRoom(sc);
-  if (started) announceMissionAiResult(sc.id, started);
 }
 
 async function deployTournamentMission(sc, mission) {
@@ -758,7 +762,7 @@ async function reportTournamentNow(outcome, uploadedReplay) {
     const qs = isDebugMode ? "?debugWin=true" : "";
     const res = await fetch(`/api/tournament/report${qs}`, {
       method: "POST",
-      headers: getAiApiJsonHeaders(),
+      headers: getApiJsonHeaders(),
       body: JSON.stringify(body)
     });
     let data = null;
@@ -767,7 +771,6 @@ async function reportTournamentNow(outcome, uploadedReplay) {
       openLoginRequiredModal();
       return;
     }
-    if (data && data.trial) applyTrialInfo(data.trial);
     if (!res.ok || !data || !data.ok) {
       if (data && data.tournament) rememberTournament(sc.id, data.tournament);
       // Online there is no LastReplay.rep on the server: ask for the file, then send the same outcome.
@@ -795,7 +798,6 @@ async function reportTournamentNow(outcome, uploadedReplay) {
       await deployTournamentMission(sc, p && p.currentMatch ? p.currentMatch.mission : null);
     }
     if (activeScreen === "warroom" && activeScenarioId === sc.id) renderTournamentRoom(sc);
-    if (data.action === "next_match") announceMissionAiResult(sc.id, data);
   } catch {
     toast(t("toast_server_fail"));
   } finally {
@@ -818,17 +820,15 @@ async function buildTournamentNow() {
     return;
   }
   const btn = document.getElementById("btnTournamentBuild");
-  // A new mission may use a free trial, as the start does.
   if (!ensureSignedInForOnlinePlay()) return;
-  if (!(await confirmAiForNextMission())) return;
+  await refreshTournamentSignIn();
   if (!(await ensureMissionFolderReady(btn))) return;
   if (btn) btn.disabled = true;
   showBusyOverlay(t("tn_busy_build_title"), t("tn_busy_build_text"));
-  let built = null;
   try {
     const res = await fetch("/api/tournament/build", {
       method: "POST",
-      headers: getAiApiJsonHeaders(),
+      headers: getApiJsonHeaders(),
       body: JSON.stringify({ scenarioId: sc.id })
     });
     let data = null;
@@ -837,7 +837,6 @@ async function buildTournamentNow() {
       openLoginRequiredModal();
       return;
     }
-    if (data && data.trial) applyTrialInfo(data.trial);
     if (data && data.tournament) rememberTournament(sc.id, data.tournament);
     if (!res.ok || !data || !data.ok) {
       showInfo(t("info_title"), `${serverReplyErrorText(res, data, t("toast_server_fail"))}\n(HTTP ${res.status})`);
@@ -847,7 +846,6 @@ async function buildTournamentNow() {
     const p = data.tournament && data.tournament.progress;
     await deployTournamentMission(sc, p && p.currentMatch ? p.currentMatch.mission : null);
     toast(t("tn_toast_next"));
-    built = data;
   } catch {
     toast(t("toast_server_fail"));
   } finally {
@@ -855,7 +853,6 @@ async function buildTournamentNow() {
     if (btn) btn.disabled = false;
     if (activeScreen === "warroom" && activeScenarioId === sc.id) renderTournamentRoom(sc);
   }
-  if (built) announceMissionAiResult(sc.id, built);
 }
 
 function onTournamentResultPicked(outcome) {

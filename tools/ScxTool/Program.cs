@@ -633,6 +633,26 @@ class Program
             case "build-ladder-match":
                 // ScxTool build-ladder-match <mapsDir> <baseMap> <outDir> <outFile> <humanRace> <humanCorner> <aiRace> <aiCorner> <level> [style] [title] (T139)
                 return LadderMatch.Command(args);
+            case "build-tournament-match":
+            {
+                // ScxTool build-tournament-match <workspaceRoot> <scenarioId> <race> <matchId> <outDir> <outFile> [title] (T162):
+                // a tournament match's mission as the server makes it (map, briefing line, objectives, gg, gifts), no AI
+                if (args.Length < 7) { Console.WriteLine("Usage: build-tournament-match <workspaceRoot> <scenarioId> <race> <matchId> <outDir> <outFile> [title]"); return 1; }
+                var def = TournamentRepository.Load(args[1], args[2]);
+                var route = def?.RouteFor(args[3]);
+                var match = route?.Matches.FirstOrDefault(m => m.Id == args[4]);
+                if (def == null || route == null || match == null) { Console.WriteLine($"대회·종족·경기를 찾지 못함: {args[2]} {args[3]} {args[4]}"); return 1; }
+                var found = TournamentRepository.FindMap(args[1], def, match.Map);
+                if (found == null) { Console.WriteLine($"맵 파일 없음: {match.Map}"); return 1; }
+                string race = def.Players.FirstOrDefault(p => p.Value.Name == route.Player).Key ?? args[3];
+                var spec = CampaignServer.TournamentMatchSpec(def, route, race, match, found.Value.File, args[6]);
+                if (args.Length >= 8) spec.Title = args[7];
+                Console.WriteLine($"[대회 경기] {spec.Title} | 브리핑: {TournamentBriefing.CasterLine(def, route, match)}");
+                foreach (string o in spec.Objectives) Console.WriteLine($"[대회 경기] 목표: {o}");
+                var (path, _) = MissionSpecBuilder.BuildFromSpec(spec, found.Value.Dir, args[5], randomizeCorners: false);
+                Console.WriteLine(path);
+                return 0;
+            }
             default:
                 Console.WriteLine($"Unknown command: {args[0]}");
                 return 1;
