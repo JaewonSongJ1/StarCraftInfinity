@@ -15,7 +15,8 @@ namespace ScxTool;
 ///     Expansion Campaign Insane only for comparison (--ai=insane). The campaign Easy, Medium and Difficult scripts
 ///     expect a base that is already built and do not expand, so they do not fit a start from scratch;
 ///   - resources added each minute of game time (Set Resources, Add);
-///   - attacks at set times: the stock script "Send All Units on Strategic Suicide Missions";
+///   - attacks at set times: the stock script "Send All Units on Strategic Suicide Missions" (T189: with the units the
+///     computer made itself; no units are given for an attack: neither the T187 early attack nor the T156 mixed groups);
 ///   - T142: bases at set times. The campaign scripts hardly expand (the user found level 5 Terran far too slow), so from
 ///     level 2 a trigger builds a town hall and workers at its natural, later its third, and runs "Area Town" there.
 /// Levels 6-8 are for the final's three sets: more income, a third and fourth base, and attacks that keep coming into the
@@ -24,9 +25,7 @@ namespace ScxTool;
 /// </summary>
 public static class LadderMatch
 {
-    /// <param name="SquadFrom">T176: the first attack time that brings a mixed group: the level's first usual attack
-    /// (a rush attack before it brings the computer's own units only), never before <see cref="SquadFirstSeconds"/>.</param>
-    public sealed record Strength(int Level, string Script, uint OrePerMinute, uint GasPerMinute, IReadOnlyList<uint> AttackAt, IReadOnlyList<uint> ExpandAt, string Note, uint SquadFrom = SquadFirstSeconds);
+    public sealed record Strength(int Level, string Script, uint OrePerMinute, uint GasPerMinute, IReadOnlyList<uint> AttackAt, IReadOnlyList<uint> ExpandAt, string Note);
 
     public const int MaxLevel = 8;
 
@@ -71,59 +70,10 @@ public static class LadderMatch
 
     /// <summary>T158: no zerg air wave before this second.</summary>
     public const uint ZergAirFirstSeconds = 720;
-    /// <summary>T158: no ground-map attack group before this second (the all-out attack of that time only). T176: nor
-    /// before the level's first usual attack (<see cref="Strength.SquadFrom"/>).</summary>
-    public const uint SquadFirstSeconds = 420;
     /// <summary>T158: no island drop before this second.</summary>
     public const uint DropFirstSeconds = 540;
     /// <summary>T156: attacks from this second are late: the heavy units come along.</summary>
     public const uint LateAttackSeconds = 900;
-
-    /// <summary>
-    /// T156: the mixed group of a ground-map attack, by level: front (Marine, Zergling, Zealot), firepower (Siege Tank,
-    /// Hydralisk, Dragoon), support (Medic; zerg Lurkers; protoss none), and from 15:00 a heavy unit (Goliath,
-    /// Ultralisk, Archon). Levels 1-3 have no timed attacks, so none. T158: these are the size groups grow to.
-    /// </summary>
-    public static (int Front, int Fire, int Support, int Heavy) SquadSize(int level, string race) => race switch
-    {
-        "Zerg" => level switch { <= 3 => (0, 0, 0, 0), 4 => (8, 4, 0, 0), 5 => (10, 6, 0, 0), 6 => (12, 6, 2, 2), 7 => (14, 8, 2, 3), _ => (16, 10, 3, 4) },
-        "Protoss" => level switch { <= 3 => (0, 0, 0, 0), 4 => (3, 3, 0, 0), 5 => (4, 4, 0, 0), 6 => (5, 5, 0, 1), 7 => (6, 6, 0, 2), _ => (8, 7, 0, 3) },
-        _ => level switch { <= 3 => (0, 0, 0, 0), 4 => (6, 1, 2, 0), 5 => (8, 2, 2, 0), 6 => (10, 2, 3, 2), 7 => (12, 3, 3, 3), _ => (14, 4, 4, 4) },
-    };
-
-    /// <summary>T156: the unit ids of a race's front, firepower, support and heavy unit.</summary>
-    public static (ushort Front, ushort Fire, ushort Support, ushort Heavy) SquadUnits(string race) => race switch
-    {
-        "Zerg" => (37, 38, 103, 39),
-        "Protoss" => (65, 66, 0, 68),
-        _ => (0, 5, 34, 3),
-    };
-
-    /// <summary>T158: the share of the full group the first, second and later groups bring.</summary>
-    public static readonly double[] SquadGrowth = { 0.5, 0.75, 1 };
-
-    /// <summary>T156, T158: the mixed group at each attack time on a ground map from 7:00: half the full size at first,
-    /// then three quarters, then full.</summary>
-    public static List<MissionSpecBuilder.SquadSpec> Squads(Strength s, string race)
-    {
-        var list = new List<MissionSpecBuilder.SquadSpec>();
-        var (f, fi, su, he) = SquadSize(s.Level, race);
-        var (uf, ufi, usu, uhe) = SquadUnits(race);
-        if (f + fi + su == 0) return list;
-        int i = 0;
-        foreach (uint at in s.AttackAt.Where(t => t >= Math.Max(SquadFirstSeconds, s.SquadFrom)))
-        {
-            double k = SquadGrowth[Math.Min(i++, SquadGrowth.Length - 1)];
-            var sq = new MissionSpecBuilder.SquadSpec { AtSeconds = at };
-            void Add(ushort uid, int n) { int c = (int)Math.Ceiling(n * k); if (c > 0) sq.Units.Add(new() { UnitId = uid, Count = c }); }
-            Add(uf, f);
-            Add(ufi, fi);
-            if (usu != 0) Add(usu, su);
-            if (at >= LateAttackSeconds) Add(uhe, he);
-            list.Add(sq);
-        }
-        return list;
-    }
 
     /// <summary>T156, T158: the most transports of an island drop by level (Dropships, Shuttles), one more from 15:00 on
     /// levels 6-8. Zerg: none (its air waves are its attack).</summary>
@@ -238,24 +188,6 @@ public static class LadderMatch
         return list;
     }
 
-    /// <summary>
-    /// T187: the early attack the insane AI made itself and the user found sharp (T184's map 2), as a group made at the
-    /// computer's main and sent at the player on a ground map: the insane scripts' first attack (aiscript.bin TSUx 20
-    /// Marines after four Barracks, ZSUx 20 Zerglings after a second Hatchery, PSUx 12 Zealots after three Gateways,
-    /// each paid by give_money every 1500 frames) at about the time it came. The melee AI attacks first only after its
-    /// first base and Siege Tanks. Smaller below the final, half in the round of 16.
-    /// </summary>
-    public static MissionSpecBuilder.SquadSpec? RushWave(Strength s, string race)
-    {
-        if (s.Level < 2) return null;
-        var (at, uid, full) = race switch { "Zerg" => (RushWaveSeconds.Zerg, (ushort)37, 20), "Protoss" => (RushWaveSeconds.Protoss, (ushort)65, 10), _ => (RushWaveSeconds.Terran, (ushort)0, 16) };
-        double k = s.Level switch { 2 => 0.5, 3 => 0.6, 4 or 5 => 0.75, _ => 1 };
-        return new() { AtSeconds = at, Units = { new() { UnitId = uid, Count = (int)Math.Ceiling(full * k) } } };
-    }
-
-    /// <summary>T187: when the early attack comes by race (the insane AI's first attack reached the player about then).</summary>
-    public static readonly (uint Zerg, uint Protoss, uint Terran) RushWaveSeconds = (270, 330, 360);
-
     /// <summary>T187: no drop of the game's course before this second (the user found early Wraiths and drops too strong).</summary>
     public const uint RaidEarliestSeconds = 480;
     /// <summary>T187: the first drop of the game's course without an earlier drop, and the last one's latest time.</summary>
@@ -339,10 +271,10 @@ public static class LadderMatch
             6 => (melee, 350u, 140u, new uint[] { 450, 720, 990, 1260, 1530, 1800 }, new uint[] { 240, 570, 960 },
                   "결승 1: 밀리 AI + 더 많은 분당 자원 + 후반까지 총공격 + 확장 3곳"),
             // T176: the user found the mixed groups of sets 2 and 3 too early and strong: every attack 2:30 later
-            // (first group 7:30 -> 10:00, 7:00 -> 9:30); the bases stay
+            // (first group 7:30 -> 10:00, 7:00 -> 9:30); the bases stay. T189: the groups are gone, the times stay
             7 => (melee, 400u, 160u, new uint[] { 600, 840, 1080, 1320, 1560, 1800, 2040 }, new uint[] { 240, 540, 900 },
                   "결승 2: 밀리 AI + 더 많은 분당 자원 + 후반까지 잦은 총공격 + 확장 3곳"),
-            // T156: every 4 minutes rather than 3.5: each attack now brings a mixed group, so fewer and bigger
+            // T156: every 4 minutes rather than 3.5: each attack then brought a mixed group (gone in T189)
             _ => (melee, 450u, 200u, new uint[] { 570, 810, 1050, 1290, 1530, 1770, 2010, 2250 }, new uint[] { 210, 510, 840, 1200 },
                   "결승 3: 밀리 AI + 가장 많은 분당 자원 + 끝까지 잦은 총공격 + 확장 4곳"),
         };
@@ -351,9 +283,6 @@ public static class LadderMatch
         bool melee2 = script == melee && level >= 2;
         var ex = expands.Select(t => melee2 ? t + MeleeExpandLateSeconds : t).ToList();
         var at = attacks.ToList();
-        // T176: the rush attacks added below bring no mixed group (the 7:00 rush attack would bring set 3's first group
-        // back to 7:00)
-        uint squadFrom = Math.Max(SquadFirstSeconds, attacks.Length == 0 ? 0u : attacks[0] + (style == "macro" ? 180u : 0u));
         if (style == "rush")
         {
             // early pressure: attacks at 4:30 and 7:00 before the usual ones; T156: not within 2:30 of another attack,
@@ -368,7 +297,7 @@ public static class LadderMatch
             at = at.Select(s => s + 180).ToList();
             note += ", 확장 위주 성향";
         }
-        return new Strength(level, script, ore, gas, at.Distinct().OrderBy(s => s).ToList(), ex, note, squadFrom);
+        return new Strength(level, script, ore, gas, at.Distinct().OrderBy(s => s).ToList(), ex, note);
     }
 
     /// <summary>T156: a rush attack is left out within this many seconds of another attack.</summary>
@@ -414,9 +343,6 @@ public static class LadderMatch
         ai.ExpandAtSeconds = s.ExpandAt.ToList();
         ai.IslandAiScript = IslandScript(aiRace);
         ai.IslandAirWaves = AirWaves(s, aiRace);
-        ai.AttackSquads = Squads(s, aiRace);
-        // T187: the insane AI's early attack (the melee AI's first comes late), before the level's groups
-        if (!insaneAi && RushWave(s, aiRace) is { } rush) ai.AttackSquads.Insert(0, rush);
         ai.IslandDrops = Drops(s, aiRace);
         ai.Gifts = (gifts ?? Array.Empty<MissionSpecBuilder.GiftSpec>()).Where(g => g.AtSeconds > 0 && g.Count > 0).ToList();
         ai.OpeningDrop = GiftDrop(ai.Gifts);
@@ -493,7 +419,7 @@ public static class LadderMatch
         var log = new StringWriter();
         try { Console.SetOut(log); (path, _) = MissionSpecBuilder.BuildFromSpec(spec, a[1], a[3], randomizeCorners: false); }
         finally { Console.SetOut(saved); }
-        foreach (var line in log.ToString().Split('\n').Where(x => x.Contains("[확장]") || x.Contains("[섬]") || x.Contains("[드랍]") || x.Contains("[조합]") || x.Contains("[지원]") || x.Contains("[방어]") || x.Contains("[시계]"))) Console.WriteLine(line.Trim());
+        foreach (var line in log.ToString().Split('\n').Where(x => x.Contains("[확장]") || x.Contains("[섬]") || x.Contains("[드랍]") || x.Contains("[지원]") || x.Contains("[방어]") || x.Contains("[시계]"))) Console.WriteLine(line.Trim());
         var s = For(level, a[7], style, insane);
         static string Times(IReadOnlyList<uint> t) => t.Count == 0 ? "없음" : string.Join(" ", t.Select(x => $"{x / 60}:{x % 60:D2}"));
         Console.WriteLine(path);

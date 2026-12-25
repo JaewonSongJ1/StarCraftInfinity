@@ -1963,31 +1963,6 @@ public static partial class MissionSpecBuilder
                     triggers.Add(tg);
                     Console.WriteLine($"  [지원] P{p.Slot + 1}: {g.AtSeconds / 60}:{g.AtSeconds % 60:D2}에 유닛 {g.UnitId} {g.Count}기");
                 }
-            // T156: on a ground map each attack time also brings a mixed group made at the computer's main (front, firepower,
-            // support), sent at the player's start with the all-out attack: no attack of one or two units. As the bases,
-            // only while its main stands, the player has nothing there and before a gg.
-            if (p.Type == "Computer" && !island && p.Slot != human.Slot)
-            {
-                int squads = 0;
-                foreach (var sq in p.AttackSquads.Where(s => s.AtSeconds > 0 && s.Units.Any(u => u.Count > 0)))
-                {
-                    var tq = new ChkTrigger();
-                    tq.Conditions.Add(TriggerCondition.ElapsedTimeAtLeast(sq.AtSeconds));
-                    tq.Conditions.Add(TriggerCondition.ElapsedTimeAtMost(sq.AtSeconds + ExpandWindowSeconds));
-                    tq.Conditions.Add(TriggerCondition.BringAtLeast((uint)p.Slot, COND_BUILDINGS, homeLoc, 1));
-                    tq.Conditions.Add(TriggerCondition.BringAtMost(humanSlot, COND_ANY_UNIT, homeLoc, 0));
-                    if (spec.TypeConfig.GgEnding != null) tq.Conditions.Add(TriggerCondition.SwitchIs(GgSwitch, false));
-                    tq.Players[p.Slot] = 1;
-                    foreach (var u in sq.Units.Where(u => u.Count > 0))
-                        tq.Actions.Add(TriggerAction.CreateUnits((uint)p.Slot, u.UnitId, (byte)Math.Clamp(u.Count, 1, 64), homeLoc));
-                    foreach (ushort uid in sq.Units.Where(u => u.Count > 0).Select(u => u.UnitId).Distinct())
-                        tq.Actions.Add(TriggerAction.Order((uint)p.Slot, uid, homeLoc, humanLoc, 2));
-                    triggers.Add(tq);
-                    squads++;
-                }
-                if (squads > 0) Console.WriteLine($"  [조합] P{p.Slot + 1}: 공격 때마다 조합 병력 {squads}번");
-            }
-
             // T156: drops. Transports fly to a spot at the edge of the player's main where the player has nothing (chosen
             // when they leave), and each one that arrives brings its load there: the k-th trigger of a spot fires once k
             // transports are in, so one shot down brings nothing. The load attacks the player's start, with the escort
