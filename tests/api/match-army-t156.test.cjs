@@ -97,10 +97,10 @@ test("on a ground map each attack time from 7:00 brings a mixed group from the c
   assert.match(m.out, new RegExp(`\\[조합\\] P2: 공격 때마다 조합 병력 ${sq.length}번`));
   assert.equal(sends(m).length, 0, "no drop without start transports on a ground map");
 
-  // zerg and protoss groups; the 4:30 rush attack brings none (its own units only); levels 1-3 have none
+  // zerg and protoss groups; the 4:30 and 7:00 rush attacks bring none (its own units only); levels 1-3 have none
   const z = squads(build("neo_jungle_story.scx", "T156_z8.scx", ["Terran", "SW", "Zerg", "NE", "8", "rush"]));
   const zc = t => Object.fromEntries(t.acts.filter(a => a.type === 44).map(a => [a.u, a.n]));
-  assert.ok(z.every(t => at(t) >= 420), "no group before 7:00");
+  assert.ok(z.every(t => at(t) >= 570), "no group before 9:30 (T176)");
   assert.deepEqual(zc(z[0]), { 37: 8, 38: 5, 103: 2 });
   assert.deepEqual(zc(z.find(t => at(t) >= 900)), { 37: 16, 38: 10, 103: 3, 39: 4 });
   const p = squads(build("neo_jungle_story.scx", "T156_p6.scx", ["Terran", "SW", "Protoss", "NE", "6"]));
@@ -111,7 +111,7 @@ test("on a ground map each attack time from 7:00 brings a mixed group from the c
 test("attacks are fewer and bigger: level 8 every four minutes, a rush attack never within 2:30 of another (T156)", { skip: !enabled }, () => {
   const m = build("neo_jungle_story.scx", "T156_l8.scx", ["Zerg", "SW", "Terran", "NE", "8", "rush"]);
   const times = suicides(m);
-  assert.deepEqual(times, [270, 420, 660, 900, 1140, 1380, 1620, 1860, 2100]);
+  assert.deepEqual(times, [270, 420, 570, 810, 1050, 1290, 1530, 1770, 2010, 2250]);
   const six = suicides(build("neo_jungle_story.scx", "T156_l6r.scx", ["Zerg", "SW", "Terran", "NE", "6", "rush"]));
   assert.deepEqual(six.slice(0, 3), [270, 450, 720], "7:00 left out next to 7:30");
   for (const t of [times, six]) for (let i = 1; i < t.length; i++) assert.ok(t[i] - t[i - 1] >= 150, JSON.stringify(t));
@@ -268,4 +268,21 @@ test("the gg also comes once the main has fallen: no town hall, the main gone, o
     assert.ok(x.conds.some(c => c.type === 2 && c.u === 37 && c.amt === 8 && c.cmp === 1), "zerglings, twice the crushed rule's");
     assert.ok(x.conds.length <= 16);
   }
+});
+
+test("the final's sets 2 and 3 attack 2:30 later: the first mixed group at 10:00 and 9:30, a rush attack before it brings none; set 1 and the semi final stay (T176)", { skip: !enabled }, () => {
+  // set 2 (level 7, standard) and set 3 (level 8, rush), the races of the user's T158 test maps
+  const two = build("neo_jungle_story.scx", "T176_l7.scx", ["Terran", "SW", "Zerg", "NE", "7", "standard", "결승", "--ai-name=홍진호"]);
+  assert.deepEqual(suicides(two), [600, 840, 1080, 1320, 1560, 1800, 2040]);
+  assert.deepEqual(squads(two).map(at), [600, 840, 1080, 1320, 1560, 1800, 2040]);
+  const three = build("neo_legacy_of_char.scx", "T176_l8.scx", ["Terran", "SE", "Zerg", "NW", "8", "rush", "결승", "--ai-name=홍진호"]);
+  assert.deepEqual(suicides(three).slice(0, 4), [270, 420, 570, 810]);
+  const g = squads(three);
+  assert.equal(at(g[0]), 570, "the first group at 9:30, not with the 7:00 rush attack");
+  const zc = t => Object.fromEntries(t.acts.filter(a => a.type === 44).map(a => [a.u, a.n]));
+  // half, three quarters, then full with the heavy units from the third (17:30)
+  assert.deepEqual(g.slice(0, 3).map(zc), [{ 37: 8, 38: 5, 103: 2 }, { 37: 12, 38: 8, 103: 3 }, { 37: 16, 38: 10, 103: 3, 39: 4 }]);
+  // set 1 (level 6, rush) and the semi final (level 5, rush) as before
+  assert.deepEqual(squads(build("neo_jungle_story.scx", "T176_l6.scx", ["Terran", "SW", "Zerg", "NE", "6", "rush"])).map(at).slice(0, 2), [450, 720]);
+  assert.equal(at(squads(build("neo_jungle_story.scx", "T176_l5.scx", ["Zerg", "SW", "Terran", "NE", "5", "rush"]))[0]), 420);
 });
