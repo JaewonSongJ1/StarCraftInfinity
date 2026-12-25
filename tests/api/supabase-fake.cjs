@@ -13,7 +13,18 @@ function startFakeSupabase({ key = "sb_secret_test", latencyMs = 0, aiLatencyMs 
   const tables = new Map();   // table -> array of rows
   const buckets = new Map();  // bucket id -> { public, objects: Map(path -> Buffer) }
   const rpc = new Map();      // function name -> (args) => result
-  const state = { storageDown: false, dbDown: false, calls: [], aiCalls: 0, aiMissions: false, missionCalls: 0, failRpc: new Set(), chatCalls: 0, failSavesAfterScript: false, scripted: false, usageReadBarrier: 0, holdBackReads: 0, latencyMs, aiLatencyMs, inFlight: 0, maxInFlight: 0, connections: 0 };
+  const state = { storageDown: false, dbDown: false, calls: [], aiCalls: 0, aiMissions: false, missionCalls: 0, failRpc: new Set(), chatCalls: 0, failSavesAfterScript: false, scripted: false, usageReadBarrier: 0, holdBackReads: 0, latencyMs, aiLatencyMs, inFlight: 0, maxInFlight: 0, connections: 0, gather: null };
+  // T181: with gather = { n, match, maxMs }, the answers to requests matching "METHOD /path" are held until n of them
+  // wait at once (or maxMs, 3 s by default), then all go: calls a request sends together are then seen together however busy the computer is.
+  // One shot: it goes back to null once released.
+  let gathered = [];
+  let gatherTimer = null;
+  const releaseGathered = () => {
+    state.gather = null;
+    clearTimeout(gatherTimer);
+    const all = gathered; gathered = [];
+    all.forEach(f => f());
+  };
   // T113: with usageReadBarrier = n, answers to get_ai_usage wait until n of them are asked (or 5 s), so n requests
   // all read the counts before any adds its +1: the overlap a check-then-add cap must survive.
   let waitingReads = [];
@@ -49,7 +60,18 @@ function startFakeSupabase({ key = "sb_secret_test", latencyMs = 0, aiLatencyMs 
   const match = (row, f) => f.every(([k, v]) => String(row[k]) === v);
 
   function send(res, status, body, type = "application/json") {
-    const delay = res.req && res.req.url.startsWith("/ai/") ? state.aiLatencyMs : state.latencyMs;
+    const toAi = res.req && res.req.url.startsWith("/ai/");
+    const g = state.gather;
+    if (!toAi && g && g.match.test(`${res.req.method} ${decodeURIComponent(res.req.url.split("?")[0])}`)) {
+      gathered.push(() => sendLater(res, status, body, type, false));
+      if (gathered.length >= g.n) releaseGathered();
+      else if (gathered.length === 1) { clearTimeout(gatherTimer); gatherTimer = setTimeout(releaseGathered, g.maxMs ?? 3000); }
+      return;
+    }
+    sendLater(res, status, body, type, toAi);
+  }
+  function sendLater(res, status, body, type, toAi) {
+    const delay = toAi ? state.aiLatencyMs : state.latencyMs;
     if (delay > 0) return setTimeout(() => sendNow(res, status, body, type), delay);
     sendNow(res, status, body, type);
   }
