@@ -2,8 +2,9 @@
 //  - the key is kept in this tab (sessionStorage) by default, on this device (localStorage) only when
 //    asked, in one place at a time, and is cleared by "clear key" and by signing out;
 //  - it is sent only as X-AI-Provider / X-AI-Key / X-AI-Quality: high (never X-AI-BaseUrl), only with
-//    the tier "높음", only on requests that make AI calls, never with the local build, never in a URL or
-//    a log line; "낮음" sends X-AI-Quality: low alone and "없음" X-AI-Quality: none alone;
+//    the tier "높음", only on requests that make AI calls, never in a URL or a log line; "낮음" sends
+//    X-AI-Quality: low alone and "없음" X-AI-Quality: none alone; the local build (T171) sends the same key
+//    headers with "높음" and nothing else (its server keeps the tier), and keeps the key as "local";
 //  - with "낮음" today's count from /api/state (ai.serverAi) and from each mission is shown in the profile
 //    and the settings account ("오늘 남은 AI 미션 7/10"), with "높음" "유저 AI 연결됨"; today's missions
 //    used up, or the server's AI limit reached, asks before the next mission ([본인 키 연결] /
@@ -207,11 +208,28 @@ test("없음 sends X-AI-Quality: none alone and asks nothing with today's missio
   }
 });
 
-test("the local build never sends a key, even one left in storage", async () => {
+test("the local build sends a key kept here only with 높음, as the same headers (T171)", async () => {
   const app = await loadReady({ online: false });
-  app.run(`saveAiKey("gemini", ${JSON.stringify(KEY)}, true)`);
+  assert.equal(app.run("isAiKeyModeAvailable()"), true);
+  assert.equal(app.run("isOnlineAiKeyMode()"), false);
+  assert.equal(app.run("getAiKeyAccount()"), "local", "no sign-in: the key belongs to this local build");
+  assert.equal(app.run(`saveAiKey("gemini", ${JSON.stringify(KEY)}, true)`), true);
+  assert.equal(JSON.parse(app.local.getItem("sc_infinity_ai_key_v1")).owner, "local");
+  for (const tier of ["none", "low"]) {
+    app.run(`serverAiInfo.quality = ${JSON.stringify(tier)}`);
+    assert.deepEqual(app.json("getByokRequestHeaders()"), {}, tier);
+  }
+  app.run(`serverAiInfo.quality = "high"`);
+  assert.deepEqual(app.json("getByokRequestHeaders()"), { "X-AI-Provider": "gemini", "X-AI-Key": KEY, "X-AI-Quality": "high" });
+  assert.equal(app.run("getAiStatusText()"), "", "the online status lines stay online");
+  // A key kept for an online account is not used here, and the reverse.
+  app.local.setItem("sc_infinity_ai_key_v1", JSON.stringify({ provider: "gemini", key: KEY, owner: "acct:user-1" }));
   assert.deepEqual(app.json("getByokRequestHeaders()"), {});
-  assert.equal(app.run("isAiKeyModeAvailable()"), false);
+  assert.equal(app.local.getItem("sc_infinity_ai_key_v1"), null);
+  const online = await loadReady();
+  online.local.setItem("sc_infinity_ai_key_v1", JSON.stringify({ provider: "gemini", key: KEY, owner: "local" }));
+  setTier(online, "high");
+  assert.equal("X-AI-Key" in online.json("getByokRequestHeaders()"), false);
 });
 
 test("each AI endpoint uses the key headers, and the others do not", async () => {
@@ -552,9 +570,17 @@ test("connection check: key only in headers, each outcome named", async () => {
   assert.equal(app.run("loadAiKey()"), null);
 });
 
+// The key section opens with "높음" picked (T171).
+async function openWithHigh(app) {
+  app.run("openSettingsModal()");
+  app.el("cfgAiQuality").value = "high";
+  await app.el("cfgAiQuality")._fire("change");
+  assert.equal(app.el("fieldByok").hidden, false);
+}
+
 test("an empty or malformed key is not checked or saved, and keeps the dialog open", async () => {
   const app = await loadReady({ routes: { "/api/settings": () => ({ status: 200, body: { ok: true } }) } });
-  app.run("openSettingsModal()");
+  await openWithHigh(app);
   app.el("cfgByokKey").value = "";
   await app.el("btnByokCheck")._fire("click");
   assert.match(app.el("byokCheckResult").textContent, /먼저 입력/);
@@ -565,9 +591,9 @@ test("an empty or malformed key is not checked or saved, and keeps the dialog op
   assert.equal(app.calls.filter(c => c.url === "/api/settings").length, 0);
 });
 
-test("save keeps the key where asked; an empty field clears it; clear-key acts at once", async () => {
+test("save keeps the key where asked; another tier keeps it; clear-key acts at once", async () => {
   const app = await loadReady({ routes: { "/api/settings": () => ({ status: 200, body: { ok: true } }) } });
-  app.run("openSettingsModal()");
+  await openWithHigh(app);
   app.el("cfgByokProvider").value = "claude";
   app.el("cfgByokKey").value = "  sk-ant-api03-abcdefgh  ";
   app.el("chkByokRemember").checked = true;
@@ -590,12 +616,19 @@ test("save keeps the key where asked; an empty field clears it; clear-key acts a
   await app.el("btnByokClear")._fire("click");
   assert.equal(app.run("loadAiKey()"), null);
   assert.equal(app.el("cfgByokKey").value, "");
-  // Saving with an empty field leaves no key.
+  // 높음 with an empty field is not saved; 낮음 hides the section and keeps the kept key (T171).
   app.run(`saveAiKey("gemini", ${JSON.stringify(KEY)}, false)`);
-  app.run("openSettingsModal()");
+  await openWithHigh(app);
   app.el("cfgByokKey").value = "";
   await app.el("btnSettingsSave")._fire("click");
-  assert.equal(app.run("loadAiKey()"), null);
+  assert.equal(app.el("modalSettings").hidden, false);
+  assert.equal(app.json("loadAiKey()").key, KEY);
+  app.el("cfgAiQuality").value = "low";
+  await app.el("cfgAiQuality")._fire("change");
+  assert.equal(app.el("fieldByok").hidden, true);
+  await app.el("btnSettingsSave")._fire("click");
+  assert.equal(app.el("modalSettings").hidden, true);
+  assert.equal(app.json("loadAiKey()").key, KEY);
 });
 
 test("both sign-out buttons ask first: 아니오 changes nothing, 예 signs out and clears the key (T131)", async () => {
@@ -653,11 +686,11 @@ test("page: hidden key field, official key pages, both languages complete", asyn
   const used = new Set([...src.matchAll(/\bt\("([a-z0-9_]+)"/g)].map(m => m[1]));
   for (const p of ["gemini", "claude", "openai", "deepseek"]) used.add(`ai_key_help_${p}`);
   for (const tier of ["none", "low", "high"]) {
-    for (const suffix of ["", "_online"]) used.add(`ai_quality_${tier}_desc${suffix}`);
+    used.add(`ai_quality_${tier}_desc`);
     used.add(`ai_source_${tier}`);
     used.add(`ai_quality_${tier}`);
   }
-  used.add("ai_quality_high_desc_online_nokey");
+  used.add("ai_quality_low_desc_online");
   for (const m of Object.values(app.json("AI_KEY_CHECK_MESSAGES"))) used.add(m[0]);
   for (const k of [...html.matchAll(/data-i18n="((?:ai_key|ai_limit|ai_quality|login_required|settings_ai_quality|logout_confirm)[a-z0-9_]*)"/g)].map(m => m[1])) used.add(k);
   for (const lang of ["ko", "en"]) {
