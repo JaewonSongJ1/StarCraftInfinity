@@ -1,6 +1,42 @@
 // Battle flow: uploading a replay, onUpdateBattlefield, onNextMission.
 // Part of the client split from app.js (T066); all page scripts share one global scope.
 
+// "승리하였습니까?" (T191): yes resolves true, no or Escape resolves false. One dialog at a time.
+let askVictoryOpen = false;
+
+function askVictory() {
+  return new Promise(resolve => {
+    const modal = document.getElementById("modalAskVictory");
+    if (!modal) { resolve(true); return; }
+    const yes = document.getElementById("btnAskVictoryYes");
+    const no = document.getElementById("btnAskVictoryNo");
+    askVictoryOpen = true;
+    const done = v => {
+      modal.hidden = true;
+      askVictoryOpen = false;
+      yes.removeEventListener("click", onYes);
+      no.removeEventListener("click", onNo);
+      resolve(v);
+    };
+    const onYes = () => done(true);
+    const onNo = () => done(false);
+    yes.addEventListener("click", onYes);
+    no.addEventListener("click", onNo);
+    modal.hidden = false;
+    // Focus "아니오" so a stray Enter never counts as a win.
+    try { no.focus(); } catch {}
+  });
+}
+
+async function askVictoryThen(send) {
+  if (askVictoryOpen) return;
+  if (!(await askVictory())) {
+    toast(t("ask_victory_no"));
+    return;
+  }
+  await send();
+}
+
 async function handleReplayFileObject(file) {
   if (!file) return;
   if (!file.name.toLowerCase().endsWith(".rep")) {
