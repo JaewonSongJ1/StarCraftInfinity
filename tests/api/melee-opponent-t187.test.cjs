@@ -1,7 +1,7 @@
 // T187: the user played T184's test maps and chose the melee AI (its units handled better), but found the insane AI's
 // early attack sharper, wanted the terran champion's drops all game long, more defense where it is needed (zerg mostly
 // sunken, protoss cannons at the bases) and no second town hall at a terran or protoss base.
-//   - the early attack: the insane scripts' first attack, made at the computer's main at about its time, smaller lower
+//   - the early attack: the insane scripts' first attack, made at the computer's main (gone in T189: no units given)
 //   - terran drops through the game: two Dropships with troops, never before 8:00, more often for the champion (data),
 //     rare low, a cap on the transports flying, none once crushed or after the gg, the spots tried in a turning order
 //   - a base: the Area Town script builds its own hall (a made hall and the script after it brought a second)
@@ -72,21 +72,37 @@ const raidTimes = m => [...new Set(raids(m).map(at))].sort((a, b) => a - b);
 const rushes = m => m.trig.filter(t => t.players[1] === 1 && t.acts.length === 2 && t.acts[0].type === 44 && t.acts[1].type === 46 && t.acts[1].n === 2
   && t.acts[1].u === t.acts[0].u && !t.conds.some(c => c.type === 11 && c.sw >= 202));
 
-test("the insane AI's early attack on a ground map: by race at its time, half in the round of 16; not on an island map (T187)", { skip: !enabled }, () => {
-  const want = { Terran: [360, 0, 16], Zerg: [270, 37, 20], Protoss: [330, 65, 10] };
-  for (const [race, [time, uid, full]] of Object.entries(want)) {
-    const m = build("neo_jungle_story.scx", `t187_r_${race}.scx`, ["Zerg", "SW", race, "NE", "7"]);
-    assert.deepEqual(rushes(m).map(t => [at(t), t.acts[0].u, t.acts[0].n]), [[time, uid, full]], race);
-    const t = rushes(m)[0];
-    // only while its main stands and the player has nothing there, within five minutes, before a gg (the groups' rules)
-    assert.ok(t.conds.some(c => c.type === 12 && c.cmp === 1 && c.amt === time + 300));
-    assert.ok(t.conds.some(c => c.type === 3 && c.grp === 1 && c.u === 231 && c.cmp === 0 && c.amt === 1));
-    const low = build("neo_jungle_story.scx", `t187_r2_${race}.scx`, ["Zerg", "SW", race, "NE", "2"]);
-    assert.deepEqual(rushes(low).map(t => t.acts[0].n), [Math.ceil(full / 2)], `${race} level 2`);
-  }
-  assert.equal(rushes(build("neo_jungle_story.scx", "t187_r1.scx", ["Zerg", "SW", "Terran", "NE", "1"])).length, 0, "level 1 none");
-  assert.equal(rushes(build("neo_hall_of_valhalla.scx", "t187_ri.scx", ["Zerg", "SW", "Terran", "NE", "7"])).length, 0, "island none");
-  // the old script stays for comparison only, without the early attack (its own came)
+// T189: what the computer gets by trigger on a ground map: defenses (at an empty spot), a bunker's Marines, a base's
+// workers, Dropships (the gift and the drops) and the drops' loads (landing at a spot once a Dropship is in). Nothing
+// given for an attack: the user found units given to rush too hard for beginners
+const DEFENSE = [124, 125, 144, 146, 156, 162], WORKER = [7, 41, 64];
+function givenOtherwise(m) {
+  const odd = [];
+  for (const t of m.trig)
+    for (const a of t.acts) {
+      if (a.type !== 44 || a.g1 !== 1) continue;
+      const ok = DEFENSE.includes(a.u) && t.conds.some(c => c.type === 3 && c.u === 229 && c.cmp === 1 && c.amt === 0 && c.loc === a.loc)
+        || a.u === 0 && t.conds.some(c => c.type === 3 && c.u === 125 && c.cmp === 0 && c.loc === a.loc)
+        || WORKER.includes(a.u)
+        || a.u === 11
+        || t.conds.some(c => c.type === 11 && c.sw >= 202 && c.cmp === 2) && t.conds.some(c => c.type === 3 && c.u === 11 && c.cmp === 0);
+      if (!ok) odd.push(`${a.u}x${a.n} at ${at(t)}`);
+    }
+  return odd;
+}
+
+test("the computer gets no units to attack with: only defenses, bunker Marines, base workers, the gift and the drops (T189)", { skip: !enabled }, () => {
+  for (const race of ["Terran", "Zerg", "Protoss"])
+    for (const [level, style, extra] of [["2", "standard", []], ["8", "rush", race === "Terran" ? ["--gifts=480:11x2", "--drop-every=150"] : []]]) {
+      const m = build("neo_jungle_story.scx", `t189_${race}${level}.scx`, [race === "Zerg" ? "Terran" : "Zerg", "SW", race, "NE", level, style, "x", ...extra]);
+      assert.deepEqual(givenOtherwise(m), [], `${race} level ${level}`);
+      assert.equal(rushes(m).length, 0, `${race} level ${level}: an early attack`);
+      assert.doesNotMatch(m.out, /\[조합\]/);
+      // the trigger still makes what it should: defenses, and on the final the drops
+      assert.ok(m.trig.some(t => t.acts.some(a => a.type === 44 && DEFENSE.includes(a.u))), race);
+      if (race === "Terran" && level === "8") assert.ok(raids(m).length >= 5);
+    }
+  // the old early attack is not kept by the insane comparison either
   assert.equal(rushes(build("neo_jungle_story.scx", "t187_rx.scx", ["Zerg", "SW", "Terran", "NE", "7", "standard", "x", "--ai=insane"])).length, 0);
 });
 

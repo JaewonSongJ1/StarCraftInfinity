@@ -74,9 +74,6 @@ public static partial class MissionSpecBuilder
         public string? IslandAiScript { get; set; }
         /// <summary>T149: on an island map, air units made at the computer's main at set times and sent at the player's start.</summary>
         public List<AirWaveSpec> IslandAirWaves { get; set; } = new();
-        /// <summary>T156: on a ground map, a mixed group (front, firepower, support) made at the computer's main at each
-        /// attack time and sent at the player's start with the all-out attack, so no attack is one or two units.</summary>
-        public List<SquadSpec> AttackSquads { get; set; } = new();
         /// <summary>T156: on an island map, transports flown to the edge of the player's main at the attack times; the
         /// troops appear there as each transport arrives (a transport shot down brings none), with the air wave of the same
         /// time as escort, which waits at the spot and attacks with them.</summary>
@@ -184,13 +181,6 @@ public static partial class MissionSpecBuilder
         public uint AtSeconds { get; set; }
         public ushort UnitId { get; set; }
         public int Count { get; set; } = 1;
-    }
-
-    /// <summary>T156: a mixed attack group made at a game second.</summary>
-    public class SquadSpec
-    {
-        public uint AtSeconds { get; set; }
-        public List<WaveUnit> Units { get; set; } = new();
     }
 
     /// <summary>T156: a drop at a game second: one load per transport (its count is the number of loads). With
