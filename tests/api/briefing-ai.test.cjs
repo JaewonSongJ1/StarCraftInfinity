@@ -213,11 +213,11 @@ for (const [m, source, calls, label] of cases) {
   });
 }
 
-// T106: this PC's own AI settings (settings.json, no server AI) have no trial limit: the cases above made more than
-// three AI missions for one player, and the next one is still made with the AI.
-test("local settings: no trial count, no login, and the AI still makes missions after more than three", { skip: !enabled }, async () => {
+// T163: this PC's own AI settings (settings.json, no server AI) have no daily limit: the cases above made many AI
+// missions for one player, and the next one is still made with the AI.
+test("local settings: no server AI count, no login, and the AI still makes missions after many", { skip: !enabled }, async () => {
   const st = await call(B, "GET", "/api/state", { headers: USER });
-  assert.equal(st.json.trial, null);
+  assert.equal(st.json.ai.serverAi.available, false);
   assert.equal(st.json.loginRequired, false);
   assert.equal(st.json.aiSource, "local");
   const b = await missionTwo("good");

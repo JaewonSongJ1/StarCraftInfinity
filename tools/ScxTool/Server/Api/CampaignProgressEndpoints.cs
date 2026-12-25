@@ -532,7 +532,7 @@ public static partial class CampaignServer
             long nextAiCompileMs = swNextStep.ElapsedMilliseconds;
             var spec = compiled.Spec;
             var aiResult = compiled.AiCreative;
-            // T106: a trial mission counts only when the AI made the mission (its script, not the built-in one)
+            // T106, T163: one of the day's missions counts only when the AI made the mission (its script, not the built-in one)
             aiResNext.FinishMission(aiResult.UsedAi && aiResult.ScriptOutcome != "fallback", aiResult.ErrorKind);
 
             string genSpecDir = Path.Combine(workspaceRoot, "campaign", "generated_specs");
@@ -655,7 +655,7 @@ public static partial class CampaignServer
                 aiMode = aiResNext.Mode,
                 aiSource = aiResNext.AiSource,   // T106
                 aiSourceReason = aiResNext.AiSourceReason,   // T107
-                trial = aiResNext.Trial,
+                serverAi = aiResNext.ServerAi,   // T163
                 aiQuotaExceeded = aiResNext.QuotaExceeded,
                 aiNotice = aiResNext.Notice,
                 perf = new { totalMs = nextTotalMs, aiCompileMs = nextAiCompileMs, voiceMs = nextVoiceMs, scxBuildMs = nextScxBuildMs },

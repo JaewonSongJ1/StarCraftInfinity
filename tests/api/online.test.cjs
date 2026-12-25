@@ -54,7 +54,7 @@ test("a guest is asked to log in before a mission is made", async () => {
   }
   const st = await call(B, "GET", "/api/state", { headers: guestA });
   assert.equal(st.json.loginRequired, true);
-  assert.equal(st.json.trial, null, "no trial count without an account (and no server AI here)");
+  assert.equal(st.json.ai.serverAi.available, false, "no server AI without an account (and none set up here)");
 });
 
 let missionA = null, userA, userB;

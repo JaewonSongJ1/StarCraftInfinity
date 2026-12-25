@@ -162,6 +162,17 @@ class Program
                 Console.WriteLine(System.Text.Json.JsonSerializer.Serialize(counts));
                 return 0;
             }
+            case "ai-day":
+            {
+                // T163 tests: ScxTool ai-day <utc,utc,...> → the day the server's AI counts belong to at each UTC time
+                // (the Korean date), and each kind's price in won for one call
+                var days = args[1].Split(",").Select(x => AiRuntimePolicy.DayKeyOf(DateTime.Parse(x, System.Globalization.CultureInfo.InvariantCulture,
+                    System.Globalization.DateTimeStyles.AdjustToUniversal | System.Globalization.DateTimeStyles.AssumeUniversal)));
+                Console.WriteLine(string.Join(",", days));
+                Console.WriteLine(string.Join(",", new[] { ServerAiBudget.Mission, ServerAiBudget.TurnPlan, ServerAiBudget.Preview }
+                    .Select(k => $"{k}={ServerAiBudget.PriceKrw(k).ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)}")));
+                return 0;
+            }
             case "preview-window":
             {
                 // T035 tests: ScxTool preview-window <second,second,...> → how many previews a fresh caller has made in

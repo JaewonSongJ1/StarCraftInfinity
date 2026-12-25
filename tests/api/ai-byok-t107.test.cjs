@@ -134,14 +134,16 @@ async function start(h) {
 }
 
 // [provider, quality, path the call goes to, turn-plan model, mission model, auth header check, thinking check of the mission call]
-// T132: two tiers; the old "low" a page may still send reads as high (the openai and gemini low rows).
+// T163: three tiers; without the server's AI (as here) low goes on the player's own key, every call on the light model.
 const ROUTES = [
   ["claude", "high", /^\/anthropic\/v1\/messages$/, "claude-haiku-5-5", "claude-sonnet-5-5"],
   ["openai", "high", /^\/openai\/v1\/chat\/completions$/, "gpt-6-luna", "gpt-6.2-sol"],
   ["deepseek", "high", /^\/deepseek\/chat\/completions$/, "deepseek-flash", "deepseek-v4-pro"],
   ["gemini", "high", /^\/gemini\/v1beta\/models\/gemini-4-helium:generateContent$/, "gemini-3.5-flash-lite", "gemini-4-helium"],
-  ["openai", "low", /^\/openai\/v1\/chat\/completions$/, "gpt-6-luna", "gpt-6.2-sol"],
-  ["gemini", "low", /^\/gemini\/v1beta\/models\/gemini-4-helium:generateContent$/, "gemini-3.5-flash-lite", "gemini-4-helium"],
+  ["claude", "low", /^\/anthropic\/v1\/messages$/, "claude-haiku-5-5", "claude-haiku-5-5"],
+  ["openai", "low", /^\/openai\/v1\/chat\/completions$/, "gpt-6-luna", "gpt-6-luna"],
+  ["deepseek", "low", /^\/deepseek\/chat\/completions$/, "deepseek-flash", "deepseek-flash"],
+  ["gemini", "low", /^\/gemini\/v1beta\/models\/gemini-3\.5-flash-lite:generateContent$/, "gemini-3.5-flash-lite", "gemini-3.5-flash-lite"],
 ];
 
 const modelOf = q => q.body.model || (q.path.match(/models\/([^:]+):/) || [])[1];
@@ -167,10 +169,10 @@ for (const [provider, quality, missionPath, planModel, missionModel] of ROUTES) 
       assert.ok(!q.url.includes(KEY), "the key is in the URL");
       assert.equal(q.body.temperature, undefined, "no temperature");
     }
-    const heavy = true;   // T132: every tier that calls the AI puts the mission on the heavy model
+    const heavy = quality === "high";   // T163: only high puts the mission on the heavy model
     if (provider === "claude") {
       assert.equal(mission.headers["anthropic-version"], "2026-10-21");
-      assert.deepEqual(mission.body.output_config, { effort: "low" });
+      if (heavy) assert.deepEqual(mission.body.output_config, { effort: "low" });
       assert.deepEqual(mission.body.thinking, heavy ? undefined : { type: "disabled" });
       assert.deepEqual(plan.body.thinking, { type: "disabled" });
     }

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Concurrent;
+using System.Collections.Generic;
 using System.Linq;
 using System.Net;
 using Microsoft.AspNetCore.Http;
@@ -7,15 +8,18 @@ using Microsoft.AspNetCore.Http;
 namespace ScxTool;
 
 /// <summary>
-/// Section 4: Two-phase AI runtime resolver & daily safety rate limiter.
-///   1) BYOK ephemeral request headers (X-AI-Provider, X-AI-Key, X-AI-Quality; T107: gemini/claude/openai/deepseek only,
-///      no address or model from the page):
-///      Never stored on disk/DB, never logged, bypasses server daily quota.
-///   2) Server-managed default LLM (SERVER_AI_PROVIDER / SERVER_AI_MODEL / SERVER_AI_KEY env vars):
-///      T106: online only for signed-in accounts, each with a few trial missions for life
-///      (SERVER_AI_TRIAL_MISSIONS); after that missions are built in unless the player brings a key.
-///      A daily cap on the missions it makes for everyone together keeps the server's cost bounded.
-///   3) Local campaign/settings.json fallback for local desktop/self-hosted mode.
+/// Section 4: who pays for an AI call, and the server's daily limits (T163: three tiers none / low / high).
+///   none: no AI call (built-in logic).
+///   low:  the light model for every call, no thinkingConfig. When the server's own AI is set up (SERVER_AI_PROVIDER /
+///         SERVER_AI_KEY), its key pays: signed-in accounts only, SERVER_AI_USER_DAILY_MISSIONS (10) missions a day per
+///         account (a Korean-time day), and SERVER_AI_DAILY_BUDGET_KRW for every call of the day, all accounts together.
+///         Also with the player's own key connected: low uses the server's share. Without the server's AI, the player's
+///         own key (headers) or this PC's settings.json key, with the light model.
+///   high: the tier table as before (heavy model for the mission), only with the player's own key: the request headers
+///         X-AI-Provider / X-AI-Key (never stored, never logged, no server limit), or locally the settings.json key.
+///         Online without a key, high reads as low.
+/// The server's key never goes out with the heavy model or thinking, whatever the page sends (AiMissionDirector checks
+/// every call with <see cref="ServerCallRoute"/> and <see cref="SpendServerCall"/>).
 /// </summary>
 public static class AiRuntimePolicy
 {
@@ -28,118 +32,124 @@ public static class AiRuntimePolicy
     /// <summary>Where daily counts live: the Supabase ai_usage table online, memory otherwise.</summary>
     public static IAiUsageStore Usage => LazyUsage.Value;
 
-    private const string GlobalUsageKey = "__global__";
-    /// <summary>Missions the server's own AI made today, all players together (T106): the daily cost cap counts these.</summary>
-    private const string GlobalMissionKey = "mission:__global__";
-    /// <summary>World-situation plans the server's AI made today outside a mission request, all players together (T106 review 1).</summary>
-    private const string GlobalTurnPlanKey = "turnplan:__global__";
+    /// <summary>Missions the server's AI may make for one account a day (T163): SERVER_AI_USER_DAILY_MISSIONS, default 10.</summary>
+    public static int DailyMissions => GetEnvInt("SERVER_AI_USER_DAILY_MISSIONS", 10);
 
-    private static readonly MemoryTrialStore MemoryTrials = new();
-    private static readonly Lazy<ITrialStore> LazyTrials = new(() =>
-        AuthSessionService.IsSupabaseStoreEnabled
-            ? new SupabaseTrialStore(AuthSessionService.SupabaseUrl, AuthSessionService.SupabaseServiceRoleKey)
-            : MemoryTrials);
+    /// <summary>World-situation plans the server's AI may write for one account a day (T163): SERVER_AI_USER_DAILY_TURNPLANS, default 30.</summary>
+    public static int DailyTurnPlans => GetEnvInt("SERVER_AI_USER_DAILY_TURNPLANS", 30);
 
-    /// <summary>Lifetime trial counts (T106): the Supabase trial_usage table online, memory otherwise.</summary>
-    public static ITrialStore Trials => LazyTrials.Value;
-
-    /// <summary>Trial missions per account, for life (T106): SERVER_AI_TRIAL_MISSIONS, default 3.</summary>
-    public static int TrialTotal => GetEnvInt("SERVER_AI_TRIAL_MISSIONS", 3);
-
-    /// <summary>What a request may spend of the server's AI (T106).</summary>
+    /// <summary>What a request may spend of the server's AI.</summary>
     public enum Charge
     {
-        /// <summary>Nothing: a question such as /api/state or /api/ai-quota.</summary>
+        /// <summary>Nothing: a question such as /api/state or /api/ai-quota (says what the next mission would be made with).</summary>
         None,
-        /// <summary>One mission (start-campaign, switch-race, generate-next-mission): one trial mission when the AI makes it.</summary>
+        /// <summary>One mission (start-campaign, switch-race, generate-next-mission, a tournament match): one of the day's missions when the AI makes it.</summary>
         Mission,
-        /// <summary>A world-situation plan outside a mission request: allowed while trial missions are left, not counted as one.</summary>
-        TurnPlan
+        /// <summary>A world-situation plan outside a mission request: counted against the account's daily plans.</summary>
+        TurnPlan,
+        /// <summary>A region preview: counted by <see cref="ResolvePreview"/>.</summary>
+        Preview
     }
 
-    /// <summary>The trial count shown to the page (T106). Unknown when the count could not be read: then no server AI.</summary>
-    public sealed record TrialInfo(int Total, int Used, int Remaining, bool Unknown = false);
+    /// <summary>
+    /// The server's AI as the page sees it (T163, /api/state ai.serverAi and each mission answer's serverAi).
+    /// Available: the server's AI is set up and the caller is a signed-in account. UsedToday/Remaining: the day's
+    /// missions (a Korean-time day). BudgetExhausted: the server's money for the day is spent. Unknown: the counts
+    /// could not be read (then no server AI).
+    /// </summary>
+    public sealed record ServerAiInfo(bool Available, int DailyLimit, int UsedToday, int Remaining, bool BudgetExhausted, bool Unknown);
+
+    /// <summary>No server AI for this caller: not set up, or not a signed-in account.</summary>
+    private static ServerAiInfo Off => new(false, DailyMissions, 0, 0, false, false);
 
     public sealed class EffectiveAiResolution
     {
         public CampaignServer.ServerSettings Settings { get; set; } = new();
-        public string Mode { get; set; } = "local_settings"; // "byok_header" | "server_managed" | "server_quota_fallback" | "local_settings" | "quality_none" | "login_required" | "trial_used"
+        public string Mode { get; set; } = "local_settings"; // "byok_header" | "server_managed" | "server_quota_fallback" | "local_settings" | "quality_none" | "login_required"
         public bool ByokActive { get; set; }
         public bool QuotaExceeded { get; set; }
-        public int UserDailyLimit { get; set; }
-        public int UserUsedToday { get; set; }
-        public int GlobalDailyLimit { get; set; }
-        public int GlobalUsedToday { get; set; }
         public string? Notice { get; set; }
 
         /// <summary>
-        /// Who makes the mission (T106): "trial" (the server's AI, one of the account's trial missions), "byok" (the
-        /// player's own key), "local" (this PC's settings.json), or "builtin…" (no AI): "builtin" (none set up),
-        /// "builtin_trial_used", "builtin_login_required", "builtin_daily_limit", "builtin_quality_none",
-        /// "builtin_unavailable" (the trial count could not be read), "builtin_ai_failed" (the AI was asked but its
-        /// script was not used). On a question, what the next mission would be made with.
+        /// Who makes the mission (T163): "server" (the server's AI, low), "byok" (the player's own key), "local" (this
+        /// PC's settings.json), or no AI: "builtin" (none set up), "builtin_quality_none", "builtin_login_required",
+        /// "builtin_daily_limit" (the account's missions for the day), "builtin_budget" (the server's money for the
+        /// day), "builtin_unavailable" (the counts could not be read), "builtin_ai_failed" (the AI was asked but its
+        /// script was not used), "builtin_byok_…" (the player's key refused, T107). On a question, what the next
+        /// mission would be made with.
         /// </summary>
         public string AiSource { get; set; } = "builtin";
 
-        /// <summary>The account's trial missions when the server's AI is set up and the caller is an account; else null.</summary>
-        public TrialInfo? Trial { get; set; }
+        /// <summary>The server's AI for this account (T163); Available false when it is not set up or the caller is no account.</summary>
+        public ServerAiInfo ServerAi { get; set; } = Off;
 
         /// <summary>Why the player's own key made no mission (T107): invalid_key | quota | model_missing | network | error; else null.</summary>
         public string? AiSourceReason { get; set; }
 
-        internal TrialClaim? Claim { get; set; }
+        internal DailyClaim? Claim { get; set; }
 
-        /// <summary>
-        /// Says whether the AI made the mission (T106): a trial mission taken for it is kept and counted in the
-        /// day's mission total, or given back when the AI did not make it. Once per request; later calls do nothing.
-        /// A request that ends without calling this gives the trial mission back (the claim is disposed with it).
-        /// </summary>
         private bool KeepOnCommit { get; set; }
 
         /// <summary>
-        /// The mission is saved (T106 review 3): a trial mission the AI made is kept now. Without this call the
-        /// request gives it back when it ends.
+        /// The mission is saved: one of the day's missions taken for it is kept now. Without this call the request
+        /// gives it back when it ends.
         /// </summary>
         public void CommitMission()
         {
             if (Claim == null || Claim.Settled || !KeepOnCommit) return;
             Claim.Settle(true);
-            if (Trial != null) Trial = TrialOf(Claim.Key);
+            ServerAi = InfoOf(Claim.UserKey);
         }
 
         public void FinishMission(bool aiMadeMission, string? errorKind = null)
         {
             // Given back now when the AI did not make it; kept only by CommitMission once the mission is saved, so an
-            // error after the script (map build, saving) does not cost the player a trial (T106 review 3).
+            // error after the script (map build, saving) does not cost the player one of the day's missions.
             if (Claim != null && !Claim.Settled)
             {
                 if (aiMadeMission) KeepOnCommit = true;
                 else
                 {
                     Claim.Settle(false);
-                    if (Trial != null) Trial = TrialOf(Claim.Key);
+                    ServerAi = InfoOf(Claim.UserKey);
                 }
             }
-            // T107: the player's own key refused (wrong, out of credit, no such model): the page says which. No trial
-            // mission stands in for it, so the player learns that the key needs looking at.
+            // T107: the player's own key refused (wrong, out of credit, no such model): the page says which.
             if (!aiMadeMission && AiSource == "byok") AiSourceReason = string.IsNullOrEmpty(errorKind) ? AiProviderException.Other : errorKind;
             if (!aiMadeMission && AiSource == "byok" && errorKind is AiProviderException.InvalidKey or AiProviderException.Quota or AiProviderException.ModelNotFound)
                 AiSource = "builtin_byok_" + errorKind;
-            else if (!aiMadeMission && AiSource is "trial" or "byok" or "local") AiSource = "builtin_ai_failed";
+            else if (!aiMadeMission && AiSource == "server" && errorKind == AiProviderException.ServerBudget)
+            {
+                AiSource = "builtin_budget";
+                QuotaExceeded = true;
+                Notice = BudgetNotice;
+            }
+            else if (!aiMadeMission && AiSource == "server" && errorKind == AiProviderException.ServerUnavailable)
+            {
+                AiSource = "builtin_unavailable";
+                Notice = UnavailableNotice;
+            }
+            else if (!aiMadeMission && AiSource is "server" or "byok" or "local") AiSource = "builtin_ai_failed";
         }
     }
 
+    private const string BudgetNotice = "오늘 서버가 AI에 쓸 수 있는 금액을 다 써서 이번 미션은 AI 없이 만듭니다. 한국 시간 0시에 다시 열립니다.";
+    private const string UnavailableNotice = "AI 사용 횟수를 확인하지 못해 이번 미션은 AI 없이 만듭니다. 횟수는 줄지 않습니다.";
+    private static string DailyLimitNotice(int limit) =>
+        $"오늘 AI로 만들 수 있는 미션 {limit}개를 모두 써서 이번 미션은 AI 없이 만듭니다. 한국 시간 0시에 다시 채워집니다. 내 API 키를 연결하고 AI 높음을 고르면 횟수 제한 없이 만들 수 있습니다.";
+
     /// <summary>
-    /// One trial mission taken before the AI is asked (T106), so two requests at once cannot both take the last
-    /// one. Kept when the AI makes the mission, given back otherwise, also when the request fails on the way
-    /// (it is registered for disposal with the response).
+    /// One of the day's missions, taken before the AI is asked (T163), so requests at once never make more than the
+    /// limit. Kept when the AI makes the mission, given back otherwise, also when the request fails on the way (it is
+    /// registered for disposal with the response). ai_usage has only "add one", so giving back adds one to a second
+    /// key: used = taken - given back.
     /// </summary>
-    internal sealed class TrialClaim : IDisposable
+    internal sealed class DailyClaim : IDisposable
     {
-        public string Key { get; }
+        public string UserKey { get; }
         public bool Settled { get; private set; }
 
-        public TrialClaim(string key) { Key = key; }
+        public DailyClaim(string userKey) { UserKey = userKey; }
 
         public void Settle(bool keep)
         {
@@ -147,17 +157,55 @@ public static class AiRuntimePolicy
             Settled = true;
             if (keep)
             {
-                Usage.Increment(TodayUtcKey(), new[] { GlobalMissionKey });
-                Console.WriteLine($"[체험] {ShortKey(Key)} 체험 미션 {Trials.Used(Key)?.ToString() ?? "?"}/{TrialTotal}회 사용");
+                Console.WriteLine($"[서버 AI] {ShortKey(UserKey)} 오늘 AI 미션 {InfoOf(UserKey).UsedToday}/{DailyMissions}개");
             }
             else
             {
-                Trials.Refund(Key);
-                Console.WriteLine($"[체험] {ShortKey(Key)} AI가 미션을 만들지 못해 체험 1회를 돌려줌");
+                GiveBack(UserKey);
+                Console.WriteLine($"[서버 AI] {ShortKey(UserKey)} AI가 미션을 만들지 못해 오늘 횟수 1개를 돌려줌");
             }
         }
 
         public void Dispose() => Settle(false);
+    }
+
+    private static string MissionKey(string userKey) => "mission:" + userKey;
+    private static string MissionBackKey(string userKey) => "mission_back:" + userKey;
+    private static string TurnPlanKey(string userKey) => "turnplan:" + userKey;
+
+    private static void GiveBack(string userKey) => Usage.TryIncrement(TodayKey(), new[] { MissionBackKey(userKey) });
+
+    /// <summary>
+    /// Takes one of the account's missions for today, or says why not. The given-back count is read BEFORE the +1:
+    /// every give-back it sees belongs to an earlier claim, so taken - given back can only overstate the missions in
+    /// use, and no number of requests at once gets past the limit. A claim over the limit is given back at once.
+    /// </summary>
+    private static string? TryClaimMission(string userKey)
+    {
+        string today = TodayKey();
+        var back = Usage.TryGet(today, new[] { MissionBackKey(userKey) });
+        if (back == null) return "unavailable";
+        var taken = Usage.TryIncrement(today, new[] { MissionKey(userKey) });
+        if (taken == null) return "unavailable";
+        if (taken[MissionKey(userKey)] - back[MissionBackKey(userKey)] > DailyMissions)
+        {
+            GiveBack(userKey);
+            return "limit";
+        }
+        return null;
+    }
+
+    /// <summary>The account's missions today and whether the server's money for the day is spent; Unknown when unreadable.</summary>
+    internal static ServerAiInfo InfoOf(string userKey)
+    {
+        int limit = DailyMissions;
+        var keys = new List<string> { MissionKey(userKey), MissionBackKey(userKey) };
+        keys.AddRange(ServerAiBudget.Keys);
+        var counts = Usage.TryGet(TodayKey(), keys);
+        if (counts == null) return new ServerAiInfo(true, limit, 0, 0, false, Unknown: true);
+        int used = Math.Clamp(counts[MissionKey(userKey)] - counts[MissionBackKey(userKey)], 0, limit);
+        bool spent = ServerAiBudget.Exhausted(counts);
+        return new ServerAiInfo(true, limit, used, limit - used, spent, Unknown: false);
     }
 
     /// <summary>A usage key short enough for the log: "u:" and the first 8 characters of the id.</summary>
@@ -167,15 +215,6 @@ public static class AiRuntimePolicy
         string kind = colon >= 0 ? key[..(colon + 1)] : "";
         string id = colon >= 0 ? key[(colon + 1)..] : key;
         return kind + (id.Length > 8 ? id[..8] + "…" : id);
-    }
-
-    private static TrialInfo TrialOf(string key)
-    {
-        int total = TrialTotal;
-        int? read = Trials.Used(key);
-        if (read == null) return new TrialInfo(total, 0, 0, Unknown: true);
-        int used = Math.Min(read.Value, total);
-        return new TrialInfo(total, used, Math.Max(0, total - used));
     }
 
     /// <summary>
@@ -189,7 +228,10 @@ public static class AiRuntimePolicy
         return !CampaignServer.IsOnlineCloudMode || safe != LocalFileCampaignStore.DefaultLocalUserId;
     }
 
-    private static string TodayUtcKey() => DateTime.UtcNow.ToString("yyyy-MM-dd");
+    /// <summary>The day the counts belong to (T163): the date in Korea (UTC+9), so a new day starts at 0:00 Korean time.</summary>
+    internal static string DayKeyOf(DateTime utc) => utc.ToUniversalTime().AddHours(9).ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
+
+    internal static string TodayKey() => DayKeyOf(DateTime.UtcNow);
 
     public static int GetEnvInt(string name, int fallback)
     {
@@ -202,6 +244,47 @@ public static class AiRuntimePolicy
         string provider = AiMissionDirector.NormalizeProvider(Environment.GetEnvironmentVariable("SERVER_AI_PROVIDER"));
         string key = (Environment.GetEnvironmentVariable("SERVER_AI_KEY") ?? "").Trim();
         return provider != "none" && (provider == "ollama" || !string.IsNullOrWhiteSpace(key));
+    }
+
+    /// <summary>
+    /// Whether a call goes out on the server's own AI (T163): its provider with its key (Ollama: its address). Checked
+    /// for every call, whatever the settings say, so the server's key always gets the light model and the budget.
+    /// </summary>
+    public static bool IsServerPaid(string provider, string apiKey, string? baseUrl)
+    {
+        if (!HasServerManagedAi()) return false;
+        string srvProvider = AiMissionDirector.NormalizeProvider(Environment.GetEnvironmentVariable("SERVER_AI_PROVIDER"));
+        if (AiMissionDirector.NormalizeProvider(provider) != srvProvider) return false;
+        string srvKey = (Environment.GetEnvironmentVariable("SERVER_AI_KEY") ?? "").Trim();
+        if ((apiKey ?? "").Trim() != srvKey) return false;
+        if (srvProvider != "ollama") return true;
+        return (baseUrl ?? "").Trim() == (Environment.GetEnvironmentVariable("SERVER_AI_BASE_URL") ?? "").Trim();
+    }
+
+    /// <summary>The model and thinking a call on the server's key goes out with (T163): always the low tier's, the light model without thinking.</summary>
+    public static AiQuality.Route ServerCallRoute(string provider, string model) =>
+        AiQuality.For(new CampaignServer.ServerSettings { AiProvider = provider, AiModel = model, AiQuality = AiQuality.Low }, AiQuality.Use.Mission);
+
+    /// <summary>
+    /// Counts one call on the server's key into the day's spending before it goes out (T163), retries included, and
+    /// throws when the day's budget would be passed (<see cref="AiProviderException.ServerBudget"/>) or the counts
+    /// cannot be read or written (<see cref="AiProviderException.ServerUnavailable"/>): then the AI is not called.
+    /// </summary>
+    public static void SpendServerCall(string purpose)
+    {
+        string kind = ServerAiBudget.KindOf(purpose);
+        string today = TodayKey();
+        var counts = Usage.TryGet(today, ServerAiBudget.Keys);
+        if (counts == null) throw new AiProviderException(AiProviderException.ServerUnavailable, 0, "서버 AI 사용량을 읽지 못해 부르지 않음");
+        if (ServerAiBudget.SpentKrw(counts) + ServerAiBudget.PriceKrw(kind) > ServerAiBudget.BudgetKrw)
+            throw new AiProviderException(AiProviderException.ServerBudget, 0, "서버 AI 하루 예산을 다 써서 부르지 않음");
+        var after = Usage.TryIncrement(today, new[] { ServerAiBudget.Key(kind) });
+        if (after == null) throw new AiProviderException(AiProviderException.ServerUnavailable, 0, "서버 AI 사용량을 기록하지 못해 부르지 않음");
+        // Calls of the same kind at once each see the others' +1 here; another kind's at the same moment may pass by
+        // one call's price at most.
+        counts[ServerAiBudget.Key(kind)] = after[ServerAiBudget.Key(kind)];
+        if (ServerAiBudget.SpentKrw(counts) > ServerAiBudget.BudgetKrw)
+            throw new AiProviderException(AiProviderException.ServerBudget, 0, "서버 AI 하루 예산을 다 써서 부르지 않음");
     }
 
     /// <summary>The providers a player may bring a key for (T107). Ollama is for this PC's own settings only.</summary>
@@ -220,19 +303,14 @@ public static class AiRuntimePolicy
         return (provider, key);
     }
 
-    private static bool HasByokHeader(HttpRequest req) => ByokFrom(req) != null;
-
-    /// <summary>
-    /// The quality tier the page asks for (T102): X-AI-Quality (none | high; T132: the old low reads as high), sent with or without the
-    /// player's own key, so "none" online stops the server's AI too. Null when the header is missing or empty.
-    /// </summary>
+    /// <summary>The quality tier the page asks for (X-AI-Quality: none | low | high). Null when the header is missing or empty.</summary>
     private static string? HeaderQuality(HttpRequest req)
     {
         string raw = req.Headers["X-AI-Quality"].ToString().Trim();
         return raw.Length == 0 ? null : AiQuality.Normalize(raw);
     }
 
-    /// <summary>Settings that call no AI (quality "none", or a used-up quota).</summary>
+    /// <summary>Settings that call no AI.</summary>
     private static CampaignServer.ServerSettings NoAi(CampaignServer.ServerSettings s)
     {
         var c = CloneSettings(s);
@@ -265,6 +343,12 @@ public static class AiRuntimePolicy
         return ip.Length <= 64 ? ip : direct;
     }
 
+    private static bool LocalReady(CampaignServer.ServerSettings s)
+    {
+        string p = AiMissionDirector.NormalizeProvider(s.AiProvider);
+        return p != "none" && (p == "ollama" || !string.IsNullOrWhiteSpace(s.AiApiKey));
+    }
+
     public static EffectiveAiResolution Resolve(
         HttpRequest req,
         CampaignServer.ServerSettings localSettings,
@@ -272,157 +356,114 @@ public static class AiRuntimePolicy
         Charge charge = Charge.None)
     {
         string safeUser = LocalFileCampaignStore.SanitizeUserId(userId);
-        string today = TodayUtcKey();
-        // T106: the per-user daily cap now guards only world-situation plans outside a mission request (missions
-        // are counted as trial missions); the all-player cap counts missions the server's AI made today.
-        int userLimit = GetEnvInt("SERVER_AI_USER_DAILY_LIMIT", 25);
-        int globalLimit = GetEnvInt("SERVER_AI_GLOBAL_DAILY_MISSION_LIMIT", 200);
-        // T106 review 1: world-situation plans outside a mission, all players together, so the cost does not grow
-        // with the number of accounts that still have a trial mission.
-        int turnPlanGlobalLimit = GetEnvInt("SERVER_AI_GLOBAL_DAILY_TURNPLAN_LIMIT", 1500);
-        // Guests can mint a new id just by clearing storage, so their quota follows the client IP instead.
-        string userKey = AuthSessionService.IsGuestUserId(safeUser)
-            ? $"ip:{GetClientIp(req)}"
-            : $"u:{safeUser}";
+        string userKey = $"u:{safeUser}";
         bool account = IsAccount(safeUser);
+        bool online = CampaignServer.IsOnlineCloudMode;
         bool serverAi = HasServerManagedAi();
-        // The trial count is shown to accounts whenever the server's AI is set up, also while they use their own key.
-        TrialInfo? trial = serverAi && account ? TrialOf(userKey) : null;
+        // Read for accounts whenever the server's AI is set up, also while they use their own key.
+        ServerAiInfo info = serverAi && account ? InfoOf(userKey) : Off;
 
-        // 1) Check ephemeral BYOK headers first (user's own key -> never stored, never logged, no server quota!)
         var byok = ByokFrom(req);
-        string hdrProvider = byok?.Provider ?? "none";
-        string hdrKey = byok?.Key ?? "";
         string? hdrVision = req.Headers["X-AI-Send-Map-Image"].ToString();
+        // The page's tier, else the saved one (low by default).
+        string tier = HeaderQuality(req) ?? AiQuality.Of(localSettings);
 
-        bool hasByokHeader = byok != null;
-        string? hdrQuality = HeaderQuality(req);
-        // T102: quality "none" calls no AI and uses no quota, whoever would pay
-        if (hdrQuality == AiQuality.None || (hdrQuality == null && !hasByokHeader && !serverAi && AiQuality.Of(localSettings) == AiQuality.None)
-            || (hdrQuality == null && !hasByokHeader && serverAi && AiQuality.Normalize(Environment.GetEnvironmentVariable("SERVER_AI_QUALITY")) == AiQuality.None))
+        if (tier == AiQuality.None)
         {
             var noAi = NoAi(localSettings);
             noAi.AiQuality = AiQuality.None;   // T104: the log lines say the tier, not the saved one
-            return new EffectiveAiResolution { Settings = noAi, Mode = "quality_none", AiSource = "builtin_quality_none", Trial = trial, UserDailyLimit = userLimit, GlobalDailyLimit = globalLimit };
+            return new EffectiveAiResolution { Settings = noAi, Mode = "quality_none", AiSource = "builtin_quality_none", ServerAi = info };
         }
-        if (hasByokHeader)
+
+        EffectiveAiResolution Byok(string asTier)
         {
             var cloned = CloneSettings(localSettings);
-            cloned.AiProvider = hdrProvider;
-            cloned.AiApiKey = hdrKey;
-            cloned.AiModel = AiMissionDirector.GetDefaultModel(hdrProvider);   // the tier table picks the real models (T107)
-            cloned.AiBaseUrl = "";                                              // official address only (T107)
-            // The player's own quality tier with their own key (T102); none sent = the saved one (high by default).
-            if (hdrQuality != null) cloned.AiQuality = hdrQuality;
+            cloned.AiProvider = byok!.Value.Provider;
+            cloned.AiApiKey = byok.Value.Key;
+            cloned.AiModel = AiMissionDirector.GetDefaultModel(byok.Value.Provider);   // the tier table picks the real models (T107)
+            cloned.AiBaseUrl = "";                                                      // official address only (T107)
+            cloned.AiQuality = asTier;
             if (!string.IsNullOrWhiteSpace(hdrVision))
                 cloned.AiSendMapImage = string.Equals(hdrVision, "true", StringComparison.OrdinalIgnoreCase);
-
-            // The player's own key uses no trial mission and no server cap (T106).
-            return new EffectiveAiResolution
-            {
-                Settings = cloned,
-                Mode = "byok_header",
-                ByokActive = true,
-                AiSource = "byok",
-                Trial = trial,
-                UserDailyLimit = userLimit,
-                GlobalDailyLimit = globalLimit
-            };
+            return new EffectiveAiResolution { Settings = cloned, Mode = "byok_header", ByokActive = true, AiSource = "byok", ServerAi = info };
         }
 
-        // 2) Server-managed default LLM (when SERVER_AI_PROVIDER + SERVER_AI_KEY env vars are configured): trial
-        //    missions for accounts (T106)
+        EffectiveAiResolution Local(string asTier)
+        {
+            var local = CloneSettings(localSettings);
+            local.AiQuality = asTier;
+            return new EffectiveAiResolution { Settings = local, Mode = "local_settings", AiSource = LocalReady(local) ? "local" : "builtin", ServerAi = info };
+        }
+
+        // high: only with the player's own key (the headers, or this PC's settings.json locally); no server limit.
+        if (tier == AiQuality.High && byok != null) return Byok(AiQuality.High);
+        if (tier == AiQuality.High && !online && LocalReady(localSettings)) return Local(AiQuality.High);
+
+        // low (or high without a key): the server's AI when it is set up.
         if (serverAi)
         {
-            var counts = Usage.Get(today, new[] { userKey, GlobalMissionKey, GlobalTurnPlanKey });
-            int userUsed = counts[userKey];
-            int globalUsed = counts[GlobalMissionKey];
-            int turnPlansToday = counts[GlobalTurnPlanKey];
             EffectiveAiResolution Builtin(string mode, string source, string? notice) => new()
             {
                 Settings = NoAi(localSettings),
                 Mode = mode,
                 AiSource = source,
-                QuotaExceeded = source is "builtin_daily_limit",
-                Trial = trial,
-                UserDailyLimit = userLimit,
-                UserUsedToday = userUsed,
-                GlobalDailyLimit = globalLimit,
-                GlobalUsedToday = globalUsed,
+                QuotaExceeded = source is "builtin_daily_limit" or "builtin_budget",
+                ServerAi = info,
                 Notice = notice
             };
 
-            if (CampaignServer.IsOnlineCloudMode && !account)
-                return Builtin("login_required", "builtin_login_required", "로그인하면 높은 성능 AI로 미션을 만들 수 있습니다.");
-            if (trial is { Unknown: true })
-                return Builtin("server_quota_fallback", "builtin_unavailable", "체험 횟수를 확인하지 못해 이번에는 낮은 성능 AI로 만듭니다. 체험 횟수는 줄지 않습니다.");
-            if (trial != null && trial.Remaining <= 0)
-                return Builtin("trial_used", "builtin_trial_used", $"높은 성능 AI 미션 체험 {trial.Total}회를 모두 써서 낮은 성능 AI로 만듭니다. 내 API 키를 연결하면 높은 성능 AI로 만들 수 있습니다.");
-            if (globalUsed >= globalLimit)
-                return Builtin("server_quota_fallback", "builtin_daily_limit", "오늘 서버의 AI 예산을 다 써서 낮은 성능 AI로 만듭니다. 체험 횟수는 줄지 않습니다.");
-            if (charge == Charge.TurnPlan && userUsed >= userLimit)
-                return Builtin("server_quota_fallback", "builtin_daily_limit", $"오늘의 서버 AI 전황 분석 한도({userLimit}회)에 도달해 기본 전황을 씁니다.");
-            if (charge == Charge.TurnPlan && turnPlansToday >= turnPlanGlobalLimit)
-                return Builtin("server_quota_fallback", "builtin_daily_limit", "오늘 서버의 AI 전황 분석 예산을 다 써서 기본 전황을 씁니다.");
+            if (!account)
+                return Builtin("login_required", "builtin_login_required", "로그인하면 서버가 제공하는 AI(낮음)로 미션을 만들 수 있습니다.");
+            if (info.Unknown)
+                return Builtin("server_quota_fallback", "builtin_unavailable", UnavailableNotice);
+            if (info.BudgetExhausted)
+                return Builtin("server_quota_fallback", "builtin_budget", BudgetNotice);
+            if (charge is Charge.None or Charge.Mission && info.Remaining <= 0)
+                return Builtin("server_quota_fallback", "builtin_daily_limit", DailyLimitNotice(info.DailyLimit));
 
-            TrialClaim? claim = null;
+            DailyClaim? claim = null;
             if (charge == Charge.Mission)
             {
-                int? taken = Trials.TryClaim(userKey, TrialTotal, out bool unavailable);
-                if (taken == null)
+                string? why = TryClaimMission(userKey);
+                if (why != null)
                 {
-                    trial = TrialOf(userKey);
-                    return unavailable
-                        ? Builtin("server_quota_fallback", "builtin_unavailable", "체험 횟수를 확인하지 못해 이번 미션은 낮은 성능 AI로 만듭니다. 체험 횟수는 줄지 않습니다.")
-                        : Builtin("trial_used", "builtin_trial_used", $"높은 성능 AI 미션 체험 {TrialTotal}회를 모두 써서 낮은 성능 AI로 만듭니다. 내 API 키를 연결하면 높은 성능 AI로 만들 수 있습니다.");
+                    info = InfoOf(userKey);
+                    return why == "limit"
+                        ? Builtin("server_quota_fallback", "builtin_daily_limit", DailyLimitNotice(DailyMissions))
+                        : Builtin("server_quota_fallback", "builtin_unavailable", UnavailableNotice);
                 }
-                claim = new TrialClaim(userKey);
+                claim = new DailyClaim(userKey);
                 // Given back if the request ends without saying the AI made the mission (an error on the way).
                 req.HttpContext.Response.RegisterForDispose(claim);
-                trial = TrialOf(userKey);
+                info = InfoOf(userKey);
             }
             else if (charge == Charge.TurnPlan)
             {
-                // T111: the counts after this request's +1, in one step in the database, so many requests at once
-                // cannot all pass the check above and go over the caps; one past a cap is turned away.
-                var after = Usage.Increment(today, new[] { userKey, GlobalTurnPlanKey });
-                userUsed = after[userKey];
-                if (userUsed > userLimit)
-                    return Builtin("server_quota_fallback", "builtin_daily_limit", $"오늘의 서버 AI 전황 분석 한도({userLimit}회)에 도달해 기본 전황을 씁니다.");
-                if (after[GlobalTurnPlanKey] > turnPlanGlobalLimit)
-                    return Builtin("server_quota_fallback", "builtin_daily_limit", "오늘 서버의 AI 전황 분석 예산을 다 써서 기본 전황을 씁니다.");
+                // The count after this request's +1, in one step in the database, so many requests at once cannot all
+                // pass; one past the limit is turned away (T111).
+                var after = Usage.TryIncrement(TodayKey(), new[] { TurnPlanKey(userKey) });
+                if (after == null) return Builtin("server_quota_fallback", "builtin_unavailable", UnavailableNotice);
+                if (after[TurnPlanKey(userKey)] > DailyTurnPlans)
+                    return Builtin("server_quota_fallback", "builtin_daily_limit", $"오늘의 서버 AI 전황 분석 한도({DailyTurnPlans}회)에 도달해 기본 전황을 씁니다.");
             }
 
             return new EffectiveAiResolution
             {
-                Settings = ServerManagedSettings(localSettings, hdrQuality),
+                Settings = ServerManagedSettings(localSettings),
                 Mode = "server_managed",
-                AiSource = "trial",
-                Trial = trial,
-                Claim = claim,
-                UserDailyLimit = userLimit,
-                UserUsedToday = userUsed,
-                GlobalDailyLimit = globalLimit,
-                GlobalUsedToday = globalUsed
+                AiSource = "server",
+                ServerAi = info,
+                Claim = claim
             };
         }
 
-        // 3) Local desktop/self-hosted settings.json fallback (the page's tier over the saved one, T102): no limit
-        var local = CloneSettings(localSettings);
-        if (hdrQuality != null) local.AiQuality = hdrQuality;
-        string localProvider = AiMissionDirector.NormalizeProvider(local.AiProvider);
-        bool localReady = localProvider != "none" && (localProvider == "ollama" || !string.IsNullOrWhiteSpace(local.AiApiKey));
-        return new EffectiveAiResolution
-        {
-            Settings = local,
-            Mode = "local_settings",
-            AiSource = localReady ? "local" : "builtin",
-            UserDailyLimit = userLimit,
-            GlobalDailyLimit = globalLimit
-        };
+        // No server AI (this PC, or a server without its own key): the player's own key, else settings.json, at the tier asked.
+        if (byok != null) return Byok(AiQuality.Low);
+        return Local(online ? AiQuality.Low : tier);
     }
 
-    private static CampaignServer.ServerSettings ServerManagedSettings(CampaignServer.ServerSettings localSettings, string? pageQuality = null)
+    /// <summary>The server's own AI: always the low tier (T163), whatever the page asks.</summary>
+    private static CampaignServer.ServerSettings ServerManagedSettings(CampaignServer.ServerSettings localSettings)
     {
         string srvProvider = AiMissionDirector.NormalizeProvider(Environment.GetEnvironmentVariable("SERVER_AI_PROVIDER"));
         string srvModel = (Environment.GetEnvironmentVariable("SERVER_AI_MODEL") ?? "").Trim();
@@ -431,9 +472,7 @@ public static class AiRuntimePolicy
         srvSettings.AiModel = string.IsNullOrWhiteSpace(srvModel) ? AiMissionDirector.GetDefaultModel(srvProvider) : srvModel;
         srvSettings.AiApiKey = (Environment.GetEnvironmentVariable("SERVER_AI_KEY") ?? "").Trim();
         srvSettings.AiBaseUrl = (Environment.GetEnvironmentVariable("SERVER_AI_BASE_URL") ?? "").Trim();
-        // The quality tier of the server's own AI (T102): the page's, else SERVER_AI_QUALITY, else high. With Gemini
-        // the tier table picks the models, so SERVER_AI_MODEL is not used then (only for another provider).
-        srvSettings.AiQuality = pageQuality ?? AiQuality.Normalize(Environment.GetEnvironmentVariable("SERVER_AI_QUALITY"));
+        srvSettings.AiQuality = AiQuality.Low;
         return srvSettings;
     }
 
@@ -493,52 +532,43 @@ public static class AiRuntimePolicy
     }
 
     /// <summary>
-    /// AI settings for one region preview. Previews have their own limits, separate from missions, and only
-    /// when the server's own AI key pays (a player's own key and local settings are not limited):
-    /// per day 300 per account / 100 per guest IP / 3000 in all, and 10 per minute per account or IP.
+    /// AI settings for one region preview. When the server's own AI pays (the player's own key and local settings are
+    /// not limited), previews have their own limits, apart from the day's missions (T163): SERVER_AI_PREVIEW_USER_DAILY_LIMIT
+    /// (60) a day and SERVER_AI_PREVIEW_PER_MINUTE (10) a minute per account, and the server's daily budget for every call.
     /// Over a limit the preview falls back to the built-in template (Settings.AiProvider = "none").
-    /// Allowed calls are counted here, before the AI is called.
+    /// Allowed previews are counted here, before the AI is called.
     /// </summary>
     public static EffectiveAiResolution ResolvePreview(HttpRequest req, CampaignServer.ServerSettings localSettings, string userId)
     {
-        // The player's own key, or local settings: no preview limit (and no need to read mission counts).
-        if (HasByokHeader(req) || !HasServerManagedAi() || HeaderQuality(req) == AiQuality.None) return Resolve(req, localSettings, userId, Charge.None);
+        var res = Resolve(req, localSettings, userId, Charge.Preview);
+        if (res.Mode != "server_managed") return res;
 
-        // T106: the server's AI writes previews only for an account with trial missions left (not counted as one);
-        // online guests, and accounts that used them all, get the built-in text.
-        var asMission = Resolve(req, localSettings, userId, Charge.None);
-        if (asMission.Mode != "server_managed") return asMission;
-
-        string safeUser = LocalFileCampaignStore.SanitizeUserId(userId);
-        bool guest = AuthSessionService.IsGuestUserId(safeUser);
-        string who = guest ? $"ip:{GetClientIp(req)}" : $"u:{safeUser}";
-        string userKey = "preview:" + who, globalKey = "preview:" + GlobalUsageKey;
-        int userLimit = guest ? GetEnvInt("SERVER_AI_PREVIEW_GUEST_DAILY_LIMIT", 100) : GetEnvInt("SERVER_AI_PREVIEW_USER_DAILY_LIMIT", 300);
-        int globalLimit = GetEnvInt("SERVER_AI_PREVIEW_GLOBAL_DAILY_LIMIT", 3000);
+        string who = $"u:{LocalFileCampaignStore.SanitizeUserId(userId)}";   // server_managed: always an account
+        string userKey = "preview:" + who;
+        int userLimit = GetEnvInt("SERVER_AI_PREVIEW_USER_DAILY_LIMIT", 60);
         int perMinute = GetEnvInt("SERVER_AI_PREVIEW_PER_MINUTE", 10);
-        string today = TodayUtcKey();
+        string today = TodayKey();
 
         string? blocked = null;
         if (CountPreviewInLastMinute(who, DateTime.UtcNow.Ticks) > perMinute) blocked = $"미리보기 요청이 너무 잦아 잠시 기본 문구로 보여 드립니다 (1분에 {perMinute}회).";
 
+        string limitNote = $"오늘의 AI 미리보기 한도({userLimit}회)를 다 써서 기본 문구로 보여 드립니다.";
         if (blocked == null)
         {
-            var used = Usage.Get(today, new[] { userKey, globalKey });
-            if (used[userKey] >= userLimit) blocked = $"오늘의 AI 미리보기 한도({userLimit}회)를 다 써서 기본 문구로 보여 드립니다.";
-            else if (used[globalKey] >= globalLimit) blocked = "오늘 서버의 AI 미리보기 예산을 다 써서 기본 문구로 보여 드립니다.";
+            var used = Usage.TryGet(today, new[] { userKey });
+            if (used == null) blocked = "AI 사용 횟수를 확인하지 못해 기본 문구로 보여 드립니다.";
+            else if (used[userKey] >= userLimit) blocked = limitNote;
+        }
+        if (blocked == null)
+        {
+            var after = Usage.TryIncrement(today, new[] { userKey });
+            if (after == null) blocked = "AI 사용 횟수를 확인하지 못해 기본 문구로 보여 드립니다.";
+            else if (after[userKey] > userLimit) blocked = limitNote;
         }
 
         if (blocked != null)
-        {
-            var fallback = CloneSettings(localSettings);
-            fallback.AiProvider = "none";
-            fallback.AiApiKey = "";
-            return new EffectiveAiResolution { Settings = fallback, Mode = "server_quota_fallback", QuotaExceeded = true, Notice = blocked };
-        }
-
-        Usage.Increment(today, new[] { userKey, globalKey });
-        // Counted apart from missions: a used-up mission quota does not stop previews.
-        return new EffectiveAiResolution { Settings = ServerManagedSettings(localSettings, HeaderQuality(req)), Mode = "server_managed" };
+            return new EffectiveAiResolution { Settings = NoAi(localSettings), Mode = "server_quota_fallback", QuotaExceeded = true, Notice = blocked, ServerAi = res.ServerAi };
+        return res;
     }
 
     /// <summary>
@@ -558,8 +588,8 @@ public static class AiRuntimePolicy
         }
         bool available = provider != "none";
         bool vision = available && provider != "ollama" && localSettings.AiSendMapImage;
-        // T102: the tier that answers when the page sends none: the saved one locally, SERVER_AI_QUALITY for the server's AI
-        string quality = localReady ? AiQuality.Of(localSettings) : AiQuality.Normalize(Environment.GetEnvironmentVariable("SERVER_AI_QUALITY"));
+        // The tier that answers when the page sends none: the saved one locally, low for the server's AI (T163)
+        string quality = localReady ? AiQuality.Of(localSettings) : AiQuality.Low;
         return (available, provider, vision, quality);
     }
 
@@ -568,7 +598,7 @@ public static class AiRuntimePolicy
     {
         var c = CloneSettings(s);
         c.AiApiKey = "";
-        c.AiQuality = AiQuality.Of(s);   // T102: the tier in force (an old file without it is high)
+        c.AiQuality = AiQuality.Of(s);   // T102: the tier in force (an old file without it is low, T163)
         return c;
     }
 

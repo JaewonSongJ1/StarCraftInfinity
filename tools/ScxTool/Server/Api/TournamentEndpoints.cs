@@ -107,7 +107,7 @@ public static partial class CampaignServer
             var record = state.Record(match.Id);
             if (outcome == "defeat")
             {
-                // the same match again: same mission file and briefing, no AI call, no trial (as a war mission's retry)
+                // the same match again: same mission file and briefing, no AI call, nothing counted (as a war mission's retry)
                 record.Losses++;
                 TournamentRepository.SaveState(workspaceRoot, state, userId);
                 WriteJson(ctx.Response, 200, TournamentAnswer("retry", def, state, null, null, rec));
@@ -151,7 +151,7 @@ public static partial class CampaignServer
         if (method == "POST" && path == "/api/tournament/build")
         {
             // only when the progress has no mission (the last build failed); a mission that exists is never made again,
-            // so this is no way to spend more trials on the same match (13.5)
+            // so this is no way to spend more of the day's missions on the same match (13.5)
             if (RefuseWithoutLogin(ctx, userId)) return true;
             var body = ReadBodyObject(ctx);
             string id = StrategicMapEngine.SanitizeId(body["scenarioId"]?.ToString() ?? QueryValue(ctx, "scenarioId"));
@@ -229,7 +229,7 @@ public static partial class CampaignServer
 
         var sw = Stopwatch.StartNew();
         var ai = TournamentBriefing.Generate(aiRes.Settings, TournamentBriefing.For(def, route, state.Race, match, state.Won));
-        // a trial counts only when the AI's lines went in (as a war mission's script, T106)
+        // one of the day's missions counts only when the AI's lines went in (as a war mission's script, T106)
         aiRes.FinishMission(ai.Briefing.Source == TournamentBriefing.SourceAi, ai.ErrorKind);
         long briefingMs = sw.ElapsedMilliseconds;
 
@@ -272,7 +272,7 @@ public static partial class CampaignServer
             }
             catch (Exception ex) when (ex is not OutOfMemoryException)
             {
-                // nothing is saved and the trial goes back; the win before it stays and the match can be built again (13.5)
+                // nothing is saved and the day's mission goes back; the win before it stays and the match can be built again (13.5)
                 aiRes.FinishMission(false);
                 Console.WriteLine($"[대회] 경기 미션 만들기 실패: {def.Id} {match.Id}: {ex.Message}");
                 return new(null, null, 500, new { ok = false, code = "tournament_build_failed", error = $"경기 미션을 만들지 못했습니다: {ex.Message}" });
@@ -346,7 +346,7 @@ public static partial class CampaignServer
         aiMode = aiRes?.Mode,
         aiSource = aiRes?.AiSource,
         aiSourceReason = aiRes?.AiSourceReason,
-        trial = aiRes?.Trial,
+        serverAi = aiRes?.ServerAi,   // T163
         aiQuotaExceeded = aiRes?.QuotaExceeded ?? false,
         aiNotice = aiRes?.Notice
     };

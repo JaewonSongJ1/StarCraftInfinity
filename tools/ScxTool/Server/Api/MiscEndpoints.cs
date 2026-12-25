@@ -53,13 +53,7 @@ public static partial class CampaignServer
                 mode = q.Mode,
                 byokActive = q.ByokActive,
                 quotaExceeded = q.QuotaExceeded,
-                userDailyLimit = q.UserDailyLimit,
-                userUsedToday = q.UserUsedToday,
-                userRemainingToday = Math.Max(0, q.UserDailyLimit - q.UserUsedToday),
-                globalDailyLimit = q.GlobalDailyLimit,
-                globalUsedToday = q.GlobalUsedToday,
-                globalRemainingToday = Math.Max(0, q.GlobalDailyLimit - q.GlobalUsedToday),
-                trial = q.Trial,
+                serverAi = q.ServerAi,   // T163: the day's missions and the server's budget, as in /api/state
                 aiSource = q.AiSource,
                 notice = q.Notice
             });

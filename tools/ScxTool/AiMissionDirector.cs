@@ -183,9 +183,17 @@ public static class AiMissionDirector
             string prompt = userPrompt;
             for (int attempt = 1; attempt <= 2; attempt++)
             {
-                string rawText = CallProviderAsync(provider, model, settings.AiApiKey, settings.AiBaseUrl, systemPrompt, prompt, BriefingMaxOutputTokens,
-                    route.Thinking, attempt == 1 ? "mission" : "mission (retry)")
-                    .GetAwaiter().GetResult();
+                string rawText;
+                try
+                {
+                    rawText = CallProviderAsync(provider, model, settings.AiApiKey, settings.AiBaseUrl, systemPrompt, prompt, BriefingMaxOutputTokens,
+                        route.Thinking, attempt == 1 ? "mission" : "mission (retry)")
+                        .GetAwaiter().GetResult();
+                }
+                catch (AiProviderException ex) when (best != null && ex.Kind is AiProviderException.ServerBudget or AiProviderException.ServerUnavailable)
+                {
+                    break;   // T163: the retry was not sent (the server's budget); the first script goes on
+                }
                 var parsed = TryParseCreative(rawText, out string? why);
                 if (parsed == null)
                 {
@@ -406,7 +414,7 @@ public static class AiMissionDirector
         if (!route.Calls)
             return new AiTestResult(false, "none", "", 0, NormalizeProvider(settings.AiProvider) == "none"
                 ? "AI 제공자를 먼저 선택해 주세요."
-                : "AI 품질이 '낮음'(AI 연결 안 함)이라 AI를 부르지 않습니다.");
+                : "AI 품질이 'AI 없음'이라 AI를 부르지 않습니다.");
 
         if (provider != "ollama" && string.IsNullOrWhiteSpace(settings.AiApiKey))
             return new AiTestResult(false, provider, model, 0, "API 키를 입력해 주세요.");
@@ -702,6 +710,21 @@ public static class AiMissionDirector
         string thinkingLevel = "none",
         string purpose = "ai")
     {
+        // T163: a call on the server's own key always goes out with the light model and no thinking, whatever the
+        // caller picked, and is counted into the day's budget first (it throws, and nothing is sent, when the budget is
+        // spent or the counts cannot be read).
+        if (AiRuntimePolicy.IsServerPaid(provider, apiKey, baseUrl))
+        {
+            var light = AiRuntimePolicy.ServerCallRoute(provider, model);
+            model = light.Model;
+            thinkingLevel = light.Thinking;
+            try { AiRuntimePolicy.SpendServerCall(purpose); }
+            catch (AiProviderException ex)
+            {
+                Console.WriteLine($"[서버 AI] {purpose} 호출을 보내지 않음: {ex.Message}");
+                throw;
+            }
+        }
         string? cleanImg = SanitizeBase64Png(mapImageBase64Png);
         // Every call goes in the server log with its time and tokens (T062); never the key or the prompt.
         var rec = new AiCallRecord { Purpose = purpose, Provider = provider, Model = model, Thinking = provider == "ollama" ? "none" : AiThinking.Normalize(thinkingLevel) };

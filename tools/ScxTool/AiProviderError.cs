@@ -17,6 +17,10 @@ public sealed class AiProviderException : Exception
     public const string ModelNotFound = "model_missing";
     public const string Network = "network";
     public const string Other = "error";
+    /// <summary>T163: not sent: the server's AI budget for the day is spent.</summary>
+    public const string ServerBudget = "server_budget";
+    /// <summary>T163: not sent: the server's AI counts could not be read or written.</summary>
+    public const string ServerUnavailable = "server_unavailable";
 
     /// <summary>invalid_key | quota | model_missing | network | error</summary>
     public string Kind { get; }
