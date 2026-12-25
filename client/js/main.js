@@ -240,13 +240,16 @@ document.getElementById("btnSettingsSave").addEventListener("click", async () =>
   document.getElementById("modalSettings").hidden = true;
   setByokKeyVisible(false);
   renderAiStatus();
-  if (location.protocol !== "file:") {
+  // T173: online the settings live in this browser only; the online server answers this request with
+  // nothing but "saved in this browser" and, without the sign-in headers, with 401. So it is not sent
+  // online. A mode not known yet still sends it (with the sign-in headers, never the AI key).
+  if (location.protocol !== "file:" && getServerModeNow() !== "online") {
     try {
       const body = { installDir: cfg.installDir, mapsDir: cfg.mapsDir, replaysDir: cfg.replaysDir };
       if (postQuality) body.aiQuality = postQuality;
       const res = await fetch("/api/settings", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: getApiJsonHeaders(),
         body: JSON.stringify(body)
       });
       const data = await res.json();

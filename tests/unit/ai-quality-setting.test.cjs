@@ -224,9 +224,7 @@ test("online the choice is shown to a signed-in account and is not posted to the
   assert.equal(String(app.el("aiQualityDesc").textContent), "AI 없이 내장 대본으로 미션을 만듭니다.");
   assert.equal(app.el("fieldByok").hidden, true);
   await app.el("btnSettingsSave")._fire("click");
-  assert.equal(app.posts.length, 1);
-  assert.equal("aiQuality" in app.posts[0], false);
-  assert.equal("aiThinkingLevel" in app.posts[0], false);
+  assert.equal(app.posts.length, 0, "online nothing is posted (T173)");
   assert.equal(JSON.parse(app.store.get(app.run("SETTINGS_KEY"))).aiQuality, "none", "kept in this browser");
   assert.deepEqual(JSON.parse(app.run("JSON.stringify(getByokRequestHeaders())")), { "X-AI-Quality": "none" }, "and sent with AI requests");
 });

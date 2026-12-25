@@ -600,9 +600,7 @@ test("save keeps the key where asked; another tier keeps it; clear-key acts at o
   await app.el("btnSettingsSave")._fire("click");
   assert.equal(app.el("modalSettings").hidden, true);
   assert.deepEqual(app.json("loadAiKey()"), { provider: "claude", key: "sk-ant-api03-abcdefgh", remember: true });
-  const posted = app.calls.find(c => c.url === "/api/settings");
-  assert.equal(String(posted.opts.body).includes("sk-ant"), false, "the key is not posted with the settings");
-  assert.equal(Object.keys(posted.opts.headers).some(k => k.startsWith("X-AI-")), false);
+  assert.equal(app.calls.some(c => c.url === "/api/settings"), false, "online the settings are not posted (T173)");
   // Reopening fills the section from storage.
   app.run("openSettingsModal()");
   assert.equal(app.el("cfgByokProvider").value, "claude");
@@ -629,6 +627,34 @@ test("save keeps the key where asked; another tier keeps it; clear-key acts at o
   await app.el("btnSettingsSave")._fire("click");
   assert.equal(app.el("modalSettings").hidden, true);
   assert.equal(app.json("loadAiKey()").key, KEY);
+});
+
+// T173: online the settings live in this browser; POST /api/settings there did nothing but answer 401
+// without the sign-in headers. Online (guest or signed in) it is not sent and the player sees "saved";
+// the local build still posts it, without the AI key.
+test("settings save: online nothing is posted and 'saved' shows, for a guest and an account; locally it is posted without the key (T173)", async () => {
+  for (const signedIn of [false, true]) {
+    const app = await loadReady({ signedIn, routes: { "/api/settings": () => ({ status: 401, body: { ok: false, error: "login_required" } }) } });
+    app.run("var __toasts = []; toast = m => __toasts.push(String(m))");
+    app.run("openSettingsModal()");
+    await app.el("btnSettingsSave")._fire("click");
+    assert.equal(app.el("modalSettings").hidden, true, `signedIn=${signedIn}: closed`);
+    assert.equal(app.calls.some(c => c.url === "/api/settings"), false, `signedIn=${signedIn}: not posted`);
+    assert.deepEqual(app.json("__toasts"), ["환경 설정이 저장되었습니다."], `signedIn=${signedIn}: saved, no error`);
+    assert.equal(app.el("modalLoginRequired").hidden === false, false, `signedIn=${signedIn}: no sign-in note`);
+  }
+  const local = await loadReady({ online: false, routes: { "/api/settings": () => ({ status: 200, body: { ok: true, message: "saved", settings: { aiQuality: "high" } } }) } });
+  local.run(`saveAiKey("gemini", ${JSON.stringify(KEY)}, true)`);
+  local.run(`serverAiInfo.quality = "high"; serverAiInfo.available = true`);
+  local.run("openSettingsModal()");
+  local.el("cfgAiQuality").value = "high";
+  await local.el("cfgAiQuality")._fire("change");
+  await local.el("btnSettingsSave")._fire("click");
+  const posts = local.calls.filter(c => c.url === "/api/settings");
+  assert.equal(posts.length, 1, "the local build posts its settings");
+  assert.equal(JSON.parse(posts[0].opts.body).aiQuality, "high");
+  assert.equal(String(posts[0].opts.body).includes(KEY), false, "no key in the body");
+  assert.equal(Object.keys(posts[0].opts.headers).some(k => k.startsWith("X-AI-")), false, "no key headers");
 });
 
 test("both sign-out buttons ask first: 아니오 changes nothing, 예 signs out and clears the key (T131)", async () => {
