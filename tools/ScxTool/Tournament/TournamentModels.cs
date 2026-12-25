@@ -221,6 +221,7 @@ public sealed class TournamentMatchRecord
 {
     public string MatchId { get; set; } = "";
     public int Wins { get; set; }
+    /// <summary>Losses reported before T186 (no longer counted: only a win is reported); kept so old progress reads.</summary>
     public int Losses { get; set; }
     public string? WonAtUtc { get; set; }
 }
