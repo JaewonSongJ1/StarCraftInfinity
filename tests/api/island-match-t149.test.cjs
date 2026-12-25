@@ -46,7 +46,7 @@ function triggers(file) {
 
 function build(map, name, args) {
   fs.mkdirSync(DIR, { recursive: true });
-  const r = scxTool("build-ladder-match", MAPS, map, DIR, name, ...args);
+  const r = scxTool("build-ladder-match", MAPS, map, DIR, name, ...args, "--clock=off");   // T184: no test clock in what the tests read
   assert.equal(r.status, 0, r.out);
   return { out: r.out, ...triggers(path.join(DIR, name)) };
 }

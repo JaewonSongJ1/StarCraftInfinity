@@ -58,6 +58,9 @@ public static partial class MissionSpecBuilder
     // T179: the computer's own units are sent off a base's or a defense's spot only at its time and a minute later, once
     // each (not on every retry: they would keep leaving a spot that never takes a building, workers too)
     private static readonly uint[] NudgeSeconds = { 0, 60 };
+    // T184: a building is made only when its spot is empty (no unit of any player, no critter), at most this many times:
+    // once in each part of its window. A failed Create Unit shows the game's error text, so nothing repeats until it works.
+    public const int BuildTries = 3;
     /// <summary>T179: the critters (Rhynadon, Bengalaas, Scantid, Kakaru, Ragnasaur, Ursadon) a trigger building's spot is
     /// cleared of before it is made: one in the way kept the base of the T176 test from coming.</summary>
     public static readonly ushort[] Critters = { 89, 90, 93, 94, 95, 96 };
@@ -1602,6 +1605,15 @@ public static partial class MissionSpecBuilder
             // which build the hall themselves, and the made hall only later if there is still none.
             (int X, int Y)? naturalPos = null;
             uint naturalHall = 0, naturalWatch = 0;
+            // T184: a spot is empty when no player of the mission has a unit or building in it and no critter of the map
+            // (the kinds the map has) is there; resources (neutral) do not count, the spots keep off them at build time
+            var crittersHere = Critters.Where(c => units.Any(u => u.UnitId == c)).ToArray();
+            void EmptyAt(ChkTrigger t, uint at)
+            {
+                foreach (var q in spec.Players) t.Conditions.Add(TriggerCondition.BringAtMost((uint)q.Slot, COND_ANY_UNIT, at, 0));
+                // (a trigger holds 16 conditions: past them the critter kinds are left to the clearing before each try)
+                foreach (ushort c in crittersHere) { if (t.Conditions.Count >= 16) break; t.Conditions.Add(TriggerCondition.BringAtMost(11, c, at, 0)); }
+            }
             if (p.Type == "Computer" && p.ExpandAtSeconds.Count > 0)
             {
                 var times = p.ExpandAtSeconds.Where(s => s > 0).Distinct().OrderBy(s => s).ToList();
@@ -1619,13 +1631,14 @@ public static partial class MissionSpecBuilder
                     uint hall = expandLoc++, watch = expandLoc++;
                     byte made = baseSwitch++, staffed = baseSwitch++;
                     if (k == 0) { naturalPos = (sx, sy); naturalHall = hall; naturalWatch = watch; }
-                    SetLoc((int)hall, (uint)(sx - 64), (uint)(sy - 48), (uint)(sx + 64), (uint)(sy + 48), $"Expand_{p.Slot}_{k + 1}");
+                    // T184: the town hall's 4x3 tiles and 2 tiles round them (a unit or building there would make the hall fail)
+                    SetLoc((int)hall, (uint)Math.Max(0, sx - 128), (uint)Math.Max(0, sy - 112), (uint)Math.Min(mapPxW, sx + 128), (uint)Math.Min(mapPxH, sy + 112), $"Expand_{p.Slot}_{k + 1}");
                     SetLoc((int)watch, (uint)Math.Max(0, sx - ExpandWatchPx), (uint)Math.Max(0, sy - ExpandWatchPx),
                         (uint)Math.Min(mapPxW, sx + ExpandWatchPx), (uint)Math.Min(mapPxH, sy + ExpandWatchPx), $"Expand_{p.Slot}_{k + 1}_Area");
-                    void Common(ChkTrigger t, uint from)
+                    void Common(ChkTrigger t, uint from, uint span = ExpandWindowSeconds)
                     {
                         t.Conditions.Add(TriggerCondition.ElapsedTimeAtLeast(from));
-                        t.Conditions.Add(TriggerCondition.ElapsedTimeAtMost(from + ExpandWindowSeconds));
+                        t.Conditions.Add(TriggerCondition.ElapsedTimeAtMost(from + span));
                         t.Conditions.Add(TriggerCondition.BringAtLeast((uint)p.Slot, COND_BUILDINGS, CornerToLoc(actualCorner), 1));
                         t.Conditions.Add(TriggerCondition.BringAtMost(humanSlot, COND_ANY_UNIT, watch, 0));
                         t.Conditions.Add(TriggerCondition.BringAtMost((uint)p.Slot, COND_BUILDINGS, watch, 0));
@@ -1653,22 +1666,24 @@ public static partial class MissionSpecBuilder
                         triggers.Add(tw);
                     }
                     uint makeAt = times[k] + (byWorker ? p.ExpandFallbackSeconds : 0);
-                    foreach (uint n in NudgeSeconds)
+                    // T184: each part of the window: the spot cleared once (critters removed, the computer's units sent home),
+                    // then the hall made once, only when nothing at all stands in its box
+                    uint part = ExpandWindowSeconds / BuildTries;
+                    for (int i = 0; i < BuildTries; i++)
                     {
                         var tn = new ChkTrigger();
-                        Common(tn, makeAt + n);
+                        Common(tn, makeAt + (uint)i * part, part);
                         tn.Conditions.Add(TriggerCondition.SwitchIs(made, false));
                         tn.Conditions.Add(TriggerCondition.BringAtMost((uint)p.Slot, hq, hall, 0));
-                        tn.Actions.Add(TriggerAction.Order((uint)p.Slot, COND_MEN, hall, CornerToLoc(actualCorner), 0));
+                        Clear(tn);
                         triggers.Add(tn);
+                        var te = new ChkTrigger();
+                        Common(te, makeAt + (uint)i * part, part);
+                        te.Conditions.Add(TriggerCondition.SwitchIs(made, false));
+                        EmptyAt(te, hall);
+                        te.Actions.Add(TriggerAction.CreateUnits((uint)p.Slot, hq, 1, hall));
+                        triggers.Add(te);
                     }
-                    var te = new ChkTrigger();
-                    Common(te, makeAt);
-                    te.Conditions.Add(TriggerCondition.SwitchIs(made, false));
-                    Clear(te, send: false);
-                    te.Actions.Add(TriggerAction.CreateUnits((uint)p.Slot, hq, 1, hall));
-                    te.Actions.Add(TriggerAction.PreserveTrigger());
-                    triggers.Add(te);
                     // the made hall stands: its workers and the Area Town script, once
                     var ts = new ChkTrigger();
                     ts.Conditions.Add(TriggerCondition.BringAtLeast((uint)p.Slot, hq, hall, 1));
@@ -1724,10 +1739,10 @@ public static partial class MissionSpecBuilder
                         uint loc = expandLoc++;
                         int hw = w * 16 + 64, hh = h * 16 + 64;   // the footprint and 2 tiles round it (made units, critters)
                         SetLoc((int)loc, (uint)Math.Max(0, cx - hw), (uint)Math.Max(0, cy - hh), (uint)Math.Min(mapPxW, cx + hw), (uint)Math.Min(mapPxH, cy + hh), $"Defense_{p.Slot}_{loc}");
-                        void When(ChkTrigger t, uint after = 0)
+                        void When(ChkTrigger t, uint after = 0, uint span = DefenseWindowSeconds)
                         {
                             t.Conditions.Add(TriggerCondition.ElapsedTimeAtLeast(d.AtSeconds + after));
-                            t.Conditions.Add(TriggerCondition.ElapsedTimeAtMost(d.AtSeconds + DefenseWindowSeconds));
+                            t.Conditions.Add(TriggerCondition.ElapsedTimeAtMost(d.AtSeconds + after + span));
                             t.Conditions.Add(TriggerCondition.BringAtLeast((uint)p.Slot, COND_BUILDINGS, CornerToLoc(actualCorner), 1));
                             if (b.Hall != 0) t.Conditions.Add(TriggerCondition.BringAtLeast((uint)p.Slot, hq, b.Hall, 1));
                             t.Conditions.Add(TriggerCondition.BringAtMost(humanSlot, COND_ANY_UNIT, b.Watch, 0));
@@ -1743,23 +1758,25 @@ public static partial class MissionSpecBuilder
                             return true;
                         }
                         byte stood = baseSwitch++;
-                        foreach (uint n in NudgeSeconds)
+                        // T184: each part of the window: the spot cleared once, then the building made once, only when
+                        // nothing at all stands there (its footprint and 2 tiles round it)
+                        uint part = DefenseWindowSeconds / BuildTries;
+                        for (int i = 0; i < BuildTries; i++)
                         {
                             var tn = new ChkTrigger();
-                            When(tn, n);
+                            When(tn, (uint)i * part, part);
                             tn.Conditions.Add(TriggerCondition.SwitchIs(stood, false));
                             tn.Conditions.Add(TriggerCondition.BringAtMost((uint)p.Slot, d.UnitId, loc, 0));
+                            foreach (ushort c in Critters) tn.Actions.Add(TriggerAction.RemoveUnitAt(11, c, loc));
                             tn.Actions.Add(TriggerAction.Order((uint)p.Slot, COND_MEN, loc, CornerToLoc(actualCorner), 0));
                             triggers.Add(tn);
+                            var tm = new ChkTrigger();
+                            When(tm, (uint)i * part, part);
+                            tm.Conditions.Add(TriggerCondition.SwitchIs(stood, false));
+                            EmptyAt(tm, loc);
+                            tm.Actions.Add(TriggerAction.CreateUnits((uint)p.Slot, d.UnitId, 1, loc));
+                            triggers.Add(tm);
                         }
-                        var tm = new ChkTrigger();
-                        When(tm);
-                        tm.Conditions.Add(TriggerCondition.SwitchIs(stood, false));
-                        tm.Conditions.Add(TriggerCondition.BringAtMost((uint)p.Slot, d.UnitId, loc, 0));
-                        foreach (ushort c in Critters) tm.Actions.Add(TriggerAction.RemoveUnitAt(11, c, loc));
-                        tm.Actions.Add(TriggerAction.CreateUnits((uint)p.Slot, d.UnitId, 1, loc));
-                        tm.Actions.Add(TriggerAction.PreserveTrigger());
-                        triggers.Add(tm);
                         var ts = new ChkTrigger();
                         ts.Conditions.Add(TriggerCondition.BringAtLeast((uint)p.Slot, d.UnitId, loc, 1));
                         ts.Conditions.Add(TriggerCondition.SwitchIs(stood, false));
@@ -2299,6 +2316,24 @@ public static partial class MissionSpecBuilder
         td.Actions.Add(TriggerAction.Defeat());
         triggers.Add(td);
 
+        // T184: a test map's clock. StarCraft has no count-up timer: the countdown timer (top of the screen, m:ss) is paused
+        // (Pause Timer) and set to the game second by a trigger that fires once for every second second (triggers run about
+        // every two game seconds; one per second made a 7 MB file), so it shows the time the triggers count (Elapsed Time)
+        // in steps of two. It changes nothing in
+        // the game (no condition reads the countdown in these maps). The player's triggers.
+        if (spec.TestClockMinutes > 0 && spec.Players.FirstOrDefault(p => p.Type == "Human") is { } clockOwner)
+        {
+            for (uint sec = 2; sec <= (uint)spec.TestClockMinutes * 60; sec += 2)
+            {
+                var tc = new ChkTrigger();
+                tc.Conditions.Add(TriggerCondition.ElapsedTimeAtLeast(sec));
+                if (sec == 2) tc.Actions.Add(TriggerAction.PauseTimer());
+                tc.Actions.Add(TriggerAction.SetCountdownTimer(sec));
+                tc.Players[clockOwner.Slot] = 1;
+                triggers.Add(tc);
+            }
+            Console.WriteLine($"  [시계] 시험 맵: 화면 위 타이머에 경과 시간 ({spec.TestClockMinutes}분까지)");
+        }
         doc.SetSectionData("TRIG", ChkTrigger.SerializeAll(triggers));
         doc.SetSectionData("STRx", strx.Serialize());
         // StarCraft: Remastered reads STRx only in a VER 206 map (T026).

@@ -458,6 +458,8 @@ public struct TriggerAction
         => new() { FirstGroup = player, UnitType = unitType, ActionType = 24 };
     /// <summary>T179: Preserve Trigger (3): the trigger runs again while its conditions hold.</summary>
     public static TriggerAction PreserveTrigger() => new() { ActionType = 3 };
+    /// <summary>T184: 54 Pause Timer (the countdown timer stops and stays on screen).</summary>
+    public static TriggerAction PauseTimer() => new() { ActionType = 54 };
     /// <summary>T179: Remove Unit At Location (25): count 0 is all of the player's units of the type in the location.</summary>
     public static TriggerAction RemoveUnitAt(uint player, ushort unitType, uint loc1Based, byte count = 0)
         => new() { SourceLocation = loc1Based, FirstGroup = player, UnitType = unitType, ActionType = 25, Number = count };

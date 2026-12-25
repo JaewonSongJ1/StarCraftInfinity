@@ -62,7 +62,7 @@ function triggers(trig, str) {
 
 function build(name, args) {
   fs.mkdirSync(DIR, { recursive: true });
-  const r = scxTool("build-ladder-match", REPO_MAPS, MAP, DIR, name, ...args);
+  const r = scxTool("build-ladder-match", REPO_MAPS, MAP, DIR, name, ...args, "--clock=off");   // T184: no test clock in what the tests read
   assert.equal(r.status, 0, r.out);
   const s = sections(path.join(DIR, name)), str = strings(s.STRx);
   return { out: r.out, str, trig: triggers(s.TRIG, str), objectives: str.join("\n") };

@@ -15,6 +15,8 @@ public static partial class MissionSpecBuilder
         public string Title { get; set; } = "";
         public string Description { get; set; } = "";
         public string OutputFile { get; set; } = "";
+        /// <summary>T184, test maps only: the countdown timer at the top shows the game time (minutes) for this long; 0 none.</summary>
+        public int TestClockMinutes { get; set; }
         public string MissionType { get; set; } = "annihilation"; // annihilation | ally_rescue_defense | timed_raid | resource_quota | commando | assassination | survival | three_way_choice
         public string BaseMap { get; set; } = "";
         public bool StripResources { get; set; }

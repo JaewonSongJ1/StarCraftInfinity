@@ -57,7 +57,7 @@ const units = b => { const u = []; for (let o = 0; o + 36 <= b.length; o += 36) 
 
 function build(map, name, args) {
   fs.mkdirSync(DIR, { recursive: true });
-  const r = scxTool("build-ladder-match", MAPS, map, DIR, name, ...args);
+  const r = scxTool("build-ladder-match", MAPS, map, DIR, name, ...args, "--clock=off");   // T184: no test clock in what the tests read
   assert.equal(r.status, 0, r.out);
   const s = sections(path.join(DIR, name));
   return { out: r.out, s, trig: triggers(s.TRIG), all: units(s.UNIT) };
@@ -65,8 +65,10 @@ function build(map, name, args) {
 
 const at = t => (t.conds.find(c => c.type === 12 && c.cmp === 0) || {}).amt;
 const DEFENSE = [124, 125, 144, 146, 156, 162];
-// a defense building's maker: creates it, preserved; a tank: creates a sieged tank
-const makers = (m, uid) => m.trig.filter(t => t.acts.some(a => a.type === 44 && a.u === uid) && t.acts.some(a => a.type === 3));
+// T184: every trigger that creates it (three tries a building, never repeated), and the first try of each spot
+const creates = (m, uid) => m.trig.filter(t => t.acts.some(a => a.type === 44 && a.u === uid));
+const firstOfEach = list => { const seen = new Set(); return list.filter(t => { const l = t.acts.find(a => a.type === 44).loc; if (seen.has(l)) return false; seen.add(l); return true; }); };
+const makers = (m, uid) => firstOfEach(creates(m, uid));
 const centre = (m, n) => { const b = loc(m.s.MRGN, n); return { x: (b.l + b.r) / 2, y: (b.t + b.b) / 2 }; };
 
 test("defense at the computer's main grows each stage: the round of 16 one bunker and one turret, the final more with siege tanks (T179)", { skip: !enabled }, () => {
@@ -84,18 +86,24 @@ test("defense at the computer's main grows each stage: the round of 16 one bunke
   const ai = eight.all.find(u => u.owner === 1 && u.id === 106);
   for (const uid of [124, 125]) for (const t of makers(eight, uid)) {
     const make = t.acts.find(a => a.type === 44 && a.u === uid);
-    // only while the player has nothing round that base, its main stands, before the gg; within ten minutes of its time
+    // only while the player has nothing round that base, its main stands, before the gg; ten minutes from its time in
+    // three parts, one try in each (T184)
     assert.ok(t.conds.some(c => c.type === 3 && c.grp === 0 && c.u === ANY_UNIT && c.amt === 0 && c.cmp === 1));
     assert.ok(t.conds.some(c => c.type === 3 && c.grp === 1 && c.u === BUILDINGS && c.amt === 1 && c.cmp === 0));
-    assert.ok(t.conds.some(c => c.type === 12 && c.cmp === 1 && c.amt === at(t) + 600));
-    // tried again while it is not there; critters removed on each try
-    assert.ok(t.conds.some(c => c.type === 3 && c.grp === 1 && c.u === uid && c.amt === 0 && c.cmp === 1 && c.loc === make.loc));
-    assert.deepEqual(t.acts.filter(a => a.type === 25).map(a => [a.g1, a.u, a.loc]), CRITTERS.map(c => [11, c, make.loc]));
-    assert.ok(!t.acts.some(a => a.type === 46));
-    // its own units sent off the spot only at its time and a minute later, once each (T179 review)
-    const nudges = eight.trig.filter(x => x.acts.length === 1 && x.acts[0].type === 46 && x.acts[0].u === MEN && x.acts[0].loc === make.loc && x.acts[0].n === 0);
-    assert.deepEqual(nudges.map(x => x.conds.find(c => c.type === 12 && c.cmp === 0).amt), [at(t), at(t) + 60]);
-    for (const x of nudges) assert.ok(x.conds.some(c => c.type === 3 && c.grp === 1 && c.u === uid && c.amt === 0 && c.cmp === 1 && c.loc === make.loc));
+    const tries = creates(eight, uid).filter(x => x.acts.find(a => a.type === 44).loc === make.loc);
+    assert.deepEqual(tries.map(x => [at(x), x.conds.find(c => c.type === 12 && c.cmp === 1).amt]), [0, 1, 2].map(i => [at(t) + 200 * i, at(t) + 200 * (i + 1)]));
+    for (const x of tries) {
+      // T184: made only when nothing of any player stands there, never repeated, nothing else done
+      assert.deepEqual(x.acts.map(a => a.type), [44]);
+      for (const slot of [0, 1]) assert.ok(x.conds.some(c => c.type === 3 && c.grp === slot && c.u === ANY_UNIT && c.amt === 0 && c.cmp === 1 && c.loc === make.loc), `empty of P${slot + 1}`);
+    }
+    // before each try the spot cleared once: critters removed, its own units sent home
+    const clears = eight.trig.filter(x => x.acts.some(a => a.type === 46 && a.u === MEN && a.loc === make.loc && a.n === 0));
+    assert.deepEqual(clears.map(x => at(x)), [0, 1, 2].map(i => at(t) + 200 * i));
+    for (const x of clears) {
+      assert.deepEqual(x.acts.filter(a => a.type === 25).map(a => [a.g1, a.u, a.loc]), CRITTERS.map(c => [11, c, make.loc]));
+      assert.ok(x.conds.some(c => c.type === 3 && c.grp === 1 && c.u === uid && c.amt === 0 && c.cmp === 1 && c.loc === make.loc));
+    }
     // once it stood, never again: its switch
     const stood = t.conds.find(c => c.type === 11 && c.cmp === 3).sw;
     assert.ok(stood >= 100 && stood < 200, `switch ${stood}`);
@@ -120,7 +128,7 @@ test("zerg colonies stand within its creep, protoss cannons in a pylon's power t
   const hatch = z.all.find(u => u.owner === 1 && u.id === 131);
   const sunk = makers(z, 146), spore = makers(z, 144);
   assert.ok(sunk.length >= 3 && spore.length >= 3, `${sunk.length} sunken, ${spore.length} spore`);
-  const halls = z.trig.filter(t => t.acts.some(a => a.type === 44 && a.u === 131) && t.acts.some(a => a.type === 3)).map(t => t.acts.find(a => a.type === 44).loc);
+  const halls = creates(z, 131).map(t => t.acts.find(a => a.type === 44).loc);
   for (const t of [...sunk, ...spore]) {
     const c = centre(z, t.acts.find(a => a.type === 44).loc);
     const natural = t.conds.find(x => x.type === 3 && x.u === 131 && x.cmp === 0);
@@ -148,17 +156,19 @@ test("a base's hall is made again while it is not there, workers once it stands;
     // one SCV, the command center's price, and the Area Town script at the spot
     assert.ok(t.acts.some(a => a.type === 26 && a.g1 === 1 && a.g2 === 400 && a.n === 8));
     const hall = t.acts.find(a => a.type === 44).loc;
-    const made = w.trig.find(x => x.acts.some(a => a.type === 44 && a.u === 106 && a.loc === hall) && x.acts.some(a => a.type === 3));
+    const made = w.trig.find(x => x.acts.some(a => a.type === 44 && a.u === 106 && a.loc === hall));
     assert.equal(at(made), at(t) + 150, "made after all only later");
   }
   const melee = build("neo_jungle_story.scx", "T179_m.scx", ["Zerg", "SW", "Terran", "NE", "7", "standard", "결승", "--ai=melee"]);
   const init = melee.trig.find(t => t.players[1] === 1 && t.acts.some(a => a.type === 16 && a.script === "TMCx"));
   assert.ok(init, "the melee script");
   assert.ok(init.acts.some(a => a.type === 26 && a.g2 === 450 && a.u === 0), "more to start with");
-  const first = melee.trig.filter(t => t.acts.some(a => a.type === 44 && a.u === 106) && t.acts.some(a => a.type === 3)).map(at);
+  const first = creates(melee, 106).map(at);
+  // T184: the melee computer builds its own defense: none made by trigger
+  assert.equal(DEFENSE.reduce((n, u) => n + creates(melee, u).length, 0), 0, "trigger defense in melee mode");
   assert.equal(Math.min(...first), 240 + 120, "trigger bases two minutes later");
   // the melee computer builds its own bases: none made once it holds as many town halls (k+1)
-  const halls = melee.trig.filter(t => t.acts.some(a => a.type === 44 && a.u === 106) && t.acts.some(a => a.type === 3)).sort((a, b) => at(a) - at(b));
+  const halls = makers(melee, 106).sort((a, b) => at(a) - at(b));
   halls.forEach((t, k) => assert.ok(t.conds.some(c => c.type === 2 && c.grp === 1 && c.u === 106 && c.cmp === 1 && c.amt === k + 1), "town halls held"));
   // the made way (the starleague's) has no such count: the insane zerg may make more hatcheries in its main
   assert.ok(!w.trig.some(t => t.conds.some(c => c.type === 2 && c.u === 106 && c.cmp === 1 && c.amt >= 1)));

@@ -54,17 +54,20 @@ function triggers(trig) {
 
 function build(name, args) {
   fs.mkdirSync(DIR, { recursive: true });
-  const r = scxTool("build-ladder-match", REPO_MAPS, MAP, DIR, name, ...args);
+  const r = scxTool("build-ladder-match", REPO_MAPS, MAP, DIR, name, ...args, "--clock=off");   // T184: no test clock in what the tests read
   assert.equal(r.status, 0, r.out);
   const s = sections(path.join(DIR, name));
   return { out: r.out, s, trig: triggers(s.TRIG), all: units(s.UNIT) };
 }
 
 // T156: attack groups also make units; a base is the trigger that runs Area Town. T179: that one gives the workers once
-// the town hall stands; the hall is made by its own trigger, tried again (preserved) while it is not there
+// the town hall stands; the hall is made by its own triggers. T184: once in each of three parts of its window, only
+// when its box is empty, never repeated (a failed Create Unit shows the game's error text)
 const expansions = m => m.trig.filter(t => t.acts.some(a => a.type === 16 && /^[TZP]ARx$/.test(a.script)));
 const HALLS = [106, 131, 154];
-const makers = m => m.trig.filter(t => t.acts.some(a => a.type === 44 && HALLS.includes(a.u)) && t.acts.some(a => a.type === 3));
+const makers = m => m.trig.filter(t => t.acts.some(a => a.type === 44 && HALLS.includes(a.u)));
+// the first try of each base, in the bases' order
+const firstTries = m => { const seen = new Set(); return makers(m).filter(t => { const l = t.acts.find(a => a.type === 44).loc; if (seen.has(l)) return false; seen.add(l); return true; }); };
 const CRITTERS = [89, 90, 93, 94, 95, 96];
 
 test("a computer gets its natural and later bases by trigger, only where and when it fits (T142)", { skip: !enabled }, () => {
@@ -75,14 +78,15 @@ test("a computer gets its natural and later bases by trigger, only where and whe
   const resources = m.all.filter(u => [176, 177, 178, 188].includes(u.id));
   const times = [210, 510, 840, 1200];
   const spots = [];
-  const mk = makers(m);
+  const mk = firstTries(m);
   assert.equal(mk.length, ex.length);
+  assert.equal(makers(m).length, ex.length * 3, "three tries a base");
   ex.forEach((staff, k) => {
     const t = mk[k];
     assert.equal(t.players[1], 1, "the computer's trigger");
     const at = t.conds.filter(c => c.type === 12);
-    // its time, and no later than five minutes after it
-    assert.deepEqual(at.map(c => [c.amt, c.cmp]), [[times[k], 0], [times[k] + 300, 1]]);
+    // its time, and the first of three parts of the five minutes after it
+    assert.deepEqual(at.map(c => [c.amt, c.cmp]), [[times[k], 0], [times[k] + 100, 1]]);
     // the computer's main still stands: a building of its own in the location round its start
     const main = t.conds.find(c => c.type === 3 && c.grp === 1 && c.cmp === 0);
     assert.ok(main && main.u === BUILDINGS && main.amt === 1, JSON.stringify(t.conds));
@@ -93,16 +97,17 @@ test("a computer gets its natural and later bases by trigger, only where and whe
     const mine = t.conds.find(c => c.type === 3 && c.grp === 1 && c.cmp === 1);
     assert.ok(none && none.u === ANY_UNIT && none.cmp === 1 && none.amt === 0, JSON.stringify(t.conds));
     assert.ok(mine && mine.u === BUILDINGS && mine.amt === 0 && mine.loc === none.loc, JSON.stringify(t.conds));
-    // T179: the spot cleared of critters, then a command center at the town hall's box, again while it is not there
-    // (preserved); the computer's own units sent to its main only at the time and a minute later; the insane computer may
-    // hold more hatcheries in its main, so no count of town halls (only the melee one, test in match-defense-t179)
+    // T184: a command center at the town hall's box, made only when nothing of any player stands in it, once a try;
+    // before each try the spot cleared once (critters removed, the computer's units sent to its main); the insane
+    // computer may hold more hatcheries in its main, so no count of town halls (only the melee one, match-defense-t179)
     const hq = t.acts.find(a => a.type === 44);
     assert.deepEqual([hq.g1, hq.u, hq.n], [1, 106, 1]);
-    assert.deepEqual(t.acts.filter(a => a.type === 25).map(a => [a.g1, a.u, a.loc, a.n]), CRITTERS.map(c => [11, c, hq.loc, 0]));
-    assert.ok(!t.acts.some(a => a.type === 46), "no units sent on every try");
-    const nudges = m.trig.filter(x => x.acts.length === 1 && x.acts[0].type === 46 && x.acts[0].u === 230 && x.acts[0].loc === hq.loc && x.acts[0].g2 === main.loc && x.acts[0].n === 0);
-    assert.deepEqual(nudges.map(x => x.conds.find(c => c.type === 12 && c.cmp === 0).amt), [times[k], times[k] + 60], "units sent home twice");
-    assert.ok(t.acts.some(a => a.type === 3), "preserved");
+    assert.deepEqual(t.acts.map(a => a.type), [44], "only the create");
+    for (const slot of [0, 1]) assert.ok(t.conds.some(c => c.type === 3 && c.grp === slot && c.u === ANY_UNIT && c.cmp === 1 && c.amt === 0 && c.loc === hq.loc), `empty of P${slot + 1}`);
+    const clears = m.trig.filter(x => x.acts.some(a => a.type === 46 && a.u === 230 && a.loc === hq.loc && a.g2 === main.loc && a.n === 0));
+    assert.deepEqual(clears.map(x => x.conds.find(c => c.type === 12 && c.cmp === 0).amt), [times[k], times[k] + 100, times[k] + 200], "cleared before each try");
+    for (const x of clears) assert.deepEqual(x.acts.filter(a => a.type === 25).map(a => [a.g1, a.u, a.loc, a.n]), CRITTERS.map(c => [11, c, hq.loc, 0]));
+    assert.ok(!m.trig.some(x => x.acts.some(a => a.type === 44 && a.loc === hq.loc && a.u === 106) && x.acts.some(a => a.type === 3)), "a create repeated");
     assert.ok(!t.conds.some(c => c.type === 2 && c.u === 106), "no count of town halls");
     const made = t.conds.find(c => c.type === 11 && c.cmp === 3).sw;
     // once it stands: six SCVs there and Area Town (action 16, as the campaign maps), once
@@ -113,9 +118,11 @@ test("a computer gets its natural and later bases by trigger, only where and whe
     const workers = staff.acts.find(a => a.type === 44), script = staff.acts.find(a => a.type === 16);
     assert.deepEqual([workers.g1, workers.u, workers.n, workers.loc], [1, 7, 6, hq.loc]);
     assert.deepEqual([script.script, script.loc], ["TARx", hq.loc]);
-    const box = loc(m.s.MRGN, hq.loc), area = loc(m.s.MRGN, none.loc);
-    assert.deepEqual([box.r - box.l, box.b - box.t], [128, 96], "a town hall's 4 by 3 tiles");
-    const cx = (box.l + box.r) / 2, cy = (box.t + box.b) / 2;
+    const big = loc(m.s.MRGN, hq.loc), area = loc(m.s.MRGN, none.loc);
+    // T184: the town hall's 4 by 3 tiles and two tiles round them
+    assert.deepEqual([big.r - big.l, big.b - big.t], [256, 224], "a town hall's 4 by 3 tiles and 2 round");
+    const cx = (big.l + big.r) / 2, cy = (big.t + big.b) / 2;
+    const box = { l: cx - 64, r: cx + 64, t: cy - 48, b: cy + 48 };
     assert.ok(area.l < box.l && area.r > box.r && area.t <= box.t && area.b > box.b, "the watched area is round the town hall");
     // an expansion: fields to mine close by, and the game's rule kept (a town hall 3 tiles off every resource)
     assert.ok(resources.filter(r => r.id !== 188 && r.amount > 64 && Math.hypot(r.x - cx, r.y - cy) <= 10 * 32).length >= 5, `no fields by ${cx},${cy}`);

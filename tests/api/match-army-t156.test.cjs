@@ -57,7 +57,7 @@ const units = b => { const u = []; for (let o = 0; o + 36 <= b.length; o += 36) 
 
 function build(map, name, args) {
   fs.mkdirSync(DIR, { recursive: true });
-  const r = scxTool("build-ladder-match", MAPS, map, DIR, name, ...args);
+  const r = scxTool("build-ladder-match", MAPS, map, DIR, name, ...args, "--clock=off");   // T184: no test clock in what the tests read
   assert.equal(r.status, 0, r.out);
   const s = sections(path.join(DIR, name));
   return { out: r.out, s, trig: triggers(s.TRIG), all: units(s.UNIT) };

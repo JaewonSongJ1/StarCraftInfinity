@@ -365,6 +365,8 @@ public static class LadderMatch
             ai.StartOre += MeleeStartOre;
             ai.StartGas += MeleeStartGas;
             ai.ExpandAtSeconds = ai.ExpandAtSeconds.Select(t => t + MeleeExpandLateSeconds).ToList();
+            // T184: it builds its bunkers, turrets, colonies and cannons itself: no defense made by trigger
+            ai.Defenses.Clear();
         }
         return new MissionSpecBuilder.MissionSpec
         {
@@ -407,6 +409,9 @@ public static class LadderMatch
         return list;
     }
 
+    /// <summary>T184: how long a test map's clock runs (the last attack of level 8 is at 37:30).</summary>
+    public const int TestClockMinutes = 45;
+
     public static int Command(string[] a)
     {
         if (a.Length < 10) { Console.WriteLine("usage: build-ladder-match <mapsDir> <baseMap> <outDir> <outFile> <humanRace> <humanCorner> <aiRace> <aiCorner> <level> [style] [title] [--ai-name=..] [--ai-id=..] [--player-name=..] [--final] [--gifts=480:11x2]"); return 2; }
@@ -419,12 +424,16 @@ public static class LadderMatch
         var who = new Players(Opt("ai-name"), Opt("ai-id"), Opt("player-name"), opts.Contains("--final"));
         var gifts = ParseGifts(Opt("gifts"));
         var spec = Spec(a[2], a[4], title, a[5], a[6], a[7], a[8], level, style, who, gifts, expandMode: Opt("expand"), meleeAi: Opt("ai") == "melee");
+        // T184: --defense=none: no defense made by trigger. A test map shows the game time at the top (the countdown timer
+        // kept at the seconds gone) unless --clock=off
+        if (Opt("defense") == "none") foreach (var p in spec.Players) p.Defenses.Clear();
+        spec.TestClockMinutes = Opt("clock") == "off" ? 0 : TestClockMinutes;
         var saved = Console.Out;
         string path;
         var log = new StringWriter();
         try { Console.SetOut(log); (path, _) = MissionSpecBuilder.BuildFromSpec(spec, a[1], a[3], randomizeCorners: false); }
         finally { Console.SetOut(saved); }
-        foreach (var line in log.ToString().Split('\n').Where(x => x.Contains("[확장]") || x.Contains("[섬]") || x.Contains("[드랍]") || x.Contains("[조합]") || x.Contains("[지원]") || x.Contains("[방어]"))) Console.WriteLine(line.Trim());
+        foreach (var line in log.ToString().Split('\n').Where(x => x.Contains("[확장]") || x.Contains("[섬]") || x.Contains("[드랍]") || x.Contains("[조합]") || x.Contains("[지원]") || x.Contains("[방어]") || x.Contains("[시계]"))) Console.WriteLine(line.Trim());
         var s = For(level, a[7], style);
         static string Times(IReadOnlyList<uint> t) => t.Count == 0 ? "없음" : string.Join(" ", t.Select(x => $"{x / 60}:{x % 60:D2}"));
         Console.WriteLine(path);
