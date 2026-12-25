@@ -32,7 +32,7 @@ description: StarCraft Infinity의 시나리오(scenarios/<id>/)를 만든다. �
 
 각 단계 끝에 검사를 돌려도 된다(4절). 기존 시나리오 `scenarios/taros_iv/`가 가장 작은 완성 예시다. 필드 이름과 형식은 기존 시나리오와 똑같이 쓴다.
 
-1. **폴더와 파일**: `scenarios/<id>/`에 `scenario.json`, `SCENARIO.md`, `map.geojson`.
+1. **폴더와 파일**: `scenarios/<id>/`에 `scenario.json`, `SCENARIO.md`. 지도는 `client/data/maps.js`의 것을 `mapBackdrop.geoKey`로 고른다(폴더에 지도 파일을 두지 않는다).
    - 기준: `docs/SCENARIO_GUIDE.md` 머리말(폴더 구조)과 ①, 2절 템플릿.
 2. **세력·지도**: `factions`, `playerFactionId`, `nodes`, `routes`, `territoryMap`, `startLayout`, `mapBackdrop`, `diplomacyDefaults`.
    - 기준: SCENARIO_GUIDE ②③⑥⑧⑩, 시작 판도는 ③의 "시작 판도".

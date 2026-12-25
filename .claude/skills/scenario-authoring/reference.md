@@ -26,7 +26,7 @@ SKILL.md의 단계마다 읽을 곳과 자주 틀리는 점. 규격 자체는 �
 - `scenario.json`: SCENARIO_GUIDE ①(메타)과 2절 템플릿. `id`는 폴더 이름과 같다. `status`는 `active`·`draft`·`in_development`, `order`는 목록 순서.
 - `SCENARIO.md`: 세계관과 서사 지침. AI에는 **앞부분 약 3,200자만** 들어가므로 세계관 요약, 세력 구도, 금기 같은 중요한 것을 앞에 둔다. 차례는 `scenarios/taros_iv/SCENARIO.md`를 본뜬다(머리 요약 → 세계관 → 세력 구도 → … → 브리핑 등장 인물: 플레이어 인물 표, 배신 세력 표, 부관 표). 표의 값은 `scenario.json`과 같아야 한다.
 - `order`: 목록은 정식(`active`) → 시험판(`draft`) → 개발 중(`in_development`) 순이다. 새 시험판은 마지막 시험판 다음 번호를 쓰고, 그 뒤에 개발 중 시나리오가 있으면 그 `order`를 하나씩 민다(목록 순서만 바뀐다). 검사 스크립트가 순서가 어긋나면 경고한다.
-- `map.geojson`: 지역 경계(FeatureCollection). 지역 id는 `nodes[].regionId`·`territoryMap`의 키와 이어진다.
+- 지도 파일은 시나리오 폴더에 두지 않는다. 지역 경계는 화면 지도 `client/data/maps.js`의 `MAP_GEOJSON[geoKey]`에 있고, 지역 id가 `nodes[].regionId`·`territoryMap`의 키와 이어진다(T169: 폴더의 `map.geojson`은 아무도 읽지 않아 지웠다).
 
 ### 2. 세력·지도
 - 세력(②): `race`는 `Terran`/`Zerg`/`Protoss`. 종족마다 세력이 여럿이면 플레이어 세력에 `playable: true`.
@@ -41,7 +41,7 @@ SKILL.md의 단계마다 읽을 곳과 자주 틀리는 점. 규격 자체는 �
   | `china` | 111 | three_kingdoms | `han_001` |
 
   지역 id 목록: `node -e "const vm=require('vm'),fs=require('fs');const c={window:{}};vm.runInNewContext(fs.readFileSync('client/data/maps.js','utf8'),c);console.log(c.window.MAP_GEOJSON.taros.map(f=>f.id+' '+f.name).join('\\n'))"`
-- **지도를 빌릴 때**: `mapBackdrop`의 `type`·`geoKey`·`bounds`는 그 지도를 쓰는 시나리오의 값을 그대로 쓴다. 도시의 `lon`·`lat`도 그 시나리오의 같은 지역 도시 좌표를 참고하면 지역 안에 들어간다. `map.geojson`은 빌린 지도의 지역(id와 도형)을 그대로 두고 `properties`만 `{ "name": 지역 이름, "owner": 처음 주인 }`으로 바꾼다(참고용 사본이고 서버·화면은 읽지 않는다). 검사 스크립트는 `geoKey`가 `maps.js`에 있으면 지역 id를 그 지도로 확인한다.
+- **지도를 빌릴 때**: `mapBackdrop`의 `type`·`geoKey`·`bounds`는 그 지도를 쓰는 시나리오의 값을 그대로 쓴다. 도시의 `lon`·`lat`도 그 시나리오의 같은 지역 도시 좌표를 참고하면 지역 안에 들어간다. 검사 스크립트는 지역 id를 `maps.js`의 그 `geoKey` 지도로 확인하고, `geoKey`가 `maps.js`에 없으면 오류를 낸다(화면이 지도를 그리지 못한다).
 - 외교(⑥): `diplomacyDefaults`가 모든 세력 쌍을 덮는 것이 좋다. 빠진 쌍은 서버 기본값.
 - `startLayout`(③ "시작 판도"): 타로스처럼 `{ "vary": true, "note": "…" }`만 두면 기본 규칙(원래 거점 수 ±1, 이어진 땅)으로 새 캠페인마다 판도가 바뀐다. 시작 형태가 이야기의 뼈대일 때만(지구 침공의 "한 곳에서 시작하는 침공") `factions`·`byRace`로 묶는다. `nodes[].owner`는 원래 판도이자 거점 수의 기준으로 그대로 적는다.
 - `territoryMap`: 도시가 있는 지역은 꼭, 도시가 없는 지역도 주인을 적으면 지도가 그 색으로 칠해진다.
