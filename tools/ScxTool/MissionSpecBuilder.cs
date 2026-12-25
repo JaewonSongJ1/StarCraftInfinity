@@ -58,9 +58,11 @@ public static partial class MissionSpecBuilder
     // T179: the computer's own units are sent off a base's or a defense's spot only at its time and a minute later, once
     // each (not on every retry: they would keep leaving a spot that never takes a building, workers too)
     private static readonly uint[] NudgeSeconds = { 0, 60 };
-    // T184: a building is made only when its spot is empty (no unit of any player, no critter), at most this many times:
-    // once in each part of its window. A failed Create Unit shows the game's error text, so nothing repeats until it works.
-    public const int BuildTries = 3;
+    // T184: a building is made only when its spot is empty (no unit of any player, no critter), by one trigger that is not
+    // preserved: it runs once, at the first moment of its window the spot is empty. A failed Create Unit shows the game's
+    // error text, and a failure with the spot empty (what conditions cannot see) would fail again, so it is never repeated.
+    // The spot is cleared (critters removed, the computer's units sent home) this many times, once in each part of the window.
+    public const int ClearTries = 3;
     /// <summary>T179: the critters (Rhynadon, Bengalaas, Scantid, Kakaru, Ragnasaur, Ursadon) a trigger building's spot is
     /// cleared of before it is made: one in the way kept the base of the T176 test from coming.</summary>
     public static readonly ushort[] Critters = { 89, 90, 93, 94, 95, 96 };
@@ -1666,10 +1668,10 @@ public static partial class MissionSpecBuilder
                         triggers.Add(tw);
                     }
                     uint makeAt = times[k] + (byWorker ? p.ExpandFallbackSeconds : 0);
-                    // T184: each part of the window: the spot cleared once (critters removed, the computer's units sent home),
-                    // then the hall made once, only when nothing at all stands in its box
-                    uint part = ExpandWindowSeconds / BuildTries;
-                    for (int i = 0; i < BuildTries; i++)
+                    // T184: the spot cleared once in each part of the window (critters removed, the computer's units sent home);
+                    // the hall made by one trigger over the whole window, once, when nothing at all stands in its box
+                    uint part = ExpandWindowSeconds / ClearTries;
+                    for (int i = 0; i < ClearTries; i++)
                     {
                         var tn = new ChkTrigger();
                         Common(tn, makeAt + (uint)i * part, part);
@@ -1677,13 +1679,13 @@ public static partial class MissionSpecBuilder
                         tn.Conditions.Add(TriggerCondition.BringAtMost((uint)p.Slot, hq, hall, 0));
                         Clear(tn);
                         triggers.Add(tn);
-                        var te = new ChkTrigger();
-                        Common(te, makeAt + (uint)i * part, part);
-                        te.Conditions.Add(TriggerCondition.SwitchIs(made, false));
-                        EmptyAt(te, hall);
-                        te.Actions.Add(TriggerAction.CreateUnits((uint)p.Slot, hq, 1, hall));
-                        triggers.Add(te);
                     }
+                    var te = new ChkTrigger();
+                    Common(te, makeAt);
+                    te.Conditions.Add(TriggerCondition.SwitchIs(made, false));
+                    EmptyAt(te, hall);
+                    te.Actions.Add(TriggerAction.CreateUnits((uint)p.Slot, hq, 1, hall));
+                    triggers.Add(te);
                     // the made hall stands: its workers and the Area Town script, once
                     var ts = new ChkTrigger();
                     ts.Conditions.Add(TriggerCondition.BringAtLeast((uint)p.Slot, hq, hall, 1));
@@ -1758,10 +1760,10 @@ public static partial class MissionSpecBuilder
                             return true;
                         }
                         byte stood = baseSwitch++;
-                        // T184: each part of the window: the spot cleared once, then the building made once, only when
-                        // nothing at all stands there (its footprint and 2 tiles round it)
-                        uint part = DefenseWindowSeconds / BuildTries;
-                        for (int i = 0; i < BuildTries; i++)
+                        // T184: the spot cleared once in each part of the window; the building made by one trigger over the
+                        // whole window, once, when nothing at all stands there (its footprint and 2 tiles round it)
+                        uint part = DefenseWindowSeconds / ClearTries;
+                        for (int i = 0; i < ClearTries; i++)
                         {
                             var tn = new ChkTrigger();
                             When(tn, (uint)i * part, part);
@@ -1770,13 +1772,13 @@ public static partial class MissionSpecBuilder
                             foreach (ushort c in Critters) tn.Actions.Add(TriggerAction.RemoveUnitAt(11, c, loc));
                             tn.Actions.Add(TriggerAction.Order((uint)p.Slot, COND_MEN, loc, CornerToLoc(actualCorner), 0));
                             triggers.Add(tn);
-                            var tm = new ChkTrigger();
-                            When(tm, (uint)i * part, part);
-                            tm.Conditions.Add(TriggerCondition.SwitchIs(stood, false));
-                            EmptyAt(tm, loc);
-                            tm.Actions.Add(TriggerAction.CreateUnits((uint)p.Slot, d.UnitId, 1, loc));
-                            triggers.Add(tm);
                         }
+                        var tm = new ChkTrigger();
+                        When(tm);
+                        tm.Conditions.Add(TriggerCondition.SwitchIs(stood, false));
+                        EmptyAt(tm, loc);
+                        tm.Actions.Add(TriggerAction.CreateUnits((uint)p.Slot, d.UnitId, 1, loc));
+                        triggers.Add(tm);
                         var ts = new ChkTrigger();
                         ts.Conditions.Add(TriggerCondition.BringAtLeast((uint)p.Slot, d.UnitId, loc, 1));
                         ts.Conditions.Add(TriggerCondition.SwitchIs(stood, false));

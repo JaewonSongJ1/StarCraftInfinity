@@ -61,7 +61,7 @@ function build(name, args) {
 }
 
 // T156: attack groups also make units; a base is the trigger that runs Area Town. T179: that one gives the workers once
-// the town hall stands; the hall is made by its own triggers. T184: once in each of three parts of its window, only
+// the town hall stands; the hall is made by its own triggers. T184: by one trigger over its window, only
 // when its box is empty, never repeated (a failed Create Unit shows the game's error text)
 const expansions = m => m.trig.filter(t => t.acts.some(a => a.type === 16 && /^[TZP]ARx$/.test(a.script)));
 const HALLS = [106, 131, 154];
@@ -80,13 +80,13 @@ test("a computer gets its natural and later bases by trigger, only where and whe
   const spots = [];
   const mk = firstTries(m);
   assert.equal(mk.length, ex.length);
-  assert.equal(makers(m).length, ex.length * 3, "three tries a base");
+  assert.equal(makers(m).length, ex.length, "one trigger makes each base");
   ex.forEach((staff, k) => {
     const t = mk[k];
     assert.equal(t.players[1], 1, "the computer's trigger");
     const at = t.conds.filter(c => c.type === 12);
-    // its time, and the first of three parts of the five minutes after it
-    assert.deepEqual(at.map(c => [c.amt, c.cmp]), [[times[k], 0], [times[k] + 100, 1]]);
+    // its time and the five minutes after it
+    assert.deepEqual(at.map(c => [c.amt, c.cmp]), [[times[k], 0], [times[k] + 300, 1]]);
     // the computer's main still stands: a building of its own in the location round its start
     const main = t.conds.find(c => c.type === 3 && c.grp === 1 && c.cmp === 0);
     assert.ok(main && main.u === BUILDINGS && main.amt === 1, JSON.stringify(t.conds));
@@ -97,15 +97,15 @@ test("a computer gets its natural and later bases by trigger, only where and whe
     const mine = t.conds.find(c => c.type === 3 && c.grp === 1 && c.cmp === 1);
     assert.ok(none && none.u === ANY_UNIT && none.cmp === 1 && none.amt === 0, JSON.stringify(t.conds));
     assert.ok(mine && mine.u === BUILDINGS && mine.amt === 0 && mine.loc === none.loc, JSON.stringify(t.conds));
-    // T184: a command center at the town hall's box, made only when nothing of any player stands in it, once a try;
-    // before each try the spot cleared once (critters removed, the computer's units sent to its main); the insane
+    // T184: a command center at the town hall's box, made only when nothing of any player stands in it, once;
+    // in each third of the window the spot cleared once (critters removed, the computer's units sent to its main); the insane
     // computer may hold more hatcheries in its main, so no count of town halls (only the melee one, match-defense-t179)
     const hq = t.acts.find(a => a.type === 44);
     assert.deepEqual([hq.g1, hq.u, hq.n], [1, 106, 1]);
     assert.deepEqual(t.acts.map(a => a.type), [44], "only the create");
     for (const slot of [0, 1]) assert.ok(t.conds.some(c => c.type === 3 && c.grp === slot && c.u === ANY_UNIT && c.cmp === 1 && c.amt === 0 && c.loc === hq.loc), `empty of P${slot + 1}`);
     const clears = m.trig.filter(x => x.acts.some(a => a.type === 46 && a.u === 230 && a.loc === hq.loc && a.g2 === main.loc && a.n === 0));
-    assert.deepEqual(clears.map(x => x.conds.find(c => c.type === 12 && c.cmp === 0).amt), [times[k], times[k] + 100, times[k] + 200], "cleared before each try");
+    assert.deepEqual(clears.map(x => x.conds.find(c => c.type === 12 && c.cmp === 0).amt), [times[k], times[k] + 100, times[k] + 200], "cleared once in each third");
     for (const x of clears) assert.deepEqual(x.acts.filter(a => a.type === 25).map(a => [a.g1, a.u, a.loc, a.n]), CRITTERS.map(c => [11, c, hq.loc, 0]));
     assert.ok(!m.trig.some(x => x.acts.some(a => a.type === 44 && a.loc === hq.loc && a.u === 106) && x.acts.some(a => a.type === 3)), "a create repeated");
     assert.ok(!t.conds.some(c => c.type === 2 && c.u === 106), "no count of town halls");

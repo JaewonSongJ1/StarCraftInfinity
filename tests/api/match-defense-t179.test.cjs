@@ -65,7 +65,7 @@ function build(map, name, args) {
 
 const at = t => (t.conds.find(c => c.type === 12 && c.cmp === 0) || {}).amt;
 const DEFENSE = [124, 125, 144, 146, 156, 162];
-// T184: every trigger that creates it (three tries a building, never repeated), and the first try of each spot
+// T184: every trigger that creates it (one a building, never repeated), one per spot
 const creates = (m, uid) => m.trig.filter(t => t.acts.some(a => a.type === 44 && a.u === uid));
 const firstOfEach = list => { const seen = new Set(); return list.filter(t => { const l = t.acts.find(a => a.type === 44).loc; if (seen.has(l)) return false; seen.add(l); return true; }); };
 const makers = (m, uid) => firstOfEach(creates(m, uid));
@@ -86,18 +86,18 @@ test("defense at the computer's main grows each stage: the round of 16 one bunke
   const ai = eight.all.find(u => u.owner === 1 && u.id === 106);
   for (const uid of [124, 125]) for (const t of makers(eight, uid)) {
     const make = t.acts.find(a => a.type === 44 && a.u === uid);
-    // only while the player has nothing round that base, its main stands, before the gg; ten minutes from its time in
-    // three parts, one try in each (T184)
+    // only while the player has nothing round that base, its main stands, before the gg; ten minutes from its time,
+    // by one trigger (T184)
     assert.ok(t.conds.some(c => c.type === 3 && c.grp === 0 && c.u === ANY_UNIT && c.amt === 0 && c.cmp === 1));
     assert.ok(t.conds.some(c => c.type === 3 && c.grp === 1 && c.u === BUILDINGS && c.amt === 1 && c.cmp === 0));
     const tries = creates(eight, uid).filter(x => x.acts.find(a => a.type === 44).loc === make.loc);
-    assert.deepEqual(tries.map(x => [at(x), x.conds.find(c => c.type === 12 && c.cmp === 1).amt]), [0, 1, 2].map(i => [at(t) + 200 * i, at(t) + 200 * (i + 1)]));
+    assert.deepEqual(tries.map(x => [at(x), x.conds.find(c => c.type === 12 && c.cmp === 1).amt]), [[at(t), at(t) + 600]]);
     for (const x of tries) {
       // T184: made only when nothing of any player stands there, never repeated, nothing else done
       assert.deepEqual(x.acts.map(a => a.type), [44]);
       for (const slot of [0, 1]) assert.ok(x.conds.some(c => c.type === 3 && c.grp === slot && c.u === ANY_UNIT && c.amt === 0 && c.cmp === 1 && c.loc === make.loc), `empty of P${slot + 1}`);
     }
-    // before each try the spot cleared once: critters removed, its own units sent home
+    // in each third of the window the spot cleared once: critters removed, its own units sent home
     const clears = eight.trig.filter(x => x.acts.some(a => a.type === 46 && a.u === MEN && a.loc === make.loc && a.n === 0));
     assert.deepEqual(clears.map(x => at(x)), [0, 1, 2].map(i => at(t) + 200 * i));
     for (const x of clears) {

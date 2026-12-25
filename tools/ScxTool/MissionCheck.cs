@@ -285,6 +285,8 @@ public static class MissionCheck
     {
         var problems = new List<string>();
         if (trig == null) return problems;
+        // (a building's spot gets one trigger that makes it: a failure with the spot empty would fail again)
+        var made = new Dictionary<(ushort, uint), int>();
         for (int t = 0; t + 2400 <= trig.Length; t += 2400)
         {
             bool preserved = false;
@@ -299,6 +301,7 @@ public static class MissionCheck
             }
             foreach (var (uid, loc) in creates)
             {
+                made[(uid, loc)] = made.GetValueOrDefault((uid, loc)) + 1;
                 if (preserved) problems.Add($"건물 {uid}을 만드는 트리거가 되풀이됨(로케이션 {loc}): 실패하면 게임 오류 문구가 계속 뜬다");
                 bool empty = false;
                 for (int i = 0; i < 16; i++)
@@ -310,6 +313,8 @@ public static class MissionCheck
                 if (!empty) problems.Add($"건물 {uid}을 그 자리가 비었는지 보지 않고 만듦(로케이션 {loc})");
             }
         }
+        foreach (var ((uid, loc), n) in made)
+            if (n > 1) problems.Add($"건물 {uid}을 한 자리에서 {n}번 만들려 함(로케이션 {loc}): 실패하면 오류 문구가 그만큼 뜬다");
         return problems;
     }
 

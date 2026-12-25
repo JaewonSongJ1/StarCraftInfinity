@@ -1,7 +1,8 @@
 // T184: the user saw the game's error text again and again on a T179 test map: a bunker made by trigger where it could
 // not stand, tried again on every trigger run (Preserve Trigger).
 //   - a building made by trigger waits until its spot is empty (no unit of any player, no critter of the map), is tried
-//     once in each of three parts of its window and never repeats; the mission check refuses any other way
+//     made by one trigger a spot that runs once (cleared in each of three parts of its window); the mission check
+//     refuses any other way
 //   - a test map (build-ladder-match) shows the game time at the top: the countdown timer paused and set to the game
 //     second; --clock=off leaves it out, and a mission the server makes never has it
 //   - --defense=none: no defense made by trigger; the melee mode has none (the melee script builds its own)
@@ -51,10 +52,10 @@ function build(name, args) {
   return { out: r.out, trig: triggers(path.join(DIR, name)) };
 }
 
-test("a building made by trigger waits for an empty spot, three tries at most, never repeated (T184)", { skip: !enabled }, () => {
+test("a building made by trigger waits for an empty spot, one trigger a spot, never repeated (T184)", { skip: !enabled }, () => {
   const m = build("t184_make.scx", ["Zerg", "SW", "Terran", "NE", "8", "standard", "t", "--gifts=480:11x2", "--clock=off"]);
   const makes = m.trig.filter(t => t.acts.some(a => a.type === 44 && (DEFENSE.includes(a.u) || HALLS.includes(a.u))));
-  assert.ok(makes.length >= 30, `${makes.length} building triggers`);
+  assert.ok(makes.length >= 10, `${makes.length} building triggers`);
   const perSpot = {};
   for (const t of makes) {
     const c = t.acts.find(a => a.type === 44 && (DEFENSE.includes(a.u) || HALLS.includes(a.u)));
@@ -62,7 +63,7 @@ test("a building made by trigger waits for an empty spot, three tries at most, n
     for (const slot of [0, 1]) assert.ok(t.conds.some(x => x.type === 3 && x.grp === slot && x.u === 229 && x.cmp === 1 && x.amt === 0 && x.loc === c.loc), `no empty check of P${slot + 1} for ${c.u}`);
     perSpot[c.loc] = (perSpot[c.loc] || 0) + 1;
   }
-  assert.ok(Object.values(perSpot).every(n => n === 3), JSON.stringify(perSpot));
+  assert.ok(Object.values(perSpot).every(n => n === 1), JSON.stringify(perSpot));
   // no trigger in the map repeats a Create Unit of a building
   assert.ok(!m.trig.some(t => t.acts.some(a => a.type === 3) && t.acts.some(a => a.type === 44 && (DEFENSE.includes(a.u) || HALLS.includes(a.u)))));
 });
