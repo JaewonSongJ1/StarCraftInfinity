@@ -37,6 +37,8 @@
 
 - **맵 파일**: 기본 맵(`base_maps/original/`)과 테스트용 맵은 저장소에 둔다(사용자 결정 2026-12-24, T125). 전체 맵 풀은 `work/base_maps/`와 Supabase Storage에 둔다. Blizzard 타일셋 원본(cv5·vf4)은 저장소 밖(`work/`)에 둔다. 원본 zip은 고치지 않고, 사용자 실험 폴더(`StarCraftInfinity-MapGenerator`)의 스크립트는 실행하지 않는다.
 - **확인용 맵**은 `C:\Users\jaewon.song\Documents\StarCraft\Maps\T###_test\`에 넣고 `README.txt`에 볼 것을 적는다.
+- **시험 맵에는 화면 위에 경과 시간을 띄운다**(사용자 요청 2026-12-26). 실제 미션에는 넣지 않는다.
+- **트리거로 만들기 전에 빈자리인지 먼저 확인한다**(사용자 요청 2026-12-26). Create Unit이 실패하면 게임 화면에 오류가 뜨므로, 확인 없이 만들거나 성공할 때까지 되풀이하지 않는다.
 - **풀 전체 점검**: 배치·생성 규칙을 바꾸면 공식 풀 2,260미션 전·후 수치를 작업 기록에 표로 남긴다.
 - **런처**는 .NET Framework의 `csc.exe`로 빌드하므로 C# 5 문법만 쓴다. `Program.cs`를 고치면 `StarCraftInfinity.exe`도 다시 빌드해서 함께 커밋한다. 이 파일은 병합이 안 되는 실행 파일이라 한 번에 한 작업만 건드린다.
 - **빌드 확인**: 사용자의 서버가 실행 중이면 `bin/` 파일이 잠겨 빌드가 실패한다. 그럴 때는 `dotnet build tools/ScxTool -c Release -o <임시 폴더>`로 다른 곳에 빌드한다. 사용자의 서버를 끄지 않는다.
