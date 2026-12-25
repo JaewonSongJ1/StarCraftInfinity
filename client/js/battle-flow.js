@@ -14,10 +14,9 @@ async function handleReplayFileObject(file) {
   try {
     const buf = await file.arrayBuffer();
     const replayBase64 = window.LocalFolderBridge.bytesToBase64(new Uint8Array(buf));
-    // A tournament asked for the file after the player picked the outcome (T153).
+    // A tournament asked for the file after its win was reported without one (T153, T185).
     if (isTournamentScenario(getScenario())) {
-      const outcome = takePendingTournamentOutcome();
-      if (outcome) await onTournamentReport(outcome, { replayBase64, replayFileName: file.name });
+      if (takePendingTournamentReport()) await onTournamentReport({ replayBase64, replayFileName: file.name });
       return;
     }
     await onUpdateBattlefield({ replayBase64, replayFileName: file.name });

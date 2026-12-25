@@ -683,11 +683,8 @@ if (window.AuthClient) {
 document.getElementById("btnUpdateBattlefield").addEventListener("click", () => onUpdateBattlefield());
 document.getElementById("btnDebugWin").addEventListener("click", onDebugWin);
 document.getElementById("btnNextMission").addEventListener("click", onNextMission);
-// Tournament match result (T153): the player says how the match went, then the server is told.
-document.getElementById("btnTournamentReport").addEventListener("click", openTournamentResultModal);
-document.getElementById("btnTournamentWin").addEventListener("click", () => onTournamentResultPicked("victory"));
-document.getElementById("btnTournamentLoss").addEventListener("click", () => onTournamentResultPicked("defeat"));
-document.getElementById("btnTournamentResultCancel").addEventListener("click", closeTournamentResultModal);
+// Tournament match result (T185): a won match is reported, as a war mission's win; a lost one is played again from the same file.
+document.getElementById("btnTournamentReport").addEventListener("click", () => { onTournamentReport(); });
 document.getElementById("btnTournamentBuild").addEventListener("click", () => { onTournamentBuild(); });
 document.getElementById("btnInfoClose").addEventListener("click", () => {
   document.getElementById("modalInfo").hidden = true;
@@ -716,10 +713,7 @@ document.addEventListener("keydown", e => {
     document.getElementById("btnTournamentConfirmNo").click();
     return;
   }
-  if (k === "escape" && !document.getElementById("modalTournamentResult").hidden) {
-    document.getElementById("btnTournamentResultCancel").click();
-    return;
-  }
+
   if (k === "escape" && !document.getElementById("modalSwitchRaceConfirm").hidden) {
     document.getElementById("btnSwitchConfirmNo").click();
     return;

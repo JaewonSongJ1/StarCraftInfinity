@@ -12,8 +12,8 @@ const TOURNAMENT_RACE_LETTER = { Terran: "T", Zerg: "Z", Protoss: "P" };
 const tournamentCache = new Map();
 // scenarioId -> "ending" | "bracket": what the map's place shows once the tournament is won
 const tournamentChampionView = new Map();
-// the outcome picked before the replay file picker opened (online, no LastReplay.rep)
-let pendingTournamentOutcome = null;
+// a win report waiting for the replay file the picker asked for (online, no LastReplay.rep)
+let pendingTournamentReport = false;
 // One start, report or rebuild at a time: a second click before the answer would make a second mission
 // (T144 검수 기록 2).
 let tournamentRequestBusy = false;
@@ -453,15 +453,6 @@ function askTournamentConfirm(title, text) {
   });
 }
 
-function openTournamentResultModal() {
-  const modal = document.getElementById("modalTournamentResult");
-  if (modal) modal.hidden = false;
-}
-
-function closeTournamentResultModal() {
-  const modal = document.getElementById("modalTournamentResult");
-  if (modal) modal.hidden = true;
-}
 
 // --- start ---
 
@@ -688,7 +679,6 @@ function renderTournamentCta(sc, tour) {
   const p = tour && tour.progress;
   const champion = !!(p && p.phase === "champion");
   if (panel) panel.hidden = champion || !p;
-  if (typeof syncNewStartsButton === "function") syncNewStartsButton(sc);
   if (!p || champion) return;
   const head = panel ? panel.querySelector(".mission-cta-head") : null;
   if (head) head.style.display = "";
@@ -707,11 +697,8 @@ function renderTournamentCta(sc, tour) {
     if (buildBtn) buildBtn.disabled = false;
     return;
   }
-  const attempt = Number(cm.attempt) || 1;
-  if (titleEl) {
-    titleEl.textContent = t("tn_mission_title", { label: tournamentMatchLabel(tour) })
-      + (attempt >= 2 ? t("tn_attempt", { n: attempt }) : "");
-  }
+  // No "(n번째 도전)" (T185): a lost match is just played again; an attempt count kept in older progress is not shown.
+  if (titleEl) titleEl.textContent = t("tn_mission_title", { label: tournamentMatchLabel(tour) });
   const folder = tournamentDeployFolder(sc, mission);
   if (textEl) textEl.textContent = t("tn_mission_text", { folder, file: mission.fileName });
   updateHowToPlayTooltip(folder, mission.fileName);
@@ -720,11 +707,14 @@ function renderTournamentCta(sc, tour) {
 
 // --- result ---
 
-function onTournamentReport(outcome, uploadedReplay = null) {
-  return runTournamentRequest(() => reportTournamentNow(outcome, uploadedReplay));
+// "경기 결과 업데이트" reports a won match (T185), as "전장 상황 업데이트" does for a war mission: outcome "victory" only.
+// A lost match is not reported; the player plays the same file again. The checks are the war's: no replay found
+// (the picker opens online), a replay older than the match file (not played yet).
+function onTournamentReport(uploadedReplay = null) {
+  return runTournamentRequest(() => reportTournamentNow(uploadedReplay));
 }
 
-async function reportTournamentNow(outcome, uploadedReplay) {
+async function reportTournamentNow(uploadedReplay) {
   const sc = getScenario();
   if (!isTournamentScenario(sc)) return;
   if (location.protocol === "file:") {
@@ -754,7 +744,7 @@ async function reportTournamentNow(outcome, uploadedReplay) {
   if (btn) btn.disabled = true;
   showBusyOverlay(t("tn_busy_report_title"), t("tn_busy_report_text"));
   try {
-    const body = { scenarioId: sc.id, outcome };
+    const body = { scenarioId: sc.id, outcome: "victory" };
     if (hasUpload) {
       body.replayBase64 = replay.replayBase64;
       body.replayFileName = replay.replayFileName || "LastReplay.rep";
@@ -773,9 +763,9 @@ async function reportTournamentNow(outcome, uploadedReplay) {
     }
     if (!res.ok || !data || !data.ok) {
       if (data && data.tournament) rememberTournament(sc.id, data.tournament);
-      // Online there is no LastReplay.rep on the server: ask for the file, then send the same outcome.
+      // Online there is no LastReplay.rep on the server: ask for the file, then report again with it.
       if (res.status === 404 && !hasUpload && !isDebugMode && !(data && data.code)) {
-        pendingTournamentOutcome = outcome;
+        pendingTournamentReport = true;
         toast(t("tn_toast_pick_replay"));
         document.getElementById("inputUploadReplay")?.click();
         return;
@@ -788,16 +778,7 @@ async function reportTournamentNow(outcome, uploadedReplay) {
     }
     rememberTournament(sc.id, data.tournament);
     const p = data.tournament.progress;
-    if (data.action === "retry") {
-      const n = p && p.currentMatch ? p.currentMatch.attempt : 2;
-      // T182: a lost match is made again with other starts (newMission); its new file replaces the old one.
-      if (data.newMission) {
-        await deployTournamentMission(sc, p && p.currentMatch ? p.currentMatch.mission : null);
-        toast(t("tn_toast_retry_new", { n }));
-      } else {
-        toast(t("tn_toast_retry", { n }));
-      }
-    } else if (data.action === "champion") {
+    if (data.action === "champion") {
       tournamentChampionView.set(sc.id, "ending");
       toast(t("tn_toast_champion", { name: p && p.player ? p.player.name : "" }));
     } else {
@@ -862,16 +843,11 @@ async function buildTournamentNow() {
   }
 }
 
-function onTournamentResultPicked(outcome) {
-  closeTournamentResultModal();
-  onTournamentReport(outcome);
-}
-
-// A replay file picked after the server asked for one: the outcome picked before goes with it.
-function takePendingTournamentOutcome() {
-  const o = pendingTournamentOutcome;
-  pendingTournamentOutcome = null;
-  return o;
+// A replay file picked after the server asked for one: true when a win report is waiting for it.
+function takePendingTournamentReport() {
+  const waiting = pendingTournamentReport;
+  pendingTournamentReport = false;
+  return waiting;
 }
 
 // "플레이 종족 변경" in a tournament: another race is a new start, chosen on the intro screen.

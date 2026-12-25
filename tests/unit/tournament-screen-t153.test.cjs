@@ -2,9 +2,9 @@
 //  - the scenario list takes a tournament entry from /api/scenarios without a definition;
 //  - the bracket picture draws what the server sends (empty seats, the player's path, the current match,
 //    scores only when a set is shown, the champion) and puts every server name in as text;
-//  - the inspector and mission panel use the war room's markup with the match words, "(n번째 도전)" from attempt 2;
-//  - starting over or changing race with a tournament in progress asks first; a result is reported with the
-//    outcome the player picked; the war screens stay as they were.
+//  - the inspector and mission panel use the war room's markup with the match words, no attempt count (T185);
+//  - starting over or changing race with a tournament in progress asks first; "경기 결과 업데이트" reports a win
+//    straight away with outcome "victory" only (T185: a lost match is not reported); the war screens stay as they were.
 // Loads the real client scripts (app code included) into a sandbox with a catch-all fake DOM.
 "use strict";
 
@@ -253,12 +253,12 @@ test("the champion bracket: the player's path in race colour, scores, the champi
   assert.ok(svg.includes('text-anchor="end">3</text>'));
 });
 
-test("inspector and mission panel: match words, attempt only from 2, server text as text", () => {
+test("inspector and mission panel: match words, no attempt count, server text as text", () => {
   const app = loadReady();
   app.run(`activeScenarioId = ${JSON.stringify(SC_ID)}; SCENARIOS.push(tournamentScenarioFromListEntry(${JSON.stringify(LIST_ENTRY)}))`);
   app.run(`rememberTournament(${JSON.stringify(SC_ID)}, ${JSON.stringify(tournament())}); renderTournamentRoom(getScenario())`);
   assert.equal(app.el("missionBannerTitle").textContent, "16강 A조 경기 미션이 생성되었습니다.");
-  assert.equal(app.el("missionBannerText").textContent, "StarCraft에서 SCInfinity_Starleague2001 폴더의 SL01_Terran_Ro16.scx 을(를) 고르세요. 이기거나 진 뒤 '경기 결과 업데이트'를 눌러 주세요.");
+  assert.equal(app.el("missionBannerText").textContent, "StarCraft에서 SCInfinity_Starleague2001 폴더의 SL01_Terran_Ro16.scx 을(를) 고르세요. 이긴 뒤 '경기 결과 업데이트'를 눌러 주세요. 졌으면 같은 파일로 다시 하면 됩니다.");
   assert.equal(app.el("wrMissionProgress").textContent, "2001.07.13 · 0 / 6 경기 승리");
   const insp = String(app.el("mapInspector").innerHTML);
   assert.ok(insp.includes("insp-title") && insp.includes("insp-lore"));
@@ -270,12 +270,15 @@ test("inspector and mission panel: match words, attempt only from 2, server text
   for (const s of ["TERRAN-STORY", "ZERG-STORY", "PROTOSS-STORY"]) assert.equal(insp.includes(s), false, s);
   assert.ok(String(app.el("tournamentMap").innerHTML).includes('id="bracketMap"'));
 
-  app.run(`rememberTournament(${JSON.stringify(SC_ID)}, ${JSON.stringify(tournament({ attempt: 3 }))}); renderTournamentRoom(getScenario())`);
-  assert.equal(app.el("missionBannerTitle").textContent, "16강 A조 경기 미션이 생성되었습니다. (3번째 도전)");
+  // older progress that kept losses (attempt 3) is drawn the same, without "(n번째 도전)" (T185)
+  app.run(`var OLD = ${JSON.stringify(tournament({ attempt: 3 }))}; OLD.progress.losses = 2; rememberTournament(${JSON.stringify(SC_ID)}, OLD); renderTournamentRoom(getScenario())`);
+  assert.equal(app.el("missionBannerTitle").textContent, "16강 A조 경기 미션이 생성되었습니다.");
+  assert.equal(app.el("btnTournamentReport").hidden, false);
   // English
   app.run(`applyLanguage("en")`);
   app.run(`renderTournamentRoom(getScenario())`);
-  assert.equal(app.el("missionBannerTitle").textContent, "The 16강 A조 match mission is ready. (attempt 3)");
+  assert.equal(app.el("missionBannerTitle").textContent, "The 16강 A조 match mission is ready.");
+  assert.match(app.el("missionBannerText").textContent, /After you win, click 'Update match result'\. If you lose, just play the same file again\./);
 });
 
 test("a won tournament: the champion scene first, then the bracket; no mission panel", () => {
@@ -316,34 +319,57 @@ test("starting over with a tournament in progress asks first; No sends nothing",
   assert.equal(starts, 2);
 });
 
-test("a result goes with the outcome the player picked; a loss keeps the match, a win moves on", async () => {
+test("the report button sends a win straight away (no outcome to pick); the next match or the title follows", async () => {
   let reply = null;
   const app = loadReady({ "/api/tournament/report": () => reply });
   app.run(`activeScenarioId = ${JSON.stringify(SC_ID)}; SCENARIOS.push(tournamentScenarioFromListEntry(${JSON.stringify(LIST_ENTRY)}))`);
-  app.run(`rememberTournament(${JSON.stringify(SC_ID)}, ${JSON.stringify(tournament())})`);
-  reply = { status: 200, body: { ok: true, action: "retry", tournament: tournament({ attempt: 2 }) } };
-  await app.run(`onTournamentReport("defeat")`);
+  app.run(`rememberTournament(${JSON.stringify(SC_ID)}, ${JSON.stringify(tournament())}); var deployed = 0; deployTournamentMission = async () => { deployed++; }`);
+  // no outcome dialog left in the page or the code
+  const html = fs.readFileSync(path.join(CLIENT_DIR, "index.html"), "utf8");
+  assert.doesNotMatch(html, /modalTournamentResult|btnTournamentLoss|졌습니다/);
+  assert.equal(app.run(`typeof openTournamentResultModal`), "undefined");
+  reply = { status: 200, body: { ok: true, action: "next", tournament: tournament({ stage: "ro8" }) } };
+  await app.run(`onTournamentReport()`);
   const sent = JSON.parse(app.calls.filter(c => c.url.startsWith("/api/tournament/report")).pop().opts.body);
-  assert.deepEqual(sent, { scenarioId: SC_ID, outcome: "defeat" });
-  assert.equal(app.run(`getTournament(${JSON.stringify(SC_ID)}).progress.currentMatch.attempt`), 2);
+  assert.deepEqual(sent, { scenarioId: SC_ID, outcome: "victory" });
+  assert.equal(app.run("deployed"), 1);
   reply = { status: 200, body: { ok: true, action: "champion", tournament: tournament({ phase: "champion" }) } };
-  await app.run(`onTournamentReport("victory")`);
+  await app.run(`onTournamentReport()`);
+  assert.equal(JSON.parse(app.calls.filter(c => c.url.startsWith("/api/tournament/report")).pop().opts.body).outcome, "victory");
   assert.equal(app.run(`tournamentChampionView.get(${JSON.stringify(SC_ID)})`), "ending");
   assert.equal(app.run(`progressMap[${JSON.stringify(SC_ID)}]`), "completed");
 });
 
-test("online without LastReplay.rep: the replay picker opens and the picked outcome goes with the file", async () => {
-  const replies = [{ status: 404, body: { ok: false, error: "리플레이 파일을 찾을 수 없습니다" } }, { status: 200, body: { ok: true, action: "retry", tournament: tournament({ attempt: 2 }) } }];
+test("online without LastReplay.rep: the replay picker opens and the win is sent again with the file", async () => {
+  const replies = [{ status: 404, body: { ok: false, error: "리플레이 파일을 찾을 수 없습니다" } }, { status: 200, body: { ok: true, action: "next", tournament: tournament({ stage: "ro8" }) } }];
   const app = loadReady({ "/api/tournament/report": () => replies.shift() });
   app.run(`activeScenarioId = ${JSON.stringify(SC_ID)}; SCENARIOS.push(tournamentScenarioFromListEntry(${JSON.stringify(LIST_ENTRY)}))`);
-  app.run(`rememberTournament(${JSON.stringify(SC_ID)}, ${JSON.stringify(tournament())}); var picks = 0; document.getElementById("inputUploadReplay").click = () => { picks++; }`);
-  await app.run(`onTournamentReport("defeat")`);
+  app.run(`rememberTournament(${JSON.stringify(SC_ID)}, ${JSON.stringify(tournament())}); var picks = 0; document.getElementById("inputUploadReplay").click = () => { picks++; }; deployTournamentMission = async () => {}`);
+  await app.run(`onTournamentReport()`);
   assert.equal(app.run("picks"), 1);
-  assert.equal(app.run("pendingTournamentOutcome"), "defeat");
-  await app.run(`onTournamentReport(takePendingTournamentOutcome(), { replayBase64: "QUJD", replayFileName: "a.rep" })`);
+  assert.equal(app.run("pendingTournamentReport"), true);
+  // the picked file goes the way battle-flow.js hands it on
+  app.run(`window.LocalFolderBridge = { bytesToBase64: () => "QUJD" }`);
+  await app.run(`handleReplayFileObject({ name: "a.rep", size: 3, arrayBuffer: async () => new ArrayBuffer(3) })`);
   const sent = JSON.parse(app.calls.filter(c => c.url.startsWith("/api/tournament/report")).pop().opts.body);
-  assert.deepEqual(sent, { scenarioId: SC_ID, outcome: "defeat", replayBase64: "QUJD", replayFileName: "a.rep" });
-  assert.equal(app.run("pendingTournamentOutcome"), null);
+  assert.deepEqual(sent, { scenarioId: SC_ID, outcome: "victory", replayBase64: "QUJD", replayFileName: "a.rep" });
+  assert.equal(app.run("pendingTournamentReport"), false);
+  // a file picked with no report waiting sends nothing
+  const before = app.calls.length;
+  await app.run(`handleReplayFileObject({ name: "b.rep", size: 3, arrayBuffer: async () => new ArrayBuffer(3) })`);
+  assert.equal(app.calls.length, before);
+});
+
+test("pressed by mistake: a connected Maps folder whose last replay is older than the match file sends nothing", async () => {
+  const app = loadReady({ "/api/tournament/report": () => ({ status: 200, body: { ok: true, action: "next", tournament: tournament({ stage: "ro8" }) } }) });
+  app.run(`activeScenarioId = ${JSON.stringify(SC_ID)}; SCENARIOS.push(tournamentScenarioFromListEntry(${JSON.stringify(LIST_ENTRY)})); isDebugMode = false`);
+  const t = tournament();
+  t.progress.currentMatch.mission.generatedAtUtc = "2026-12-26T10:00:00Z";
+  app.run(`rememberTournament(${JSON.stringify(SC_ID)}, ${JSON.stringify(t)}); var toasts = []; toast = m => toasts.push(String(m));
+    window.LocalFolderBridge = { getStatus: () => ({ connected: true }), readLastReplay: async () => ({ ok: true, replayBase64: "QUJD", fileName: "LastReplay.rep", lastModified: Date.parse("2026-12-26T09:00:00Z") }) }`);
+  await app.run(`onTournamentReport()`);
+  assert.equal(app.calls.filter(c => c.url.startsWith("/api/tournament/report")).length, 0);
+  assert.match(app.json("toasts").pop(), /아직 이 경기를 하지 않았습니다/);
 });
 
 test("the war screens keep their own path: renderWarRoom and renderMap only hand a tournament on", () => {
@@ -403,15 +429,15 @@ test("start and report are sent once even when clicked twice before the answer",
   let starts = 0, reports = 0;
   const app = loadReady({
     "/api/tournament/start": async () => { starts++; await tick(30); return { status: 200, body: { ok: true, action: "started", tournament: tournament() } }; },
-    "/api/tournament/report": async () => { reports++; await tick(30); return { status: 200, body: { ok: true, action: "retry", tournament: tournament({ attempt: 2 }) } }; }
+    "/api/tournament/report": async () => { reports++; await tick(30); return { status: 200, body: { ok: true, action: "next", tournament: tournament() } }; }
   });
   app.run(`activeScenarioId = ${JSON.stringify(SC_ID)}; SCENARIOS.push(tournamentScenarioFromListEntry(${JSON.stringify(LIST_ENTRY)}))`);
   await Promise.all([app.run(`startTournamentFromIntro(getScenario(), null)`), app.run(`startTournamentFromIntro(getScenario(), null)`)]);
   assert.equal(starts, 1);
-  await Promise.all([app.run(`onTournamentReport("defeat")`), app.run(`onTournamentReport("defeat")`)]);
+  await Promise.all([app.run(`onTournamentReport()`), app.run(`onTournamentReport()`)]);
   assert.equal(reports, 1);
   // and the next click after the answer goes through
-  await app.run(`onTournamentReport("defeat")`);
+  await app.run(`onTournamentReport()`);
   assert.equal(reports, 2);
 });
 
@@ -425,7 +451,7 @@ test("a win whose next mission could not be made: the server's state is taken, t
   });
   app.run(`activeScenarioId = ${JSON.stringify(SC_ID)}; SCENARIOS.push(tournamentScenarioFromListEntry(${JSON.stringify(LIST_ENTRY)})); activeScreen = "warroom"`);
   app.run(`rememberTournament(${JSON.stringify(SC_ID)}, ${JSON.stringify(tournament())})`);
-  await app.run(`onTournamentReport("victory")`);
+  await app.run(`onTournamentReport()`);
   assert.equal(app.run(`getTournament(${JSON.stringify(SC_ID)}).progress.phase`), "needs_mission");
   assert.equal(app.el("btnTournamentBuild").hidden, false);
 });
