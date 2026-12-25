@@ -374,8 +374,6 @@ function renderAboutPage() {
   const slide = ABOUT_SLIDES[aboutPageIndex];
   const img = document.getElementById("aboutSlideImg");
   if (img) img.src = slide.img;
-  const badge = document.getElementById("aboutPageBadge");
-  if (badge) badge.textContent = `${aboutPageIndex + 1} / ${total}`;
   const kicker = document.getElementById("aboutSlideKicker");
   if (kicker) kicker.textContent = t(slide.kickerKey);
   const title = document.getElementById("aboutSlideTitle");

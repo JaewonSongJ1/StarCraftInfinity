@@ -296,10 +296,6 @@ function aiSourceTier(source) {
   return "";
 }
 
-function aiSourceLabel(source) {
-  const tier = aiSourceTier(source);
-  return tier ? t(`ai_source_${tier}`) : "";
-}
 
 // Two chips next to "미션이 생성되었습니다": what made the mission, and the key or today's count.
 function renderMissionAiSource() {

@@ -34,9 +34,8 @@ async function runTournamentRequest(fn) {
   return true;
 }
 
-function tnEsc(s) {
-  return String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-}
+// HTML escaping: the one in champion-scene.js (loaded before this file).
+const tnEsc = ChampionScene.esc;
 
 function isTournamentScenario(sc) {
   return !!sc && sc.type === "tournament";

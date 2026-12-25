@@ -866,7 +866,6 @@ body {
   margin-bottom: 14px;
 }
 
-.player-stats-grid[hidden],
 .profile-guest-box[hidden] {
   display: none;
 }

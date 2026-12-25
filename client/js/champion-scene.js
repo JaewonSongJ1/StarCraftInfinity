@@ -12,7 +12,8 @@
 (function (global) {
   "use strict";
   const RACE = { Terran: { color: "#3b82f6" }, Zerg: { color: "#a855f7" }, Protoss: { color: "#f59e0b" } };
-  const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[ch]));
+  // HTML text and attribute escaping, shared with tournament.js (tnEsc).
+  const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]));
 
   const CSS = `
 .cs-stage { position: relative; width: 100%; aspect-ratio: 860 / 500; max-height: 76vh; overflow: hidden; border-radius: 4px; background: #000; container-type: size; }
@@ -234,5 +235,5 @@
     document.head.appendChild(st);
   }
 
-  global.ChampionScene = { html, injectCss, css: CSS };
+  global.ChampionScene = { html, injectCss, css: CSS, esc };
 })(typeof window !== "undefined" ? window : globalThis);
