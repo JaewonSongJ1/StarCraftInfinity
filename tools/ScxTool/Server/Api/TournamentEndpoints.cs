@@ -86,9 +86,10 @@ public static partial class CampaignServer
                 return true;
             }
             string outcome = (body["outcome"]?.ToString() ?? "").Trim().ToLowerInvariant();
-            if (outcome is not ("victory" or "defeat"))
+            // T186: only a win is reported; a lost match is just played again with the same file (nothing saved)
+            if (outcome != "victory")
             {
-                WriteJson(ctx.Response, 400, new { ok = false, code = "bad_outcome", error = "결과는 victory 또는 defeat여야 합니다." });
+                WriteJson(ctx.Response, 400, new { ok = false, code = "bad_outcome", error = "결과는 victory만 보고할 수 있습니다." });
                 return true;
             }
             bool debugWin = string.Equals(QueryValue(ctx, "debugWin"), "true", StringComparison.OrdinalIgnoreCase);
@@ -103,22 +104,6 @@ public static partial class CampaignServer
             string now = DateTime.UtcNow.ToString("o");
             state.History.Add(new TournamentHistoryEntry { MatchId = match.Id, Outcome = outcome, AtUtc = now, Duration = rec.Duration, Apm = rec.Apm, Source = rec.Source });
             var record = state.Record(match.Id);
-            if (outcome == "defeat")
-            {
-                // T182: the same match again, made anew with other starts (not the last pair); when that fails, the same file
-                record.Losses++;
-                var last = state.CurrentMission;
-                (string, string)? lastStarts = last?.PlayerStart != null && last.OpponentStart != null
-                    ? (last.PlayerStart, last.OpponentStart) : (match.Start.Player, match.Start.Opponent);
-                var again = BuildTournamentMatch(r, def, route, state, match, lastStarts);
-                bool remade = again.Error == null && again.Mission != null;
-                if (remade) state.CurrentMission = again.Mission;
-                else Console.WriteLine($"[대회] {match.Id} 재도전: 새 자리로 만들지 못해 같은 파일로 다시 합니다");
-                TournamentRepository.SaveState(workspaceRoot, state, userId);
-                WriteJson(ctx.Response, 200, TournamentAnswer("retry", def, state, rec, newMission: remade));
-                return true;
-            }
-
             record.Wins = 1;
             record.WonAtUtc = now;
             int idx = route.Matches.FindIndex(m => m.Id == match.Id);
@@ -236,11 +221,11 @@ public static partial class CampaignServer
     }
 
     /// <summary>A match's mission file (LadderMatch on the tournament's own map) with its briefing; its starts drawn anew
-    /// (T182), not <paramref name="avoid"/> (a retry's last pair).</summary>
+    /// each time a file is made (T182).</summary>
     private static TournamentBuild BuildTournamentMatch(RequestScope r, TournamentDefinition def, TournamentRoute route, TournamentState state,
-        TournamentMatch match, (string Player, string Opponent)? avoid = null)
+        TournamentMatch match)
     {
-        var starts = TournamentStarts.Pick(def, match, Random.Shared, avoid);
+        var starts = TournamentStarts.Pick(def, match, Random.Shared);
         string ws = r.WorkspaceRoot;
         var found = TournamentRepository.FindMap(ws, def, match.Map);
         bool simulated = found == null;
@@ -336,12 +321,11 @@ public static partial class CampaignServer
         return new(rep.DurationFormatted, rep.Players.FirstOrDefault()?.Apm ?? 0, source);
     }
 
-    private static object TournamentAnswer(string action, TournamentDefinition def, TournamentState state, MatchReplay? rec, bool? newMission = null) => new
+    private static object TournamentAnswer(string action, TournamentDefinition def, TournamentState state, MatchReplay? rec) => new
     {
         ok = true,
         debug = _debugMode,
         action,
-        newMission,   // T182, retry only: true when the match was made anew with other starts (download it again), false: the same file
         tournament = TournamentView(def, state),
         duration = rec?.Duration,
         apm = rec?.Apm,

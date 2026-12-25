@@ -211,7 +211,7 @@ bracket.stages[]:
 
 ## 11. 역할별로 할 일 (제안)
 
-- **서버-AI**: `type`으로 캠페인 시작을 나눈다. 진행 상태는 종족, 현재 경기 id, 경기별 승패 횟수(재도전 포함)면 된다. 경기 전 브리핑은 8절처럼 데이터로 만든다(AI 없음, T162).
+- **서버-AI**: `type`으로 캠페인 시작을 나눈다. 진행 상태는 종족, 현재 경기 id, 경기별 이긴 기록이면 된다(T186부터 진 것은 보고하지 않는다). 경기 전 브리핑은 8절처럼 데이터로 만든다(AI 없음, T162).
 - **서버-맵**: 경기의 `map`·`start`·`strength`를 `build-ladder-match`의 맵·시작 위치·단계·성향으로 넘긴다. 맵 4개를 저장소에 넣은 뒤 `tournament.maps[].file`을 채운다(콘텐츠).
 - **클라이언트·디자인**: 대진표는 `bracket`에 `bracketEdits`와 플레이어가 이긴 경기를 덮어 그린다. 시나리오 고르기 화면에 `selectNote`, 끝날 때 `ending.text`. `notice`와 `finePrint`는 null이면 그리지 않는다.
 
@@ -226,7 +226,7 @@ bracket.stages[]:
 
 ## 13. 서버 요청·응답 (T144)
 
-서버-AI가 정한 대회 타입의 주소와 모양이다. 클라이언트·디자인은 이 절을 보고 화면을 준비한다. 대회는 아래 `/api/tournament/...`만 쓴다. 전쟁 타입의 주소에 대회 id를 넣으면 대회 저장은 바뀌지 않는다: `/api/start-campaign`, `/api/scenario-state`, `/api/generate-next-mission`, `/api/switch-race`, `/api/complete-mission`(승리)은 404이고, `/api/complete-mission`(패배)·`/api/scenario-settings`·`/api/state`는 전쟁 타입처럼 200으로 답하지만 대회 진행은 읽지도 쓰지도 않는다. `/api/reset-campaign {scenarioId}`만 대회 진행을 지운다(13.5).
+서버-AI가 정한 대회 타입의 주소와 모양이다. 클라이언트·디자인은 이 절을 보고 화면을 준비한다. 대회는 아래 `/api/tournament/...`만 쓴다. 전쟁 타입의 주소에 대회 id를 넣으면 대회 저장은 바뀌지 않는다: `/api/start-campaign`, `/api/scenario-state`, `/api/generate-next-mission`, `/api/switch-race`, `/api/complete-mission`(승리)은 404이고, `/api/complete-mission`(패배, 전쟁 타입의 재도전)·`/api/scenario-settings`·`/api/state`는 전쟁 타입처럼 200으로 답하지만 대회 진행은 읽지도 쓰지도 않는다. `/api/reset-campaign {scenarioId}`만 대회 진행을 지운다(13.5).
 
 ### 13.1 목록 (T170: 로컬과 온라인 모두 공개)
 
@@ -266,7 +266,7 @@ tournament: {
       historyKind: "real" | "hypothetical",
       realSeat,                            // 가정한 경기에서 플레이어가 대신 앉은 실제 선수, 아니면 null
       realRecord,                          // history.note. 이긴 경기에서만 채운다(그 전에는 결과가 드러나서 null)
-      wins, losses                         // 이 경기를 이긴 수(0 또는 1), 진 수(재도전 횟수)
+      wins, losses                         // 이 경기를 이긴 수(0 또는 1), 진 수(T186 전에 보고된 것만. 이제 늘지 않는다)
     } ],
     currentMatch: null | {
       id, stageName, set, date, opponent, map: {id, name},
@@ -278,7 +278,7 @@ tournament: {
       briefing: { line, objectives: [2줄] }   // T162: 미션의 캐스터 한 줄과 목표(8절). 미션이 없으면 null
     },
     ending: null | { text, finePrint, art: {note, file} },   // 우승했을 때만. finePrint는 null일 수 있다
-    results: [ {matchId, outcome: "victory" | "defeat", atUtc, duration, apm, source} ]   // 보고한 경기 기록(재도전 포함)
+    results: [ {matchId, outcome: "victory" | "defeat", atUtc, duration, apm, source} ]   // 보고한 경기 기록. "defeat"는 T186 전에 저장된 진행에만 있다
   },
   bracket: null | 대진표(13.6)
 }
@@ -298,22 +298,20 @@ tournament: {
 
 - AI를 부르지 않고 저장을 바꾸지 않는다.
 
-### 13.5 결과 보고와 재도전, 엔딩
+### 13.5 결과 보고와 엔딩
 
-`POST /api/tournament/report` `{ scenarioId, outcome: "victory" | "defeat", replayBase64?, replayFileName? }`
+`POST /api/tournament/report` `{ scenarioId, outcome: "victory", replayBase64?, replayFileName? }`
 
 - 경기 기록(시간, APM)은 전쟁 타입처럼 읽는다: 올린 리플레이, 없으면 로컬의 LastReplay.rep, 디버그 모드의 `?debugWin=true`는 모의 승리. 리플레이가 미션보다 오래되었으면 409 `notPlayed`.
 - **이겼을 때**: 그 경기를 이긴 것으로 적고 다음 경기의 미션과 브리핑을 만든다. 응답 `action: "next_match"`.
   마지막 경기를 이기면 미션을 만들지 않고 `action: "champion"`, `progress.phase: "champion"`, `progress.ending`이 채워진다.
-- **졌을 때(재도전)**: 진 횟수를 올리고, 같은 경기를 시작 자리만 다시 뽑아(직전 짝은 빼고) 새 미션 파일로 만든다(T182). 파일 이름, 브리핑, 상대, 세기는 같다. AI를 부르지 않는다. 응답 `action: "retry"`, `newMission: true`, `currentMatch.attempt`가 하나 늘고 `currentMatch.start`·`mission.generatedAtUtc`가 바뀐다. 새로 만들지 못하면 같은 파일 그대로 `newMission: false`. 따로 부를 재도전 주소는 없다.
+- **졌을 때**: 보고하지 않는다(T186, 사용자 결정). 진 경기는 그냥 진 미션이고, 같은 파일로 다시 하면 된다. `outcome`이 `"victory"`가 아니면(`"defeat"` 포함) 400 `bad_outcome`이고 아무것도 저장하지 않는다. T186 전에 저장된 진 수(`losses`)와 `"defeat"` 기록은 그대로 읽고 지우지 않는다(`attempt`는 그 진 수 + 1).
 - 우승한 뒤의 보고는 409 `tournament_finished`. 지금 경기의 미션이 없으면(`phase: "needs_mission"`) 409 `no_mission`.
 - **다음 경기를 만들지 못했을 때**: 이긴 것은 저장되고 지금 경기는 다음 경기로 넘어가지만 미션은 없다(`phase: "needs_mission"`, `currentMatch.mission`·`briefing` null). 오류는 500 `tournament_map_missing`(맵 파일이 없음) 또는 500 `tournament_build_failed`(미션 파일을 만들다 실패).
 - **경기 다시 만들기**: `POST /api/tournament/build` `{ scenarioId }`. 미션이 없을 때만 지금 경기의 미션과 브리핑을 만든다. 응답 `action: "rebuilt"`. 이미 미션이 있으면 409 `mission_exists`, 진행이 없으면 404 `no_progress`, 우승 뒤에는 409 `tournament_finished`.
 - 응답: `{ ok, action, tournament, duration, apm, source }`
 
 처음부터 다시 하기는 전쟁 타입과 같은 `POST /api/reset-campaign` `{ scenarioId }`이다.
-
-- 새 파일은 같은 이름으로 그 계정의 저장 공간(온라인은 Storage의 그 계정 폴더)과 로컬 Maps 폴더의 같은 파일을 바꾼다. 다른 계정의 파일은 건드리지 않는다. 온라인에서 화면이 새 파일을 내려받게 하는 일은 클라이언트가 `newMission`을 보고 한다.
 
 ### 13.6 대진표(`bracket`)
 
@@ -353,11 +351,12 @@ tournament: {
 
 ## 14. 시작 자리 (T182)
 
-- **스타리그**: 경기 미션 파일을 만들 때마다(시작, 다음 경기, 경기 다시 만들기, 진 뒤 재도전) 플레이어와 상대의 자리를 그 맵의 시작 자리 가운데서 무작위로 고른다(`TournamentStarts.Pick`). 둘은 다른 자리이고, `excludedStarts`의 짝은 쓰지 않는다. 재도전에서는 직전 짝을 빼고 고른다. 고른 자리는 진행의 `currentMission.playerStart`·`opponentStart`에 남는다. 명령줄 `build-tournament-match ... --seed=N`은 서버처럼 뽑고, 같은 씨앗이면 같은 자리다(씨앗이 없으면 자료의 `start`).
+- **스타리그**: 경기 미션 파일을 만들 때마다(시작, 다음 경기, 경기 다시 만들기) 플레이어와 상대의 자리를 그 맵의 시작 자리 가운데서 무작위로 고른다(`TournamentStarts.Pick`). 둘은 다른 자리이고, `excludedStarts`의 짝은 쓰지 않는다. 고른 자리는 진행의 `currentMission.playerStart`·`opponentStart`에 남는다. 명령줄 `build-tournament-match ... --seed=N`은 서버처럼 뽑고, 같은 씨앗이면 같은 자리다(씨앗이 없으면 자료의 `start`).
 - 멀티 자리, 방어 자리(T179), 정한 시각 공격, 드랍, gg 조건은 빌드할 때 실제 자리에서 계산하므로 자리가 바뀌어도 맞는다. 네 맵의 모든 자리 짝(12개씩)을 세 종족 짝으로 8단계까지 만들어 미션 검사를 했다(144개 모두 문제 없음, T182).
   - 네오 레가시 오브 차에서 상대가 SE이면 미네랄 쪽 방어 자리가 본진과 이어지지 않은 구석에 잡혀 검사에서 걸렸다. 방어 자리는 이제 그 기지와 같은 지상 영역에서만 고른다.
   - 라그나로크의 옆 자리 짝(SW–NW, NE–SE)은 컴퓨터 쪽에 멀티 자리가 없어 앞마당과 앞마당 방어가 빠지므로 `excludedStarts`로 뺐다. 네오 홀 오브 발할라는 어느 짝이든 섬 맵(공중 공격)이다.
-- **전쟁 시나리오**: 미션을 새로 만들 때 자리를 섞는 것은 전과 같다. 진 것을 보고하면(`/api/complete-mission`, `outcome: "defeat"`) 저장된 스펙으로 같은 미션을 자리만 다시 섞어(직전 배치는 피해서) 같은 파일 이름으로 새로 만든다. 맵, 임무, 브리핑, 적 세력과 세기는 그대로이고 AI를 부르지 않는다(하루 한도도 쓰지 않는다). 브리핑은 빌드 전에 쓰이고 시작 위치를 말하지 않으므로(T027) 모든 미션 종류를 다시 만들 수 있다. 응답에 `newMission`을 넣고, `currentMission.assignedCorners`·`startClock`·`generatedAtUtc`가 바뀐다. 스펙이나 기본 맵이 이 서버에 없으면(온라인에서 스펙은 그 인스턴스의 디스크에만 있다) 같은 파일로 재도전한다.
+- **전쟁 시나리오**: 미션을 새로 만들 때 자리를 섞는다(전과 같다). 진 것을 보고하면(`/api/complete-mission`, `outcome: "defeat"`) 같은 파일로 다시 한다(T182 전처럼, T186).
+- **같은 시나리오 안에서 다시 할 때는 자리를 바꾸지 않는다. 리셋하고 새로 시작하면 그때마다 자리를 새로 뽑는다**(T186, 사용자 결정). 스타리그는 시작할 때 첫 경기 파일을, 전쟁은 첫 미션 파일을 새로 만들며 자리를 뽑으므로 따로 할 일은 없다. 리셋 뒤 여러 번 새로 시작하면 자리가 한 가지로만 나오지 않는 것을 테스트로 확인한다.
+- T182 뒤에 넣었던 "결과 보고 없이 자리만 바꾸기"(`POST /api/mission/new-starts`)와 진 뒤 자리를 바꿔 다시 만들기(전쟁·대회)는 T186에서 뺐다. 그 주소는 이제 없다(404).
 - **미션 파일 하나 안에서는 자리가 고정이다.** 순정 .scx에도 세력의 "시작 위치 무작위"(FORC 속성) 설정이 있어 결과를 보고하지 않고 같은 파일을 다시 열 때도 섞을 수는 있다. 그러나 그러면 게임이 시작 위치를 바꾼 뒤에도 트리거의 로케이션(본진 감시 상자, 멀티·방어 자리, 공격 출발점, 드랍 자리)은 빌드 때의 자리에 그대로 있어 맞지 않는다. 그래서 쓰지 않는다.
-- **결과 보고 없이 자리만 바꾸기**: `POST /api/mission/new-starts` `{ scenarioId }`(전쟁·대회 공통, 로그인 필요). 지금 미션을 직전과 다른 자리로 다시 만든다. 기록, 진 수(`attempt`), 하루 한도는 그대로이고 AI를 부르지 않는다. 답 `{ ok, newMission, message }`와 전쟁은 `worldState`, 대회는 `tournament`(다른 답과 같은 모양). 다시 만들 수 없으면 `newMission: false`와 쉬운 이유, 파일은 그대로. 진행이 없으면 대회 404 `no_progress`·409 `no_mission`·409 `tournament_finished`, 전쟁 404 `no_mission`, 끝난 전쟁 미션은 409 `mission_done`.
 - 서버에서 미션을 만드는 동안 빌더의 긴 단계 기록은 그 요청에서만 끈다(`QuietConsole`, 요청의 비동기 흐름 단위). 전에는 `Console.SetOut`을 바꿨다 되돌려서 요청이 겹치면 서버 로그가 계속 꺼질 수 있었다.

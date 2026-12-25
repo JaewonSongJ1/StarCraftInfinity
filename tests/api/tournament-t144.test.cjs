@@ -1,4 +1,4 @@
-// T144: the tournament scenario type on the server (docs/TOURNAMENT_SCENARIO.md 13): start, report and retry, the
+// T144: the tournament scenario type on the server (docs/TOURNAMENT_SCENARIO.md 13): start, report (wins only, T186), the
 // ending, the bracket with results hidden by the match day, saves (local files and Supabase), the pre-match briefing
 // (T162: the caster's one line and two objectives from the data, no AI: a fake AI counts any call), and the list (T170: public
 // online too, scenario.json with "type": "tournament"). Online play with accounts is tested at the end (T170).
@@ -360,7 +360,7 @@ test("the bracket follows each route's edits; the seats of a stage not yet reach
   assertHidden(tt);
 });
 
-test("a defeat replays the same match made again with other starts: same file name and briefing, no AI call, the attempt counts up (T144, T182)", { skip: !enabled }, async () => {
+test("a defeat is not reported: 400 bad_outcome, nothing saved, the same file played again; no AI call (T144, T186)", { skip: !enabled }, async () => {
   const who = "retry1";
   const before = ai.calls;
   let r = await start(S, who, "Zerg");
@@ -369,32 +369,34 @@ test("a defeat replays the same match made again with other starts: same file na
   // T162: no AI field and no trial in the answer
   for (const k of ["aiUsed", "aiSource", "trial", "aiNote"]) assert.ok(!(k in r), `${k} in the answer`);
   assert.equal(ai.calls, before);
-  r = await report(S, who, "defeat");
-  assert.equal(r.action, "retry");
-  let cur = r.tournament.progress.currentMatch;
+  for (let i = 0; i < 2; i++) {
+    const lost = await call(S.B, "POST", "/api/tournament/report?debugWin=true", { headers: user(who), body: { scenarioId: SC, outcome: "defeat" } });
+    assert.equal(lost.status, 400, lost.text);
+    assert.equal(lost.json.code, "bad_outcome");
+    assert.ok(!("newMission" in lost.json));
+  }
+  const kept = (await state(S, who)).json.tournament.progress;
+  let cur = kept.currentMatch;
   assert.equal(cur.id, first.id);
-  assert.equal(cur.attempt, 2);
-  assert.equal(r.newMission, true, "made anew");
+  assert.equal(cur.attempt, 1, "a loss was counted");
   assert.equal(cur.mission.fileName, first.mission.fileName);
-  assert.notEqual(cur.mission.generatedAtUtc, first.mission.generatedAtUtc);
-  assert.ok(startOk(cur.map.id, cur.start) && startOk(first.map.id, first.start));
-  assert.notDeepEqual(cur.start, first.start, "the last attempt's starts again");
+  assert.equal(cur.mission.generatedAtUtc, first.mission.generatedAtUtc, "the match was made again");
+  assert.deepEqual(cur.start, first.start);
+  assert.ok(startOk(cur.map.id, cur.start));
   assert.deepEqual(cur.briefing, first.briefing);
-  assert.equal(ai.calls, before, "the AI was asked for a retry");
+  assert.equal(kept.results.length, 0, "a result was saved");
+  assert.equal(kept.matches[0]?.losses ?? 0, 0);
+  assert.equal(ai.calls, before, "the AI was asked");
   if (HAS_MAPS) {
     const file = await download(S, who, cur.mission);
     const chk = spawnSync("dotnet", [SCXTOOL, "check-mission", file], { encoding: "utf8" });
     assert.equal(chk.status, 0, chk.stdout + chk.stderr);
   }
-  r = await report(S, who, "defeat");
-  assert.equal(r.tournament.progress.currentMatch.attempt, 3);
-  assert.notDeepEqual(r.tournament.progress.currentMatch.start, cur.start);
-  assert.equal(r.tournament.progress.matches[0].losses, 2);
   r = await report(S, who, "victory");
   assert.equal(r.action, "next_match");
   assert.equal(r.tournament.progress.matches[0].wins, 1);
   assert.equal(ai.calls, before);
-  assert.equal(r.tournament.progress.results.length, 3);
+  assert.equal(r.tournament.progress.results.length, 1);
   // a report without a replay (no debugWin) on this PC: there is none
   const nr = await call(S.B, "POST", "/api/tournament/report", { headers: user(who), body: { scenarioId: SC, outcome: "victory" } });
   assert.equal(nr.status, 404, nr.text);
@@ -559,7 +561,6 @@ test("a saved tournament goes on after the server restarts; war campaigns and th
   const who = "resume1";
   await start(S, who, "Protoss", NONE);
   await report(S, who, "victory", NONE);
-  await report(S, who, "defeat", NONE);
   // a war campaign of the same player in between
   const war = await call(S.B, "POST", "/api/start-campaign", { headers: user(who), body: { scenarioId: "taros_iv", race: "Terran", missionLimit: 10, enableVoice: false } });
   assert.equal(war.status, 200, war.text);
@@ -577,7 +578,7 @@ test("a saved tournament goes on after the server restarts; war campaigns and th
   const p = st.json.tournament.progress;
   assert.equal(p.race, "Protoss");
   assert.equal(p.currentMatchId, "p2");
-  assert.equal(p.currentMatch.attempt, 2);
+  assert.equal(p.currentMatch.attempt, 1);
   assert.equal(p.matches[0].status, "won");
   // the war campaign is still there, untouched
   const ws = await call(S.B, "GET", "/api/scenario-state?scenarioId=taros_iv", { headers: user(who) });
@@ -677,13 +678,12 @@ test("online: accounts play the tournament to the end with uploaded replays, eac
   assert.equal(r.status, 404, r.text);
   assert.ok(!r.json.code, r.text);
   assert.equal((await call(on.B, "POST", "/api/tournament/report?debugWin=true", { headers: A.headers, body: { scenarioId: SC, outcome: "victory" } })).status, 403);
-  // a lost match with its replay: the same match again, the same file
+  // a lost match is not reported, even with its replay (T186): the same match and file, nothing saved
   r = await post(A.headers, "report", { outcome: "defeat", ...replay });
-  assert.equal(r.status, 200, r.text);
-  assert.equal(r.json.action, "retry");
-  assert.equal(r.json.source, "uploaded_replay");
-  cur = r.json.tournament.progress.currentMatch;
-  assert.equal(cur.attempt, 2);
+  assert.equal(r.status, 400, r.text);
+  assert.equal(r.json.code, "bad_outcome");
+  cur = (await st(A.headers)).json.tournament.progress.currentMatch;
+  assert.equal(cur.attempt, 1);
   assert.equal(cur.mission.fileName, first);
   // six wins with replays: the title
   for (let i = 0; i < 6; i++) {
@@ -737,34 +737,32 @@ test("the Docker image takes the tournament's data and maps (T170)", () => {
   for (const m of DATA.tournament.maps) assert.ok(tracked.some(f => f.startsWith(`scenarios/${SC}/maps/`) && f.endsWith(".scx") && f.includes(m.id)), `${m.id} map is not in Git`);
 });
 
-test("new starts without a result: the match made again with other starts, the record and attempt kept; the server log survives overlapping builds (T182)", { skip: !enabled }, async () => {
+test("a tournament started again after a reset draws its starts anew; builds at once keep the server log (T182, T186)", { skip: !enabled }, async () => {
   const before = ai.calls;
-  const who = ["starts1", "starts2", "starts3"];
-  const firsts = [];
-  for (const w of who) firsts.push((await start(S, w, "Terran", NONE)).tournament.progress.currentMatch);
-  // three at once: each builds with the builder's log silenced for its own request only
-  const answers = await Promise.all(who.map(w => call(S.B, "POST", "/api/mission/new-starts", { headers: { ...user(w), ...NONE }, body: { scenarioId: SC } })));
-  answers.forEach((r, k) => {
-    assert.equal(r.status, 200, r.text);
-    assert.equal(r.json.newMission, true, r.json.message);
-    const cur = r.json.tournament.progress.currentMatch;
-    assert.equal(cur.id, firsts[k].id);
-    assert.equal(cur.attempt, 1, "the attempt counts only losses");
-    assert.equal(cur.mission.fileName, firsts[k].mission.fileName);
-    assert.notEqual(cur.mission.generatedAtUtc, firsts[k].mission.generatedAtUtc);
-    assert.ok(startOk(cur.map.id, cur.start));
-    assert.notDeepEqual(cur.start, firsts[k].start);
-    assert.equal(r.json.tournament.progress.results.length, 0, "no result recorded");
-  });
+  // one player: reset and a new start, several times; more than one pair, never an excluded one
+  const who = "resetstarts";
+  const seen = new Set();
+  for (let i = 0; i < 6; i++) {
+    await call(S.B, "POST", "/api/reset-campaign", { headers: user(who), body: { scenarioId: SC } });
+    const cur = (await start(S, who, "Terran", NONE)).tournament.progress.currentMatch;
+    assert.equal(cur.attempt, 1);
+    assert.ok(startOk(cur.map.id, cur.start), JSON.stringify(cur.start));
+    seen.add(`${cur.start.player}-${cur.start.opponent}`);
+  }
+  assert.ok(seen.size >= 2, `one pair for six new starts: ${[...seen]}`);
+  // three players at once: each builds with the builder's log silenced for its own request only (QuietConsole)
+  const three = ["starts1", "starts2", "starts3"];
+  const answers = await Promise.all(three.map(w => call(S.B, "POST", "/api/tournament/start", { headers: { ...user(w), ...NONE }, body: { scenarioId: SC, race: "Zerg" } })));
+  for (const r of answers) assert.equal(r.status, 200, r.text);
   assert.equal(ai.calls, before, "the AI was asked");
   // the log goes on after them (a later request's line is there)
-  await report(S, who[0], "victory", NONE);
+  const mark = fs.readFileSync(S.logFile, "utf8").length;
+  await report(S, three[0], "victory", NONE);
   await new Promise(r => setTimeout(r, 300));
-  const log = fs.readFileSync(S.logFile, "utf8");
-  assert.equal((log.match(/\[자리 바꾸기\] 대회/g) || []).length >= 3, true, "the new-starts lines");
-  assert.match(log.slice(log.lastIndexOf("[자리 바꾸기]")), /\[대회\] t1 승리/, "the server log stopped after the overlapping builds");
-  // no progress: as the other tournament calls
-  const none = await call(S.B, "POST", "/api/mission/new-starts", { headers: { ...user("starts-none"), ...NONE }, body: { scenarioId: SC } });
-  assert.equal(none.status, 404);
-  assert.equal(none.json.code, "no_progress");
+  const log = fs.readFileSync(S.logFile, "utf8").slice(mark);
+  assert.match(log, /\[대회\] z1 승리/, "the server log stopped after the overlapping builds");
+  // the API that only moved the starts is gone
+  const gone = await call(S.B, "POST", "/api/mission/new-starts", { headers: { ...user(who), ...NONE }, body: { scenarioId: SC } });
+  assert.equal(gone.status, 404);
+  assert.notEqual(gone.json?.code, "no_progress");
 });

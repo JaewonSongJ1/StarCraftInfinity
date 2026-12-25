@@ -1,8 +1,7 @@
 // T182: the same mission no longer starts at the same places every time.
 //   - a starleague match draws its starts each time its file is made (the server's runs are in tournament-t144):
 //     two different corners of the map, never a pair the data excludes; a seed repeats the draw
-//   - a war mission lost is made again from its saved spec with other starts (no AI call): same file name, title
-//     and enemy sides, a new file
+//   - T186: a war mission lost is played again with the same file; a reset and a new start draws the starts anew
 //   - a defense spot stands on its base's own ground (Neo Legacy of Char's SE: a corner behind the minerals is cut off)
 "use strict";
 
@@ -58,9 +57,9 @@ test("a defense spot stands on its base's own ground: Neo Legacy of Char with th
   assert.match(r.stdout, /미션 점검 문제 없음/);
 });
 
-test("a war mission lost is made again with other starts from its saved spec: same file name, title and sides, no AI (T182)", { skip: !enabled }, async () => {
+test("a war mission lost is played again with the same file: no new starts, nothing made again (T186)", { skip: !enabled }, async () => {
   const B = baseUrl("SCI_LOCAL_BASE");
-  const USER = { "X-User-Id": "retry182", "X-AI-Quality": "none" };
+  const USER = { "X-User-Id": "retry186", "X-AI-Quality": "none" };
   const SC = "taros_iv";
   const state = async () => (await call(B, "GET", `/api/scenario-state?scenarioId=${SC}`, { headers: USER })).json.worldState;
   await call(B, "POST", "/api/reset-campaign", { headers: USER, body: { scenarioId: SC } });
@@ -72,50 +71,38 @@ test("a war mission lost is made again with other starts from its saved spec: sa
     const lost = await call(B, "POST", `/api/complete-mission?${qs}`, { headers: USER, body: { scenarioId: SC, outcome: "defeat", mode: "analyze", missionLimit: 10 } });
     assert.equal(lost.status, 200, lost.text);
     assert.equal(lost.json.action, "retry");
+    assert.ok(!("newMission" in lost.json), "the answer still says whether the mission was made again");
     const again = (await state()).currentMission;
     assert.equal(again.id, first.id);
-    assert.equal(again.title, first.title);
     assert.equal(again.fileName, first.fileName);
-    assert.deepEqual(again.slotFactionIds, first.slotFactionIds);
-    if (!(first.scxSizeBytes > 0)) {
-      // no base map on this server (a simulated mission): the same file, as before
-      assert.equal(lost.json.newMission, false);
-      assert.equal(again.generatedAtUtc, first.generatedAtUtc);
-      return;
-    }
-    assert.equal(lost.json.newMission, true, lost.json.message);
-    assert.notEqual(again.generatedAtUtc, first.generatedAtUtc);
-    assert.notDeepEqual(again.assignedCorners, first.assignedCorners, "the same starts again");
-    assert.ok(again.scxSizeBytes > 0);
+    assert.equal(again.generatedAtUtc, first.generatedAtUtc, "the mission was made again");
+    assert.deepEqual(again.assignedCorners, first.assignedCorners);
+    // the API that only moved the starts is gone
+    const gone = await call(B, "POST", "/api/mission/new-starts", { headers: USER, body: { scenarioId: SC } });
+    assert.equal(gone.status, 404, gone.text);
   } finally {
     await call(B, "POST", "/api/reset-campaign", { headers: USER, body: { scenarioId: SC } });
   }
 });
 
-test("new starts without a result for a war mission: made again from its saved spec, nothing recorded (T182)", { skip: !enabled }, async () => {
+test("a war campaign started again after a reset draws its starts anew: several starts give more than one (T186)", { skip: !enabled }, async () => {
   const B = baseUrl("SCI_LOCAL_BASE");
-  const USER = { "X-User-Id": "newstarts182", "X-AI-Quality": "none" };
+  const USER = { "X-User-Id": "resetstarts186", "X-AI-Quality": "none" };
   const SC = "taros_iv";
-  const state = async () => (await call(B, "GET", `/api/scenario-state?scenarioId=${SC}`, { headers: USER })).json.worldState;
-  await call(B, "POST", "/api/reset-campaign", { headers: USER, body: { scenarioId: SC } });
+  const seen = new Set();
+  let built = 0;
   try {
-    const none = await call(B, "POST", "/api/mission/new-starts", { headers: USER, body: { scenarioId: SC } });
-    assert.equal(none.status, 404, none.text);
-    const start = await call(B, "POST", "/api/start-campaign", { headers: USER, body: { scenarioId: SC, race: "Zerg", missionLimit: 10, enableVoice: false } });
-    assert.equal(start.status, 200, start.text);
-    const ws0 = await state();
-    const r = await call(B, "POST", "/api/mission/new-starts", { headers: USER, body: { scenarioId: SC } });
-    assert.equal(r.status, 200, r.text);
-    assert.ok(r.json.worldState && typeof r.json.message === "string");
-    const ws1 = await state();
-    assert.equal(ws1.history.length, ws0.history.length, "a result recorded");
-    assert.equal(ws1.completedMissions, ws0.completedMissions);
-    assert.equal(ws1.currentMission.id, ws0.currentMission.id);
-    assert.equal(ws1.currentMission.fileName, ws0.currentMission.fileName);
-    if (!(ws0.currentMission.scxSizeBytes > 0)) { assert.equal(r.json.newMission, false); return; }
-    assert.equal(r.json.newMission, true, r.json.message);
-    assert.notDeepEqual(ws1.currentMission.assignedCorners, ws0.currentMission.assignedCorners);
-    assert.notEqual(ws1.currentMission.generatedAtUtc, ws0.currentMission.generatedAtUtc);
+    for (let i = 0; i < 4; i++) {
+      await call(B, "POST", "/api/reset-campaign", { headers: USER, body: { scenarioId: SC } });
+      const start = await call(B, "POST", "/api/start-campaign", { headers: USER, body: { scenarioId: SC, race: "Terran", missionLimit: 10, enableVoice: false } });
+      assert.equal(start.status, 200, start.text);
+      const cm = (await call(B, "GET", `/api/scenario-state?scenarioId=${SC}`, { headers: USER })).json.worldState.currentMission;
+      if (!(cm.scxSizeBytes > 0)) continue;   // a simulated mission (no base map on this server) has no starts to draw
+      built++;
+      seen.add(`${cm.baseMap}|${JSON.stringify(Object.entries(cm.assignedCorners || {}).sort())}`);
+    }
+    if (built < 2) return;
+    assert.ok(seen.size >= 2, `the same starts in ${built} new campaigns: ${[...seen]}`);
   } finally {
     await call(B, "POST", "/api/reset-campaign", { headers: USER, body: { scenarioId: SC } });
   }

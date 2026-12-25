@@ -322,8 +322,7 @@ public static partial class CampaignServer
         var scope = new RequestScope(ctx, workspaceRoot, webRoot, statePath, settingsPath, replaysDir, path, method, userId, isLocalUser,
             settings, lastReplayPath, mapsDirExists, installDirExists);
         if (HandleMiscRoutes(scope) || HandleAuthRoutes(scope) || HandleScenarioRoutes(scope)
-            || HandleCampaignStartRoutes(scope) || HandleCampaignProgressRoutes(scope) || HandleTournamentRoutes(scope)
-            || HandleMissionStartsRoutes(scope))
+            || HandleCampaignStartRoutes(scope) || HandleCampaignProgressRoutes(scope) || HandleTournamentRoutes(scope))
             return;
 
         // Static file serving from client/
