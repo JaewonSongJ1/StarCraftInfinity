@@ -260,10 +260,11 @@ public static class LadderMatch
 
     /// <summary>A match spec: the human against one computer of the given level and style.</summary>
     /// <remarks>T158: gifts are units the computer gets at its main at a game second (the match data's strength.gifts);
-    /// transports among them also make a drop a minute later.</remarks>
+    /// transports among them also make a drop a minute later. T162: objectives, when given, replace the usual ones (a
+    /// tournament match names the match and the gg).</remarks>
     public static MissionSpecBuilder.MissionSpec Spec(string baseMap, string outputFile, string title,
         string humanRace, string humanCorner, string aiRace, string aiCorner, int level, string? style, Players? who = null,
-        IReadOnlyList<MissionSpecBuilder.GiftSpec>? gifts = null)
+        IReadOnlyList<MissionSpecBuilder.GiftSpec>? gifts = null, IReadOnlyList<string>? objectives = null)
     {
         var gg = GgFor(who);
         var s = For(level, aiRace, style);
@@ -288,7 +289,8 @@ public static class LadderMatch
             MissionType = "annihilation",
             BaseMap = baseMap,
             StripResources = false,
-            Objectives = gg == null
+            Objectives = objectives is { Count: > 0 } ? objectives.ToList()
+                : gg == null
                 ? new() { "상대의 건물을 모두 파괴하십시오.", "내 건물이 모두 파괴되면 패배합니다." }
                 : new() { "상대를 무너뜨려 GG를 받아 내십시오. (상대의 건물을 모두 부숴도 승리합니다.)", "내 건물이 모두 파괴되면 패배합니다." },
             Forces = { new() { Name = "플레이어", Allied = true }, new() { Name = "상대" } },
