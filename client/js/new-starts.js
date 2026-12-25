@@ -114,7 +114,8 @@ async function onNewStarts() {
         return;
       }
       if (!data.newMission) {
-        showInfo(t("ns_fail_title"), `${data.message || t("ns_fail_text")}\n${t("ns_keep_file")}`);
+        // The server's reason already says to play the file there is (T182); the page's own words only when it sends none.
+        showInfo(t("ns_fail_title"), data.message || `${t("ns_fail_text")}\n${t("ns_keep_file")}`);
         return;
       }
       if (tournament) {

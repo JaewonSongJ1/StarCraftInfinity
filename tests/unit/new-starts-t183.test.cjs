@@ -209,20 +209,23 @@ test("war: asks first, sends the scenario once, takes the new file and says so",
 });
 
 test("war: newMission false shows the server's reason and takes no file; an error shows its text", async () => {
-  let reply = { status: 200, body: { ok: true, newMission: false, message: "이 서버에 미션 설계가 없어 다시 만들 수 없습니다." } };
+  let reply = { status: 200, body: { ok: true, newMission: false, message: "이 미션은 지금 다시 만들 수 없습니다(미션 정보나 기본 맵이 이 서버에 없음). 지금 파일로 해 주세요." } };
   const app = loadApp({ "/api/mission/new-starts": () => reply });
   pickWar(app);
   await app.run("onNewStarts()");
   const shown = app.json("shown");
   assert.equal(shown.length, 1);
   assert.equal(shown[0].title, "시작 위치를 바꾸지 못했습니다");
-  assert.match(shown[0].text, /미션 설계가 없어/);
-  assert.match(shown[0].text, /지금 파일로 그대로 플레이하면 됩니다/);
+  assert.equal(shown[0].text, reply.body.message, "the server's reason as it is, said once");
   assert.equal(app.json("deployed").length, 0);
 
   reply = { status: 404, body: { ok: false, error: "진행 중인 미션이 없습니다." } };
   await app.run("onNewStarts()");
   assert.match(app.json("shown")[1].text, /진행 중인 미션이 없습니다/);
+  // no reason sent: the page's own words
+  reply = { status: 200, body: { ok: true, newMission: false } };
+  await app.run("onNewStarts()");
+  assert.match(app.json("shown")[2].text, /지금 파일로 그대로 플레이하면 됩니다/);
   assert.equal(app.json("deployed").length, 0);
   assert.equal(btn(app).disabled, false);
 });
