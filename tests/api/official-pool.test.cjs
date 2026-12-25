@@ -381,16 +381,17 @@ test("early missions are played on small maps, big maps come later (T037)", { sk
     const s = bySize(pickCounts(dir, 400, "annihilation", [], "", m, 10));
     assert.ok(!s[256] && s[192] > 0 && s[128] > 0, `mission ${m}: ${JSON.stringify(s)}`);
   }
-  // T177: the late missions on big maps only
+  // T177: the late missions on big maps only; T178: no 256x256
   const late = bySize(pickCounts(dir, 400, "annihilation", [], "", 8, 10));
-  assert.ok(late[256] > 0 && late[192] > 0 && !late[128] && !late[96], JSON.stringify(late));
+  assert.ok(!late[256] && late[192] > 0 && !late[128] && !late[96], JSON.stringify(late));
   // A 20-mission campaign: mission 6 is still early.
   assert.ok(!bySize(pickCounts(dir, 300, "", [], "", 6, 20))[192]);
   // An endless campaign (no limit) grows over its first 20 missions and then stays on every size (T035).
   assert.ok(!bySize(pickCounts(dir, 300, "", [], "", 3, "endless"))[192]);
-  for (const m of [14, 21, 25, 41]) assert.ok(bySize(pickCounts(dir, 400, "", [], "", m, "endless"))[256] > 0, `endless mission ${m}`);
-  // Without a mission number (old callers) every size stays.
-  assert.ok(bySize(pickCounts(dir, 400))[256] > 0);
+  for (const m of [14, 21, 25, 41]) assert.ok(bySize(pickCounts(dir, 400, "", [], "", m, "endless"))[192] > 0, `endless mission ${m}`);
+  // Without a mission number (old callers) every size up to 192 (T178).
+  const any = bySize(pickCounts(dir, 400));
+  assert.ok(!any[256] && any[192] > 0 && any[96] > 0, JSON.stringify(any));
 
   // Too few small maps (3): the first mission may take medium maps too, never the biggest.
   const few = sizedPool("sized-few", [...Array(3).fill(128), ...Array(12).fill(192), ...Array(12).fill(256)]);
@@ -400,6 +401,7 @@ test("early missions are played on small maps, big maps come later (T037)", { sk
 
 // T177: from 60% of the campaign on (its last size step) the missions take big maps: short side 128 and long side 192
 // or more (a long thin 64x256 is not big), when at least 3 big maps not used in the last three missions are left.
+// T178: no map wider than 192x192 (256 only with a short side of 128 or less).
 const shaped = (shapes) => i => ({ width: shapes[i][0], height: shapes[i][1] });
 function shapedPool(name, shapes) {
   const dir = varietyPool(name, shapes.map(() => "community"), shaped(shapes));
@@ -414,11 +416,11 @@ function shapedPool(name, shapes) {
 }
 const byShape = counts => Object.entries(counts).reduce((a, [f, n]) => { const k = /_(\d+x\d+)\.scx$/.exec(f)[1]; return { ...a, [k]: (a[k] || 0) + n }; }, {});
 
-test("late missions are played on big maps: 128x192, 192x192, 256x128 and up, not 128x128 or 64x256 (T177)", { skip: !enabled }, () => {
+test("late missions are played on big maps: 128x192, 192x192, 256x128, not 128x128 or 64x256 (T177), nor 256x256 (T178)", { skip: !enabled }, () => {
   const shapes = [...Array(10).fill([128, 128]), ...Array(4).fill([64, 256]), [128, 192], [192, 192], [256, 128], [256, 256], [192, 128], [128, 96]];
   const dir = shapedPool("big-late", shapes);
   const late = byShape(pickCounts(dir, 500, "annihilation", [], "", 7, 10));
-  assert.deepEqual(Object.keys(late).sort(), ["128x192", "192x128", "192x192", "256x128", "256x256"], JSON.stringify(late));
+  assert.deepEqual(Object.keys(late).sort(), ["128x192", "192x128", "192x192", "256x128"], JSON.stringify(late));
   // a five-mission campaign: missions 4 and 5 (60% on); mission 3 is in the middle step (192 at most)
   for (const m of [4, 5]) assert.ok(!byShape(pickCounts(dir, 300, "", [], "", m, 5))["128x128"], `short campaign mission ${m}`);
   assert.ok(byShape(pickCounts(dir, 300, "", [], "", 3, 5))["128x128"] > 0);
@@ -429,11 +431,30 @@ test("late missions are played on big maps: 128x192, 192x192, 256x128 and up, no
   const used = ["(4)Variety_14_community_128x192.scx", "(4)Variety_15_community_192x192.scx", "(4)Variety_16_community_256x128.scx"];
   assert.ok(Object.keys(pickCounts(dir, 300, "", used, "", 8, 10)).every(f => !used.includes(f)));
 
-  // fewer than 3 big maps left once the last three are left out: as before (any size)
-  const few = shapedPool("big-few", [...Array(10).fill([128, 128]), [192, 192], [192, 192], [256, 256], [256, 256], [256, 192]]);
-  assert.ok(!byShape(pickCounts(few, 300, "", [], "", 8, 10))["128x128"], "5 big maps, none used lately");
-  const fewUsed = ["(4)Variety_10_community_192x192.scx", "(4)Variety_11_community_192x192.scx", "(4)Variety_12_community_256x256.scx"];
-  assert.ok(byShape(pickCounts(few, 300, "", fewUsed, "", 8, 10))["128x128"] > 0, "2 big maps left after the last three");
+  // T178: 1-2 big maps left once the last three are left out: about half the late missions on them, the rest as
+  // before; none left: as before
+  const few = shapedPool("big-few", [...Array(10).fill([128, 128]), [192, 192], [192, 192], [192, 192], [192, 128], [256, 256], [256, 192]]);
+  assert.ok(!byShape(pickCounts(few, 300, "", [], "", 8, 10))["128x128"], "4 big maps, none used lately");
+  const fewUsed = ["(4)Variety_10_community_192x192.scx", "(4)Variety_11_community_192x192.scx", "(4)Variety_12_community_192x192.scx"];
+  const half = byShape(pickCounts(few, 1000, "", fewUsed, "", 8, 10));
+  // the one big map left: about 500 + 500/11 of 1000
+  assert.ok(half["192x128"] > 400 && half["192x128"] < 680 && half["128x128"] > 320, JSON.stringify(half));
+  assert.ok(!half["256x256"] && !half["256x192"], "too wide");
+  const three = shapedPool("big-three", [...Array(10).fill([128, 128]), [192, 192], [192, 192], [192, 192]]);
+  const none = byShape(pickCounts(three, 300, "", fewUsed, "", 8, 10));
+  assert.ok(none["128x128"] > 250, JSON.stringify(none));
+});
+
+test("no new mission is played on a map wider than 192x192: 256x256 and 256x192 never, 256x128 yes; only when nothing else is left (T178)", { skip: !enabled }, () => {
+  const dir = shapedPool("too-wide", [[128, 128], [192, 192], [256, 128], [128, 256], [256, 256], [256, 192], [192, 256]]);
+  for (const [m, lim] of [[0, 10], [1, 10], [5, 10], [8, 10], [30, "endless"]]) {
+    const s = byShape(pickCounts(dir, 300, "", [], "", m, lim));
+    assert.ok(!s["256x256"] && !s["256x192"] && !s["192x256"], `mission ${m}: ${JSON.stringify(s)}`);
+  }
+  assert.ok(byShape(pickCounts(dir, 300, "", [], "", 8, 10))["256x128"] > 0);
+  // only too wide maps: still a map
+  const only = shapedPool("only-wide", [[256, 256], [256, 192]]);
+  assert.equal(Object.values(pickCounts(only, 50, "", [], "", 8, 10)).reduce((a, b) => a + b, 0), 50);
 });
 
 // T037: a map packed with minerals (normal fields, far too many of them) is left out of missions and imports.

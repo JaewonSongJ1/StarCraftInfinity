@@ -193,9 +193,17 @@ public static class BaseMapCatalog
     /// thin map such as 64x256 is not big).</summary>
     public const int BigLongSide = 192;
     /// <summary>T177: the late missions take only big maps when at least this many big maps are left after the other
-    /// conditions and not used in the last three missions, so the pick still has a choice; fewer and they pick as before.
-    /// The 36 base maps hold 8 big ones, 6 with starts joined by ground: 3 left after the last three.</summary>
+    /// conditions and not used in the last three missions, so the pick still has a choice. T178: with fewer but some,
+    /// a big map every other late mission or so (<see cref="FewBigShare"/>); with none, as before. Since T178 the 36
+    /// base maps hold 4 big ones (192x192), 3 with starts joined by ground.</summary>
     public const int MinBigCandidates = 3;
+    /// <summary>T178: the chance a late mission keeps to the big maps when only 1-2 are left not used lately.</summary>
+    public const double FewBigShare = 0.5;
+
+    /// <summary>T178: the widest a new mission's map may be: a square up to 192x192, the long side 256 only with the
+    /// short side 128 or less (256x128, 128x256), as the user found 256x256 too wide. 256x192 is left out too.</summary>
+    public const int MaxSquareSide = 192, MaxThinShortSide = 128;
+    public static bool TooWide(Entry m) => m.Width > 0 && m.Height > 0 && MapSize(m) > MaxSquareSide && ShortSide(m) > MaxThinShortSide;
     public static bool IsBig(Entry m) => ShortSide(m) >= BigShortSide && MapSize(m) >= BigLongSide;
     /// <summary>T177: the late part of a campaign (the last size step, from 60% of it on; an endless campaign from its
     /// 13th mission on, for good) is played on big maps.</summary>
@@ -463,6 +471,11 @@ public static class BaseMapCatalog
         var candidates = catalog.Maps.Where(m => available.Contains(m.File)).ToList();
         if (candidates.Count == 0) return null;
 
+        // T178: no map wider than 192x192 (256 only on a long thin map), early, late and when other rules fall back;
+        // only when no map is left at all. The files stay (an online pool needs no new upload).
+        var notWide = candidates.Where(m => !TooWide(m)).ToList();
+        if (notWide.Count > 0) candidates = notWide;
+
         bool playerFilter = candidates.Any(m => m.StartLocations >= req.MinPlayers);
         if (playerFilter) candidates = candidates.Where(m => m.StartLocations >= req.MinPlayers).ToList();
 
@@ -523,12 +536,14 @@ public static class BaseMapCatalog
         }
 
         // T177: the late missions on big maps, after the player count, terrain and joined-ground conditions; only when
-        // enough big maps not used lately are left (36 base maps hold 8 big ones), else as before.
+        // enough big maps not used lately are left, else as before. T178: with only 1-2 left, half the time.
         if (LateMission(req.MissionNumber, req.MissionLimit))
         {
             var recent = (req.UsedMaps ?? Array.Empty<string>()).TakeLast(3).ToHashSet(StringComparer.OrdinalIgnoreCase);
             var big = candidates.Where(IsBig).ToList();
-            if (big.Count(m => !recent.Contains(m.File)) >= MinBigCandidates && big.Count < candidates.Count)
+            int freshBig = big.Count(m => !recent.Contains(m.File));
+            bool keepBig = freshBig >= MinBigCandidates || (freshBig > 0 && (req.Random ?? Random.Shared).NextDouble() < FewBigShare);
+            if (keepBig && big.Count < candidates.Count)
             {
                 candidates = big;
                 sizeNote = (sizeNote == null ? "" : sizeNote + ", ") + $"후반 큰 맵(짧은 변 {BigShortSide}·긴 변 {BigLongSide} 이상)";
