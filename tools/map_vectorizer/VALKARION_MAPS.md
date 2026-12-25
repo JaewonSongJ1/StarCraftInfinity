@@ -2,10 +2,10 @@
 
 발카리온 섹터(`scenarios/valkarion_sector`)의 대륙 지도를 만드는 스크립트 설명이다. 예전에는 `scenarios/valkarion_sector/SCENARIO.md`에 있었는데, 그 문서는 미션 브리핑 AI에게 설정 자료로 그대로 들어가므로 지도 제작 설명을 여기로 옮겼다(T055).
 
-## 첫 대륙 — 여명 협곡 대륙 (`continents/00.json`, `map.geojson`)
+## 첫 대륙 — 여명 협곡 대륙 (`continents/00.json`)
 
 - 그림을 가져오지 않고 `tools/map_vectorizer/valkarion_continent.cjs`가 손으로 정한 해안선·협곡·도시 좌표에 고정 시드 노이즈를 더해 만든다.
-- 같은 스크립트가 도시 좌표, 보급로, `client/data/maps.js`의 `MAP_GEOJSON.valkarion`, `map.geojson`을 함께 쓴다.
+- 같은 스크립트가 도시 좌표, 보급로, `client/data/maps.js`의 `MAP_GEOJSON.valkarion`을 함께 쓴다(예전에 함께 쓰던 참고용 `map.geojson`은 T169에서 없앴다).
 - 도시나 해안을 바꾸려면 스크립트의 값을 고치고 다시 돌린다.
 - 지형: 대륙 한가운데를 서쪽에서 동쪽으로 큰 협곡이 가른다. 건널 수 있는 곳은 서쪽 끝의 갈래 삼각주와 가운데의 대협곡 회랑 두 곳뿐이다.
 - 세력 구역: 협곡 남서쪽은 발카리온 성간 함대의 강하지, 협곡 북쪽은 아스트라 성단 원정대의 고대 관문 지대, 동쪽과 남쪽은 심연 포식 군체. 남동 절벽 초소는 저그 땅 한가운데의 성간 함대 거점이다.

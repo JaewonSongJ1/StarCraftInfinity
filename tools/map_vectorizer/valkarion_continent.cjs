@@ -351,8 +351,4 @@ mlines.push("// Valkarion Sector first continent (여명 협곡 대륙): its own
 mlines.push(`window.MAP_GEOJSON.valkarion = ${JSON.stringify(features)};`);
 fs.writeFileSync(mapsPath, mlines.join(nl) + nl);
 
-// 4) scenarios/valkarion_sector/map.geojson (reference copy, like the other scenarios)
-const gj = { type: "FeatureCollection", features: features.map(f => ({ type: "Feature", id: f.id,
-  properties: { name: f.name, owner: sc.territoryMap[f.id] || null }, geometry: f.geometry })) };
-fs.writeFileSync(path.join(ROOT, "scenarios", "valkarion_sector", "map.geojson"), JSON.stringify(gj));
 console.log("written");

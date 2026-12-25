@@ -22,7 +22,7 @@ for (const id of fs.readdirSync(SCENARIOS).filter(d => fs.existsSync(path.join(S
 test("check-scenario.cjs catches planted faults in a copy of taros_iv", () => {
   const dir = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "sci-check-")), "taros_iv");
   fs.mkdirSync(dir);
-  for (const f of ["scenario.json", "SCENARIO.md", "map.geojson"]) fs.copyFileSync(path.join(SCENARIOS, "taros_iv", f), path.join(dir, f));
+  for (const f of ["scenario.json", "SCENARIO.md"]) fs.copyFileSync(path.join(SCENARIOS, "taros_iv", f), path.join(dir, f));
   const sc = JSON.parse(fs.readFileSync(path.join(dir, "scenario.json"), "utf8"));
   sc.factions[0].leader = "여왕 케리건";
   sc.factions[1].power = "50";
@@ -31,12 +31,29 @@ test("check-scenario.cjs catches planted faults in a copy of taros_iv", () => {
   sc.traitorFactions[0].kind = "rebellion";
   sc.factions[1].playerCharacter.addressForms = ["하딘 사령관"];
   sc.nodes[1].owner = "ghost";
+  sc.nodes[2].regionId = "no_such_region";
   fs.writeFileSync(path.join(dir, "scenario.json"), JSON.stringify(sc, null, 2));
   const errs = errorsOf(checkScenario(dir)).join("\n");
   try {
-    for (const want of ["케리건", "factions[1].power", "초상화 16번", "nowhere", "rebellion", "하딘 사령관", "ghost"]) {
+    for (const want of ["케리건", "factions[1].power", "초상화 16번", "nowhere", "rebellion", "하딘 사령관", "ghost", "no_such_region"]) {
       assert.ok(errs.includes(want), `missed: ${want}\n${errs}`);
     }
+  } finally {
+    fs.rmSync(path.dirname(dir), { recursive: true, force: true });
+  }
+});
+
+// T169: regions are checked against the map the screen draws (client/data/maps.js), not a map.geojson in the folder.
+test("check-scenario.cjs checks regions on the screen's map and needs no map.geojson", () => {
+  const dir = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "sci-check-")), "taros_iv");
+  fs.mkdirSync(dir);
+  for (const f of ["scenario.json", "SCENARIO.md"]) fs.copyFileSync(path.join(SCENARIOS, "taros_iv", f), path.join(dir, f));
+  try {
+    assert.deepEqual(errorsOf(checkScenario(dir)), []);
+    const sc = JSON.parse(fs.readFileSync(path.join(dir, "scenario.json"), "utf8"));
+    sc.mapBackdrop.geoKey = "no_such_map";
+    fs.writeFileSync(path.join(dir, "scenario.json"), JSON.stringify(sc, null, 2));
+    assert.ok(errorsOf(checkScenario(dir)).join("\n").includes("no_such_map"));
   } finally {
     fs.rmSync(path.dirname(dir), { recursive: true, force: true });
   }
@@ -46,7 +63,7 @@ test("check-scenario.cjs catches planted faults in a copy of taros_iv", () => {
 test("check-scenario.cjs catches startLayout faults in a copy of earth_invasion", () => {
   const dir = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "sci-check-")), "earth_invasion");
   fs.mkdirSync(dir);
-  for (const f of ["scenario.json", "SCENARIO.md", "map.geojson"]) fs.copyFileSync(path.join(SCENARIOS, "earth_invasion", f), path.join(dir, f));
+  for (const f of ["scenario.json", "SCENARIO.md"]) fs.copyFileSync(path.join(SCENARIOS, "earth_invasion", f), path.join(dir, f));
   const sc = JSON.parse(fs.readFileSync(path.join(dir, "scenario.json"), "utf8"));
   const br = sc.startLayout.byRace;
   br.Zerg.factions.zerg_swarm.count = [0, 1];

@@ -10,9 +10,10 @@ Claude Code에서는 `scenario-authoring` skill(`.claude/skills/scenario-authori
 ```text
 scenarios/<scenario_id>/
 ├─ SCENARIO.md      # 서사 가이드. AI에는 앞부분 약 3,200자만 들어가므로 중요한 것을 앞에 둔다
-├─ scenario.json    # 정형 데이터 (이 문서 1절의 필드)
-└─ map.geojson      # 지역 경계 (nodes[].regionId와 이어짐)
+└─ scenario.json    # 정형 데이터 (이 문서 1절의 필드)
 ```
+
+지역 경계(지도)는 시나리오 폴더에 두지 않는다. 화면이 그리는 `client/data/maps.js`의 `MAP_GEOJSON[geoKey]`가 하나뿐인 지도이고, `nodes[].regionId`가 그 지역 id다. 예전 폴더의 `map.geojson`은 서버도 화면도 읽지 않아 지웠다(T169. 삼국지 폴더에 남은 것도 읽지 않는다).
 
 **시나리오 데이터는 `scenario.json` 한 곳에만 적습니다.** 화면용 `client/data/scenarios.js`는 `scenario.json`들로 자동 생성하는 파일이라 직접 고치지 않습니다(T088).
 - `scenario.json`을 고친 뒤 `node scripts/build-client-scenarios.cjs`를 실행해 `scenarios.js`를 다시 만들고 둘을 함께 커밋한다.
@@ -83,7 +84,7 @@ scenarios/<scenario_id>/
 
 | 필드 | 설명 | 읽는 곳 |
 |---|---|---|
-| `nodes[]` | 도시(지도 위 점). `id`, `regionId`(속한 지역, `map.geojson`의 지역 id), `name`, `lon`·`lat`(지도 좌표), `owner`(처음 주인 세력), `tileset`(미션 맵을 고를 때 쓰는 타일셋: `Badlands`, `Space Platform`, `Installation`, `Ashworld`, `Jungle`, `Desert`, `Ice`, `Twilight` 중 하나), `mission`·`strength`(표시용 짧은 말. 예: `"핵심 분지"`, `"회랑 요충"`, `"보통"`), `brief`(지역 설명 2문장. `startLayout`을 쓰는 시나리오는 이름·`mission`·`strength`·`brief`에 주인을 적지 않는다. 아래 "시작 판도"), `isIsland`, `strategicTags`, `flashpoint`(선택, 첫 격전지), `file`(선택, 옛 고정 미션 파일 이름). | 서버·화면 |
+| `nodes[]` | 도시(지도 위 점). `id`, `regionId`(속한 지역, `client/data/maps.js`의 `MAP_GEOJSON[geoKey]` 지역 id), `name`, `lon`·`lat`(지도 좌표), `owner`(처음 주인 세력), `tileset`(미션 맵을 고를 때 쓰는 타일셋: `Badlands`, `Space Platform`, `Installation`, `Ashworld`, `Jungle`, `Desert`, `Ice`, `Twilight` 중 하나), `mission`·`strength`(표시용 짧은 말. 예: `"핵심 분지"`, `"회랑 요충"`, `"보통"`), `brief`(지역 설명 2문장. `startLayout`을 쓰는 시나리오는 이름·`mission`·`strength`·`brief`에 주인을 적지 않는다. 아래 "시작 판도"), `isIsland`, `strategicTags`, `flashpoint`(선택, 첫 격전지), `file`(선택, 옛 고정 미션 파일 이름). | 서버·화면 |
 | `strategicTags` | `capital`(수도·중심지), `choke`(요충지), `resource`(자원), `port`(항구), `island`(섬). 지형 분석과 미션 종류 선택에 쓴다. | 서버 |
 | `routes` | 도시 id 두 개짜리 목록 `[["a","b"], ...]`. 침공 경로(그래프의 간선). | 서버·화면 |
 | `territoryMap` | 지역 id → 처음 주인 세력 id. 도시가 없는 지역도 주인을 적으면 지도에 그 색으로 칠해진다(타로스는 지도의 28개 지역 모두). | 서버·화면 |
@@ -269,7 +270,7 @@ scenarios/<scenario_id>/
 - [ ] 모든 세력에 `briefingCast.factionMembers`가 있고, `diplomacyDefaults`가 모든 세력 쌍을 덮는가?
 - [ ] 종족 시나리오라면 종족마다 `traitorFactions`가 하나 이상 있고, `splitFrom`·`alliesWith`가 `factions`의 id인가? (⑫)
 - [ ] `chronicleCalendar`가 있고, 처음에 도시가 없는 세력은 `historicalEvents[].arrivals`에 있는가?
-- [ ] `nodes[].regionId`가 `map.geojson`의 지역에 있고, `routes`의 도시 id가 모두 `nodes`에 있는가?
+- [ ] `nodes[].regionId`가 화면 지도(`maps.js`의 `MAP_GEOJSON[geoKey]`)의 지역에 있고, `routes`의 도시 id가 모두 `nodes`에 있는가?
 - [ ] `startLayout`을 쓴다면 도시 이름·설명과 이야기가 특정 도시의 주인을 가정하지 않는가? `count`가 `[0, 0]`인 세력은 `arrivals`에 있는가? (③ "시작 판도")
 - [ ] `node .claude/skills/scenario-authoring/check-scenario.cjs scenarios/<id>`가 오류 없이 통과하는가?
 - [ ] `scenario.json`이 파싱되고 `node tests/run.cjs`가 통과하는가?

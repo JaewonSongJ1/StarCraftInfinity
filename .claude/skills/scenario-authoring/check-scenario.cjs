@@ -249,13 +249,6 @@ function checkScenario(dir) {
   const scFile = path.join(dir, "scenario.json");
   if (!fs.existsSync(scFile)) { r.error("scenario.json", "파일이 없다"); return r; }
   if (!fs.existsSync(path.join(dir, "SCENARIO.md"))) r.error("SCENARIO.md", "파일이 없다(세계관·서사 지침, AI에 전달된다)");
-  const geoFile = path.join(dir, "map.geojson");
-  let geo = null;
-  if (!fs.existsSync(geoFile)) r.error("map.geojson", "파일이 없다(지역 경계)");
-  else {
-    geo = readJson(geoFile, r, "map.geojson");
-    if (geo && (geo.type !== "FeatureCollection" || !Array.isArray(geo.features))) r.error("map.geojson", "FeatureCollection이 아니다");
-  }
   const sc = readJson(scFile, r, "scenario.json");
   if (!sc) return r;
   const traits = loadTraits();
@@ -374,12 +367,14 @@ function checkScenario(dir) {
   const nodes = Array.isArray(sc.nodes) ? sc.nodes : [];
   const nodeIds = new Set();
   if (!nodes.length) r.error("nodes", "도시가 없다");
+  // 지역은 화면이 실제로 그리는 지도(client/data/maps.js의 MAP_GEOJSON[geoKey])로만 확인한다(T169).
+  // 시나리오 폴더의 map.geojson은 서버도 화면도 읽지 않아 검사에 쓰지 않는다.
   let regionIds = null;
   const geoKey = mb && mb.geoKey;
   const clientGeo = clientMapGeo();
-  if (clientGeo && geoKey && Array.isArray(clientGeo[geoKey])) regionIds = new Set(clientGeo[geoKey].map(f => f.id));
-  else if (geo && Array.isArray(geo.features)) regionIds = new Set(geo.features.map(f => f.id ?? (f.properties || {}).id).filter(Boolean));
-  if (geoKey && clientGeo && !clientGeo[geoKey]) r.warn("mapBackdrop.geoKey", `"${geoKey}": client/data/maps.js에 없다. 화면 지도를 만들어야 한다(scripts/vectorize-maps.ps1, tools/map_vectorizer/)`);
+  if (!clientGeo) r.error("mapBackdrop.geoKey", "client/data/maps.js를 읽지 못했다(화면 지도)");
+  else if (geoKey && !Array.isArray(clientGeo[geoKey])) r.error("mapBackdrop.geoKey", `"${geoKey}": client/data/maps.js에 없다. 화면이 지도를 그리지 못한다. 화면 지도를 먼저 만든다(scripts/vectorize-maps.ps1, tools/map_vectorizer/)`);
+  else if (geoKey) regionIds = new Set(clientGeo[geoKey].map(f => f.id));
   nodes.forEach((n, i) => {
     const w = `nodes[${i}]${n && n.id ? `(${n.id})` : ""}`;
     if (!n || !n.id) return r.error(w, "id가 없다");
@@ -387,7 +382,7 @@ function checkScenario(dir) {
     nodeIds.add(n.id);
     if (!facById.has(n.owner)) r.error(w, `owner "${n.owner}": factions에 없다`);
     if (!n.regionId) r.error(w, "regionId가 없다");
-    else if (regionIds && regionIds.size && !regionIds.has(n.regionId)) r.error(w, `regionId "${n.regionId}": 지도(${geoKey || "map.geojson"})에 없다`);
+    else if (regionIds && regionIds.size && !regionIds.has(n.regionId)) r.error(w, `regionId "${n.regionId}": 화면 지도(maps.js의 ${geoKey})에 없다`);
     if (typeof n.lon !== "number" || typeof n.lat !== "number") r.error(w, "lon/lat 수가 없다");
     if (!n.name) r.error(w, "name이 없다");
     if (!TILESETS.includes(n.tileset)) r.error(w, `tileset "${n.tileset}": ${TILESETS.join(", ")} 중 하나여야 한다(미션 맵 고르기)`);
