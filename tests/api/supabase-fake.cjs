@@ -4,6 +4,7 @@
 "use strict";
 
 const http = require("node:http");
+const crypto = require("node:crypto");
 const { scriptFor } = require("../helpers/conference-script.cjs");
 
 function startFakeSupabase({ key = "sb_secret_test" } = {}) {
@@ -157,14 +158,23 @@ function startFakeSupabase({ key = "sb_secret_test" } = {}) {
         if (rest.startsWith("object/list/")) {
           const b = buckets.get(rest.slice("object/list/".length));
           if (!b) return send(res, 400, { error: "Bucket not found" });
-          const prefix = (json().prefix || "").replace(/\/$/, "");
+          const q = json() || {};
+          const prefix = (q.prefix || "").replace(/\/$/, "");
           const names = new Set();
           for (const k of b.objects.keys()) {
             if (!k.startsWith(prefix + "/")) continue;
             const tail = k.slice(prefix.length + 1);
             names.add(tail.includes("/") ? "dir:" + tail.split("/")[0] : tail);
           }
-          return send(res, 200, [...names].map(n => n.startsWith("dir:") ? { name: n.slice(4), id: null } : { name: n, id: "obj-" + n }));
+          // T175: sorted by name, one page (offset, limit), files with the size and the MD5 eTag Storage gives
+          const all = [...names].sort((x, y) => (x.replace(/^dir:/, "") < y.replace(/^dir:/, "") ? -1 : 1));
+          const offset = Number(q.offset) || 0, limit = Number(q.limit) || 100;
+          state.listPages = (state.listPages || 0) + 1;
+          return send(res, 200, all.slice(offset, offset + limit).map(n => {
+            if (n.startsWith("dir:")) return { name: n.slice(4), id: null };
+            const buf = b.objects.get(prefix + "/" + n);
+            return { name: n, id: "obj-" + n, metadata: { size: buf.length, eTag: `"${crypto.createHash("md5").update(buf).digest("hex")}"` } };
+          }));
         }
         if (rest.startsWith("object/")) {
           const [bucketId, ...parts] = rest.slice("object/".length).split("/");
@@ -176,6 +186,8 @@ function startFakeSupabase({ key = "sb_secret_test" } = {}) {
           }
           const objPath = parts.join("/");
           if (req.method === "POST") {
+            // T175: uploads of these object paths fail, as a connection that drops in the middle of a run
+            if (state.failObjectKeys && state.failObjectKeys.has(objPath)) return send(res, 503, { message: "fake: upload failed" });
             if (b.objects.has(objPath) && req.headers["x-upsert"] !== "true") return send(res, 400, { error: "Duplicate" });
             b.objects.set(objPath, body);
             return send(res, 200, { Key: `${bucketId}/${objPath}` });
