@@ -9,7 +9,7 @@
 - 타일셋의 cv5·vf4에서 계산합니다. 이 두 파일은 Blizzard 파일이라 저장소에 넣지 않습니다. 맵 풀을 만드는 PC의 `work/tilesets`(또는 `SCI_TILESET_DIR`)에만 있습니다.
 - 그래서 층 파일은 맵을 가져올 때(`import-official-maps`, `catalog-base-maps` → `BaseMapCatalog.Analyze`) 만들어 맵 옆에 둡니다. 타일셋 파일이 없는 곳(서버)에서는 만들지 않고, 맵은 층 없이 목록에 들어갑니다.
 - 서버는 `TerrainLayers.LoadFor(맵 경로)`로 읽습니다. 파일이 없거나, 파일 끝의 체크섬이 맞지 않거나(어느 바이트든 바뀐 파일), 구조가 깨졌거나, 머리말의 맵 해시가 그 맵 파일과 다르면 null이고, 그때는 v1으로 동작합니다.
-- 층 파일은 맵과 같은 취급입니다. 전체 맵 풀의 층 파일은 맵 풀 저장소(로컬 `work/base_maps/`, 온라인 Supabase Storage)에 둡니다. 저장소에 들어 있는 기본 맵 36개(`base_maps/original/`)는 층 파일도 함께 Git에 넣습니다. 웹 서버에는 타일셋 파일이 없어 층을 만들 수 없기 때문입니다(T125). Supabase 업로드는 사용자 승인 뒤입니다.
+- 층 파일은 맵과 같은 취급입니다. 전체 맵 풀의 층 파일은 맵 풀 저장소(로컬 `work/base_maps/`, 온라인 Supabase Storage의 `base-maps/official/`, 맵 옆에 같은 이름의 `.layers`)에 둡니다. 온라인 서버는 맵을 받을 때 지형 파일도 함께 받습니다(T175, DEPLOY_GUIDE 6번). 저장소에 들어 있는 기본 맵 36개(`base_maps/original/`)는 층 파일도 함께 Git에 넣습니다. 웹 서버에는 타일셋 파일이 없어 층을 만들 수 없기 때문입니다(T125). Supabase 업로드는 사용자 승인 뒤입니다.
 - 타일 평균색 같은 타일셋 그림은 계산하지도 저장하지도 않습니다.
 
 ## 2. 파일

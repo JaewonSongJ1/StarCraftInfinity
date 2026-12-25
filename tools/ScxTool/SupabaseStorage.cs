@@ -128,6 +128,41 @@ public sealed class SupabaseStorage
         return names;
     }
 
+    /// <summary>
+    /// T175: the files directly inside a folder with their size and eTag (Storage gives the MD5 of a file sent in one
+    /// piece as its eTag), page by page so a folder of more than one page is read whole.
+    /// </summary>
+    public Dictionary<string, (long? Size, string? ETag)> ListObjects(string bucket, string folder)
+    {
+        const int page = 1000;
+        var result = new Dictionary<string, (long? Size, string? ETag)>(StringComparer.Ordinal);
+        for (int offset = 0; ; offset += page)
+        {
+            var body = new JsonObject
+            {
+                ["prefix"] = folder.Trim('/'), ["limit"] = page, ["offset"] = offset,
+                ["sortBy"] = new JsonObject { ["column"] = "name", ["order"] = "asc" }
+            };
+            using var req = Req(HttpMethod.Post, $"object/list/{Uri.EscapeDataString(bucket)}", Json(body));
+            using var res = Http.Send(req);
+            if (res.StatusCode is HttpStatusCode.NotFound or HttpStatusCode.BadRequest) return result;   // no bucket yet
+            if (!res.IsSuccessStatusCode)
+                throw new HttpRequestException($"Storage 목록 조회 실패 ({(int)res.StatusCode})");
+            var arr = JsonNode.Parse(res.Content.ReadAsStringAsync().GetAwaiter().GetResult())?.AsArray();
+            if (arr == null || arr.Count == 0) return result;
+            foreach (var item in arr)
+            {
+                string? name = item?["name"]?.GetValue<string>();
+                if (string.IsNullOrEmpty(name) || item?["id"] == null || item["id"]!.GetValueKind() == System.Text.Json.JsonValueKind.Null) continue;
+                var meta = item["metadata"];
+                long? size = meta?["size"] is JsonValue sv && sv.TryGetValue<long>(out long s) ? s : null;
+                string? etag = meta?["eTag"] is JsonValue ev && ev.TryGetValue<string>(out string? e) ? e : null;
+                result[name] = (size, etag);
+            }
+            if (arr.Count < page) return result;
+        }
+    }
+
     public void Delete(string bucket, IEnumerable<string> objectPaths)
     {
         var list = objectPaths.ToList();

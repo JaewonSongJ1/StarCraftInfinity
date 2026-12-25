@@ -211,7 +211,9 @@ test("catalog names that are not plain .scx files are left out of the pool (T024
 
   for (let i = 0; i < 3; i++) assert.equal((await mission()).baseMap, good);
   const gets = fake.state.calls.slice(before).filter(c => c.startsWith("GET /storage/v1/object/base-maps/"));
-  assert.deepEqual([...new Set(gets)].sort(), ["GET /storage/v1/object/base-maps/official/" + good, "GET /storage/v1/object/base-maps/official/catalog.json"]);
+  // T175: the good map's layers file is asked for too (none here, so it is asked again on each mission)
+  assert.deepEqual([...new Set(gets)].sort(), ["GET /storage/v1/object/base-maps/official/" + good.replace(/\.scx$/, ".layers"),
+    "GET /storage/v1/object/base-maps/official/" + good, "GET /storage/v1/object/base-maps/official/catalog.json"]);
   const cached = fs.readdirSync(path.join(WS, "work", "base_maps", "online-cache"));
   assert.ok(!cached.some(f => bad.includes(f) || f === "escape.scx" || f === "inner.scx"), cached.join(", "));
   assert.ok(!fs.existsSync(path.join(WS, "work", "base_maps", "escape.scx")));
@@ -260,4 +262,179 @@ test("the upload stops when the bucket answer has no public field (T025)", { ski
   await assert.rejects(upload(dir, true), err => err.code === 2 && String(err.stdout).includes("base-maps"));
   assert.equal(bucket.objects.size, 0, "uploaded although the bucket's visibility was unknown");
   bucket.public = false;
+});
+
+// ---- T175: terrain layers files (<map>.layers) go up with the maps and come down with them ----
+
+// Pool maps made from our base maps, which have their layers files (base_maps/original): file -> source map
+const T175 = { a: "(4)T175_A_aaaaaa.scx", b: "(4)T175_B_bbbbbb.scx", c: "(4)T175_C_cccccc.scx" };
+const SRC = { a: "(4)Arctic Station_0bc642822d.scx", b: "(4)BlockChain1.2_09ad737804.scx", c: "(4)DarkSauron2.0_23542af27d.scx" };
+const layersOf = f => f.replace(/\.scx$/, ".layers");
+const repoEntry = src => ({ ...repoPool().find(m => m.file === src) });
+const LEFT_OUT = "flatlands_9c87e3ff90.scx";   // on the user's list (T118)
+const CACHE = () => path.join(WS, "work", "base_maps", "online-cache");
+
+// ScxTool upload-map-pool with its exit code and output, the key from the environment or from standard input
+function runUpload(dir, extra = [], { env = {}, input = null } = {}) {
+  return new Promise(resolve => {
+    const p = spawn("dotnet", [SCXTOOL, "upload-map-pool", dir, ...extra], { env: { ...cleanEnv(), ...env }, windowsHide: true });
+    let out = "";
+    p.stdout.on("data", d => { out += d; });
+    p.stderr.on("data", d => { out += d; });
+    if (input != null) p.stdin.end(input); else p.stdin.end();
+    p.on("exit", code => resolve({ code, out }));
+  });
+}
+const withKey = { env: { SUPABASE_URL: "", SUPABASE_SECRET_KEY: "" } };
+const sbEnv = () => ({ env: { SUPABASE_URL: fake.url, SUPABASE_SECRET_KEY: fake.key } });
+const objectPosts = () => fake.state.calls.filter(c => c.startsWith("POST /storage/v1/object/base-maps/"));
+
+// A: map and its layers; B: no layers file; C: the layers file of another map; a left-out map; a missing map
+function makeLayersPool(dir) {
+  fs.rmSync(dir, { recursive: true, force: true });
+  fs.mkdirSync(dir, { recursive: true });
+  for (const k of ["a", "b", "c"]) fs.copyFileSync(path.join(REPO_MAPS, SRC[k]), path.join(dir, T175[k]));
+  fs.copyFileSync(path.join(REPO_MAPS, layersOf(SRC.a)), path.join(dir, layersOf(T175.a)));
+  fs.copyFileSync(path.join(REPO_MAPS, layersOf(SRC.a)), path.join(dir, layersOf(T175.c)));   // made from A, not C
+  fs.copyFileSync(path.join(REPO_MAPS, SRC.b), path.join(dir, LEFT_OUT));
+  const catalog = JSON.parse(fs.readFileSync(path.join(REPO_MAPS, "catalog.json"), "utf8").replace(/^\uFEFF/, ""));
+  const maps = [...["a", "b", "c"].map(k => ({ ...repoEntry(SRC[k]), file: T175[k] })),
+    { ...repoEntry(SRC.b), file: LEFT_OUT }, { ...repoEntry(SRC.b), file: "(4)T175_Gone_dddddd.scx" }];
+  fs.writeFileSync(path.join(dir, "catalog.json"), JSON.stringify({ ...catalog, maps }, null, 2));
+}
+
+test("check mode counts maps and layers files and names the left-out maps and the maps whose layers are missing or wrong (T175)", { skip: !enabled }, async () => {
+  fake.buckets.delete("base-maps");
+  const dir = path.join(WS, "..", "pool-t175");
+  makeLayersPool(dir);
+  const r = await runUpload(dir, [], withKey);
+  assert.equal(r.code, 0, r.out);
+  assert.match(r.out, /목록의 맵 5개 중 올릴 맵 3개/);
+  assert.match(r.out, /지형 파일 1개/);
+  assert.match(r.out, new RegExp(`사용자가 뺀 맵 1개[^\\n]*${LEFT_OUT.replace(/\./g, "\\.")}`));
+  assert.match(r.out, /파일이 없는 맵 1개[^\n]*T175_Gone/);
+  assert.match(r.out, /지형 파일이 없는 맵 1개[^\n]*T175_B/);
+  assert.match(r.out, /맞지 않거나 읽을 수 없는 맵 1개[^\n]*T175_C/);
+  assert.equal(fake.buckets.has("base-maps"), false, "check mode touched Storage");
+});
+
+test("the upload puts each map, then its layers file, then the catalog without the left-out map; the key never shows (T175)", { skip: !enabled }, async () => {
+  const dir = path.join(WS, "..", "pool-t175");
+  const before = objectPosts().length;
+  const r = await runUpload(dir, ["--apply"], sbEnv());
+  assert.equal(r.code, 0, r.out);
+  assert.ok(!r.out.includes(fake.key), "the key is in the output");
+  const keys = [...fake.buckets.get("base-maps").objects.keys()].sort();
+  assert.deepEqual(keys, ["official/" + T175.a, "official/" + layersOf(T175.a), "official/" + T175.b, "official/" + T175.c, "official/catalog.json"].sort());
+  const order = objectPosts().slice(before).map(c => c.replace("POST /storage/v1/object/base-maps/official/", ""));
+  assert.deepEqual(order, [T175.a, layersOf(T175.a), T175.b, T175.c, "catalog.json"]);
+  const up = JSON.parse(fake.buckets.get("base-maps").objects.get("official/catalog.json").toString("utf8"));
+  assert.deepEqual(up.maps.map(m => m.file), [T175.a, T175.b, T175.c]);
+  assert.deepEqual(up.maps[0], { ...repoEntry(SRC.a), file: T175.a }, "a catalog entry changed on the way");
+  // the folder's own catalog stays as it was
+  assert.equal(JSON.parse(fs.readFileSync(path.join(dir, "catalog.json"), "utf8")).maps.length, 5);
+});
+
+test("a second run skips what is already there; a run cut off half way stops before the catalog and the next run goes on (T175)", { skip: !enabled }, async () => {
+  const dir = path.join(WS, "..", "pool-t175");
+  let before = objectPosts().length;
+  let r = await runUpload(dir, ["--apply"], sbEnv());
+  assert.equal(r.code, 0, r.out);
+  assert.match(r.out, /새로 올림 0, 같은 파일이라 건너뜀 4/);
+  assert.equal(objectPosts().length, before, "a file already there went up again");
+
+  // a changed map goes up again; the rest is skipped
+  fs.copyFileSync(path.join(REPO_MAPS, SRC.c), path.join(dir, T175.b));
+  before = objectPosts().length;
+  r = await runUpload(dir, ["--apply"], sbEnv());
+  assert.equal(r.code, 0, r.out);
+  assert.deepEqual(objectPosts().slice(before).map(c => c.split("/").pop()), [T175.b]);
+
+  // cut off at B: A and its layers go up, B fails three times, the catalog stays the old one
+  const objects = fake.buckets.get("base-maps").objects;
+  objects.clear();
+  fake.state.failObjectKeys = new Set(["official/" + T175.b]);
+  r = await runUpload(dir, ["--apply"], sbEnv());
+  assert.equal(r.code, 3, r.out);
+  assert.match(r.out, /다시 실행하면 이어서/);
+  assert.deepEqual([...objects.keys()].sort(), ["official/" + T175.a, "official/" + layersOf(T175.a)].sort());
+  fake.state.failObjectKeys = null;
+  before = objectPosts().length;
+  r = await runUpload(dir, ["--apply"], sbEnv());
+  assert.equal(r.code, 0, r.out);
+  assert.deepEqual(objectPosts().slice(before).map(c => c.split("/").pop()), [T175.b, T175.c, "catalog.json"]);
+});
+
+test("the helper's way in: the key on standard input and the address as an argument, nothing in the environment (T175)", { skip: !enabled }, async () => {
+  const dir = path.join(WS, "..", "pool-t175");
+  fake.buckets.get("base-maps").objects.delete("official/catalog.json");
+  const r = await runUpload(dir, ["--apply", "--key-stdin", `--url=${fake.url}`], { env: { SUPABASE_URL: "", SUPABASE_SECRET_KEY: "" }, input: fake.key + "\n" });
+  assert.equal(r.code, 0, r.out);
+  assert.ok(!r.out.includes(fake.key), "the key is in the output");
+  assert.ok(fake.buckets.get("base-maps").objects.has("official/catalog.json"));
+  // no key at all: nothing goes up
+  const none = await runUpload(dir, ["--apply", "--key-stdin", `--url=${fake.url}`], { env: { SUPABASE_URL: "", SUPABASE_SECRET_KEY: "" }, input: "\n" });
+  assert.equal(none.code, 1, none.out);
+});
+
+// Storage holds the given maps (name -> source map) and layers files (name -> bytes) and a catalog of the maps
+function setStoragePool(maps, layers = {}) {
+  const objects = fake.buckets.get("base-maps").objects;
+  objects.clear();
+  fs.rmSync(CACHE(), { recursive: true, force: true });
+  const catalog = JSON.parse(fs.readFileSync(path.join(REPO_MAPS, "catalog.json"), "utf8").replace(/^\uFEFF/, ""));
+  for (const [file, src] of Object.entries(maps)) objects.set("official/" + file, fs.readFileSync(path.join(REPO_MAPS, src)));
+  for (const [file, bytes] of Object.entries(layers)) objects.set("official/" + file, bytes);
+  objects.set("official/catalog.json", Buffer.from(JSON.stringify({ ...catalog, maps: Object.entries(maps).map(([file, src]) => ({ ...repoEntry(src), file })) })));
+}
+const repoLayers = src => fs.readFileSync(path.join(REPO_MAPS, layersOf(src)));
+
+test("the server takes a map's layers file with the map, once, also for two missions at the same time (T175)", { skip: !enabled }, async () => {
+  setStoragePool({ [T175.a]: SRC.a }, { [layersOf(T175.a)]: repoLayers(SRC.a) });
+  const before = fake.state.calls.length;
+  const [m1, m2] = await Promise.all([mission(), mission()]);
+  assert.equal(m1.baseMap, T175.a);
+  assert.equal(m2.baseMap, T175.a);
+  const gets = fake.state.calls.slice(before);
+  assert.equal(gets.filter(c => c === `GET /storage/v1/object/base-maps/official/${T175.a}`).length, 1, "the map came down twice");
+  assert.equal(gets.filter(c => c === `GET /storage/v1/object/base-maps/official/${layersOf(T175.a)}`).length, 1, "the layers file came down twice");
+  assert.deepEqual(fs.readFileSync(path.join(CACHE(), layersOf(T175.a))), repoLayers(SRC.a));
+  assert.ok(!fs.readdirSync(CACHE()).some(f => f.endsWith(".tmp")), "a half-written file is left");
+  // a third mission reads both from disk
+  const n = fake.state.calls.length;
+  assert.equal((await mission()).baseMap, T175.a);
+  assert.ok(!fake.state.calls.slice(n).some(c => c.includes("T175_A")), "asked Storage again");
+});
+
+test("without its layers file the mission is still built and the file is asked for again; a wrong layers file is not kept (T175)", { skip: !enabled }, async () => {
+  setStoragePool({ [T175.b]: SRC.b });
+  const layersGets = () => fake.state.calls.filter(c => c === `GET /storage/v1/object/base-maps/official/${layersOf(T175.b)}`).length;
+  let r = await mission();
+  assert.equal(r.baseMap, T175.b);
+  assert.ok(r.scxSizeBytes > 1000, "no mission without the layers file");
+  assert.ok(fs.existsSync(path.join(CACHE(), T175.b)));
+  assert.ok(!fs.existsSync(path.join(CACHE(), layersOf(T175.b))));
+  assert.match(fs.readFileSync(LOG, "utf8"), new RegExp(`${layersOf(T175.b).replace(/[().]/g, "\\$&")} \\(Storage에 없음\\)`));
+  assert.equal(layersGets(), 1);
+  // the layers file of another map: not kept, asked again next time
+  fake.buckets.get("base-maps").objects.set("official/" + layersOf(T175.b), repoLayers(SRC.a));
+  r = await mission();
+  assert.equal(layersGets(), 2);
+  assert.ok(!fs.existsSync(path.join(CACHE(), layersOf(T175.b))), "a layers file of another map was kept");
+  assert.match(fs.readFileSync(LOG, "utf8"), /다른 맵 파일로 만든 지형 파일/);
+  // once the right one is there, the next mission takes it (the map is not downloaded again)
+  fake.buckets.get("base-maps").objects.set("official/" + layersOf(T175.b), repoLayers(SRC.b));
+  const mapGetsBefore = mapGets(T175.b);
+  r = await mission();
+  assert.equal(r.baseMap, T175.b);
+  assert.equal(layersGets(), 3);
+  assert.equal(mapGets(T175.b), mapGetsBefore, "the map came down again");
+  assert.deepEqual(fs.readFileSync(path.join(CACHE(), layersOf(T175.b))), repoLayers(SRC.b));
+});
+
+test("a left-out map in an uploaded catalog is still never picked (T130, T175)", { skip: !enabled }, async () => {
+  setStoragePool({ [LEFT_OUT]: SRC.b, [T175.a]: SRC.a }, { [layersOf(T175.a)]: repoLayers(SRC.a) });
+  const before = fake.state.calls.length;
+  for (let i = 0; i < 3; i++) assert.equal((await mission()).baseMap, T175.a);
+  assert.ok(!fake.state.calls.slice(before).some(c => c.includes("flatlands")), "a left-out map was downloaded");
 });

@@ -62,7 +62,7 @@ class Program
             Console.WriteLine("  ScxTool serve [workspaceRoot] [port]");
             Console.WriteLine("  ScxTool catalog-base-maps [mapsDir]");
             Console.WriteLine("  ScxTool import-official-maps <outDir> <list.json> [more lists ...]");
-            Console.WriteLine("  ScxTool upload-map-pool [poolDir] [--apply]");
+            Console.WriteLine("  ScxTool upload-map-pool [poolDir] [--apply] [--key-stdin] [--url=<SUPABASE_URL>]");
             Console.WriteLine("  ScxTool preview-base-map <file.scx>");
             Console.WriteLine("  ScxTool check-pool-missions <poolDir> [keepDir]");
             Console.WriteLine("  ScxTool check-mission <mission.scx> [baseMap.scx]");
@@ -110,10 +110,11 @@ class Program
                 VerifyMap(args[1], verbose: true);
                 return 0;
             case "upload-map-pool":
-                // ScxTool upload-map-pool <poolDir> [--apply]   (check mode unless --apply)
+                // ScxTool upload-map-pool <poolDir> [--apply] [--key-stdin] [--url=<SUPABASE_URL>]   (check mode unless --apply; T175)
                 return OnlineMapPool.UploadCommand(args.Length >= 2 && !args[1].StartsWith("--") ? args[1]
                         : Path.Combine(Directory.GetCurrentDirectory(), "work", "base_maps", OfficialMapImporter.PoolFolderName),
-                    args.Contains("--apply"));
+                    args.Contains("--apply"), args.Contains("--key-stdin"),
+                    args.FirstOrDefault(a => a.StartsWith("--url=", StringComparison.Ordinal))?["--url=".Length..]);
             case "import-official-maps":
             {
                 // ScxTool import-official-maps <outDir> <list.json> [more lists ...]
