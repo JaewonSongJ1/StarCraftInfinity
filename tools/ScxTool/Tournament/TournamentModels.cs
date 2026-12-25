@@ -171,6 +171,9 @@ public sealed class TournamentStrength
     /// <summary>T158: units the computer gets at its main at a game second (e.g. two Dropships at 8:00); transports also
     /// make a drop a minute later. Replaces T156's startUnits: nothing is given at the start.</summary>
     public List<TournamentGift> Gifts { get; set; } = new();
+    /// <summary>T187: seconds between a terran computer's drops through the game (the champion more often than the others, by the data);
+    /// null: by level (LadderMatch.RaidEverySeconds).</summary>
+    public int? DropEverySeconds { get; set; }
 }
 
 /// <summary>T158: so many units of a type (StarCraft unit id) the computer gets at its main at a game second.</summary>

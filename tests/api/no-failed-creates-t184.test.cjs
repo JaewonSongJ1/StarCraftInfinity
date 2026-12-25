@@ -38,7 +38,7 @@ function triggers(file) {
   for (let t = 0; t + 2400 <= trig.length; t += 2400) {
     const conds = [], acts = [];
     for (let c = 0; c < 16; c++) { const o = t + c * 20, type = trig[o + 15]; if (type) conds.push({ type, loc: trig.readUInt32LE(o), grp: trig.readUInt32LE(o + 4), amt: trig.readUInt32LE(o + 8), u: trig.readUInt16LE(o + 12), cmp: trig[o + 14] }); }
-    for (let a = 0; a < 64; a++) { const o = t + 320 + a * 32, type = trig[o + 26]; if (type) acts.push({ type, loc: trig.readUInt32LE(o), time: trig.readUInt32LE(o + 12), u: trig.readUInt16LE(o + 24), n: trig[o + 27] }); }
+    for (let a = 0; a < 64; a++) { const o = t + 320 + a * 32, type = trig[o + 26]; if (type) acts.push({ type, loc: trig.readUInt32LE(o), time: trig.readUInt32LE(o + 12), u: trig.readUInt16LE(o + 24), script: trig.toString("latin1", o + 20, o + 24), n: trig[o + 27] }); }
     out.push({ conds, acts, players: [...trig.subarray(t + 2372, t + 2380)] });
   }
   return out;
@@ -89,10 +89,8 @@ test("a test map's clock: the countdown timer paused and set to the game second;
   assert.equal(triggers(path.join(DIR, "t184_server.scx")).filter(t => t.acts.some(a => a.type === 14 || a.type === 54)).length, 0);
 });
 
-test("--defense=none and the melee mode: no defense made by trigger (T184)", { skip: !enabled }, () => {
-  for (const extra of [["--defense=none"], ["--ai=melee"]]) {
-    const m = build(`t184_${extra[0].slice(2).replace(/=.*/, "")}.scx`, ["Zerg", "SW", "Terran", "NE", "7", "standard", "t", "--clock=off", ...extra]);
-    assert.equal(m.trig.filter(t => t.acts.some(a => a.type === 44 && DEFENSE.includes(a.u))).length, 0, extra[0]);
-    assert.ok(m.trig.some(t => t.acts.some(a => a.type === 44 && a.u === 106)), "the bases still come");
-  }
+test("--defense=none: no defense made by trigger (T184; T187: the melee AI is every level's, its defense made up by trigger)", { skip: !enabled }, () => {
+  const m = build("t184_defense.scx", ["Zerg", "SW", "Terran", "NE", "7", "standard", "t", "--clock=off", "--defense=none"]);
+  assert.equal(m.trig.filter(t => t.acts.some(a => a.type === 44 && DEFENSE.includes(a.u))).length, 0);
+  assert.ok(m.trig.some(t => t.acts.some(a => a.type === 16 && a.script === "TARx")), "the bases still come");
 });

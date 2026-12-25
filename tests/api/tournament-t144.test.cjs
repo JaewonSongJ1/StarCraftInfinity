@@ -446,7 +446,8 @@ test("when the next match's mission cannot be built the win stays, the match is 
 });
 
 // T149 in a tournament match: Neo Hall of Valhalla's starts are not joined on the ground, so the computer runs the melee
-// script (TMCx/ZMCx/PMCx) and, from level 4, sends air waves; Ragnarok keeps the insane script and no waves.
+// script (TMCx/ZMCx/PMCx) and, from level 4, sends air waves; Ragnarok no waves (T187: the melee script there too).
+const AIR = new Set([8, 12, 43, 44, 47, 62, 70]);
 function matchTriggers(file) {
   const chk = file + ".chk";
   const r = spawnSync("dotnet", [SCXTOOL, "dump-chk", file, chk], { encoding: "utf8" });
@@ -462,8 +463,8 @@ function matchTriggers(file) {
       if (type) mine.push({ type, script: trig.toString("latin1", o + 20, o + 24), u: trig.readUInt16LE(o + 24) });
     }
     acts.push(...mine);
-    // T179: a base's or a defense building's trigger sends the computer's own units (Men) off its spot: not a wave
-    if (mine.some(a => a.type === 46 && a.u !== 230)) waves.push(mine);
+    // an air wave: air units made and sent (T179: bases' and defenses' triggers send Men; T187: the early attack is ground)
+    if (mine.some(a => a.type === 44 && AIR.has(a.u)) && mine.some(a => a.type === 46)) waves.push(mine);
   }
   return { base: acts.find(a => a.type === 16 && /^[TZP](MC|SU)x$/.test(a.script))?.script, waves: waves.length };
 }

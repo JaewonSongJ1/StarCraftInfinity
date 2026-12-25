@@ -11,8 +11,9 @@ namespace ScxTool;
 /// stay empty. Destroying every building of the other side wins, losing all of one's own loses (annihilation).
 ///
 /// The computer's strength comes only from stock means (no EUD):
-///   - its AI script: Expansion Custom Level (the melee AI) or Expansion Campaign Insane. The campaign Easy, Medium and
-///     Difficult scripts expect a base that is already built and do not expand, so they do not fit a start from scratch;
+///   - its AI script: Expansion Custom Level (the melee AI; T187: every level, the user's choice after T184's test maps).
+///     Expansion Campaign Insane only for comparison (--ai=insane). The campaign Easy, Medium and Difficult scripts
+///     expect a base that is already built and do not expand, so they do not fit a start from scratch;
 ///   - resources added each minute of game time (Set Resources, Add);
 ///   - attacks at set times: the stock script "Send All Units on Strategic Suicide Missions";
 ///   - T142: bases at set times. The campaign scripts hardly expand (the user found level 5 Terran far too slow), so from
@@ -182,64 +183,118 @@ public static class LadderMatch
         return null;
     }
 
-    /// <summary>T179: the first defense building at the computer's main; the next ones come this many seconds apart.</summary>
-    public const uint MainDefenseFirstSeconds = 300, DefenseStepSeconds = 90;
-    /// <summary>T179: the natural's first defense comes this long after its base's time (zerg: its creep has spread).</summary>
+    /// <summary>T179, T187: defense buildings at a base come this many seconds apart.</summary>
+    public const uint DefenseStepSeconds = 90;
+    /// <summary>T179: a base's first defense comes this long after its base's time (zerg: its creep has spread).</summary>
     public const uint NaturalDefenseDelaySeconds = 150;
+    /// <summary>T187: the main's first defense this long after the natural's (the bases first, as the user asked), or at
+    /// <see cref="MainDefenseAloneSeconds"/> on a level without bases.</summary>
+    public const uint MainDefenseAfterSeconds = 180, MainDefenseAloneSeconds = 420;
     /// <summary>T179: marines made with each bunker and sent in.</summary>
     public const int BunkerMarines = 4;
 
-    /// <summary>T179: defense counts by level: main front ground, main front air, main mineral air, natural front ground,
-    /// natural front air, natural mineral air, siege tanks at the main, at the natural (terran). The round of 16 (level 2)
-    /// one ground and one air; more each stage up to the final.</summary>
-    public static (int MainGround, int MainAir, int MainMineral, int NatGround, int NatAir, int NatMineral, int MainTanks, int NatTanks) DefenseCounts(int level) => level switch
+    /// <summary>
+    /// T187: the defense the trigger adds to what the melee AI builds itself, by level: ground and air at the natural, at
+    /// the second base (the third) and at the main. The bases come first (the user found the cannons at the main and none
+    /// at the bases); ground defense is the most (zerg: sunken colonies, a few spore colonies). Each comes only while that
+    /// base has fewer of its kind than planned up to it, so the AI's own count is made up, not added to.
+    /// </summary>
+    public static (int NatGround, int NatAir, int ThirdGround, int ThirdAir, int MainGround, int MainAir) DefenseCounts(int level) => level switch
     {
-        <= 1 => (0, 0, 0, 0, 0, 0, 0, 0),
-        2 => (1, 0, 1, 0, 0, 0, 0, 0),
-        3 => (2, 0, 1, 0, 0, 0, 0, 0),
-        4 or 5 => (2, 1, 1, 1, 1, 0, 0, 0),
-        6 => (2, 1, 1, 2, 1, 0, 1, 0),
-        7 => (3, 1, 2, 2, 1, 1, 1, 1),
-        _ => (3, 2, 2, 3, 1, 1, 2, 1),
+        <= 1 => (0, 0, 0, 0, 0, 0),
+        2 => (1, 0, 0, 0, 1, 0),
+        3 => (2, 0, 0, 0, 1, 1),
+        4 or 5 => (2, 1, 1, 0, 1, 1),
+        6 => (2, 1, 1, 1, 2, 1),
+        7 => (3, 1, 2, 1, 2, 1),
+        _ => (3, 2, 2, 1, 2, 2),
     };
 
     /// <summary>
-    /// T179: the computer's defense at its main and natural, as the user asked ("테란은 시즈탱크와 벙커, 터렛, 저그는 성큰과
-    /// 스포어, 프로토스는 캐논"): ground defense on the way out (bunker with marines, sunken colony, photon cannon), air
-    /// defense there and by the mineral line (missile turret, spore colony, photon cannon), terran siege tanks (sieged).
-    /// The main's from 5:00 one every 1:30, ground first; the natural's from 2:30 after its base's time. The insane
-    /// scripts build hardly any of it (TSUx: turrets only after its first expansion; no bunkers).
+    /// T179, T187: the computer's defense, as the user asked ("테란은 벙커와 터렛, 저그는 성큰 위주, 프로토스는 멀티에
+    /// 캐논"): ground defense on the way out towards the player (bunker with marines, sunken colony, photon cannon), air
+    /// defense by the mineral line (missile turret, spore colony, photon cannon). The natural's from 2:30 after its time,
+    /// the third's likewise, the main's after them; one every 1:30 at each base, ground first. No siege tanks: the timed
+    /// all-out attack would take them along.
     /// </summary>
     public static List<MissionSpecBuilder.DefenseSpec> Defenses(Strength s, string race)
     {
         var list = new List<MissionSpecBuilder.DefenseSpec>();
         var c = DefenseCounts(s.Level);
         var (ground, air) = race switch { "Zerg" => ((ushort)146, (ushort)144), "Protoss" => ((ushort)162, (ushort)162), _ => ((ushort)125, (ushort)124) };
-        bool terran = race != "Zerg" && race != "Protoss";
-        void Seq(string bas, uint first, int g, int a, int m)
+        void Seq(string bas, uint first, int g, int a)
         {
-            // ground, mineral air, ground, front air, ... in turn
-            var order = new List<(string Spot, ushort Uid)>();
-            for (int i = 0; i < Math.Max(g, Math.Max(a, m)); i++)
-            {
-                if (i < g) order.Add(("front", ground));
-                if (i < m) order.Add(("mineral", air));
-                if (i < a) order.Add(("front", air));
-            }
             uint at = first;
-            foreach (var (spot, uid) in order)
+            for (int i = 0; i < Math.Max(g, a); i++)
             {
-                list.Add(new() { AtSeconds = at, Base = bas, Spot = spot, UnitId = uid, Fill = uid == 125 ? BunkerMarines : 0, FillUnit = 0 });
-                at += DefenseStepSeconds;
+                if (i < g) { list.Add(new() { AtSeconds = at, Base = bas, Spot = "front", UnitId = ground, Fill = ground == 125 ? BunkerMarines : 0, FillUnit = 0 }); at += DefenseStepSeconds; }
+                if (i < a) { list.Add(new() { AtSeconds = at, Base = bas, Spot = "mineral", UnitId = air }); at += DefenseStepSeconds; }
             }
         }
-        Seq("main", MainDefenseFirstSeconds, c.MainGround, c.MainAir, c.MainMineral);
         uint natural = s.ExpandAt.Count > 0 ? s.ExpandAt[0] + NaturalDefenseDelaySeconds : 0;
-        if (natural > 0) Seq("natural", natural, c.NatGround, c.NatAir, c.NatMineral);
-        if (terran)
+        if (natural > 0) Seq("natural", natural, c.NatGround, c.NatAir);
+        if (s.ExpandAt.Count > 1) Seq("third", s.ExpandAt[1] + NaturalDefenseDelaySeconds, c.ThirdGround, c.ThirdAir);
+        Seq("main", natural > 0 ? natural + MainDefenseAfterSeconds : MainDefenseAloneSeconds, c.MainGround, c.MainAir);
+        return list;
+    }
+
+    /// <summary>
+    /// T187: the early attack the insane AI made itself and the user found sharp (T184's map 2), as a group made at the
+    /// computer's main and sent at the player on a ground map: the insane scripts' first attack (aiscript.bin TSUx 20
+    /// Marines after four Barracks, ZSUx 20 Zerglings after a second Hatchery, PSUx 12 Zealots after three Gateways,
+    /// each paid by give_money every 1500 frames) at about the time it came. The melee AI attacks first only after its
+    /// first base and Siege Tanks. Smaller below the final, half in the round of 16.
+    /// </summary>
+    public static MissionSpecBuilder.SquadSpec? RushWave(Strength s, string race)
+    {
+        if (s.Level < 2) return null;
+        var (at, uid, full) = race switch { "Zerg" => (RushWaveSeconds.Zerg, (ushort)37, 20), "Protoss" => (RushWaveSeconds.Protoss, (ushort)65, 10), _ => (RushWaveSeconds.Terran, (ushort)0, 16) };
+        double k = s.Level switch { 2 => 0.5, 3 => 0.6, 4 or 5 => 0.75, _ => 1 };
+        return new() { AtSeconds = at, Units = { new() { UnitId = uid, Count = (int)Math.Ceiling(full * k) } } };
+    }
+
+    /// <summary>T187: when the early attack comes by race (the insane AI's first attack reached the player about then).</summary>
+    public static readonly (uint Zerg, uint Protoss, uint Terran) RushWaveSeconds = (270, 330, 360);
+
+    /// <summary>T187: no drop of the game's course before this second (the user found early Wraiths and drops too strong).</summary>
+    public const uint RaidEarliestSeconds = 480;
+    /// <summary>T187: the first drop of the game's course without an earlier drop, and the last one's latest time.</summary>
+    public const uint RaidFirstSeconds = 600, RaidLastSeconds = 2400;
+    /// <summary>T187: a drop of the game's course is left out this near another drop.</summary>
+    public const uint RaidGapSeconds = 90;
+    /// <summary>T187: seconds added to each interval in turn, so the drops do not come like a clock.</summary>
+    public static readonly int[] RaidJitter = { 0, 40, -30, 20, -20, 30 };
+
+    /// <summary>T187: seconds between drops of the game's course by level, when the match data gives none: rare low.</summary>
+    public static uint RaidEverySeconds(int level) => level switch { <= 1 => 0, 2 => 390, 3 => 330, 4 or 5 => 270, _ => 225 };
+
+    /// <summary>
+    /// T187: a terran computer's drops through the game, as the user asked ("드랍쉽을 틈틈이"): two Dropships with troops
+    /// each time, the first after the data's drop (or at 10:00), never before 8:00, then every <paramref name="every"/>
+    /// seconds (the match data's dropEverySeconds; by level without), the interval turned a little each time; none within
+    /// 1:30 of another drop. Loads: 4 Marines and a Medic each in the round of 16 and 8; then 6 Marines and 2 Medics, and
+    /// from the final a Siege Tank with 2 Marines and 2 Medics in the second. Zerg and protoss: none.
+    /// </summary>
+    public static List<MissionSpecBuilder.DropSpec> Raids(Strength s, string race, int? every, IReadOnlyList<MissionSpecBuilder.DropSpec> others)
+    {
+        var list = new List<MissionSpecBuilder.DropSpec>();
+        if (race is "Zerg" or "Protoss") return list;
+        uint step = every is > 0 ? (uint)Math.Max(120, every.Value) : RaidEverySeconds(s.Level);
+        if (step == 0) return list;
+        var before = others.Where(d => d.AtSeconds >= RaidEarliestSeconds).Select(d => d.AtSeconds).DefaultIfEmpty(0u).Min();
+        uint at = before > 0 ? before + step : Math.Max(RaidFirstSeconds, RaidEarliestSeconds);
+        for (int i = 0; at <= RaidLastSeconds; i++)
         {
-            for (int i = 0; i < c.MainTanks; i++) list.Add(new() { AtSeconds = 600 + (uint)i * 120, Base = "main", Spot = "front", UnitId = 30 });
-            for (int i = 0; i < c.NatTanks && natural > 0; i++) list.Add(new() { AtSeconds = natural + 300 + (uint)i * 120, Base = "natural", Spot = "front", UnitId = 30 });
+            if (others.All(d => Math.Abs((int)d.AtSeconds - (int)at) >= RaidGapSeconds))
+            {
+                var d = new MissionSpecBuilder.DropSpec { AtSeconds = at, Transport = 11, Raid = true };
+                for (int j = 0; j < 2; j++)
+                    d.Loads.Add(s.Level <= 3 ? new() { new() { UnitId = 0, Count = 4 }, new() { UnitId = 34, Count = 1 } }
+                        : j == 1 && s.Level >= 6 ? new() { new() { UnitId = 5, Count = 1 }, new() { UnitId = 0, Count = 2 }, new() { UnitId = 34, Count = 2 } }
+                        : new() { new() { UnitId = 0, Count = 6 }, new() { UnitId = 34, Count = 2 } });
+                list.Add(d);
+            }
+            at = (uint)Math.Max(RaidEarliestSeconds, (int)(at + step) + RaidJitter[i % RaidJitter.Length]);
         }
         return list;
     }
@@ -260,35 +315,41 @@ public static class LadderMatch
     }
 
     public static readonly string[] Styles = { "standard", "rush", "macro" };
-    /// <summary>T179 (가): what the melee script gets more at the start, and how late the trigger bases come after it.</summary>
+    /// <summary>T179 (가), T187: what the melee script gets more at the start from level 2, and how late the trigger bases
+    /// come after the level's times (it takes bases itself; a trigger base only when it has not that many).</summary>
     public const uint MeleeStartOre = 400, MeleeStartGas = 100, MeleeExpandLateSeconds = 120;
 
-    /// <summary>The computer's settings for a level (1 easiest to 8; 6-8 the final) and a style, for a race.</summary>
-    public static Strength For(int level, string race, string? style = null)
+    /// <summary>The computer's settings for a level (1 easiest to 8; 6-8 the final) and a style, for a race. T187: the
+    /// melee AI on every level (the user chose it after T184's test maps: its units are handled better); insane keeps the
+    /// campaign insane script of before (for comparison only).</summary>
+    public static Strength For(int level, string race, string? style = null, bool insane = false)
     {
         level = Math.Clamp(level, 1, MaxLevel);
         style = Styles.Contains(style ?? "") ? style! : "standard";
         string r = race switch { "Zerg" => "Z", "Protoss" => "P", _ => "T" };
-        string melee = r + "MCx", insane = r + "SUx";
+        string melee = r + "MCx", insaneScript = r + "SUx";
         (string script, uint ore, uint gas, uint[] attacks, uint[] expands, string note) = level switch
         {
             1 => (melee, 0u, 0u, Array.Empty<uint>(), Array.Empty<uint>(), "기본 컴퓨터(밀리 AI)"),
-            2 => (insane, 0u, 0u, Array.Empty<uint>(), new uint[] { 390 }, "캠페인 인세인 AI + 앞마당"),
-            3 => (insane, 100u, 40u, Array.Empty<uint>(), new uint[] { 330 }, "인세인 AI + 분당 자원 + 앞마당"),
-            4 => (insane, 200u, 80u, new uint[] { 540, 840, 1140 }, new uint[] { 300, 720 }, "인세인 AI + 분당 자원 + 정한 시각 총공격 + 확장 2곳"),
-            5 => (insane, 300u, 120u, new uint[] { 420, 660, 900, 1140, 1380 }, new uint[] { 270, 630 }, "인세인 AI + 많은 분당 자원 + 잦은 총공격 + 확장 2곳"),
+            2 => (melee, 0u, 0u, Array.Empty<uint>(), new uint[] { 390 }, "밀리 AI + 앞마당"),
+            3 => (melee, 100u, 40u, Array.Empty<uint>(), new uint[] { 330 }, "밀리 AI + 분당 자원 + 앞마당"),
+            4 => (melee, 200u, 80u, new uint[] { 540, 840, 1140 }, new uint[] { 300, 720 }, "밀리 AI + 분당 자원 + 정한 시각 총공격 + 확장 2곳"),
+            5 => (melee, 300u, 120u, new uint[] { 420, 660, 900, 1140, 1380 }, new uint[] { 270, 630 }, "밀리 AI + 많은 분당 자원 + 잦은 총공격 + 확장 2곳"),
             // the final: the first attack no earlier than level 5, but more income, more bases and attacks up to the 30s
-            6 => (insane, 350u, 140u, new uint[] { 450, 720, 990, 1260, 1530, 1800 }, new uint[] { 240, 570, 960 },
-                  "결승 1: 인세인 AI + 더 많은 분당 자원 + 후반까지 총공격 + 확장 3곳"),
+            6 => (melee, 350u, 140u, new uint[] { 450, 720, 990, 1260, 1530, 1800 }, new uint[] { 240, 570, 960 },
+                  "결승 1: 밀리 AI + 더 많은 분당 자원 + 후반까지 총공격 + 확장 3곳"),
             // T176: the user found the mixed groups of sets 2 and 3 too early and strong: every attack 2:30 later
             // (first group 7:30 -> 10:00, 7:00 -> 9:30); the bases stay
-            7 => (insane, 400u, 160u, new uint[] { 600, 840, 1080, 1320, 1560, 1800, 2040 }, new uint[] { 240, 540, 900 },
-                  "결승 2: 인세인 AI + 더 많은 분당 자원 + 후반까지 잦은 총공격 + 확장 3곳"),
+            7 => (melee, 400u, 160u, new uint[] { 600, 840, 1080, 1320, 1560, 1800, 2040 }, new uint[] { 240, 540, 900 },
+                  "결승 2: 밀리 AI + 더 많은 분당 자원 + 후반까지 잦은 총공격 + 확장 3곳"),
             // T156: every 4 minutes rather than 3.5: each attack now brings a mixed group, so fewer and bigger
-            _ => (insane, 450u, 200u, new uint[] { 570, 810, 1050, 1290, 1530, 1770, 2010, 2250 }, new uint[] { 210, 510, 840, 1200 },
-                  "결승 3: 인세인 AI + 가장 많은 분당 자원 + 끝까지 잦은 총공격 + 확장 4곳"),
+            _ => (melee, 450u, 200u, new uint[] { 570, 810, 1050, 1290, 1530, 1770, 2010, 2250 }, new uint[] { 210, 510, 840, 1200 },
+                  "결승 3: 밀리 AI + 가장 많은 분당 자원 + 끝까지 잦은 총공격 + 확장 4곳"),
         };
-        var ex = expands.ToList();
+        if (insane && level >= 2) { script = insaneScript; note = note.Replace("밀리 AI", "인세인 AI"); }
+        // T179 (가), T187: the melee AI takes bases itself; the trigger's come later, only when it has not that many
+        bool melee2 = script == melee && level >= 2;
+        var ex = expands.Select(t => melee2 ? t + MeleeExpandLateSeconds : t).ToList();
         var at = attacks.ToList();
         // T176: the rush attacks added below bring no mixed group (the 7:00 rush attack would bring set 3's first group
         // back to 7:00)
@@ -303,11 +364,9 @@ public static class LadderMatch
         }
         else if (style == "macro")
         {
-            // the melee AI expands on its own; the bonus keeps the level, attacks come three minutes later
-            script = melee;
+            // attacks come three minutes later (T187: every level has the melee AI, which expands on its own)
             at = at.Select(s => s + 180).ToList();
-            // the melee AI takes bases itself; a trigger base still comes when it has not (the trigger checks)
-            note += ", 확장 위주 성향(밀리 AI)";
+            note += ", 확장 위주 성향";
         }
         return new Strength(level, script, ore, gas, at.Distinct().OrderBy(s => s).ToList(), ex, note, squadFrom);
     }
@@ -337,12 +396,18 @@ public static class LadderMatch
     public static MissionSpecBuilder.MissionSpec Spec(string baseMap, string outputFile, string title,
         string humanRace, string humanCorner, string aiRace, string aiCorner, int level, string? style, Players? who = null,
         IReadOnlyList<MissionSpecBuilder.GiftSpec>? gifts = null, IReadOnlyList<string>? objectives = null,
-        string? expandMode = null, bool meleeAi = false)
+        int? dropEverySeconds = null, bool insaneAi = false)
     {
         var gg = GgFor(who);
-        var s = For(level, aiRace, style);
+        var s = For(level, aiRace, style, insaneAi);
         var ai = Side(1, "Computer", aiRace, aiCorner, 1, 1);
         ai.AiScript = s.Script;
+        if (s.Level >= 2 && s.Script.EndsWith("MCx", StringComparison.Ordinal))
+        {
+            // T179 (가), T187: the melee script with more to start with (the user's idea), which builds its defense itself
+            ai.StartOre += MeleeStartOre;
+            ai.StartGas += MeleeStartGas;
+        }
         ai.BonusOrePerMinute = s.OrePerMinute;
         ai.BonusGasPerMinute = s.GasPerMinute;
         ai.AttackAtSeconds = s.AttackAt.ToList();
@@ -350,24 +415,15 @@ public static class LadderMatch
         ai.IslandAiScript = IslandScript(aiRace);
         ai.IslandAirWaves = AirWaves(s, aiRace);
         ai.AttackSquads = Squads(s, aiRace);
+        // T187: the insane AI's early attack (the melee AI's first comes late), before the level's groups
+        if (!insaneAi && RushWave(s, aiRace) is { } rush) ai.AttackSquads.Insert(0, rush);
         ai.IslandDrops = Drops(s, aiRace);
         ai.Gifts = (gifts ?? Array.Empty<MissionSpecBuilder.GiftSpec>()).Where(g => g.AtSeconds > 0 && g.Count > 0).ToList();
         ai.OpeningDrop = GiftDrop(ai.Gifts);
         ai.Defenses = Defenses(s, aiRace);
-        // T179: how the bases come (see PlayerSpec.ExpandMode); the default makes them as before (the safe way until the
-        // user has compared the ways in the game)
-        if (expandMode == "worker") ai.ExpandMode = "worker";
-        if (meleeAi && s.Level >= 2)
-        {
-            // (가) the melee script, which expands and builds its defense itself, with more to start with (the user's
-            // idea); the trigger bases only MeleeExpandLateSeconds after their times, when it has not that many halls
-            ai.AiScript = (aiRace switch { "Zerg" => "Z", "Protoss" => "P", _ => "T" }) + "MCx";
-            ai.StartOre += MeleeStartOre;
-            ai.StartGas += MeleeStartGas;
-            ai.ExpandAtSeconds = ai.ExpandAtSeconds.Select(t => t + MeleeExpandLateSeconds).ToList();
-            // T184: it builds its bunkers, turrets, colonies and cannons itself: no defense made by trigger
-            ai.Defenses.Clear();
-        }
+        // T187: drops through the game (terran), after the opening drop; on an island map the builder leaves out those
+        // near its island drops
+        ai.Raids = Raids(s, aiRace, dropEverySeconds, ai.OpeningDrop is { } od ? new[] { od } : Array.Empty<MissionSpecBuilder.DropSpec>());
         return new MissionSpecBuilder.MissionSpec
         {
             MissionId = Path.GetFileNameWithoutExtension(outputFile),
@@ -414,7 +470,7 @@ public static class LadderMatch
 
     public static int Command(string[] a)
     {
-        if (a.Length < 10) { Console.WriteLine("usage: build-ladder-match <mapsDir> <baseMap> <outDir> <outFile> <humanRace> <humanCorner> <aiRace> <aiCorner> <level> [style] [title] [--ai-name=..] [--ai-id=..] [--player-name=..] [--final] [--gifts=480:11x2]"); return 2; }
+        if (a.Length < 10) { Console.WriteLine("usage: build-ladder-match <mapsDir> <baseMap> <outDir> <outFile> <humanRace> <humanCorner> <aiRace> <aiCorner> <level> [style] [title] [--ai-name=..] [--ai-id=..] [--player-name=..] [--final] [--gifts=480:11x2] [--drop-every=150] [--ai=insane] [--defense=none] [--clock=off]"); return 2; }
         int level = int.TryParse(a[9], out int l) ? l : 1;
         var opts = a.Skip(10).Where(x => x.StartsWith("--")).ToList();
         var rest = a.Skip(10).Where(x => !x.StartsWith("--")).ToList();
@@ -423,7 +479,11 @@ public static class LadderMatch
         string title = rest.Count > 1 ? rest[1] : Path.GetFileNameWithoutExtension(a[4]);
         var who = new Players(Opt("ai-name"), Opt("ai-id"), Opt("player-name"), opts.Contains("--final"));
         var gifts = ParseGifts(Opt("gifts"));
-        var spec = Spec(a[2], a[4], title, a[5], a[6], a[7], a[8], level, style, who, gifts, expandMode: Opt("expand"), meleeAi: Opt("ai") == "melee");
+        // T187: --ai=insane builds with the campaign insane script of before (for comparison); --drop-every=seconds the
+        // interval of the terran drops through the game (the match data's dropEverySeconds)
+        bool insane = Opt("ai") == "insane";
+        int? dropEvery = int.TryParse(Opt("drop-every"), out int de) ? de : null;
+        var spec = Spec(a[2], a[4], title, a[5], a[6], a[7], a[8], level, style, who, gifts, dropEverySeconds: dropEvery, insaneAi: insane);
         // T184: --defense=none: no defense made by trigger. A test map shows the game time at the top (the countdown timer
         // kept at the seconds gone) unless --clock=off
         if (Opt("defense") == "none") foreach (var p in spec.Players) p.Defenses.Clear();
@@ -434,7 +494,7 @@ public static class LadderMatch
         try { Console.SetOut(log); (path, _) = MissionSpecBuilder.BuildFromSpec(spec, a[1], a[3], randomizeCorners: false); }
         finally { Console.SetOut(saved); }
         foreach (var line in log.ToString().Split('\n').Where(x => x.Contains("[확장]") || x.Contains("[섬]") || x.Contains("[드랍]") || x.Contains("[조합]") || x.Contains("[지원]") || x.Contains("[방어]") || x.Contains("[시계]"))) Console.WriteLine(line.Trim());
-        var s = For(level, a[7], style);
+        var s = For(level, a[7], style, insane);
         static string Times(IReadOnlyList<uint> t) => t.Count == 0 ? "없음" : string.Join(" ", t.Select(x => $"{x / 60}:{x % 60:D2}"));
         Console.WriteLine(path);
         Console.WriteLine($"[1:1 경기] 상대 {a[7]} {s.Level}단계: {s.Script}, 분당 광물 {s.OrePerMinute} 가스 {s.GasPerMinute}, 총공격 {Times(s.AttackAt)}, 확장 {Times(s.ExpandAt)}");

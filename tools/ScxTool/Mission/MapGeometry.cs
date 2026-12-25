@@ -289,6 +289,40 @@ public static partial class MissionSpecBuilder
     }
 
     /// <summary>
+    /// T187: a drop spot at the player's natural (its first expansion as TownHallSpots finds it for the player): ground a
+    /// unit stands on 5 to 9 tiles from the town hall's spot, at least 4 tiles off every resource, on the hall's own
+    /// ground, the side away from the computer first (behind the natural). Null without one.
+    /// </summary>
+    public static (int X, int Y)? NaturalDropSpot(IEnumerable<ChkUnit> units, MissionLayers? layers, (int X, int Y) human, (int X, int Y) ai)
+    {
+        if (layers == null) return null;
+        var list = units.ToList();
+        var nat = TownHallSpots(list, layers, human, ai, 1);
+        if (nat.Count == 0) return null;
+        var hall = nat[0];
+        var resources = list.Where(u => u.UnitId is UNIT_MINERAL_1 or UNIT_MINERAL_2 or UNIT_MINERAL_3 or UNIT_GEYSER)
+            .Select(u => ((int)u.X, (int)u.Y)).ToList();
+        double D((int X, int Y) a, (int X, int Y) b) => Math.Sqrt(Math.Pow(a.X - b.X, 2) + Math.Pow(a.Y - b.Y, 2));
+        int region = layers.RegionAt(hall.X, hall.Y);
+        (int X, int Y)? best = null;
+        double bestScore = double.MinValue;
+        for (int ty = (hall.Y >> 5) - 9; ty <= (hall.Y >> 5) + 9; ty++)
+            for (int tx = (hall.X >> 5) - 9; tx <= (hall.X >> 5) + 9; tx++)
+            {
+                if (tx < 0 || ty < 0 || tx >= layers.Width || ty >= layers.Height) continue;
+                var p = (X: tx * 32 + 16, Y: ty * 32 + 16);
+                double d = D(p, hall);
+                if (d < 5 * 32 || d > 9 * 32) continue;
+                if (!layers.UnitStands(p.X, p.Y, 32, 32)) continue;
+                if (region != 0 && layers.RegionAt(p.X, p.Y) != region) continue;
+                if (resources.Any(r => D(r, p) < 4 * 32)) continue;
+                double score = D(p, ai);
+                if (score > bestScore) { bestScore = score; best = p; }
+            }
+        return best;
+    }
+
+    /// <summary>
     /// T142: where a computer's next bases stand, nearest first by ground path from its start: the middle of a town hall
     /// (4 by 3 tiles) at each expansion (a group of 4 or more mineral fields over 64, not at a start). The spot is the one
     /// the game allows (buildable, 3 tiles off every resource) closest to the group's fields and geyser, as a player would
