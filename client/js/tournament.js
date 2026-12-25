@@ -688,6 +688,7 @@ function renderTournamentCta(sc, tour) {
   const p = tour && tour.progress;
   const champion = !!(p && p.phase === "champion");
   if (panel) panel.hidden = champion || !p;
+  if (typeof syncNewStartsButton === "function") syncNewStartsButton(sc);
   if (!p || champion) return;
   const head = panel ? panel.querySelector(".mission-cta-head") : null;
   if (head) head.style.display = "";
@@ -788,7 +789,14 @@ async function reportTournamentNow(outcome, uploadedReplay) {
     rememberTournament(sc.id, data.tournament);
     const p = data.tournament.progress;
     if (data.action === "retry") {
-      toast(t("tn_toast_retry", { n: p && p.currentMatch ? p.currentMatch.attempt : 2 }));
+      const n = p && p.currentMatch ? p.currentMatch.attempt : 2;
+      // T182: a lost match is made again with other starts (newMission); its new file replaces the old one.
+      if (data.newMission) {
+        await deployTournamentMission(sc, p && p.currentMatch ? p.currentMatch.mission : null);
+        toast(t("tn_toast_retry_new", { n }));
+      } else {
+        toast(t("tn_toast_retry", { n }));
+      }
     } else if (data.action === "champion") {
       tournamentChampionView.set(sc.id, "ending");
       toast(t("tn_toast_champion", { name: p && p.player ? p.player.name : "" }));

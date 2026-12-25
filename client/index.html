@@ -464,6 +464,7 @@
               <button class="sc-btn primary war-only" id="btnNextMission" data-i18n="btn_next_mission" disabled>다음 미션 생성</button>
               <button class="sc-btn primary tournament-only" id="btnTournamentReport" data-i18n="tn_btn_report">경기 결과 업데이트</button>
               <button class="sc-btn primary tournament-only" id="btnTournamentBuild" data-i18n="tn_btn_build" hidden>경기 다시 만들기</button>
+              <button type="button" class="sc-btn small new-starts-btn" id="btnNewStarts" data-i18n="ns_btn" title="같은 미션을 시작 위치만 바꿔 다시 만듭니다. 하루 횟수는 줄지 않습니다." hidden>시작 위치 바꾸기</button>
             </div>
           </div>
         </div>
@@ -606,6 +607,17 @@
   </div>
 
   <!-- MODAL: tournament confirm (start over, change race) and match result (T153) -->
+  <div class="modal-backdrop" id="modalNewStarts" hidden>
+    <div class="sc-modal">
+      <div class="modal-title" data-i18n="ns_confirm_title">시작 위치 바꾸기</div>
+      <p class="modal-text" data-i18n="ns_confirm_text">지금 미션을 나와 상대의 시작 위치만 바꿔 새 파일로 다시 만듭니다. 맵, 임무, 상대와 기록은 그대로이고 하루 횟수는 줄지 않습니다. 지금 파일은 새 파일로 바뀝니다.</p>
+      <div class="modal-actions">
+        <button class="sc-btn primary" id="btnNewStartsYes" data-i18n="ns_confirm_yes">바꾸기</button>
+        <button class="sc-btn" id="btnNewStartsNo" data-i18n="btn_cancel">취소</button>
+      </div>
+    </div>
+  </div>
+
   <div class="modal-backdrop" id="modalTournamentConfirm" hidden>
     <div class="sc-modal">
       <div class="modal-title danger-title" id="tournamentConfirmTitle"></div>
@@ -980,6 +992,7 @@
   <script src="js/tournament.js"></script>
   <script src="js/maps-folder.js"></script>
   <script src="js/battle-flow.js"></script>
+  <script src="js/new-starts.js"></script>
   <script src="js/settings.js"></script>
   <script src="js/ai-key.js"></script>
   <script src="js/auth-ui.js"></script>
