@@ -1,23 +1,24 @@
 namespace ScxTool;
 
 /// <summary>
-/// The AI quality setting (T102; T132: two tiers, as the page shows them since T131).
+/// The AI quality setting (T102; T163: three tiers, the page's AI 없음 / 낮음 / 높음).
 ///   none: no AI call at all; the world situation, previews, missions and briefings come from the built-in logic.
-///         The page calls it 낮음 (low-performance AI).
+///   low:  every call (turn plan, previews, the mission and its retry) goes to the light model, without thinkingConfig.
+///         Online the server's own key pays for it (AiRuntimePolicy); the default.
 ///   high: the world situation (turn plan) and previews go to the light model, without thinkingConfig; the mission
-///         (with its briefing, and its retry) goes to the heavy model with thinking "low". (default; the page's 높음)
-/// The old middle tier "low" (every call on the light model) is gone: a saved "low", or X-AI-Quality: low, reads as high.
+///         (with its briefing, and its retry) goes to the heavy model with thinking "low". Only with the player's own key.
 /// The model names live only here (T107: a light and a heavy model for each of the four providers a player may bring
 /// a key for: Gemini, Claude, OpenAI, DeepSeek). A model typed in the settings (aiModel) or sent as X-AI-Model is not
 /// used for them: the table decides. Ollama (local only) uses its own model for every call, without thinking.
-/// An empty or unknown value is high, and so is a settings file with only the old aiThinkingLevel.
+/// An empty or unknown value is low, and so is a settings file with only the old aiThinkingLevel.
 /// </summary>
 public static class AiQuality
 {
     public const string None = "none";
+    public const string Low = "low";
     public const string High = "high";
-    public const string Default = High;
-    public static readonly string[] Tiers = { None, High };
+    public const string Default = Low;
+    public static readonly string[] Tiers = { None, Low, High };
 
     /// <summary>The light Gemini model: the turn plan and previews.</summary>
     public const string LightModel = "gemini-3.5-flash-lite";
@@ -54,14 +55,14 @@ public static class AiQuality
         public bool Calls => Provider != "none";
     }
 
-    /// <summary>none or high (T132: anything else, the old "low" included, is high).</summary>
+    /// <summary>none, low or high (T163: anything else is low).</summary>
     public static string Normalize(string? raw)
     {
         string v = (raw ?? "").Trim().ToLowerInvariant();
         return Tiers.Contains(v) ? v : Default;
     }
 
-    /// <summary>The tier of these settings (the old aiThinkingLevel is not read: without aiQuality it is high).</summary>
+    /// <summary>The tier of these settings (the old aiThinkingLevel is not read: without aiQuality it is low).</summary>
     public static string Of(CampaignServer.ServerSettings s) => Normalize(s.AiQuality);
 
     /// <summary>The provider, model and thinking level of one call under these settings.</summary>
@@ -72,7 +73,7 @@ public static class AiQuality
         if (provider == "none" || tier == None) return new Route("none", "", "none");
         if (Table.TryGetValue(provider, out var m))
         {
-            bool heavy = use is Use.Mission or Use.ConnectionTest;
+            bool heavy = tier == High && use is Use.Mission or Use.ConnectionTest;
             return heavy ? new Route(provider, m.Heavy, m.HeavyThinking) : new Route(provider, m.Light, m.LightThinking);
         }
         string model = string.IsNullOrWhiteSpace(s.AiModel) ? AiMissionDirector.GetDefaultModel(provider) : s.AiModel.Trim();

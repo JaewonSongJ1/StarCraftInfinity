@@ -208,11 +208,11 @@ public static partial class CampaignServer
     }
 
     // Readable values for debug/perf logs (instead of True/False).
-    /// <summary>The AI quality tier for a log line (T104; T132: two tiers): "AI 품질=높음", or "AI 품질=낮음" for none,
-    /// with "(AI 미설정)" when high is asked but no provider or key answers.</summary>
+    /// <summary>The AI quality tier for a log line (T104; T163: three tiers): "AI 품질=없음", "AI 품질=낮음" or
+    /// "AI 품질=높음", with "(AI 미설정)" when low or high is asked but no provider or key answers.</summary>
     private static string AiQualityLabel(ServerSettings s)
     {
-        string tier = AiQuality.Of(s) == AiQuality.None ? "낮음" : "높음";
+        string tier = AiQuality.Of(s) switch { AiQuality.None => "없음", AiQuality.Low => "낮음", _ => "높음" };
         bool noAi = AiMissionDirector.NormalizeProvider(s.AiProvider) == "none" && AiQuality.Of(s) != AiQuality.None;
         return $"AI 품질={tier}{(noAi ? "(AI 미설정)" : "")}";
     }

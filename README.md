@@ -130,16 +130,18 @@ node tests/run.cjs --unit   # 지도·점령 규칙만 (수 초)
 
 ### 4. AI 미션 생성기
 
-각 시나리오의 세계관(`SCENARIO.md`)과 직전 전투 결과를 바탕으로 AI가 미션 제목·설명·인게임 브리핑 대사(한글 자막 + 영어 음성 대본)를 동적으로 생성합니다. AI는 서버가 제공하거나(체험), 플레이어가 자기 API 키를 넣어 씁니다(T107).
+각 시나리오의 세계관(`SCENARIO.md`)과 직전 전투 결과를 바탕으로 AI가 미션 제목·설명·인게임 브리핑 대사(한글 자막 + 영어 음성 대본)를 동적으로 생성합니다. AI는 서버가 제공하거나(AI 낮음, 계정마다 하루 10개), 플레이어가 자기 API 키를 넣어 씁니다(AI 높음, T107·T163).
 
-- **온라인(Cloud Run)**: 서버 환경 변수 `SERVER_AI_PROVIDER` / `SERVER_AI_KEY`(품질 단계는 `SERVER_AI_QUALITY`)로 설정하며, 온라인은 로그인한 계정만 플레이하고, 계정마다 평생 3번(`SERVER_AI_TRIAL_MISSIONS`) 서버 AI로 미션을 체험합니다. 다 쓰면 본인 API 키가 없는 한 기본 대본으로 만들고, 서버 AI가 하루에 만드는 미션 수는 `SERVER_AI_GLOBAL_DAILY_MISSION_LIMIT`로 묶습니다. ([배포 가이드](docs/DEPLOY_GUIDE.md))
+- **온라인(Cloud Run)**: 서버 환경 변수 `SERVER_AI_PROVIDER` / `SERVER_AI_KEY`로 설정하며, 온라인은 로그인한 계정만 플레이합니다. 서버 AI는 늘 낮음(가벼운 모델)이고, 계정마다 하루(한국 시간 0시 기준) 10개(`SERVER_AI_USER_DAILY_MISSIONS`)까지 AI로 미션을 만듭니다. 서버가 하루에 쓰는 돈은 `SERVER_AI_DAILY_BUDGET_KRW`(기본 1만 원)로 묶습니다. 한도에 걸리면 그 미션은 AI 없이 만들고 이유를 알립니다. ([배포 가이드](docs/DEPLOY_GUIDE.md))
 - **로컬 실행(`StarCraftInfinity.exe`)**: 같은 `SERVER_AI_*` 환경 변수를 지정하거나, `campaign/settings.json`(Git 제외)의 `aiProvider` / `aiModel` / `aiApiKey` / `aiBaseUrl` 값을 직접 입력합니다. 지원 제공자: Google Gemini, Anthropic Claude, OpenAI, DeepSeek(모델은 아래 표), Ollama(로컬 LLM, 모델은 `aiModel`).
-- **AI 품질 2단계**(T102·T132, 설정 `aiQuality`, 화면은 요청마다 `X-AI-Quality` 헤더로 보냄, 기본 `high`). 모델 이름은 `tools/ScxTool/AiQuality.cs` 한곳에 있습니다.
+- **AI 품질 3단계**(T163, 설정 `aiQuality`, 화면은 요청마다 `X-AI-Quality` 헤더로 보냄, 기본 `low`). 모델 이름은 `tools/ScxTool/AiQuality.cs` 한곳에 있습니다.
   | 단계 | 세계 정세(turn plan) · 지역 미리보기 | 미션 · 브리핑 (재시도 포함) · 연결 확인 |
   | --- | --- | --- |
-  | 낮음 `none` (AI 연결 안 함) | AI를 부르지 않음 (내장 로직) | AI를 부르지 않음 (내장 로직) |
+  | 없음 `none` | AI를 부르지 않음 (내장 로직) | AI를 부르지 않음 (내장 로직) |
+  | 낮음 `low` | `gemini-3.5-flash-lite`, 생각 설정 없음 | `gemini-3.5-flash-lite`, 생각 설정 없음 |
   | 높음 `high` | `gemini-3.5-flash-lite`, 생각 설정 없음 | `gemini-4-helium`, 생각 수준 `low` |
-  - 위 표는 Gemini입니다. 제공자별 가벼운 모델(세계 정세·미리보기) / 무거운 모델(미션·연결 확인)은 아래와 같습니다(T107).
+  - 높음은 본인 키가 있을 때만 됩니다(온라인에서 키 없이 높음이면 낮음). 서버 키로 나가는 호출은 늘 낮음입니다.
+  - 위 표는 Gemini입니다. 제공자별 가벼운 모델(세계 정세·미리보기, 낮음의 모든 호출) / 무거운 모델(미션·연결 확인)은 아래와 같습니다(T107).
     | 제공자 | 가벼운 모델 | 무거운 모델 |
     | --- | --- | --- |
     | `gemini` | `gemini-3.5-flash-lite` (생각 없음) | `gemini-4-helium` (생각 `low`) |
@@ -147,8 +149,8 @@ node tests/run.cjs --unit   # 지도·점령 규칙만 (수 초)
     | `openai` | `gpt-6-luna` (reasoning_effort `none`) | `gpt-6.2-sol` (reasoning_effort `low`) |
     | `deepseek` | `deepseek-flash` (thinking 끔) | `deepseek-v4-pro` (thinking, effort `low`) |
   - 이 네 제공자는 설정의 `aiModel`을 쓰지 않고 이 표를 따릅니다. Ollama만 `aiModel` 하나를 모든 호출에 씁니다.
-  - 예전 설정의 `aiThinkingLevel`(T062 생각 수준)만 있거나 `aiQuality`가 옛 값 `low`이면 높음으로 봅니다. 이 필드는 읽기만 하고 다시 저장하지 않습니다.
-- **본인 키(T107)**: 화면은 요청마다 `X-AI-Provider`(`gemini`|`claude`|`openai`|`deepseek`), `X-AI-Key`, `X-AI-Quality` 헤더로 보냅니다. 서버는 키를 저장·기록하지 않고 각 제공자의 공식 주소로만 보냅니다(주소·모델을 바꾸는 헤더는 받지 않고, Ollama는 본인 키로 받지 않음). 키가 틀리거나 크레딧이 없으면 그 미션은 기본 대본으로 만들고 응답의 `aiSource`(`builtin_byok_invalid_key` 등)와 `aiSourceReason`으로 이유를 알립니다. 이때 체험 횟수는 쓰지 않습니다.
+  - `aiQuality`가 없거나 모르는 값이면 낮음으로 봅니다(예전 `aiThinkingLevel`은 읽지 않음).
+- **본인 키(T107)**: 화면은 요청마다 `X-AI-Provider`(`gemini`|`claude`|`openai`|`deepseek`), `X-AI-Key`, `X-AI-Quality` 헤더로 보냅니다. 서버는 키를 저장·기록하지 않고 각 제공자의 공식 주소로만 보냅니다(주소·모델을 바꾸는 헤더는 받지 않고, Ollama는 본인 키로 받지 않음). 키가 틀리거나 크레딧이 없으면 그 미션은 기본 대본으로 만들고 응답의 `aiSource`(`builtin_byok_invalid_key` 등)와 `aiSourceReason`으로 이유를 알립니다. 본인 키(높음)는 하루 10개에 세지 않습니다.
   - 연결 확인: `POST /api/ai/check-key`(같은 헤더) → `{ok, result, provider, model, ms, message}`. result는 `ok` / `invalid_key` / `quota` / `model_missing` / `network` / `error`, 헤더가 없으면 400 `missing_key`, 1분에 5번(`SERVER_AI_KEY_CHECK_PER_MINUTE`)을 넘으면 429 `too_many`. 온라인에서는 로그인한 계정만 쓸 수 있습니다(손님은 401 `login_required`, T111).
 - **보안 헤더(T111)**: 모든 응답에 `Content-Security-Policy: frame-ancestors 'none'`와 `X-Frame-Options: DENY`를 붙여 다른 사이트가 화면을 프레임에 넣지 못하게 합니다. CORS는 온라인에서는 허용하지 않고(화면은 같은 출처에서만 부름), 로컬에서는 이 PC의 페이지(`localhost`, `127.0.0.1`)만 그 출처 그대로 허용합니다.
 - **다른 사이트의 요청 막기(T113)**: 상태를 바꾸는 요청(POST 등)은 Origin이 이 PC(로컬) 또는 서버 자신의 주소(온라인)가 아니거나 `Sec-Fetch-Site: cross-site`이면 403, API 본문이 `application/json`이 아니면 415(`/api/analyze-replay`의 파일 업로드만 예외)입니다. 로컬 서버는 Host가 `localhost` / `127.0.0.1` / `[::1]`일 때만 응답합니다(DNS rebinding 막기). 다른 이름으로 열어야 하면 `SCX_ALLOWED_HOSTS`(쉼표 목록)에 넣습니다. 로컬은 `/api` GET도 `Sec-Fetch-Site: cross-site`이면 403입니다(T114, 다른 사이트의 그림 태그로 AI 호출이 나지 않게).

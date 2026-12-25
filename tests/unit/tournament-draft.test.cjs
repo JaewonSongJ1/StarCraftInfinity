@@ -83,8 +83,6 @@ test("entrants, maps and the real bracket agree", () => {
 
 test("each race's route is six matches, 16강 to the final's third set, all on known maps", () => {
   assert.deepEqual(Object.keys(sc.routes).sort(), RACES.slice().sort());
-  const mapById0 = new Map(sc.tournament.maps.map(m => [m.id, m.name]));
-  const seenLines = new Set();
   for (const race of RACES) {
     const route = sc.routes[race];
     assert.equal(sc.players[race].name, route.player);
@@ -100,15 +98,9 @@ test("each race's route is six matches, 16강 to the final's third set, all on k
       assert.notEqual(m.opponent.race, race, `${where}: no mirror match (사용자 결정)`);
       assert.ok(STARTS.includes(m.start.player) && STARTS.includes(m.start.opponent) && m.start.player !== m.start.opponent, where);
       assert.ok(Number.isInteger(m.strength.tier) && STYLES.includes(m.strength.style), where);
-      // T160: a 5-6 line talk. The caster opens with the match and map and hands over to the game; nobody speaks twice in a row.
-      assert.ok(m.script.length >= 5 && m.script.length <= 6, `${where}: 5~6 lines`);
-      assert.deepEqual([...new Set(m.script.map(l => l.who))].sort(), ["analyst", "analyst2", "caster"], where);
-      assert.equal(m.script[0].who, "caster", `${where}: caster opens`);
-      assert.equal(m.script.at(-1).who, "caster", `${where}: caster closes`);
-      assert.ok(m.script.every((l, i) => i === 0 || l.who !== m.script[i - 1].who), `${where}: no one speaks twice in a row`);
-      assert.ok(m.script.every(l => l.text.length <= 70), `${where}: short lines`);
-      assert.ok(m.script[0].text.includes(m.opponent.name) && m.script[0].text.includes(mapById0.get(m.map)), `${where}: first line names the match and map`);
-      for (const l of m.script) { assert.ok(!seenLines.has(l.text), `${where}: line used twice: ${l.text}`); seenLines.add(l.text); }
+      // T162: no commentators' script or talking points: the briefing is made from the stage and the bracketRef
+      assert.ok(!("script" in m) && !("talkingPoints" in m), `${where}: the commentators' fields`);
+      assert.ok(m.set != null || /^[a-z0-9]+\.[A-Z]\.(g\d+|s\d+)$/.test(m.bracketRef), `${where}: no game number or group for the match name`);
       assert.equal(m.strength.tier, m.stage === "final" ? 5 + m.set : { ro16: 2, ro8: 3, semi: 5 }[m.stage], `${where}: tier`);
       assert.ok(!excluded.has(m.opponent.name), `${where}: excluded entrant`);
       assert.ok(["real", "hypothetical"].includes(m.history.kind), where);
@@ -140,14 +132,15 @@ test("each match points at its place in the real bracket, and real results are t
   }
 });
 
-test("notices are gone but the select-screen line; the three casters and the strength table are T147's", () => {
+test("notices are gone but the select-screen line; no commentators (T162), the short name and the strength table", () => {
   assert.equal(sc.selectNote, "본 시나리오는 실제 스타리그 역사에 기반해서 재구성되었습니다.");
   for (const race of RACES) {
     const route = sc.routes[race];
     assert.deepEqual(route.notice, { start: null, ending: null }, race);
     assert.equal(route.ending.finePrint, null, race);
   }
-  assert.deepEqual([sc.broadcast.caster.name, sc.broadcast.analyst.name, sc.broadcast.analyst2.name], ["정일훈", "엄재경", "김태형"]);
+  assert.equal("broadcast" in sc, false);
+  assert.equal(sc.tournament.shortName, "코카콜라 스타리그");
   assert.deepEqual(sc.tournament.strength.byStage, { ro16: 2, ro8: 3, semi: 5, final: [6, 7, 8] });
   assert.equal("provisional" in sc.tournament.strength, false);
   assert.equal(sc.players.Terran.gameId, "SlayerS_`BoxeR`");
@@ -161,29 +154,12 @@ test("notices are gone but the select-screen line; the three casters and the str
 test("an excluded entrant keeps the bracket's shape but no name", () => {
   assert.deepEqual([...excluded], ["기록 제외"]);
   const e = sc.entrants.find(x => x.excluded);
-  assert.equal(e.style, null);
   assert.equal(e.gameId, null);
 });
 
-test("styles and map balance come with a source, and the casters say only what the data backs on that day", () => {
-  for (const e of sc.entrants) if (e.style) assert.ok(e.style.text && e.style.source, e.name);
-  for (const m of sc.tournament.maps) {
-    for (const t of m.traits) assert.ok(t.text && t.source, m.id);
-    assert.ok(m.record.source, m.id);
-  }
-  const mapById = new Map(sc.tournament.maps.map(m => [m.id, m]));
-  const styled = new Map(sc.entrants.map(e => [e.name, !!e.style]));
-  for (const race of RACES) {
-    const route = sc.routes[race];
-    for (const m of route.matches) {
-      const races = [race, m.opponent.race].map(r => r[0]).sort().join("v");
-      const ok = mapById.get(m.map).edges.some(x => x.matchup === races && m.history.date >= x.from);
-      const said = m.script.some(l => l.text.includes("이번 대회에서"));
-      assert.ok(!said || ok, `${race} ${m.id}: balance said without data for that day`);
-      for (const n of [route.player, m.opponent.name]) {
-        const styleLine = m.script.some(l => l.who === "analyst2" && l.text.startsWith(n) && /스타일|강점|장기|유명|정석/.test(l.text.slice(n.length)));
-        assert.ok(!styleLine || styled.get(n), `${race} ${m.id}: style of ${n} has no source`);
-      }
-    }
-  }
+test("the fields only the commentators used are gone: styles, map traits, balance and records (T162)", () => {
+  for (const e of sc.entrants) assert.ok(!("style" in e), e.name);
+  for (const m of sc.tournament.maps) for (const k of ["traits", "edges", "record"]) assert.ok(!(k in m), `${m.id}.${k}`);
+  assert.ok(!("styleSourceNote" in sc.tournament));
+  assert.doesNotMatch(sc.tournament.mapNote, /traits|edges|중계진/);
 });

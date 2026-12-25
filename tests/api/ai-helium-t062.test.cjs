@@ -78,7 +78,7 @@ test.before(async () => {
   const maps = path.join(WS, "profile", "Maps");
   fs.mkdirSync(maps, { recursive: true });
   fs.mkdirSync(path.join(WS, "campaign"), { recursive: true });
-  // A settings file from before T102: no model, no aiQuality -> quality high.
+  // A settings file from before T102: no model, no aiQuality -> quality low (T163).
   fs.writeFileSync(path.join(WS, "campaign", "settings.json"), JSON.stringify({ mapsDir: maps, aiProvider: "gemini", aiApiKey: KEY, aiModel: "" }, null, 2));
   const env = { ...process.env, SCI_GEMINI_BASE_URL: `http://127.0.0.1:${fakePort}` };
   for (const k of Object.keys(env)) if (/^(SERVER_AI_|SUPABASE_|SCX_|GEMINI|OPENAI|ANTHROPIC)/i.test(k)) delete env[k];
@@ -102,9 +102,19 @@ test.after(() => {
 
 const testAi = body => call(B, "POST", "/api/test-ai", { headers: USER, body: { aiProvider: "gemini", aiApiKey: KEY, ...body } });
 
-test("an old settings file (no aiQuality) is quality high: turn plan on flash-lite without thinking, the mission on helium thinking low; time and tokens in the log, never the key", { skip: !enabled }, async () => {
+test("an old settings file (no aiQuality) is quality low (T163): turn plan and mission on flash-lite without thinking; high puts the mission on helium thinking low; time and tokens in the log, never the key", { skip: !enabled }, async () => {
   requests.length = 0;
-  const r = await call(B, "POST", "/api/start-campaign", { headers: USER, body: { scenarioId: "taros_iv", race: "Terran", missionLimit: 10, enableVoice: false } });
+  const lo = await call(B, "POST", "/api/start-campaign", { headers: USER, body: { scenarioId: "earth_invasion", race: "Terran", missionLimit: 10, enableVoice: false } });
+  assert.equal(lo.status, 200, lo.text);
+  const loMission = requests.find(q => q.body.generationConfig.maxOutputTokens === 8192);
+  assert.ok(loMission, JSON.stringify(requests.map(q => [q.path, q.body.generationConfig])));
+  assert.match(loMission.path, /\/v1beta\/models\/gemini-3\.5-flash-lite:generateContent$/);
+  assert.equal(loMission.body.generationConfig.thinkingConfig, undefined);
+  assert.ok(requests.every(q => !/helium/.test(q.path)), "low called the heavy model");
+
+  // high (the page's tier, with this PC's key) as before
+  requests.length = 0;
+  const r = await call(B, "POST", "/api/start-campaign", { headers: { ...USER, "X-AI-Quality": "high" }, body: { scenarioId: "taros_iv", race: "Terran", missionLimit: 10, enableVoice: false } });
   assert.equal(r.status, 200, r.text);
   assert.ok(requests.length >= 2, `${requests.length} calls (turn plan and mission)`);
   for (const q of requests) {
@@ -138,11 +148,11 @@ test("the mission prompt carries the race's storyline directive from the data (T
 
 test("the connection test uses the tier's mission model; a model that refuses thinking is called once more without it; the tier is saved, the old thinking level dropped", { skip: !enabled }, async () => {
   requests.length = 0;
-  // T132: the old "low" reads as high, so the connection test goes to the heavy model
+  // T163: low tests the light model, without thinking
   assert.equal((await testAi({ aiQuality: "low" })).status, 200);
   assert.equal(requests.length, 1);
-  assert.match(requests[0].path, /gemini-4-helium/);
-  assert.deepEqual(requests[0].body.generationConfig.thinkingConfig, { thinkingLevel: "low" });
+  assert.match(requests[0].path, /gemini-3\.5-flash-lite/);
+  assert.equal(requests[0].body.generationConfig.thinkingConfig, undefined);
 
   // a Gemini model typed in the settings does not count: the tier table decides (T102)
   requests.length = 0;
@@ -153,7 +163,7 @@ test("the connection test uses the tier's mission model; a model that refuses th
   requests.length = 0;
   const none = await testAi({ aiQuality: "none" });
   assert.equal(none.status, 400);
-  assert.match(none.json.message, /낮음/);
+  assert.match(none.json.message, /AI 없음/);
   assert.equal(requests.length, 0, "quality none called the AI");
 
   requests.length = 0;
@@ -170,14 +180,14 @@ test("the connection test uses the tier's mission model; a model that refuses th
   assert.match(log, /\[AI 호출\] connection test gemini\/gemini-4-helium 생각=low\(거부→없이 재시도\)/);
   assert.ok(!log.includes(KEY));
 
-  // The tier is saved as none or high (T132): the old low and an unknown word become high; the old aiThinkingLevel is dropped.
+  // The tier is saved as none, low or high (T163): an unknown word becomes low; the old aiThinkingLevel is dropped.
   const s = await call(B, "POST", "/api/settings", { headers: USER, body: { aiProvider: "gemini", aiApiKey: KEY, aiModel: "", aiQuality: "low", aiThinkingLevel: "medium" } });
   assert.equal(s.status, 200, s.text);
-  assert.equal(s.json.settings.aiQuality, "high");
+  assert.equal(s.json.settings.aiQuality, "low");
   assert.equal(s.json.settings.aiThinkingLevel, undefined);
   assert.ok(!("aiThinkingLevel" in readJson(path.join(WS, "campaign", "settings.json"))), "the old field is written again");
   const s2 = await call(B, "POST", "/api/settings", { headers: USER, body: { aiProvider: "gemini", aiApiKey: KEY, aiModel: "", aiQuality: "maximum" } });
-  assert.equal(s2.json.settings.aiQuality, "high");
+  assert.equal(s2.json.settings.aiQuality, "low");
   assert.equal(s2.json.settings.aiApiKey, "", "the key goes back to the screen");
 });
 

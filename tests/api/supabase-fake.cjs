@@ -28,16 +28,6 @@ function startFakeSupabase({ key = "sb_secret_test" } = {}) {
   rpc.set("get_ai_usage", ({ p_day, p_keys }) => rows("ai_usage")
     .filter(x => x.day === p_day && p_keys.includes(x.usage_key))
     .map(x => ({ usage_key: x.usage_key, count: x.count })));
-  // T106: lifetime trial missions (claim_trial: one more while under p_total, else -1)
-  const trialRow = k => rows("trial_usage").find(x => x.usage_key === k);
-  rpc.set("get_trial_usage", ({ p_key }) => trialRow(p_key)?.used ?? 0);
-  rpc.set("claim_trial", ({ p_key, p_total }) => {
-    let r = trialRow(p_key);
-    if (!r) { if (p_total <= 0) return -1; r = { usage_key: p_key, used: 0 }; rows("trial_usage").push(r); }
-    if (r.used >= p_total) return -1;
-    return ++r.used;
-  });
-  rpc.set("refund_trial", ({ p_key }) => { const r = trialRow(p_key); if (!r) return null; r.used = Math.max(0, r.used - 1); return r.used; });
 
   function filtersFrom(url) {
     const f = [];
@@ -104,7 +94,8 @@ function startFakeSupabase({ key = "sb_secret_test" } = {}) {
             else setTimeout(() => { if (waitingReads.length) release(); }, 5000);
             return;
           }
-          return send(res, 200, fn(json() || {}));
+          // T163: a function a test replaced may throw: answered as the database being down
+          try { return send(res, 200, fn(json() || {})); } catch { return send(res, 503, { message: "function failed" }); }
         }
         const f = filtersFrom(url);
         if (req.method === "GET") {

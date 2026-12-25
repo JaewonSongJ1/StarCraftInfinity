@@ -18,10 +18,10 @@ using Microsoft.Extensions.Logging;
 
 namespace ScxTool;
 
-// Endpoints: /health, /api/ai-quota, shutdown, base-maps, mission downloads, analyze-replay, settings, test-ai, list-ai-models, preview-mission (T067: split from HandleRequest).
+// Endpoints: /health, shutdown, base-maps, mission downloads, analyze-replay, settings, test-ai, list-ai-models, preview-mission (T067: split from HandleRequest).
 public static partial class CampaignServer
 {
-    /// <summary>/health, /api/ai-quota, shutdown, base-maps, mission downloads, analyze-replay, settings, test-ai, list-ai-models, preview-mission. True when the request was one of them and is answered.</summary>
+    /// <summary>/health, shutdown, base-maps, mission downloads, analyze-replay, settings, test-ai, list-ai-models, preview-mission. True when the request was one of them and is answered.</summary>
     private static bool HandleMiscRoutes(RequestScope r)
     {
         var (ctx, workspaceRoot, webRoot, statePath, settingsPath, replaysDir, path, method, userId, isLocalUser, settings, lastReplayPath, mapsDirExists, installDirExists) = r;
@@ -43,28 +43,7 @@ public static partial class CampaignServer
             return true;
         }
 
-        if (method == "GET" && path == "/api/ai-quota")
-        {
-            var q = AiRuntimePolicy.Resolve(ctx.Request, settings, userId, AiRuntimePolicy.Charge.None);
-            WriteJson(ctx.Response, 200, new
-            {
-                ok = true,
-                userId,
-                mode = q.Mode,
-                byokActive = q.ByokActive,
-                quotaExceeded = q.QuotaExceeded,
-                userDailyLimit = q.UserDailyLimit,
-                userUsedToday = q.UserUsedToday,
-                userRemainingToday = Math.Max(0, q.UserDailyLimit - q.UserUsedToday),
-                globalDailyLimit = q.GlobalDailyLimit,
-                globalUsedToday = q.GlobalUsedToday,
-                globalRemainingToday = Math.Max(0, q.GlobalDailyLimit - q.GlobalUsedToday),
-                trial = q.Trial,
-                aiSource = q.AiSource,
-                notice = q.Notice
-            });
-            return true;
-        }
+        // T163: /api/ai-quota is gone; /api/state's ai.serverAi says the same.
 
         // T107: checks a player's own key (X-AI-Provider, X-AI-Key, X-AI-Quality headers) with one very small call.
         // Answers result ok | invalid_key | quota | model_missing | network | error (never the key), and
