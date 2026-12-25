@@ -238,7 +238,8 @@ test("the base maps are 36 varied maps from the official pool, with their terrai
 for (const pick of [
   { why: "a 3-start map", match: m => m.startLocations === 3 },
   { why: "a large map", match: m => m.width === 192 && m.startLocations === 4 },
-  { why: "an 8-start map", match: m => m.startLocations === 8 }
+  // T178: no map wider than 192x192 is picked (the 256x256 8-start maps stay in the folder)
+  { why: "an 8-start map", match: m => m.startLocations === 8 && Math.max(m.width, m.height) <= 192 }
 ]) {
   test(`missions build on ${pick.why} with one start per player, inside the map`, async () => {
     if (!fs.existsSync(SCXTOOL)) return; // only under tests/run.cjs
