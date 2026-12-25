@@ -194,11 +194,24 @@ async function withAiMissions(fn) {
   try { return await fn(); } finally { fake.state.aiMissions = false; }
 }
 
+// T167: a world-situation plan outside a mission request is now made only by the war room's scenario-state when the
+// saved campaign has none (the separate /api/generate-turn-plan is gone), so the tests take the saved plan out first.
+function dropTurnPlan(h) {
+  const row = (fake.tables.get("campaign_states") || []).find(x => x.user_id === userOf(h) && x.scenario_id === SCENARIO);
+  assert.ok(row, "no saved campaign");
+  const asText = typeof row.world_state_json === "string";
+  const w = asText ? JSON.parse(row.world_state_json) : row.world_state_json;
+  for (const k of ["currentTurnPlan", "CurrentTurnPlan"]) if (k in w) w[k] = null;
+  row.world_state_json = asText ? JSON.stringify(w) : w;
+}
+const askTurnPlan = (h, extra = {}) => call(B, "GET", `/api/scenario-state?scenarioId=${SCENARIO}`, { headers: { ...h, ...extra } });
 // Asks for a world-situation plan; how many times the server's AI was called for it.
 async function turnPlanCalls(h) {
+  dropTurnPlan(h);
   const before = fake.state.chatCalls;
-  const r = await call(B, "POST", "/api/generate-turn-plan", { headers: h, body: { scenarioId: SCENARIO } });
+  const r = await askTurnPlan(h);
   assert.equal(r.status, 200, r.text);
+  assert.ok(r.json.worldState.currentTurnPlan, "no plan was made");
   return fake.state.chatCalls - before;
 }
 
@@ -266,6 +279,23 @@ test("three missions asked at once with one of the day's missions left: one gets
   assert.equal(missionsUsed(h), 10);
 });
 
+// T167 (T163 review): the given-back count must be read BEFORE the +1. Read after it, a request can count a later
+// request's give-back as its own room: with 9 used, three at once take 10, 11 and 12; the third gives back, and the
+// two reads held until then see 1 given back, so 10 and 11 both pass (11 in use). The fake holds the first two
+// lone given-back reads until a give-back comes, which makes that overlap happen whenever the order is wrong.
+test("missions at once never pass the day's limit, even when a give-back lands between another's +1 and its read", { skip: !enabled }, async () => {
+  const h = await account();
+  setMissionsUsed(h, 9);
+  fake.state.holdBackReads = 2;
+  try {
+    const all = await withAiMissions(() => Promise.all([start(h, "Terran", "taros_iv"), start(h, "Terran", "valkarion_sector"), start(h, "Terran", "earth_invasion")]));
+    assert.deepEqual(all.map(r => r.aiSource).sort(), ["builtin_daily_limit", "builtin_daily_limit", "server"]);
+    assert.equal(missionsUsed(h), 10, "more than the day's limit in use");
+  } finally {
+    fake.state.holdBackReads = 0;
+  }
+});
+
 test("the day's limit follows SERVER_AI_USER_DAILY_MISSIONS", { skip: !enabled }, async () => {
   await restartServer({ SERVER_AI_USER_DAILY_MISSIONS: "2" });
   try {
@@ -305,7 +335,8 @@ test("quality none calls no AI and counts nothing", { skip: !enabled }, async ()
   assert.equal(fake.state.chatCalls, chats, "quality none asked the server's AI");
   assert.equal(fake.state.missionCalls, calls);
   assert.equal(missionsUsed(h), 0);
-  const p = await call(B, "POST", "/api/generate-turn-plan", { headers: { ...h, "X-AI-Quality": "none" }, body: { scenarioId: SCENARIO } });
+  dropTurnPlan(h);
+  const p = await askTurnPlan(h, { "X-AI-Quality": "none" });
   assert.equal(p.status, 200, p.text);
   assert.equal(fake.state.chatCalls, chats, "a world-situation plan under quality none asked the AI");
 });
@@ -313,7 +344,7 @@ test("quality none calls no AI and counts nothing", { skip: !enabled }, async ()
 test("when the day's budget is spent, no server AI: the mission is built in with the reason and the page sees it", { skip: !enabled }, async () => {
   const h = await account();
   await start(h);
-  const restore = setUsage("cost:mission", 1100);   // 1,100 calls at about 9.2 won pass 10,000 won
+  const restore = setUsage("cost:mission", 1100);   // 1,100 calls at about 12 won pass 10,000 won
   try {
     const st = await state(h);
     assert.equal(st.ai.serverAi.budgetExhausted, true);
@@ -335,9 +366,9 @@ test("when the day's budget is spent, no server AI: the mission is built in with
 });
 
 test("a call that would pass the budget is not sent, even after the mission was allowed (SERVER_AI_DAILY_BUDGET_KRW)", { skip: !enabled }, async () => {
-  // 30 won, from nothing spent: a mission start asks for the world situation (about 9.8 won) and the briefing (about
-  // 9.2 won); the second start still passes the first check, its world situation fits, its briefing does not.
-  await restartServer({ SERVER_AI_DAILY_BUDGET_KRW: "30" });
+  // 40 won, from nothing spent: a mission start asks for the world situation (about 10.4 won) and the briefing (about
+  // 12.0 won); the second start still passes the first check, its world situation fits, its briefing does not.
+  await restartServer({ SERVER_AI_DAILY_BUDGET_KRW: "40" });
   const restores = ["cost:mission", "cost:turnplan", "cost:preview"].map(k => setUsage(k, 0));
   try {
     const h = await account();
@@ -432,7 +463,8 @@ test("many world-situation plans at once with one left under the account's limit
   setUsage("turnplan:u:" + userOf(h), 29);
   const before = fake.state.chatCalls;
   fake.state.usageReadBarrier = 6;
-  const all = await Promise.all(Array.from({ length: 6 }, () => call(B, "POST", "/api/generate-turn-plan", { headers: h, body: { scenarioId: SCENARIO } })));
+  dropTurnPlan(h);
+  const all = await Promise.all(Array.from({ length: 6 }, () => askTurnPlan(h)));
   for (const r of all) assert.equal(r.status, 200, r.text);
   assert.equal(fake.state.chatCalls - before, 1, "more plans than the limit allows asked the AI");
 });
@@ -554,6 +586,6 @@ test("the day of the server's AI counts is the Korean date; each call's price in
   assert.equal(r.status, 0, r.stdout + r.stderr);
   const [days, prices] = r.stdout.trim().split(/\r?\n/).slice(-2);
   assert.equal(days, "2026-12-25,2026-12-26,2027-01-01");
-  // about 9.2 / 9.8 / 1.7 won (docs/DEPLOY_GUIDE.md): a little above the real cost
-  assert.equal(prices, "mission=9.17,turnplan=9.77,preview=1.68");
+  // T167: the cost of a call that writes its whole output cap (docs/DEPLOY_GUIDE.md)
+  assert.equal(prices, "mission=12.04,turnplan=10.36,preview=2.45");
 });

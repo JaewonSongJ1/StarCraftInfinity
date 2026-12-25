@@ -121,19 +121,6 @@ public static class AiMissionDirector
         public string? ErrorKind { get; init; }
     }
 
-    public sealed record AiTestResult(
-        bool Ok,
-        string Provider,
-        string Model,
-        long LatencyMs,
-        string Message);
-
-    public sealed record AiModelsResult(
-        bool Ok,
-        string Provider,
-        List<string> Models,
-        string Message);
-
     public static string NormalizeProvider(string? raw) => (raw ?? "none").Trim().ToLowerInvariant() switch
     {
         "gemini" or "google" => "gemini",
@@ -201,7 +188,7 @@ public static class AiMissionDirector
                     if (attempt == 1) { retried = true; prompt = userPrompt; }
                     continue;
                 }
-                SanitizeCreative(parsed, ctx);
+                SanitizeCreative(parsed);
                 best = parsed;
                 var problems = ctx.ScriptCheck?.Invoke(parsed) ?? new List<string>();
                 if (problems.Count == 0 || attempt == 2) break;
@@ -406,49 +393,6 @@ public static class AiMissionDirector
         }
     }
 
-    public static AiTestResult TestConnection(CampaignServer.ServerSettings settings)
-    {
-        // T102: the model the tier uses for missions; quality "none" calls nothing
-        var route = AiQuality.For(settings, AiQuality.Use.ConnectionTest);
-        string provider = route.Provider, model = route.Model;
-        if (!route.Calls)
-            return new AiTestResult(false, "none", "", 0, NormalizeProvider(settings.AiProvider) == "none"
-                ? "AI 제공자를 먼저 선택해 주세요."
-                : "AI 품질이 'AI 없음'이라 AI를 부르지 않습니다.");
-
-        if (provider != "ollama" && string.IsNullOrWhiteSpace(settings.AiApiKey))
-            return new AiTestResult(false, provider, model, 0, "API 키를 입력해 주세요.");
-
-        var sw = Stopwatch.StartNew();
-        try
-        {
-            string raw = CallProviderAsync(
-                provider,
-                model,
-                settings.AiApiKey,
-                settings.AiBaseUrl,
-                "Reply strictly with valid JSON: {\"status\":\"ok\"}",
-                "Ping test. Return {\"status\":\"ok\"}.",
-                thinkingLevel: route.Thinking, purpose: "connection test").GetAwaiter().GetResult();
-            sw.Stop();
-
-            if (string.IsNullOrWhiteSpace(raw))
-                return new AiTestResult(false, provider, model, sw.ElapsedMilliseconds, "AI 응답이 비어 있습니다.");
-
-            return new AiTestResult(
-                true,
-                provider,
-                model,
-                sw.ElapsedMilliseconds,
-                $"연결 성공! ({provider} / {model} · {sw.ElapsedMilliseconds}ms)");
-        }
-        catch (Exception ex)
-        {
-            sw.Stop();
-            return new AiTestResult(false, provider, model, sw.ElapsedMilliseconds, $"연결 실패: {ex.Message}");
-        }
-    }
-
     /// <summary>The answer of a key check (T107): result is ok | invalid_key | quota | model_missing | network | error.</summary>
     public sealed record KeyCheckResult(string Result, string Provider, string Model, long Ms, string Message);
 
@@ -481,118 +425,6 @@ public static class AiMissionDirector
             };
             return new KeyCheckResult(e.Kind, route.Provider, route.Model, sw.ElapsedMilliseconds, msg);
         }
-    }
-
-    public static AiModelsResult ListModels(CampaignServer.ServerSettings settings)
-    {
-        string provider = NormalizeProvider(settings.AiProvider);
-        if (provider == "none")
-            return new AiModelsResult(false, "none", new List<string>(), "AI 제공자를 먼저 선택해 주세요.");
-        if (provider != "ollama" && string.IsNullOrWhiteSpace(settings.AiApiKey))
-            return new AiModelsResult(false, provider, new List<string>(), "API 키를 입력해 주세요.");
-
-        try
-        {
-            List<string> models = provider switch
-            {
-                "gemini" => ListGeminiModelsAsync(settings.AiApiKey.Trim()).GetAwaiter().GetResult(),
-                "openai" => ListOpenAiModelsAsync(settings.AiApiKey.Trim(), settings.AiBaseUrl).GetAwaiter().GetResult(),
-                "ollama" => ListOllamaModelsAsync(settings.AiBaseUrl).GetAwaiter().GetResult(),
-                "claude" or "deepseek" => new List<string> { AiQuality.Table[provider].Light, AiQuality.Table[provider].Heavy },
-                _ => new List<string>()
-            };
-
-            if (models.Count == 0)
-                return new AiModelsResult(false, provider, models, "사용 가능한 모델을 찾지 못했습니다.");
-
-            return new AiModelsResult(true, provider, models, $"{models.Count}개 모델을 불러왔습니다.");
-        }
-        catch (Exception ex)
-        {
-            return new AiModelsResult(false, provider, new List<string>(), $"모델 목록 조회 실패: {ex.Message}");
-        }
-    }
-
-    private static async Task<List<string>> ListGeminiModelsAsync(string apiKey)
-    {
-        // T070: the key goes in the x-goog-api-key header, never in the URL (a URL can end up in a proxy or a log).
-        using var req = new HttpRequestMessage(HttpMethod.Get, $"{GeminiRoot()}/v1beta/models?pageSize=100");
-        req.Headers.Add("x-goog-api-key", apiKey);
-        using var res = await Http.SendAsync(req);
-        string body = await res.Content.ReadAsStringAsync();
-        if (!res.IsSuccessStatusCode)
-            throw ProviderError("Gemini", (int)res.StatusCode, body);
-
-        var list = new List<string>();
-        var root = JsonNode.Parse(body);
-        if (root?["models"] is JsonArray arr)
-        {
-            foreach (var item in arr)
-            {
-                string? name = item?["name"]?.GetValue<string>();
-                if (string.IsNullOrWhiteSpace(name)) continue;
-                var methods = item?["supportedGenerationMethods"]?.AsArray();
-                bool supportsGen = methods == null || methods.Any(m => string.Equals(m?.GetValue<string>(), "generateContent", StringComparison.OrdinalIgnoreCase));
-                if (!supportsGen) continue;
-                string shortName = name.StartsWith("models/", StringComparison.OrdinalIgnoreCase) ? name["models/".Length..] : name;
-                if (shortName.Contains("gemini", StringComparison.OrdinalIgnoreCase) && !shortName.Contains("embedding", StringComparison.OrdinalIgnoreCase))
-                    list.Add(shortName);
-            }
-        }
-        return list
-            .Distinct(StringComparer.OrdinalIgnoreCase)
-            .OrderByDescending(m => m.Contains("flash-lite", StringComparison.OrdinalIgnoreCase))
-            .ThenByDescending(m => m.Contains("flash", StringComparison.OrdinalIgnoreCase))
-            .ThenByDescending(m => m, StringComparer.OrdinalIgnoreCase)
-            .ToList();
-    }
-
-    private static async Task<List<string>> ListOpenAiModelsAsync(string apiKey, string? baseUrl)
-    {
-        string rootUrl = string.IsNullOrWhiteSpace(baseUrl) ? "https://api.openai.com/v1" : baseUrl.Trim().TrimEnd('/');
-        if (rootUrl.EndsWith("/chat/completions", StringComparison.OrdinalIgnoreCase))
-            rootUrl = rootUrl[..^"/chat/completions".Length];
-        string url = $"{rootUrl}/models";
-
-        using var req = new HttpRequestMessage(HttpMethod.Get, url);
-        req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", apiKey);
-        using var res = await Http.SendAsync(req);
-        string body = await res.Content.ReadAsStringAsync();
-        if (!res.IsSuccessStatusCode)
-            throw ProviderError("OpenAI", (int)res.StatusCode, body);
-
-        var list = new List<string>();
-        var root = JsonNode.Parse(body);
-        if (root?["data"] is JsonArray arr)
-        {
-            foreach (var item in arr)
-            {
-                string? id = item?["id"]?.GetValue<string>();
-                if (!string.IsNullOrWhiteSpace(id)) list.Add(id);
-            }
-        }
-        return list.Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(m => m, StringComparer.OrdinalIgnoreCase).ToList();
-    }
-
-    private static async Task<List<string>> ListOllamaModelsAsync(string? baseUrl)
-    {
-        string rootUrl = string.IsNullOrWhiteSpace(baseUrl) ? "http://localhost:11434" : baseUrl.Trim().TrimEnd('/');
-        using var res = await Http.GetAsync($"{rootUrl}/api/tags");
-        string body = await res.Content.ReadAsStringAsync();
-        if (!res.IsSuccessStatusCode)
-            throw ProviderError("Ollama", (int)res.StatusCode, body);
-
-        var list = new List<string>();
-        var root = JsonNode.Parse(body);
-        if (root?["models"] is JsonArray arr)
-        {
-            foreach (var item in arr)
-            {
-                string? name = item?["name"]?.GetValue<string>();
-                if (!string.IsNullOrWhiteSpace(name)) list.Add(name);
-            }
-        }
-        return list;
     }
 
     /// <summary>How much of SCENARIO.md the mission prompt carries (T056: was the first 3,200 characters).</summary>
@@ -718,6 +550,8 @@ public static class AiMissionDirector
             var light = AiRuntimePolicy.ServerCallRoute(provider, model);
             model = light.Model;
             thinkingLevel = light.Thinking;
+            // T167: no more output than the price counts (ServerAiBudget), so a call that runs long costs no more
+            maxOutputTokens = Math.Min(maxOutputTokens, ServerAiBudget.MaxOutputTokens(ServerAiBudget.KindOf(purpose)));
             try { AiRuntimePolicy.SpendServerCall(purpose); }
             catch (AiProviderException ex)
             {
@@ -1186,7 +1020,7 @@ public static class AiMissionDirector
         return parsed;
     }
 
-    private static void SanitizeCreative(AiMissionCreative c, MissionPromptContext ctx)
+    private static void SanitizeCreative(AiMissionCreative c)
     {
         c.Title = CleanSingleLine(c.Title, 44);
         c.Description = string.IsNullOrWhiteSpace(c.Description) ? null : c.Description.Trim();

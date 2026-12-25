@@ -40,7 +40,6 @@ public sealed class MemoryAiUsageStore : IAiUsageStore
 
     public Dictionary<string, int>? TryIncrement(string day, IReadOnlyList<string> keys) => Increment(day, keys);
 
-    public void Clear() => _counts.Clear();
 }
 
 /// <summary>

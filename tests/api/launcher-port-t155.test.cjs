@@ -59,11 +59,12 @@ async function waitHealthy(port) {
   throw new Error("T155 test server did not start");
 }
 
-// A POST whose JSON body trickles in for `secs` seconds (300 bytes a second, above Kestrel's minimum rate).
+// A POST whose JSON body trickles in for `secs` seconds (300 bytes a second, above Kestrel's minimum rate). It goes to
+// /api/settings, which reads the whole body before it answers (T167: /api/analyze-replay, used before, is gone).
 function slowRequest(port, secs) {
   return new Promise(resolve => {
     const s = net.connect(port, "127.0.0.1", () => {
-      s.write(`POST /api/analyze-replay HTTP/1.1\r\nHost: 127.0.0.1:${port}\r\nContent-Type: application/json\r\nContent-Length: ${secs * 300}\r\n\r\n`);
+      s.write(`POST /api/settings HTTP/1.1\r\nHost: 127.0.0.1:${port}\r\nContent-Type: application/json\r\nContent-Length: ${secs * 300}\r\n\r\n`);
       let i = 0;
       const t = setInterval(() => { s.write("x".repeat(300)); if (++i >= secs) clearInterval(t); }, 1000);
     });

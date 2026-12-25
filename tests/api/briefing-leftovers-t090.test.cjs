@@ -110,9 +110,8 @@ test("the turn plan's AI texts lose their map directions; place names keep their
     }
     const st = await call(B, "POST", "/api/start-campaign", { headers: USER, body: { scenarioId: "valkarion_sector", race: "Terran", missionLimit: 10, enableVoice: false } });
     assert.equal(st.status, 200, st.text);
-    const r = await call(B, "POST", "/api/generate-turn-plan", { headers: USER, body: { scenarioId: "valkarion_sector" } });
-    assert.equal(r.status, 200, r.text);
-    const plan = r.json.turnPlan;
+    // T167: the plan the start made (the separate /api/generate-turn-plan is gone)
+    const plan = st.json.turnPlan;
     assert.equal(plan.usedAi, true, JSON.stringify(plan).slice(0, 300));
     assert.equal(plan.worldSituationSummary, "전선에서 군체가 집결하고 있습니다. 북부 여명 평원은 아직 버티고 있습니다.");
     const ai = plan.missionOffers.filter(o => o.overview.includes("일대에서 적 증원이"));

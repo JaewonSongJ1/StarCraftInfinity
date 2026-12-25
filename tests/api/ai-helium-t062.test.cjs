@@ -100,7 +100,8 @@ test.after(() => {
   if (fake) fake.close();
 });
 
-const testAi = body => call(B, "POST", "/api/test-ai", { headers: USER, body: { aiProvider: "gemini", aiApiKey: KEY, ...body } });
+// T167: the page's key check (/api/ai/check-key, the key in headers) in place of the old /api/test-ai.
+const checkKey = (quality, extra = {}) => call(B, "POST", "/api/ai/check-key", { headers: { ...USER, "X-AI-Provider": "gemini", "X-AI-Key": KEY, "X-AI-Quality": quality, ...extra }, body: {} });
 
 test("an old settings file (no aiQuality) is quality low (T163): turn plan and mission on flash-lite without thinking; high puts the mission on helium thinking low; time and tokens in the log, never the key", { skip: !enabled }, async () => {
   requests.length = 0;
@@ -146,38 +147,32 @@ test("the mission prompt carries the race's storyline directive from the data (T
   assert.ok(texts.some(t => t.includes(`Terran Storyline Goal: ${directive}`)), "no storyline goal in any prompt");
 });
 
-test("the connection test uses the tier's mission model; a model that refuses thinking is called once more without it; the tier is saved, the old thinking level dropped", { skip: !enabled }, async () => {
+test("the key check uses the tier's mission model; a model that refuses thinking is called once more without it; the tier is saved, the old thinking level dropped", { skip: !enabled }, async () => {
   requests.length = 0;
   // T163: low tests the light model, without thinking
-  assert.equal((await testAi({ aiQuality: "low" })).status, 200);
+  assert.equal((await checkKey("low")).json.result, "ok");
   assert.equal(requests.length, 1);
   assert.match(requests[0].path, /gemini-3\.5-flash-lite/);
   assert.equal(requests[0].body.generationConfig.thinkingConfig, undefined);
 
-  // a Gemini model typed in the settings does not count: the tier table decides (T102)
+  // a Gemini model from the page does not count: the tier table decides (T102, T107)
   requests.length = 0;
-  assert.equal((await testAi({ aiQuality: "high", aiModel: "gemini-2.5-pro" })).status, 200);
+  assert.equal((await checkKey("high", { "X-AI-Model": "gemini-2.5-pro" })).json.result, "ok");
   assert.match(requests[0].path, /gemini-4-helium/);
   assert.deepEqual(requests[0].body.generationConfig.thinkingConfig, { thinkingLevel: "low" });
 
   requests.length = 0;
-  const none = await testAi({ aiQuality: "none" });
-  assert.equal(none.status, 400);
-  assert.match(none.json.message, /AI 없음/);
-  assert.equal(requests.length, 0, "quality none called the AI");
-
-  requests.length = 0;
   refuseThinking = true;
   try {
-    const t = await testAi({ aiQuality: "high" });
-    assert.equal(t.status, 200, t.text);
+    const t = await checkKey("high");
+    assert.equal(t.json.result, "ok", t.text);
   } finally { refuseThinking = false; }
   assert.equal(requests.length, 2);
   assert.deepEqual(requests[0].body.generationConfig.thinkingConfig, { thinkingLevel: "low" });
   assert.equal(requests[1].body.generationConfig.thinkingConfig, undefined);
   await new Promise(res => setTimeout(res, 300));
   const log = fs.readFileSync(LOG, "utf8");
-  assert.match(log, /\[AI 호출\] connection test gemini\/gemini-4-helium 생각=low\(거부→없이 재시도\)/);
+  assert.match(log, /\[AI 호출\] key check gemini\/gemini-4-helium 생각=low\(거부→없이 재시도\)/);
   assert.ok(!log.includes(KEY));
 
   // The tier is saved as none, low or high (T163): an unknown word becomes low; the old aiThinkingLevel is dropped.

@@ -47,19 +47,29 @@ HTTPS 주소 하나로 배포되므로 Chrome/Edge의 **`Maps 폴더 연결`(Fil
 | :--- | :---: | :--- | :--- |
 | `SCX_ONLINE_MODE` | 자동 (`Dockerfile`) | `true` | 온라인 웹 모드 활성화 (원격 종료 차단 · 웹 UI 최적화) |
 | `SCX_BIND_HOST` | 자동 (`Dockerfile`) | `+` | 컨테이너 외부 요청 수신 바인딩 |
+| `PORT` | 자동 (`Dockerfile`, Cloud Run) | `8080` (로컬 기본 `5050`) | 서버가 듣는 포트. 명령줄 포트가 있으면 그것이 먼저 |
+| `WORKSPACE_ROOT` | 자동 (`Dockerfile`) | `/app/workspace` | `client`·`scenarios`·`campaign`이 있는 작업 폴더. 명령줄 폴더가 있으면 그것이 먼저 |
+| `K_SERVICE` | 자동 (Cloud Run) | (Cloud Run이 넣음) | 있으면 `SCX_ONLINE_MODE` 없이도 온라인 모드로 봅니다. `RENDER`·`FLY_APP_NAME`·`RAILWAY_ENVIRONMENT`도 같은 뜻으로 읽습니다(다른 호스트용, 지금은 쓰지 않음) |
 | `SERVER_AI_PROVIDER` | 권장 | `gemini` | 서버가 제공하는 AI(AI 낮음)의 제공자 (`gemini` / `claude` / `openai` / `deepseek`) |
 | `SERVER_AI_MODEL` | Ollama만 | (쓰지 않음) | Ollama의 모델. Gemini·Claude·OpenAI·DeepSeek는 README 4절의 표가 모델을 고르므로 이 값을 쓰지 않습니다(T102, T107) |
+| `SERVER_AI_BASE_URL` | Ollama만 | (없음) | 서버가 제공하는 AI가 Ollama일 때 그 주소. 다른 제공자는 공식 주소로만 갑니다 |
 | `SERVER_AI_KEY` | 권장 | `AIza...` | 서버가 제공하는 AI의 API 키. 이 키로 나가는 호출은 화면이 무엇을 보내도 늘 가벼운 모델(`gemini-3.5-flash-lite`), 생각 설정 없이 나갑니다(T163) |
 | `SERVER_AI_USER_DAILY_MISSIONS` | 선택 | `10` | 계정마다 하루(한국 시간 0시 기준)에 서버 AI로 만드는 미션 수 (T163). AI가 미션을 만들었을 때만 하나로 셉니다. 넘으면 그 미션은 AI 없이 만들고 이유를 알립니다(`aiSource: builtin_daily_limit`) |
-| `SERVER_AI_DAILY_BUDGET_KRW` | 선택 | `10000` | 서버 AI가 하루(한국 시간)에 쓰는 돈의 한도(원), 모든 계정 합계 (T163). 호출마다(재시도 포함) 부르기 전에 종류별 어림 단가로 더해, 넘을 호출은 보내지 않습니다(`aiSource: builtin_budget`). 단가: 미션 약 9.2원, 세계 정세 약 9.8원, 미리보기 약 1.7원(실제보다 조금 높게, 근거는 `tools/ScxTool/ServerAiBudget.cs`) |
+| `SERVER_AI_DAILY_BUDGET_KRW` | 선택 | `10000` | 서버 AI가 하루(한국 시간)에 쓰는 돈의 한도(원), 모든 계정 합계 (T163). 호출마다(재시도 포함) 부르기 전에 종류별 단가로 더해, 넘을 호출은 보내지 않습니다(`aiSource: builtin_budget`). T167: 서버 키 호출은 출력이 미션·세계 정세 2,000토큰, 미리보기 400토큰을 넘지 않고, 단가는 그 상한까지 다 썼을 때의 값입니다. 미션 약 12.0원, 세계 정세 약 10.4원, 미리보기 약 2.5원. 그래서 실제 지출이 한도를 넘지 않습니다(근거는 `tools/ScxTool/ServerAiBudget.cs`). 1만 원이면 미션 요청(세계 정세 포함) 약 440개 |
 | `SERVER_AI_USER_DAILY_TURNPLANS` | 선택 | `30` | 미션 요청 밖의 세계 정세(전황 분석) 서버 AI 호출의 계정별 하루 한도 (T163). 미션을 만들지 않고 세계 정세만 되풀이해 비용을 쓰는 것을 막습니다. 넘으면 기본 전황 |
 | `SERVER_AI_KEY_CHECK_PER_MINUTE` | 선택 | `5` | 본인 키 연결 확인(`POST /api/ai/check-key`)의 계정·IP별 1분 한도 (T107, 남의 키를 시험하는 데 쓰이지 않게) |
 | `SERVER_AI_PREVIEW_USER_DAILY_LIMIT` | 선택 | `60` | 지역 미리보기 서버 AI의 계정별 하루 한도 (T163: 300에서 60으로. 미션 수와 따로 셈, 초과 시 기본 문구) |
 | `SERVER_AI_PREVIEW_PER_MINUTE` | 선택 | `10` | 지역 미리보기 서버 AI의 계정별 1분 한도 (자동 반복 요청 차단) |
+| `SCX_ALLOWED_HOSTS` | 선택 (로컬) | `mypc.local` | 로컬 서버가 `localhost`·`127.0.0.1`·`[::1]` 말고도 응답할 이름(쉼표 목록). DNS rebinding을 막느라 그 밖의 Host는 거절합니다(T113) |
+| `SCX_TOURNAMENT_PREVIEW` | 선택 (로컬) | `0` | 로컬에서 대회 초안(`scenario.tournament.json`)을 목록에 보이지 않게 할 때 `0` 또는 `false` (T157). 온라인에서는 늘 숨김 |
+| `SCX_START_ERROR_FILE` | 자동 (런처) | (런처가 정함) | 서버가 시작하지 못한 이유를 적을 파일. `StarCraftInfinity.exe`가 넣습니다(T155) |
+| `SCX_AUTH_CACHE_SECONDS` · `SCX_AUTH_CACHE_MAX` | 시험용 | `300` · `5000` | 확인한 로그인 토큰을 다시 묻지 않고 믿는 시간(초)과 기억하는 토큰 수(T116). 운영에서는 두지 않습니다 |
 | `SCX_TRUSTED_PROXY_HOPS` | 선택 | `1` | 게스트 접속 IP를 `X-Forwarded-For`의 오른쪽에서 몇 번째 값으로 읽을지. Cloud Run만 쓰면 `1`, 앞에 Google 부하 분산기를 두면 `2`. 서버 시작 후 첫 요청 때 로그에 `[접속 IP] X-Forwarded-For 값 N개 ...`가 남으니 배포 후 한 번 확인하세요 |
 | `SUPABASE_URL` | 클라우드 저장 시 | `https://<project-id>.supabase.co` | Supabase Project URL |
 | `SUPABASE_PUBLISHABLE_KEY` *(또는 `SUPABASE_ANON_KEY`)* | 클라우드 저장 시 | `sb_publishable_...` | Supabase Publishable Key (Google JWT 검증) |
 | `SUPABASE_SECRET_KEY` *(또는 `SUPABASE_SERVICE_ROLE_KEY`)* | 클라우드 저장 시 | `sb_secret_...` | Supabase Secret Key (클라우드 DB 저장) |
+
+`SCI_`로 시작하는 변수(`SCI_GEMINI_BASE_URL` 등 가짜 AI 주소, `SCI_POOL_*`, `SCI_LAYERS`, `SCI_TILESET_DIR` …)와 `VCPKG_ROOT`는 테스트·개발 도구용입니다. 운영 서버에는 두지 않습니다.
 
 ---
 
