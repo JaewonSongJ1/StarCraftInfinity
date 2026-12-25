@@ -67,7 +67,11 @@
         "id": "ragnarok",
         "name": "라그나로크",
         "version": "1.0",
-        "file": null
+        "file": null,
+        "excludedStarts": [
+          { "pair": ["SW", "NW"], "note": "옆 자리(서쪽 두 곳): 컴퓨터 쪽에 멀티 자리가 없어 앞마당과 앞마당 방어가 빠진다 (T182)" },
+          { "pair": ["NE", "SE"], "note": "옆 자리(동쪽 두 곳): 같은 이유 (T182)" }
+        ]
       },
       {
         "id": "neo_legacy_of_char",
@@ -88,7 +92,7 @@
         "file": null
       }
     ],
-    "mapNote": "버전은 이 컴퓨터의 맵 자료 기준이고, 대회에서 쓴 세부 버전과 같은지는 확인하지 못했다. file은 맵을 저장소에 넣는 작업에서 채운다.",
+    "mapNote": "버전은 이 컴퓨터의 맵 자료 기준이고, 대회에서 쓴 세부 버전과 같은지는 확인하지 못했다. file은 맵을 저장소에 넣는 작업에서 채운다. 경기의 시작 자리는 미션 파일을 만들 때마다 맵의 네 자리 가운데서 무작위로 고르고, excludedStarts의 짝은 쓰지 않는다(T182). 경기의 start는 명령줄(build-tournament-match, 씨앗 없이)에서만 쓴다.",
     "strength": {
       "note": "T142(서버-맵) 단계표. 1 밀리 ~ 8 결승 3세트.",
       "byStage": {

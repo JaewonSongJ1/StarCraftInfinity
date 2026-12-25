@@ -77,6 +77,16 @@ public sealed class TournamentMapInfo
     public string? Version { get; set; }
     /// <summary>The map file in scenarios/&lt;id&gt;/maps/, filled once the maps are in the repository (null until then).</summary>
     public string? File { get; set; }
+    /// <summary>T182: the starts a match may take (SW, NW, NE, SE); null: all four.</summary>
+    public List<string>? Starts { get; set; }
+    /// <summary>T182: start pairs never used (either way round), with the reason (e.g. no base on the computer's side).</summary>
+    public List<TournamentExcludedStart> ExcludedStarts { get; set; } = new();
+}
+
+public sealed class TournamentExcludedStart
+{
+    public List<string> Pair { get; set; } = new();
+    public string Note { get; set; } = "";
 }
 
 public sealed class TournamentPlayer
@@ -227,6 +237,9 @@ public sealed class TournamentMissionRuntime
     public string? DeployWarning { get; set; }
     public int BuiltLevel { get; set; }
     public string GeneratedAtUtc { get; set; } = "";
+    /// <summary>T182: the starts this file was made with (drawn each time a file is made); null in progress saved before.</summary>
+    public string? PlayerStart { get; set; }
+    public string? OpponentStart { get; set; }
 }
 
 public sealed class TournamentHistoryEntry

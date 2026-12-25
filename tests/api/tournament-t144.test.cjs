@@ -126,6 +126,13 @@ test.after(async () => {
 });
 
 const user = id => ({ "X-User-Id": id });
+// T182: a match's starts are drawn each time its file is made: two different corners, not a pair the map's data excludes
+const CORNERS = ["SW", "NW", "NE", "SE"];
+function startOk(mapId, s) {
+  const map = DATA.tournament.maps.find(x => x.id === mapId) || {};
+  const bad = (map.excludedStarts || []).some(e => e.pair.includes(s.player) && e.pair.includes(s.opponent));
+  return CORNERS.includes(s.player) && CORNERS.includes(s.opponent) && s.player !== s.opponent && !bad;
+}
 const NONE = { "X-AI-Quality": "none" };
 
 async function start(s, who, race, headers = {}, sc = SC) {
@@ -250,7 +257,7 @@ for (const race of RACES) {
       assert.equal(t.progress.today, m.history.date);
       assert.equal(cur.opponent.name, m.opponent.name);
       assert.equal(cur.map.id, m.map);
-      assert.deepEqual(cur.start, m.start);
+      assert.ok(startOk(m.map, cur.start), JSON.stringify(cur.start));
       assert.equal(cur.strength.tier, m.strength.tier);
       assert.equal(cur.strength.builtLevel, m.strength.tier);
       assert.equal(cur.attempt, 1);
@@ -353,7 +360,7 @@ test("the bracket follows each route's edits; the seats of a stage not yet reach
   assertHidden(tt);
 });
 
-test("a defeat replays the same match: same file and briefing, no AI call, the attempt counts up (T144)", { skip: !enabled }, async () => {
+test("a defeat replays the same match made again with other starts: same file name and briefing, no AI call, the attempt counts up (T144, T182)", { skip: !enabled }, async () => {
   const who = "retry1";
   const before = ai.calls;
   let r = await start(S, who, "Zerg");
@@ -367,12 +374,21 @@ test("a defeat replays the same match: same file and briefing, no AI call, the a
   let cur = r.tournament.progress.currentMatch;
   assert.equal(cur.id, first.id);
   assert.equal(cur.attempt, 2);
+  assert.equal(r.newMission, true, "made anew");
   assert.equal(cur.mission.fileName, first.mission.fileName);
-  assert.equal(cur.mission.generatedAtUtc, first.mission.generatedAtUtc);
+  assert.notEqual(cur.mission.generatedAtUtc, first.mission.generatedAtUtc);
+  assert.ok(startOk(cur.map.id, cur.start) && startOk(first.map.id, first.start));
+  assert.notDeepEqual(cur.start, first.start, "the last attempt's starts again");
   assert.deepEqual(cur.briefing, first.briefing);
   assert.equal(ai.calls, before, "the AI was asked for a retry");
+  if (HAS_MAPS) {
+    const file = await download(S, who, cur.mission);
+    const chk = spawnSync("dotnet", [SCXTOOL, "check-mission", file], { encoding: "utf8" });
+    assert.equal(chk.status, 0, chk.stdout + chk.stderr);
+  }
   r = await report(S, who, "defeat");
   assert.equal(r.tournament.progress.currentMatch.attempt, 3);
+  assert.notDeepEqual(r.tournament.progress.currentMatch.start, cur.start);
   assert.equal(r.tournament.progress.matches[0].losses, 2);
   r = await report(S, who, "victory");
   assert.equal(r.action, "next_match");
@@ -467,7 +483,7 @@ test("a tournament match on Neo Hall of Valhalla runs the island AI with air wav
         // joined on the ground: the script the level and style give (as the same match built alone), and no air waves
         const alone = path.join(S.ws, "..", `t144-alone-${m.id}.scx`);
         const b = spawnSync("dotnet", [SCXTOOL, "build-ladder-match", path.join(REPO, "scenarios", SC, "maps"), `${m.map}.scx`, path.dirname(alone), path.basename(alone),
-          "Terran", m.start.player, m.opponent.race, m.start.opponent, String(cur.strength.builtLevel), m.strength.style], { encoding: "utf8" });
+          "Terran", cur.start.player, m.opponent.race, cur.start.opponent, String(cur.strength.builtLevel), m.strength.style], { encoding: "utf8" });
         assert.equal(b.status, 0, b.stdout + b.stderr);
         assert.doesNotMatch(b.stdout, /\[섬\]/);
         assert.equal(tr.base, matchTriggers(alone).base, m.id);

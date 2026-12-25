@@ -635,8 +635,11 @@ class Program
                 return LadderMatch.Command(args);
             case "build-tournament-match":
             {
-                // ScxTool build-tournament-match <workspaceRoot> <scenarioId> <race> <matchId> <outDir> <outFile> [title] (T162):
-                // a tournament match's mission as the server makes it (map, briefing line, objectives, gg, gifts), no AI
+                // ScxTool build-tournament-match <workspaceRoot> <scenarioId> <race> <matchId> <outDir> <outFile> [title] [--seed=N] (T162):
+                // a tournament match's mission as the server makes it (map, briefing line, objectives, gg, gifts), no AI.
+                // T182: --seed=N draws the starts as the server does (the same seed, the same starts); without it the data's start
+                int? startSeed = args.Where(a => a.StartsWith("--seed=", StringComparison.Ordinal)).Select(a => int.TryParse(a[7..], out int v) ? v : (int?)null).FirstOrDefault();
+                args = args.Where(a => !a.StartsWith("--seed=", StringComparison.Ordinal)).ToArray();
                 if (args.Length < 7) { Console.WriteLine("Usage: build-tournament-match <workspaceRoot> <scenarioId> <race> <matchId> <outDir> <outFile> [title]"); return 1; }
                 var def = TournamentRepository.Load(args[1], args[2]);
                 var route = def?.RouteFor(args[3]);
@@ -645,8 +648,10 @@ class Program
                 var found = TournamentRepository.FindMap(args[1], def, match.Map);
                 if (found == null) { Console.WriteLine($"맵 파일 없음: {match.Map}"); return 1; }
                 string race = def.Players.FirstOrDefault(p => p.Value.Name == route.Player).Key ?? args[3];
-                var spec = CampaignServer.TournamentMatchSpec(def, route, race, match, found.Value.File, args[6]);
+                (string, string)? starts = startSeed is int seed ? TournamentStarts.Pick(def, match, new Random(seed)) : null;
+                var spec = CampaignServer.TournamentMatchSpec(def, route, race, match, found.Value.File, args[6], starts);
                 if (args.Length >= 8) spec.Title = args[7];
+                Console.WriteLine($"[대회 경기] 시작: 플레이어 {starts?.Item1 ?? match.Start.Player}, 상대 {starts?.Item2 ?? match.Start.Opponent}");
                 Console.WriteLine($"[대회 경기] {spec.Title} | 브리핑: {TournamentBriefing.CasterLine(def, route, match)}");
                 foreach (string o in spec.Objectives) Console.WriteLine($"[대회 경기] 목표: {o}");
                 var (path, _) = MissionSpecBuilder.BuildFromSpec(spec, found.Value.Dir, args[5], randomizeCorners: false);

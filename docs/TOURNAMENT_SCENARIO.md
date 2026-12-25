@@ -58,7 +58,7 @@ scenario.json 맨 위에 `type`을 둔다.
 | `loseRule` | `"retry"`: 지면 같은 경기를 다시 한다(탈락 없음) |
 | `sources` | 실제 기록의 출처 |
 | `stages` | `[{id, name, format, groups?, advance?, bestOf?}]`. `format`은 `group`(조별 리그) 또는 `series`(다전제) |
-| `maps` | `[{id, name, version, file}]`. 경기와 대진표는 `id`로 가리킨다. `name`은 캐스터 한 줄에 쓰는 맵 이름이다. `file`은 맵을 저장소에 넣은 뒤 채운다(지금은 null). T147의 `traits`·`edges`·`record`는 중계진 대본용이라 T162에서 없앴다 |
+| `maps` | `[{id, name, version, file, starts?, excludedStarts?}]`. 경기와 대진표는 `id`로 가리킨다. `starts`(선택, T182)는 경기가 쓸 수 있는 시작 자리(없으면 네 곳), `excludedStarts`는 쓰지 않는 자리 짝 `[{pair: [자리, 자리], note}]`(어느 쪽이 플레이어든)와 그 이유다(14절). `name`은 캐스터 한 줄에 쓰는 맵 이름이다. `file`은 맵을 저장소에 넣은 뒤 채운다(지금은 null). T147의 `traits`·`edges`·`record`는 중계진 대본용이라 T162에서 없앴다 |
 | `strength` | 단계별 상대 세기(9절) |
 | `styleNote` | 상대 성향이 게임 설정이라는 안내 |
 
@@ -110,7 +110,7 @@ bracket.stages[]:
 | `set` | 다전제의 세트 번호. 조별 경기와 대표 한 경기만 하는 4강은 null |
 | `opponent` | `{name, race}`. `entrants`에 있어야 한다 |
 | `map` | `tournament.maps`의 id |
-| `start` | `{player, opponent}`: `SW`·`NW`·`NE`·`SE`(T139 `build-ladder-match`의 시작 위치 이름). **게임 설정이다.** 실제 경기의 시작 위치는 자료에 없다 |
+| `start` | `{player, opponent}`: `SW`·`NW`·`NE`·`SE`(T139 `build-ladder-match`의 시작 위치 이름). **게임 설정이다.** 실제 경기의 시작 위치는 자료에 없다. T182부터 서버는 이 칸을 쓰지 않고 파일을 만들 때마다 자리를 뽑는다(14절). 명령줄 `build-tournament-match`를 씨앗 없이 부를 때만 쓴다 |
 | `strength` | `{tier, style, gifts}`. `tier`는 세기 단계, `style`은 `standard`·`rush`·`macro`(T139). `gifts`(선택, T158)는 컴퓨터가 정한 시각에 본진에서 받는 유닛 `[{atSeconds, unitId, count, note}]`다(`atSeconds`는 게임 초, `unitId`는 스타크래프트 유닛 번호, 드랍십 11, 셔틀 69). 그 시각에 컴퓨터 본진이 살아 있고 플레이어 유닛이 그 자리에 없을 때만 생긴다. 수송선이면 1분 뒤 그 수송선으로 작은 견제 드랍(수송선마다 마린 3·메딕 1, 또는 질럿 2)이 한 번 온다. 코드에 선수 이름을 넣지 않고 이 칸으로 정한다. T156의 `startUnits`(시작 유닛)는 없앴다 |
 | `bracketRef` | 이 경기가 대진표의 어느 칸인지. 플레이어가 이기면 그 칸의 승자가 플레이어가 된다. 경기 이름의 조별 경기 번호(`ro16.A.g5` → 5경기)와 4강의 조(`semi.A.s2` → A조)도 여기서 얻는다 |
 | `history` | `{kind, date, result, realSeat?, note}`. `kind`는 `real`(실제로 있었던 경기) 또는 `hypothetical`(가정한 경기). `result`는 실제 결과 `win`·`loss`, 가정한 경기는 null. `realSeat`은 가정한 경기에서 플레이어가 대신 앉은 실제 선수. `note`는 실제로 어떻게 되었는지 |
@@ -221,7 +221,7 @@ bracket.stages[]:
 - 비워 둔 것: 원문에서 정할 수 없는 조별 경기 맵(`map: null`), 8강 A조 재경기 2경기의 승자, 박정석 편의 3·4위전과 4강 2세트, 대부분 선수의 원문 영문 아이디(`handle`), 경기에 나오지 않는 선수의 게임 아이디(`gameId`), 맵 파일, 엔딩 그림.
 - 박정석 편 8강은 장진남 선수와 라그나로크에서 치른다(`ro8.A.g2`, 실제로는 조정현 대 장진남). 원문으로는 그 경기의 맵을 정할 수 없어 가정한 경기의 게임 설정으로 쓴다(`history.note`).
 - 선수 스타일과 맵 유불리의 출처: 한국어 위키백과(선수 문서, 대회 문서의 맵 전적 표), 게임메카 스타리그 회고 기사, 경향신문 2001년 9월 기사. 나무위키는 자동 읽기가 막혀(403) 읽지 않았고, Liquipedia·TL.net도 쓰지 않았다.
-- 시작 위치는 자료에 없어 게임 설정으로 정했다.
+- 시작 위치는 자료에 없어 게임 설정으로 정했다. T182부터는 미션 파일을 만들 때마다 무작위로 고른다(14절).
 - 실명과 대회·후원사 이름을 그대로 쓴다. 온라인 공개는 사용자가 알고 정했다(T170, 2026-12-25).
 
 ## 13. 서버 요청·응답 (T144)
@@ -270,7 +270,7 @@ tournament: {
     } ],
     currentMatch: null | {
       id, stageName, set, date, opponent, map: {id, name},
-      start: { player, opponent },          // SW·NW·NE·SE
+      start: { player, opponent },          // SW·NW·NE·SE. T182: 지금 미션 파일을 만든 자리(만들 때마다 뽑는다). 그 전에 저장된 진행은 자료의 start
       strength: { tier, style, builtLevel },  // builtLevel = 실제로 만든 단계(빌더는 1~8, T142)
       attempt,                              // 몇 번째 도전인가(1부터)
       matchArgs: { playerName, opponentName, opponentGameId, decidesTitle },   // 13.9
@@ -305,13 +305,15 @@ tournament: {
 - 경기 기록(시간, APM)은 전쟁 타입처럼 읽는다: 올린 리플레이, 없으면 로컬의 LastReplay.rep, 디버그 모드의 `?debugWin=true`는 모의 승리. 리플레이가 미션보다 오래되었으면 409 `notPlayed`.
 - **이겼을 때**: 그 경기를 이긴 것으로 적고 다음 경기의 미션과 브리핑을 만든다. 응답 `action: "next_match"`.
   마지막 경기를 이기면 미션을 만들지 않고 `action: "champion"`, `progress.phase: "champion"`, `progress.ending`이 채워진다.
-- **졌을 때(재도전)**: 진 횟수만 올린다. 미션 파일과 브리핑은 같은 것을 그대로 쓴다(전쟁 타입의 패배 뒤 재도전과 같다). 응답 `action: "retry"`, `currentMatch.attempt`가 하나 늘어난다. 따로 부를 재도전 주소는 없다.
+- **졌을 때(재도전)**: 진 횟수를 올리고, 같은 경기를 시작 자리만 다시 뽑아(직전 짝은 빼고) 새 미션 파일로 만든다(T182). 파일 이름, 브리핑, 상대, 세기는 같다. AI를 부르지 않는다. 응답 `action: "retry"`, `newMission: true`, `currentMatch.attempt`가 하나 늘고 `currentMatch.start`·`mission.generatedAtUtc`가 바뀐다. 새로 만들지 못하면 같은 파일 그대로 `newMission: false`. 따로 부를 재도전 주소는 없다.
 - 우승한 뒤의 보고는 409 `tournament_finished`. 지금 경기의 미션이 없으면(`phase: "needs_mission"`) 409 `no_mission`.
 - **다음 경기를 만들지 못했을 때**: 이긴 것은 저장되고 지금 경기는 다음 경기로 넘어가지만 미션은 없다(`phase: "needs_mission"`, `currentMatch.mission`·`briefing` null). 오류는 500 `tournament_map_missing`(맵 파일이 없음) 또는 500 `tournament_build_failed`(미션 파일을 만들다 실패).
 - **경기 다시 만들기**: `POST /api/tournament/build` `{ scenarioId }`. 미션이 없을 때만 지금 경기의 미션과 브리핑을 만든다. 응답 `action: "rebuilt"`. 이미 미션이 있으면 409 `mission_exists`, 진행이 없으면 404 `no_progress`, 우승 뒤에는 409 `tournament_finished`.
 - 응답: `{ ok, action, tournament, duration, apm, source }`
 
 처음부터 다시 하기는 전쟁 타입과 같은 `POST /api/reset-campaign` `{ scenarioId }`이다.
+
+- 새 파일은 같은 이름으로 그 계정의 저장 공간(온라인은 Storage의 그 계정 폴더)과 로컬 Maps 폴더의 같은 파일을 바꾼다. 다른 계정의 파일은 건드리지 않는다. 온라인에서 화면이 새 파일을 내려받게 하는 일은 클라이언트가 `newMission`을 보고 한다.
 
 ### 13.6 대진표(`bracket`)
 
@@ -348,3 +350,12 @@ tournament: {
 - `opponentGameId`: 상대의 게임 아이디. `entrants[].gameId`(또는 `players[종족].gameId`)를 읽고, 없거나 null이면 상대 이름을 쓴다.
 - `decidesTitle`: 이기면 우승하는 경기(그 길의 마지막 경기, 지금은 결승 3세트)이면 true.
 - 미션 파일에는 `LadderMatch.Players(AiName = 상대 이름, AiId = gameId 또는 null, HumanName = 플레이어 이름, Final = decidesTitle)`로 넘긴다(T146: 상대가 그 아이디로 gg를 치고 끝난다).
+
+## 14. 시작 자리 (T182)
+
+- **스타리그**: 경기 미션 파일을 만들 때마다(시작, 다음 경기, 경기 다시 만들기, 진 뒤 재도전) 플레이어와 상대의 자리를 그 맵의 시작 자리 가운데서 무작위로 고른다(`TournamentStarts.Pick`). 둘은 다른 자리이고, `excludedStarts`의 짝은 쓰지 않는다. 재도전에서는 직전 짝을 빼고 고른다. 고른 자리는 진행의 `currentMission.playerStart`·`opponentStart`에 남는다. 명령줄 `build-tournament-match ... --seed=N`은 서버처럼 뽑고, 같은 씨앗이면 같은 자리다(씨앗이 없으면 자료의 `start`).
+- 멀티 자리, 방어 자리(T179), 정한 시각 공격, 드랍, gg 조건은 빌드할 때 실제 자리에서 계산하므로 자리가 바뀌어도 맞는다. 네 맵의 모든 자리 짝(12개씩)을 세 종족 짝으로 8단계까지 만들어 미션 검사를 했다(144개 모두 문제 없음, T182).
+  - 네오 레가시 오브 차에서 상대가 SE이면 미네랄 쪽 방어 자리가 본진과 이어지지 않은 구석에 잡혀 검사에서 걸렸다. 방어 자리는 이제 그 기지와 같은 지상 영역에서만 고른다.
+  - 라그나로크의 옆 자리 짝(SW–NW, NE–SE)은 컴퓨터 쪽에 멀티 자리가 없어 앞마당과 앞마당 방어가 빠지므로 `excludedStarts`로 뺐다. 네오 홀 오브 발할라는 어느 짝이든 섬 맵(공중 공격)이다.
+- **전쟁 시나리오**: 미션을 새로 만들 때 자리를 섞는 것은 전과 같다. 진 것을 보고하면(`/api/complete-mission`, `outcome: "defeat"`) 저장된 스펙으로 같은 미션을 자리만 다시 섞어(직전 배치는 피해서) 같은 파일 이름으로 새로 만든다. 맵, 임무, 브리핑, 적 세력과 세기는 그대로이고 AI를 부르지 않는다(하루 한도도 쓰지 않는다). 브리핑은 빌드 전에 쓰이고 시작 위치를 말하지 않으므로(T027) 모든 미션 종류를 다시 만들 수 있다. 응답에 `newMission`을 넣고, `currentMission.assignedCorners`·`startClock`·`generatedAtUtc`가 바뀐다. 스펙이나 기본 맵이 이 서버에 없으면(온라인에서 스펙은 그 인스턴스의 디스크에만 있다) 같은 파일로 재도전한다.
+- **미션 파일 하나 안에서는 자리가 고정이다.** 순정 .scx에도 세력의 "시작 위치 무작위"(FORC 속성) 설정이 있어 결과를 보고하지 않고 같은 파일을 다시 열 때도 섞을 수는 있다. 그러나 그러면 게임이 시작 위치를 바꾼 뒤에도 트리거의 로케이션(본진 감시 상자, 멀티·방어 자리, 공격 출발점, 드랍 자리)은 빌드 때의 자리에 그대로 있어 맞지 않는다. 그래서 쓰지 않는다.

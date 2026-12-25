@@ -157,7 +157,8 @@ public static partial class MissionSpecBuilder
         string? wavDir = null,
         string? deployDir = null,
         bool randomizeCorners = false,
-        Random? cornerRng = null)   // the corners' shuffle (check-pool-missions seeds it so its results repeat)
+        Random? cornerRng = null,   // the corners' shuffle (check-pool-missions seeds it so its results repeat)
+        IReadOnlyDictionary<int, string>? avoidCorners = null)   // T182: a retry's last starts, shuffled again when they come out the same
     {
         var rng = cornerRng ?? Random.Shared;
         HidePositions(spec);
@@ -287,6 +288,11 @@ public static partial class MissionSpecBuilder
 
         // Resolve player corners (supporting "Random" and randomizeCorners=true)
         var assignedCorners = new Dictionary<int, string>();
+        var randomizedSlots = new HashSet<int>();
+        for (int cornerTry = 0; ; cornerTry++)
+        {
+        assignedCorners.Clear();
+        randomizedSlots.Clear();
         var takenCorners = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
         if (!randomizeCorners)
@@ -310,7 +316,6 @@ public static partial class MissionSpecBuilder
             .ToList();
 
         int availIdx = 0;
-        var randomizedSlots = new HashSet<int>();
         foreach (var p in spec.Players.OrderBy(p => p.Type == "RescuePassive" ? 1 : 0))
         {
             if (assignedCorners.ContainsKey(p.Slot)) continue;
@@ -359,6 +364,11 @@ public static partial class MissionSpecBuilder
             var twoSides = spec.Players.Where(p => p.Deployment is { MainBase: true } && p.Force != humanForCorners.Force).OrderBy(p => p.Slot).ToList();
             if (twoSides.Count == 2 && assignedCorners.TryGetValue(twoSides[0].Slot, out var c0) && assignedCorners.TryGetValue(twoSides[1].Slot, out var c1) && D(c0) < D(c1))
                 (assignedCorners[twoSides[0].Slot], assignedCorners[twoSides[1].Slot]) = (c1, c0);
+        }
+        // T182: a retry gets other starts than the last attempt where the map allows (a few shuffles; the far rule may
+        // still bring the same back on a map with few starts)
+        if (!randomizeCorners || avoidCorners == null || cornerTry >= 15
+            || assignedCorners.Any(kv => !string.Equals(avoidCorners.GetValueOrDefault(kv.Key), kv.Value, StringComparison.OrdinalIgnoreCase))) break;
         }
 
         // Objectives no longer say where each force starts: finding the enemy is part of the game (T027).

@@ -266,6 +266,13 @@ public static partial class CampaignServer
 
             if (outcome == "defeat")
             {
+                // T182: the same mission made again with other starts (the saved spec, no AI); when it cannot be, the same file
+                bool remade = false;
+                if (world != null && scDef != null && world.CurrentMission != null)
+                {
+                    remade = TryRebuildMissionWithNewStarts(workspaceRoot, userId, settings, scDef, world, out string retryNote);
+                    Console.WriteLine(remade ? $"[재도전] {curId}: 자리를 바꿔 새로 만듦 ({retryNote})" : $"[재도전] {curId}: 같은 파일로 다시 함 ({retryNote})");
+                }
                 if (world != null)
                 {
                     world.History.Add(new MissionHistoryEntry
@@ -288,7 +295,10 @@ public static partial class CampaignServer
                 {
                     ok = true,
                     action = "retry",
-                    message = $"리플레이({durationFormatted}, {apm} APM) 기록 완료. 승리 시에만 다음 미션이 생성됩니다.",
+                    newMission = remade,   // T182: true when the mission was made again with other starts (download it again)
+                    message = remade
+                        ? $"리플레이({durationFormatted}, {apm} APM) 기록 완료. 같은 미션을 시작 위치만 바꿔 새로 만들었습니다. 새 파일로 다시 도전해 주세요."
+                        : $"리플레이({durationFormatted}, {apm} APM) 기록 완료. 승리 시에만 다음 미션이 생성됩니다.",
                     worldState = world,
                     state = legacyState
                 });
