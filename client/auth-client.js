@@ -599,14 +599,6 @@
     }
   }
 
-  async function fetchAiQuota() {
-    try {
-      const res = await fetch("/api/ai-quota", { headers: getAuthHeaders() });
-      return await res.json();
-    } catch {
-      return null;
-    }
-  }
 
   function onChange(fn) {
     listeners.add(fn);
@@ -685,7 +677,6 @@
     loginDev,
     logout,
     syncGuestProgress,
-    fetchAiQuota,
     onChange,
     onExternalChange,
     onSessionExpired,
