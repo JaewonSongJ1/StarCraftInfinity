@@ -41,11 +41,11 @@ function triggers(trig) {
     const conds = [], acts = [];
     for (let c = 0; c < 16; c++) {
       const o = t + c * 20, type = trig[o + 15];
-      if (type) conds.push({ type, loc: trig.readUInt32LE(o), grp: trig.readUInt32LE(o + 4), amt: trig.readUInt32LE(o + 8), u: trig.readUInt16LE(o + 12), cmp: trig[o + 14] });
+      if (type) conds.push({ type, loc: trig.readUInt32LE(o), grp: trig.readUInt32LE(o + 4), amt: trig.readUInt32LE(o + 8), u: trig.readUInt16LE(o + 12), cmp: trig[o + 14], sw: trig[o + 16] });
     }
     for (let a = 0; a < 64; a++) {
       const o = t + 320 + a * 32, type = trig[o + 26];
-      if (type) acts.push({ type, loc: trig.readUInt32LE(o), g1: trig.readUInt32LE(o + 16), script: trig.toString("latin1", o + 20, o + 24), u: trig.readUInt16LE(o + 24), n: trig[o + 27] });
+      if (type) acts.push({ type, loc: trig.readUInt32LE(o), g1: trig.readUInt32LE(o + 16), script: trig.toString("latin1", o + 20, o + 24), g2: trig.readUInt32LE(o + 20), u: trig.readUInt16LE(o + 24), n: trig[o + 27] });
     }
     out.push({ conds, acts, players: [...trig.subarray(t + 2372, t + 2380)] });
   }
@@ -60,8 +60,12 @@ function build(name, args) {
   return { out: r.out, s, trig: triggers(s.TRIG), all: units(s.UNIT) };
 }
 
-// T156: attack groups also make units; a base is the trigger that runs Area Town
+// T156: attack groups also make units; a base is the trigger that runs Area Town. T179: that one gives the workers once
+// the town hall stands; the hall is made by its own trigger, tried again (preserved) while it is not there
 const expansions = m => m.trig.filter(t => t.acts.some(a => a.type === 16 && /^[TZP]ARx$/.test(a.script)));
+const HALLS = [106, 131, 154];
+const makers = m => m.trig.filter(t => t.acts.some(a => a.type === 44 && HALLS.includes(a.u)) && t.acts.some(a => a.type === 3));
+const CRITTERS = [89, 90, 93, 94, 95, 96];
 
 test("a computer gets its natural and later bases by trigger, only where and when it fits (T142)", { skip: !enabled }, () => {
   const m = build("T142_l8.scx", ["Zerg", "SW", "Terran", "NE", "8"]);
@@ -71,7 +75,10 @@ test("a computer gets its natural and later bases by trigger, only where and whe
   const resources = m.all.filter(u => [176, 177, 178, 188].includes(u.id));
   const times = [210, 510, 840, 1200];
   const spots = [];
-  ex.forEach((t, k) => {
+  const mk = makers(m);
+  assert.equal(mk.length, ex.length);
+  ex.forEach((staff, k) => {
+    const t = mk[k];
     assert.equal(t.players[1], 1, "the computer's trigger");
     const at = t.conds.filter(c => c.type === 12);
     // its time, and no later than five minutes after it
@@ -86,11 +93,26 @@ test("a computer gets its natural and later bases by trigger, only where and whe
     const mine = t.conds.find(c => c.type === 3 && c.grp === 1 && c.cmp === 1);
     assert.ok(none && none.u === ANY_UNIT && none.cmp === 1 && none.amt === 0, JSON.stringify(t.conds));
     assert.ok(mine && mine.u === BUILDINGS && mine.amt === 0 && mine.loc === none.loc, JSON.stringify(t.conds));
-    // a command center and six SCVs at the town hall's box, then Area Town there (action 16, as the campaign maps)
-    const [hq, workers, script] = t.acts;
-    assert.deepEqual([hq.type, hq.g1, hq.u, hq.n], [44, 1, 106, 1]);
-    assert.deepEqual([workers.type, workers.g1, workers.u, workers.n, workers.loc], [44, 1, 7, 6, hq.loc]);
-    assert.deepEqual([script.type, script.script, script.loc], [16, "TARx", hq.loc]);
+    // T179: the spot cleared of critters, then a command center at the town hall's box, again while it is not there
+    // (preserved); the computer's own units sent to its main only at the time and a minute later; the insane computer may
+    // hold more hatcheries in its main, so no count of town halls (only the melee one, test in match-defense-t179)
+    const hq = t.acts.find(a => a.type === 44);
+    assert.deepEqual([hq.g1, hq.u, hq.n], [1, 106, 1]);
+    assert.deepEqual(t.acts.filter(a => a.type === 25).map(a => [a.g1, a.u, a.loc, a.n]), CRITTERS.map(c => [11, c, hq.loc, 0]));
+    assert.ok(!t.acts.some(a => a.type === 46), "no units sent on every try");
+    const nudges = m.trig.filter(x => x.acts.length === 1 && x.acts[0].type === 46 && x.acts[0].u === 230 && x.acts[0].loc === hq.loc && x.acts[0].g2 === main.loc && x.acts[0].n === 0);
+    assert.deepEqual(nudges.map(x => x.conds.find(c => c.type === 12 && c.cmp === 0).amt), [times[k], times[k] + 60], "units sent home twice");
+    assert.ok(t.acts.some(a => a.type === 3), "preserved");
+    assert.ok(!t.conds.some(c => c.type === 2 && c.u === 106), "no count of town halls");
+    const made = t.conds.find(c => c.type === 11 && c.cmp === 3).sw;
+    // once it stands: six SCVs there and Area Town (action 16, as the campaign maps), once
+    assert.ok(staff.conds.some(c => c.type === 3 && c.grp === 1 && c.u === 106 && c.amt === 1 && c.cmp === 0 && c.loc === hq.loc));
+    assert.ok(staff.conds.some(c => c.type === 11 && c.sw === made && c.cmp === 3));
+    assert.ok(staff.acts.some(a => a.type === 13 && a.g2 === made && a.n === 4), "the made switch set");
+    assert.ok(!staff.acts.some(a => a.type === 3), "the workers come once");
+    const workers = staff.acts.find(a => a.type === 44), script = staff.acts.find(a => a.type === 16);
+    assert.deepEqual([workers.g1, workers.u, workers.n, workers.loc], [1, 7, 6, hq.loc]);
+    assert.deepEqual([script.script, script.loc], ["TARx", hq.loc]);
     const box = loc(m.s.MRGN, hq.loc), area = loc(m.s.MRGN, none.loc);
     assert.deepEqual([box.r - box.l, box.b - box.t], [128, 96], "a town hall's 4 by 3 tiles");
     const cx = (box.l + box.r) / 2, cy = (box.t + box.b) / 2;
@@ -113,14 +135,14 @@ test("a computer gets its natural and later bases by trigger, only where and whe
 });
 
 test("each race gets its own town hall, workers and Area Town script; level 1 gets none (T142)", { skip: !enabled }, () => {
-  const z = expansions(build("T142_z2.scx", ["Terran", "NW", "Zerg", "SE", "2"]));
+  const zm = build("T142_z2.scx", ["Terran", "NW", "Zerg", "SE", "2"]), z = expansions(zm);
   assert.equal(z.length, 1);
-  assert.deepEqual(z[0].acts.slice(0, 2).map(a => [a.type, a.u, a.n]), [[44, 131, 1], [44, 41, 6]]);
-  assert.deepEqual([z[0].acts[2].type, z[0].acts[2].script], [16, "ZARx"]);
-  assert.equal(z[0].conds.find(c => c.type === 12 && c.cmp === 0).amt, 390);
-  const p = expansions(build("T142_p3.scx", ["Zerg", "SW", "Protoss", "NE", "3"]));
-  assert.deepEqual(p[0].acts.slice(0, 2).map(a => [a.u, a.n]), [[154, 1], [64, 6]]);
-  assert.equal(p[0].acts[2].script, "PARx");
+  assert.deepEqual(makers(zm)[0].acts.filter(a => a.type === 44).map(a => [a.u, a.n]), [[131, 1]]);
+  assert.deepEqual(z[0].acts.filter(a => a.type === 44 || a.type === 16).map(a => a.type === 16 ? a.script : [a.u, a.n]), [[41, 6], "ZARx"]);
+  assert.equal(makers(zm)[0].conds.find(c => c.type === 12 && c.cmp === 0).amt, 390);
+  const pm = build("T142_p3.scx", ["Zerg", "SW", "Protoss", "NE", "3"]), p = expansions(pm);
+  assert.deepEqual(makers(pm)[0].acts.filter(a => a.type === 44).map(a => [a.u, a.n]), [[154, 1]]);
+  assert.deepEqual(p[0].acts.filter(a => a.type === 44 || a.type === 16).map(a => a.type === 16 ? a.script : [a.u, a.n]), [[64, 6], "PARx"]);
   assert.equal(expansions(build("T142_t1.scx", ["Zerg", "SW", "Terran", "NE", "1"])).length, 0, "the melee AI expands itself");
 });
 

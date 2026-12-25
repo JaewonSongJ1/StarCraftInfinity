@@ -363,6 +363,116 @@ public static partial class MissionSpecBuilder
         return spots;
     }
 
+    /// <summary>
+    /// T179: where a computer base's defense buildings stand, as top-left tiles: in front, on the ground way out towards
+    /// the player, 4 to 10 tiles from the town hall by ground (on the hall's plateau when the layers know it, so the main's
+    /// guard stands at the top of its ramp), beside the way and never on it (a 5-tile ring round the way, its middle 3 tiles
+    /// left free), room for a 3x2 bunker; and by the mineral line, a 2x2 spot 1-4 tiles off the base's fields, off their
+    /// mining paths. Every spot keeps 2 tiles off the town hall and a tile off the others; for zerg all within
+    /// <see cref="ZergCreepTiles"/> of the hall (its creep), in front from 3 tiles. Each list nearest the place it guards first. Needs the terrain layers; without, none.
+    /// </summary>
+    public static (List<(int Tx, int Ty)> Front, List<(int Tx, int Ty)> Mineral) DefenseSpots(IEnumerable<ChkUnit> units,
+        MissionLayers? layers, (int X, int Y) hall, (int X, int Y) toward, bool zerg, int count)
+    {
+        var front = new List<(int Tx, int Ty)>();
+        var mineral = new List<(int Tx, int Ty)>();
+        if (layers == null || count <= 0) return (front, mineral);
+        double D((double X, double Y) a, (double X, double Y) b) => Math.Sqrt(Math.Pow(a.X - b.X, 2) + Math.Pow(a.Y - b.Y, 2));
+        var fields = units.Where(u => u.UnitId is UNIT_MINERAL_1 or UNIT_MINERAL_2 or UNIT_MINERAL_3 && D((u.X, u.Y), hall) <= 10 * 32)
+            .Select(u => ((double)u.X, (double)u.Y)).ToList();
+        int htx = (hall.X - 64) >> 5, hty = (hall.Y - 48) >> 5;   // the town hall's 4x3 tiles
+        // a footprint's gap to a rectangle of tiles (0 when they touch or overlap)
+        static int Gap(int ax, int ay, int aw, int ah, int bx, int by, int bw, int bh) =>
+            Math.Max(Math.Max(bx - (ax + aw), ax - (bx + bw)), Math.Max(by - (ay + ah), ay - (by + bh))) + 1;
+        int[] fromHall = layers.DistanceFrom(hall.X, hall.Y), fromToward = layers.DistanceFrom(toward.X, toward.Y);
+        int hallTo = layers.AtNear(fromToward, hall.X, hall.Y);
+        var way = layers.WayTiles(hall.X, hall.Y, toward.X, toward.Y, 1, 0);
+        var near = layers.WayTiles(hall.X, hall.Y, toward.X, toward.Y, 5, 0);
+        int plateau = layers.PlateauAt(hall.X, hall.Y);
+        var taken = new List<(int Tx, int Ty, int W, int H)>();
+        bool Free(int tx, int ty, int w, int h) => Gap(tx, ty, w, h, htx, hty, 4, 3) >= 3 && taken.All(t => Gap(tx, ty, w, h, t.Tx, t.Ty, t.W, t.H) >= 2);
+
+        // in front: the gate is the way's tile 7 tiles out by ground; spots nearest it
+        var cands = new List<((int Tx, int Ty) Tl, double Score)>();
+        bool joined = hallTo != int.MaxValue && way.Count > 0;
+        if (!joined)
+        {
+            // no ground way to the player (an island map): the side facing the player, the gate 6 tiles out straight
+            double len = Math.Max(1, D(hall, toward));
+            var gate = (hall.X + (toward.X - hall.X) / len * 6 * 32, hall.Y + (toward.Y - hall.Y) / len * 6 * 32);
+            for (int ty = hty - 12; ty <= hty + 12; ty++)
+                for (int tx = htx - 12; tx <= htx + 12; tx++)
+                {
+                    if (!layers.TerrainFits(tx, ty, 3, 2, townHall: false)) continue;
+                    var c = (X: tx * 32 + 48, Y: ty * 32 + 32);
+                    int dh = layers.AtNear(fromHall, c.X, c.Y);
+                    if (dh == int.MaxValue || dh < (zerg ? 3 : 4) * 32 || dh > 10 * 32) continue;
+                    if (D(c, toward) > len - 2 * 32) continue;
+                    if (zerg && D(c, hall) > ZergCreepTiles * 32) continue;
+                    if (plateau != 0 && layers.PlateauAt(c.X, c.Y) != plateau) continue;
+                    cands.Add(((tx, ty), D(c, gate)));
+                }
+        }
+        else
+        {
+            var gate = way.Select(t => (t.Tx, t.Ty, Out: layers.At(fromHall, t.Tx * 32 + 16, t.Ty * 32 + 16)))
+                .Where(t => t.Out != int.MaxValue).OrderBy(t => Math.Abs(t.Out / 32.0 - 7)).Select(t => ((double)t.Tx * 32 + 16, (double)t.Ty * 32 + 16)).FirstOrDefault();
+            for (int ty = hty - 12; ty <= hty + 12; ty++)
+                for (int tx = htx - 12; tx <= htx + 12; tx++)
+                {
+                    if (!layers.TerrainFits(tx, ty, 3, 2, townHall: false)) continue;
+                    bool onWay = false, byWay = false;
+                    for (int y = ty; y < ty + 2; y++) for (int x = tx; x < tx + 3; x++) { onWay |= way.Contains((x, y)); byWay |= near.Contains((x, y)); }
+                    if (onWay || !byWay) continue;
+                    var c = (X: tx * 32 + 48, Y: ty * 32 + 32);
+                    int dh = layers.AtNear(fromHall, c.X, c.Y), dt = layers.AtNear(fromToward, c.X, c.Y);
+                    if (dh == int.MaxValue || dt == int.MaxValue || dh < (zerg ? 3 : 4) * 32 || dh > 10 * 32) continue;
+                    if (dt > hallTo - dh / 3) continue;   // the player's side of the hall
+                    if (zerg && D(c, hall) > ZergCreepTiles * 32) continue;
+                    if (plateau != 0 && layers.PlateauAt(c.X, c.Y) != plateau) continue;
+                    cands.Add(((tx, ty), D(c, gate)));
+                }
+        }
+        foreach (var (tl, _) in cands.OrderBy(c => c.Score).ThenBy(c => c.Tl.Ty).ThenBy(c => c.Tl.Tx))
+        {
+            if (front.Count >= count) break;
+            if (!Free(tl.Tx, tl.Ty, 3, 2)) continue;
+            front.Add(tl); taken.Add((tl.Tx, tl.Ty, 3, 2));
+        }
+
+        // by the mineral line: nearest the fields' middle
+        if (fields.Count > 0)
+        {
+            var mid = (fields.Average(f => f.Item1), fields.Average(f => f.Item2));
+            var mc = new List<((int Tx, int Ty) Tl, double Score)>();
+            for (int ty = hty - 10; ty <= hty + 10; ty++)
+                for (int tx = htx - 10; tx <= htx + 10; tx++)
+                {
+                    if (!layers.TerrainFits(tx, ty, 2, 2, townHall: false)) continue;
+                    var c = ((double)tx * 32 + 32, (double)ty * 32 + 32);
+                    double off = fields.Min(f => D(f, c));
+                    if (off < 1 * 32 || off > 4 * 32) continue;
+                    if (zerg && D(c, hall) > ZergCreepTiles * 32) continue;
+                    if (layers.AtNear(fromHall, (int)c.Item1, (int)c.Item2) == int.MaxValue) continue;
+                    mc.Add(((tx, ty), D(c, mid)));
+                }
+            foreach (var (tl, _) in mc.OrderBy(c => c.Score).ThenBy(c => c.Tl.Ty).ThenBy(c => c.Tl.Tx))
+            {
+                if (mineral.Count >= count) break;
+                if (!Free(tl.Tx, tl.Ty, 2, 2)) continue;
+                mineral.Add(tl); taken.Add((tl.Tx, tl.Ty, 2, 2));
+            }
+        }
+        return (front, mineral);
+    }
+
+    /// <summary>T179: how far from a hatchery's middle a colony may stand (its creep: a made hatchery spreads it to
+    /// about 8 tiles within a couple of minutes, a placed one has it from the start).</summary>
+    public const int ZergCreepTiles = 8;
+
+    /// <summary>T179: a defense building's footprint in tiles (bunker 3x2, the others 2x2); units 1x1.</summary>
+    public static (int W, int H) DefenseFootprint(ushort uid) => uid switch { 125 => (3, 2), 124 or 144 or 146 or 156 or 162 => (2, 2), _ => (1, 1) };
+
     /// <summary>T142: a race's town hall and worker (unit ids) for a trigger-made base.</summary>
     public static (ushort Hq, ushort Worker) RaceTownUnits(string? race) => race switch
     {
@@ -370,6 +480,9 @@ public static partial class MissionSpecBuilder
         "Protoss" => (154, 64),
         _ => (106, 7),
     };
+
+    /// <summary>T179: a town hall's mineral price (given with the worker that builds it in "worker" mode).</summary>
+    public static uint TownHallPrice(string? race) => race == "Zerg" ? 300u : 400u;
 
     /// <summary>T142: the stock "Expansion ... Campaign Area Town" script of a race (the campaign maps run ZARx at a location).</summary>
     public static string AreaTownScript(string? race) => race switch { "Zerg" => "ZARx", "Protoss" => "PARx", _ => "TARx" };

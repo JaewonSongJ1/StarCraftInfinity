@@ -50,6 +50,19 @@ public static partial class MissionSpecBuilder
     private const uint LocAnywhere = 64;
     /// <summary>T142: the area round a base the player must have no unit in, and the computer no building, for it to come.</summary>
     public const int ExpandWatchPx = 10 * 32;
+    /// <summary>T179: switches of trigger bases (two each: made by the trigger, its workers given) and of defense
+    /// buildings (one each: it stood once, so a destroyed one does not come back), counted up from here to below the gg's.</summary>
+    public const byte BaseSwitchFirst = 100, BaseSwitchLast = 199;
+    /// <summary>T179: seconds after its time that a defense building may still come (retried while its spot is taken).</summary>
+    public const uint DefenseWindowSeconds = 600;
+    // T179: the computer's own units are sent off a base's or a defense's spot only at its time and a minute later, once
+    // each (not on every retry: they would keep leaving a spot that never takes a building, workers too)
+    private static readonly uint[] NudgeSeconds = { 0, 60 };
+    /// <summary>T179: the critters (Rhynadon, Bengalaas, Scantid, Kakaru, Ragnasaur, Ursadon) a trigger building's spot is
+    /// cleared of before it is made: one in the way kept the base of the T176 test from coming.</summary>
+    public static readonly ushort[] Critters = { 89, 90, 93, 94, 95, 96 };
+    /// <summary>T179: the stock script "Enter Closest Bunker" (enter_bunker), for marines made with a bunker.</summary>
+    public const string AiScriptEnterBunker = "EnBk";
     /// <summary>T146: switches of the gg ending (0-based; the builder uses no others): the loser once had a base; gg typed.</summary>
     public const byte GgBuiltSwitch = 200, GgSwitch = 201;
     /// <summary>T146: "a base" (the built switch): this many workers and buildings at once, which no start has.</summary>
@@ -1476,6 +1489,7 @@ public static partial class MissionSpecBuilder
         uint humanSlot = (uint)human.Slot;
 
         uint expandLoc = ExpandFirstLoc;   // T142: the next free location for a trigger-made base
+        byte baseSwitch = BaseSwitchFirst; // T179: the next free switch for a trigger base or a defense building
         byte dropSwitch = DropSwitchFirst; // T156: the next free switch for a drop
 
         // Player init triggers
@@ -1572,38 +1586,214 @@ public static partial class MissionSpecBuilder
             // town hall and its workers at the expansion and runs the stock "Area Town" script there (action 16, as the
             // campaign maps run ZARx). Only while its main still stands, the player has no unit round the spot (nothing
             // appears in front of the player) and it has not built there itself; within a window after the time.
+            // T179: the hall is tried again while it is not there (a critter or a unit in the way: critters are removed, the
+            // computer's own units sent home at its time and a minute later), and its workers come only once it stands. A
+            // melee computer that already has that many town halls (its own expansions) gets none. "worker" mode: a worker and the Area Town script,
+            // which build the hall themselves, and the made hall only later if there is still none.
+            (int X, int Y)? naturalPos = null;
+            uint naturalHall = 0, naturalWatch = 0;
             if (p.Type == "Computer" && p.ExpandAtSeconds.Count > 0)
             {
                 var times = p.ExpandAtSeconds.Where(s => s > 0).Distinct().OrderBy(s => s).ToList();
                 var aiPos = corners[actualCorner];
                 var spots = TownHallSpots(units, layers, aiPos, humanPos, times.Count);
                 var (hq, worker) = RaceTownUnits(p.Race);
+                bool byWorker = p.ExpandMode == "worker";
+                // a computer that builds its own bases (the melee script) gets none when it already holds that many town halls;
+                // the others build no hall of their own before the made one, but may make more hatcheries in their main
+                bool selfExpands = (p.AiScript ?? "").EndsWith("MCx", StringComparison.Ordinal);
                 for (int k = 0; k < spots.Count; k++)
                 {
-                    if (expandLoc + 1 > 63) break;   // location 64 is Anywhere
+                    if (expandLoc + 1 > 63 || baseSwitch + 1 > BaseSwitchLast) break;   // location 64 is Anywhere
                     var (sx, sy) = spots[k];
                     uint hall = expandLoc++, watch = expandLoc++;
+                    byte made = baseSwitch++, staffed = baseSwitch++;
+                    if (k == 0) { naturalPos = (sx, sy); naturalHall = hall; naturalWatch = watch; }
                     SetLoc((int)hall, (uint)(sx - 64), (uint)(sy - 48), (uint)(sx + 64), (uint)(sy + 48), $"Expand_{p.Slot}_{k + 1}");
                     SetLoc((int)watch, (uint)Math.Max(0, sx - ExpandWatchPx), (uint)Math.Max(0, sy - ExpandWatchPx),
                         (uint)Math.Min(mapPxW, sx + ExpandWatchPx), (uint)Math.Min(mapPxH, sy + ExpandWatchPx), $"Expand_{p.Slot}_{k + 1}_Area");
+                    void Common(ChkTrigger t, uint from)
+                    {
+                        t.Conditions.Add(TriggerCondition.ElapsedTimeAtLeast(from));
+                        t.Conditions.Add(TriggerCondition.ElapsedTimeAtMost(from + ExpandWindowSeconds));
+                        t.Conditions.Add(TriggerCondition.BringAtLeast((uint)p.Slot, COND_BUILDINGS, CornerToLoc(actualCorner), 1));
+                        t.Conditions.Add(TriggerCondition.BringAtMost(humanSlot, COND_ANY_UNIT, watch, 0));
+                        t.Conditions.Add(TriggerCondition.BringAtMost((uint)p.Slot, COND_BUILDINGS, watch, 0));
+                        // T146: a crushed computer (hardly a worker left) gets no new base, and none comes after the gg
+                        t.Conditions.Add(TriggerCondition.CommandAtLeast((uint)p.Slot, worker, GgMaxWorkers + 1));
+                        // T179: (melee) not when it already holds this many town halls (for zerg its hatcheries; a lair main not counted)
+                        if (selfExpands) t.Conditions.Add(TriggerCondition.CommandAtMost((uint)p.Slot, hq, (uint)(k + 1)));
+                        if (spec.TypeConfig.GgEnding != null) t.Conditions.Add(TriggerCondition.SwitchIs(GgSwitch, false));
+                        t.Players[p.Slot] = 1;
+                    }
+                    void Clear(ChkTrigger t, bool send = true)
+                    {
+                        foreach (ushort c in Critters) t.Actions.Add(TriggerAction.RemoveUnitAt(11, c, hall));
+                        if (send) t.Actions.Add(TriggerAction.Order((uint)p.Slot, COND_MEN, hall, CornerToLoc(actualCorner), 0));
+                    }
+                    if (byWorker)
+                    {
+                        // the worker and the hall's price; the Area Town script builds the hall with it
+                        var tw = new ChkTrigger();
+                        Common(tw, times[k]);
+                        Clear(tw);
+                        tw.Actions.Add(TriggerAction.CreateUnits((uint)p.Slot, worker, 1, hall));
+                        tw.Actions.Add(TriggerAction.SetResources((uint)p.Slot, TownHallPrice(p.Race), 0, ModifierAdd));
+                        tw.Actions.Add(TriggerAction.RunAiScriptAtLocation(AreaTownScript(p.Race), hall));
+                        triggers.Add(tw);
+                    }
+                    uint makeAt = times[k] + (byWorker ? p.ExpandFallbackSeconds : 0);
+                    foreach (uint n in NudgeSeconds)
+                    {
+                        var tn = new ChkTrigger();
+                        Common(tn, makeAt + n);
+                        tn.Conditions.Add(TriggerCondition.SwitchIs(made, false));
+                        tn.Conditions.Add(TriggerCondition.BringAtMost((uint)p.Slot, hq, hall, 0));
+                        tn.Actions.Add(TriggerAction.Order((uint)p.Slot, COND_MEN, hall, CornerToLoc(actualCorner), 0));
+                        triggers.Add(tn);
+                    }
                     var te = new ChkTrigger();
-                    te.Conditions.Add(TriggerCondition.ElapsedTimeAtLeast(times[k]));
-                    te.Conditions.Add(TriggerCondition.ElapsedTimeAtMost(times[k] + ExpandWindowSeconds));
-                    te.Conditions.Add(TriggerCondition.BringAtLeast((uint)p.Slot, COND_BUILDINGS, CornerToLoc(actualCorner), 1));
-                    te.Conditions.Add(TriggerCondition.BringAtMost(humanSlot, COND_ANY_UNIT, watch, 0));
-                    te.Conditions.Add(TriggerCondition.BringAtMost((uint)p.Slot, COND_BUILDINGS, watch, 0));
-                    // T146: a crushed computer (hardly a worker left) gets no new base, and none comes after the gg
-                    te.Conditions.Add(TriggerCondition.CommandAtLeast((uint)p.Slot, worker, GgMaxWorkers + 1));
-                    if (spec.TypeConfig.GgEnding != null) te.Conditions.Add(TriggerCondition.SwitchIs(GgSwitch, false));
-                    te.Players[p.Slot] = 1;
+                    Common(te, makeAt);
+                    te.Conditions.Add(TriggerCondition.SwitchIs(made, false));
+                    Clear(te, send: false);
                     te.Actions.Add(TriggerAction.CreateUnits((uint)p.Slot, hq, 1, hall));
-                    te.Actions.Add(TriggerAction.CreateUnits((uint)p.Slot, worker, (byte)Math.Clamp(p.ExpandWorkers, 1, 12), hall));
-                    te.Actions.Add(TriggerAction.RunAiScriptAtLocation(AreaTownScript(p.Race), hall));
+                    te.Actions.Add(TriggerAction.PreserveTrigger());
                     triggers.Add(te);
+                    // the made hall stands: its workers and the Area Town script, once
+                    var ts = new ChkTrigger();
+                    ts.Conditions.Add(TriggerCondition.BringAtLeast((uint)p.Slot, hq, hall, 1));
+                    ts.Conditions.Add(TriggerCondition.SwitchIs(made, false));
+                    ts.Conditions.Add(TriggerCondition.SwitchIs(staffed, false));
+                    if (spec.TypeConfig.GgEnding != null) ts.Conditions.Add(TriggerCondition.SwitchIs(GgSwitch, false));
+                    ts.Conditions.Add(TriggerCondition.ElapsedTimeAtLeast(makeAt));
+                    ts.Players[p.Slot] = 1;
+                    ts.Actions.Add(TriggerAction.SetSwitch(made));
+                    ts.Actions.Add(TriggerAction.SetSwitch(staffed));
+                    ts.Actions.Add(TriggerAction.CreateUnits((uint)p.Slot, worker, (byte)Math.Clamp(p.ExpandWorkers, 1, 12), hall));
+                    ts.Actions.Add(TriggerAction.RunAiScriptAtLocation(AreaTownScript(p.Race), hall));
+                    triggers.Add(ts);
                 }
                 if (expandLoc > ExpandFirstLoc) doc.SetSectionData("MRGN", mrgn);
                 if (spots.Count < times.Count)
                     Console.WriteLine($"  [확장] P{p.Slot + 1}: 확장 자리 {spots.Count}/{times.Count}곳 (지형 레이어가 없거나 자리가 모자람)");
+            }
+
+            // T179: defense buildings at the computer's main and natural, at their times, while the player has nothing round
+            // that base (nothing appears in front of the player), its main stands and (natural) a town hall stands there.
+            // Each is tried again while its spot is taken (critters removed; the computer's units sent home at its time and a
+            // minute later), and stands
+            // once: a switch keeps a destroyed one from coming back. Protoss: a pylon first in each place, cannons in its
+            // power. Bunkers get their marines, sent in with the stock "Enter Closest Bunker". Siege tanks come once.
+            if (p.Type == "Computer" && p.Slot != human.Slot && p.Defenses.Count > 0)
+            {
+                bool zerg = p.Race == "Zerg", protoss = p.Race == "Protoss";
+                var (hq, _) = RaceTownUnits(p.Race);
+                var bases = new List<(string Name, (int X, int Y) Pos, uint Hall, uint Watch)> { ("main", corners[actualCorner], 0, CornerToLoc(actualCorner)) };
+                if (naturalPos is { } np) bases.Add(("natural", np, naturalHall, naturalWatch));
+                var report = new List<string>();
+                foreach (var b in bases)
+                {
+                    var list = p.Defenses.Where(d => d.Base == b.Name && d.UnitId != 0).OrderBy(d => d.AtSeconds).ToList();
+                    if (list.Count == 0) continue;
+                    var (front, mineral) = DefenseSpots(units, layers, b.Pos, humanPos, zerg, 10);
+                    var used = new HashSet<(int, int)>();
+                    var pylonAt = new Dictionary<string, (int X, int Y)>();
+                    int placed = 0;
+                    (int X, int Y) Centre((int Tx, int Ty) tl, ushort uid) { var (w, h) = DefenseFootprint(uid); return w == 1 ? (tl.Tx * 32 + 48, tl.Ty * 32 + 32) : (tl.Tx * 32 + w * 16, tl.Ty * 32 + h * 16); }
+                    (int Tx, int Ty)? Take(List<(int Tx, int Ty)> pool, Func<(int Tx, int Ty), bool>? ok = null, bool last = false)
+                    {
+                        foreach (var tl in last ? Enumerable.Reverse(pool) : pool)
+                            if (!used.Contains(tl) && (ok == null || ok(tl))) { used.Add(tl); return tl; }
+                        return null;
+                    }
+                    bool Emit(DefenseSpec d, (int Tx, int Ty) tl)
+                    {
+                        if (expandLoc > 63 || baseSwitch > BaseSwitchLast) return false;
+                        var (cx, cy) = Centre(tl, d.UnitId);
+                        var (w, h) = DefenseFootprint(d.UnitId);
+                        uint loc = expandLoc++;
+                        int hw = w * 16 + 64, hh = h * 16 + 64;   // the footprint and 2 tiles round it (made units, critters)
+                        SetLoc((int)loc, (uint)Math.Max(0, cx - hw), (uint)Math.Max(0, cy - hh), (uint)Math.Min(mapPxW, cx + hw), (uint)Math.Min(mapPxH, cy + hh), $"Defense_{p.Slot}_{loc}");
+                        void When(ChkTrigger t, uint after = 0)
+                        {
+                            t.Conditions.Add(TriggerCondition.ElapsedTimeAtLeast(d.AtSeconds + after));
+                            t.Conditions.Add(TriggerCondition.ElapsedTimeAtMost(d.AtSeconds + DefenseWindowSeconds));
+                            t.Conditions.Add(TriggerCondition.BringAtLeast((uint)p.Slot, COND_BUILDINGS, CornerToLoc(actualCorner), 1));
+                            if (b.Hall != 0) t.Conditions.Add(TriggerCondition.BringAtLeast((uint)p.Slot, hq, b.Hall, 1));
+                            t.Conditions.Add(TriggerCondition.BringAtMost(humanSlot, COND_ANY_UNIT, b.Watch, 0));
+                            if (spec.TypeConfig.GgEnding != null) t.Conditions.Add(TriggerCondition.SwitchIs(GgSwitch, false));
+                            t.Players[p.Slot] = 1;
+                        }
+                        if (w == 1)
+                        {
+                            var tu = new ChkTrigger();
+                            When(tu);
+                            tu.Actions.Add(TriggerAction.CreateUnits((uint)p.Slot, d.UnitId, 1, loc));
+                            triggers.Add(tu);
+                            return true;
+                        }
+                        byte stood = baseSwitch++;
+                        foreach (uint n in NudgeSeconds)
+                        {
+                            var tn = new ChkTrigger();
+                            When(tn, n);
+                            tn.Conditions.Add(TriggerCondition.SwitchIs(stood, false));
+                            tn.Conditions.Add(TriggerCondition.BringAtMost((uint)p.Slot, d.UnitId, loc, 0));
+                            tn.Actions.Add(TriggerAction.Order((uint)p.Slot, COND_MEN, loc, CornerToLoc(actualCorner), 0));
+                            triggers.Add(tn);
+                        }
+                        var tm = new ChkTrigger();
+                        When(tm);
+                        tm.Conditions.Add(TriggerCondition.SwitchIs(stood, false));
+                        tm.Conditions.Add(TriggerCondition.BringAtMost((uint)p.Slot, d.UnitId, loc, 0));
+                        foreach (ushort c in Critters) tm.Actions.Add(TriggerAction.RemoveUnitAt(11, c, loc));
+                        tm.Actions.Add(TriggerAction.CreateUnits((uint)p.Slot, d.UnitId, 1, loc));
+                        tm.Actions.Add(TriggerAction.PreserveTrigger());
+                        triggers.Add(tm);
+                        var ts = new ChkTrigger();
+                        ts.Conditions.Add(TriggerCondition.BringAtLeast((uint)p.Slot, d.UnitId, loc, 1));
+                        ts.Conditions.Add(TriggerCondition.SwitchIs(stood, false));
+                        ts.Players[p.Slot] = 1;
+                        ts.Actions.Add(TriggerAction.SetSwitch(stood));
+                        if (d.Fill > 0)   // FillUnit 0 is the marine
+                        {
+                            ts.Actions.Add(TriggerAction.CreateUnits((uint)p.Slot, d.FillUnit, (byte)Math.Clamp(d.Fill, 1, 12), loc));
+                            ts.Actions.Add(TriggerAction.RunAiScriptAtLocation(AiScriptEnterBunker, loc));
+                        }
+                        triggers.Add(ts);
+                        return true;
+                    }
+                    foreach (var d in list)
+                    {
+                        var pool = d.Spot == "mineral" ? mineral : front;
+                        (int Tx, int Ty)? tl;
+                        if (protoss && d.UnitId == 162)
+                        {
+                            if (!pylonAt.ContainsKey(d.Spot))
+                            {
+                                var pt = Take(pool);
+                                if (pt is not { } pyl) continue;
+                                if (!Emit(new DefenseSpec { AtSeconds = d.AtSeconds, Base = d.Base, Spot = d.Spot, UnitId = 156 }, pyl)) break;
+                                pylonAt[d.Spot] = Centre(pyl, 156);
+                            }
+                            var pc = pylonAt[d.Spot];
+                            // in the pylon's power (its field reaches about 7 tiles across and 4 up and down from its middle)
+                            tl = Take(pool, t => { var c = Centre(t, 162); return Math.Abs(c.X - pc.X) <= 6 * 32 && Math.Abs(c.Y - pc.Y) <= 4 * 32; });
+                        }
+                        // a siege tank (a unit, made beside its spot) takes the least wanted spot, leaving the others to
+                        // buildings, or stands by a taken one; air defense with no spot left in front goes by the minerals
+                        else if (DefenseFootprint(d.UnitId).W == 1) tl = Take(pool, last: true) ?? (pool.Count > 0 ? pool[0] : null);
+                        else tl = Take(pool) ?? (d.Spot == "front" && d.UnitId is 124 or 144 or 162 ? Take(mineral) : null);
+                        if (tl is not { } spot) continue;
+                        if (!Emit(d, spot)) break;
+                        placed++;
+                    }
+                    report.Add($"{(b.Name == "main" ? "본진" : "앞마당")} {placed}/{list.Count}");
+                }
+                foreach (var d in p.Defenses.Where(d => d.Base == "natural").Take(1))
+                    if (naturalPos == null) report.Add($"앞마당 0/{p.Defenses.Count(x => x.Base == "natural")} (확장 자리 없음)");
+                doc.SetSectionData("MRGN", mrgn);
+                Console.WriteLine($"  [방어] P{p.Slot + 1}: {string.Join(", ", report)}");
             }
 
             uint homeLoc = CornerToLoc(actualCorner), humanLoc = CornerToLoc(assignedCorners.GetValueOrDefault(human.Slot, "SW"));

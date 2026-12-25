@@ -136,7 +136,8 @@ test("without the computer's name a match ends as before, on destroying every bu
   const wins = victory(m);
   assert.equal(wins.length, 1);
   assert.deepEqual(wins[0].conds.map(c => [c.type, c.u, c.amt, c.cmp]), [[2, BUILDINGS, 0, 1]]);
-  assert.ok(!m.trig.some(t => t.conds.some(c => c.type === 11) || t.acts.some(a => a.type === 13)), "a switch without the gg");
+  // T179: the bases and defense buildings have switches of their own (from 100); none of the gg's
+  assert.ok(!m.trig.some(t => t.conds.some(c => c.type === 11 && c.sw >= 200) || t.acts.some(a => a.type === 13 && a.g2 >= 200)), "a gg switch without the gg");
   assert.match(m.objectives, /상대의 건물을 모두 파괴하십시오/);
   assert.doesNotMatch(m.objectives, /GG/);
 });
