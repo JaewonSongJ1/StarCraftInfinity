@@ -104,11 +104,14 @@ async function timingOf(method, urlPath) {
 }
 
 // Calls the API and returns its answer with the timing line; the line is reset first so an older one is not read.
-async function timed(label, h, method, urlPath, body) {
+// gather { n, match }: the fake holds its answers to the matching calls until n of them wait at once (see
+// supabase-fake.cjs), so a check of calls sent together does not depend on how busy the computer is
+async function timed(label, h, method, urlPath, body, { gather = null } = {}) {
   fs.appendFileSync(LOG, "");
   const before = fs.readFileSync(LOG, "utf8").length;
   const callsBefore = fake.state.calls.length;
   fake.state.maxInFlight = 0;
+  fake.state.gather = gather;
   const r = await call(B, method, urlPath, { headers: h, body });
   assert.equal(r.status, 200, `${label}: ${r.text}`);
   let t;
@@ -119,6 +122,7 @@ async function timed(label, h, method, urlPath, body) {
   }
   const kinds = Object.entries(t.kinds).map(([k, n]) => `${k} ${n}번`).join(", ") || "없음";
   t.fakeMaxInFlight = fake.state.maxInFlight;
+  fake.state.gather = null;
   rows.push({ label, total: t.total, wait: t.wait, kinds });
   // SCI_SPEED_TRACE=1: every call the fake saw for this request, in order
   if (process.env.SCI_SPEED_TRACE === "1") process.stdout.write(`\n# ${label}\n${fake.state.calls.slice(callsBefore).join("\n")}\n`);
@@ -140,7 +144,8 @@ test("lists and mission requests wait on the database a bounded number of times"
   ({ t } = await timed("시나리오 목록 (진행 없음)", h, "GET", "/api/scenarios?full=true"));
   check(db(t) === 1, "the list reads every scenario's progress in one read (was 5): " + t.line);
 
-  ({ t } = await timed("캠페인 시작 (맵 처음 받음)", h, "POST", "/api/start-campaign", { scenarioId: SCENARIO, race: "Terran", missionLimit: 10 }));
+  ({ t } = await timed("캠페인 시작 (맵 처음 받음)", h, "POST", "/api/start-campaign", { scenarioId: SCENARIO, race: "Terran", missionLimit: 10 },
+    { gather: { n: 3, match: /^POST \/rest\/v1\/campaign_/ } }));   // the new campaign's three rows, saved together
   check(n(t, "AI") === 2, "the fake AI was asked for the world situation and the mission: " + t.line);
   // T181 (before: DB 4, functions 10, Storage 7): the day's count read once, a call's budget read and +1 at once,
   // no read after the mission is kept; the three new rows saved at once; map and layers file at once
@@ -151,19 +156,20 @@ test("lists and mission requests wait on the database a bounded number of times"
   ({ t } = await timed("시나리오 목록 (진행 1개)", h, "GET", "/api/scenarios?full=true"));
   check(db(t) === 1, t.line);
 
-  ({ t } = await timed("시나리오 화면 (/api/scenario-state)", h, "GET", `/api/scenario-state?scenarioId=${SCENARIO}`));
+  ({ t } = await timed("시나리오 화면 (/api/scenario-state)", h, "GET", `/api/scenario-state?scenarioId=${SCENARIO}`, undefined, { gather: { n: 3, match: /^GET \/rest\/v1\/campaign_/ } }));
   check(db(t) <= 3, t.line);
   check(t.maxOpen === db(t), "the campaign's three rows are read at once: " + t.line);
   check(t.fakeMaxInFlight >= 3, `the three reads reach the database together, each on its own connection (${t.fakeMaxInFlight} at once)`);
 
-  ({ t } = await timed("다음 미션 (새 맵 받음)", h, "POST", "/api/generate-next-mission", { scenarioId: SCENARIO }));
+  ({ t } = await timed("다음 미션 (새 맵 받음)", h, "POST", "/api/generate-next-mission", { scenarioId: SCENARIO },
+    { gather: { n: 3, match: /^GET \/rest\/v1\/campaign_/ } }));   // the campaign's three rows, read together
   check(n(t, "AI") === 1, t.line);
   // before: DB 4 one after another, functions 8, Storage 5
   check(n(t, "DB") <= 4 && n(t, "함수") <= 4, "database calls: " + t.line);
   check(n(t, "Storage") <= 5, t.line);
   check(t.maxOpen >= 3, "the campaign's rows are read at once: " + t.line);
 
-  ({ t } = await timed("처음부터 다시 (reset-campaign)", h, "POST", "/api/reset-campaign", { scenarioId: SCENARIO }));
+  ({ t } = await timed("처음부터 다시 (reset-campaign)", h, "POST", "/api/reset-campaign", { scenarioId: SCENARIO }, { gather: { n: 4, match: /^(DELETE \/rest\/v1\/campaign_|POST \/storage\/v1\/object\/list\/)/ } }));
   check(t.maxOpen >= 4, "the three rows and the mission files are removed at once: " + t.line);
   check(t.fakeMaxInFlight >= 4, `removed together at the database (${t.fakeMaxInFlight} at once)`);
 
