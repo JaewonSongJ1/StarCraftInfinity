@@ -187,3 +187,9 @@ test("players starting the same mission at the same moment each get their own fi
   const building = path.join(outDir, "building");
   assert.deepEqual(fs.existsSync(building) ? fs.readdirSync(building) : [], [], "build folders left behind");
 });
+
+// T163: /api/ai-quota is gone; /api/state's ai.serverAi says the same.
+test("the old /api/ai-quota is gone (T163)", async () => {
+  const r = await call(B, "GET", "/api/ai-quota", { headers: guestA });
+  assert.equal(r.status, 404);
+});

@@ -41,7 +41,7 @@ public static class AiRuntimePolicy
     /// <summary>What a request may spend of the server's AI.</summary>
     public enum Charge
     {
-        /// <summary>Nothing: a question such as /api/state or /api/ai-quota (says what the next mission would be made with).</summary>
+        /// <summary>Nothing: a question such as /api/state (says what the next mission would be made with).</summary>
         None,
         /// <summary>One mission (start-campaign, switch-race, generate-next-mission, a tournament match): one of the day's missions when the AI makes it.</summary>
         Mission,
