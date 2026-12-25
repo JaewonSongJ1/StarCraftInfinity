@@ -137,17 +137,33 @@ public static class OnlineMapPool
     public static bool EnsureMap(string workspaceRoot, string file)
     {
         if (!IsSafeMapName(file)) return false;
+        // T181: a prefetch of this map is waited for; when it brought the map, its layers file was just asked for too,
+        // so it is not asked for a second time in the same request
+        if (Prefetches.TryRemove(Path.GetFileName(file), out var prefetch))
+        {
+            try { prefetch.Wait(); } catch { /* tried again below */ }
+            if (File.Exists(Path.Combine(CacheDir(workspaceRoot), Path.GetFileName(file)))) return true;
+        }
+        return EnsureMapCore(workspaceRoot, file);
+    }
+
+    private static bool EnsureMapCore(string workspaceRoot, string file)
+    {
         string name = Path.GetFileName(file);
         string dir = CacheDir(workspaceRoot);
         string path = Path.Combine(dir, name);
         if (File.Exists(path) && File.Exists(TerrainLayers.FileFor(path))) return true;
         lock (FileLocks.GetOrAdd(name, _ => new object()))
         {
+            Task<(bool Ok, byte[]? Bytes)>? layersDownload = null;
             if (!File.Exists(path))
             {
                 try
                 {
                     var storage = Storage();
+                    // T181: the layers file comes down at the same time as the map (one round trip, not two)
+                    if (storage != null && !File.Exists(TerrainLayers.FileFor(path)) && LayersDue(name))
+                        layersDownload = Task.Run(() => DownloadLayers(storage, name));
                     byte[]? bytes = storage?.Download(Bucket, $"{Folder}/{StorageKey(name)}");
                     if (bytes == null || bytes.Length == 0)
                     {
@@ -164,21 +180,47 @@ public static class OnlineMapPool
                     return false;
                 }
             }
-            EnsureLayers(path, name);
+            EnsureLayers(path, name, layersDownload);
             return true;
         }
     }
 
+    /// <summary>
+    /// T181: starts bringing a pool map (and its layers file) to the disk while the request does other work (the AI
+    /// writing the mission), so the build later finds it there. The build's own <see cref="EnsureMap"/> waits for
+    /// it (one lock a map file) and tries again if it failed. Nothing to do for a map from any other folder.
+    /// </summary>
+    public static void Prefetch(string workspaceRoot, string? baseMapsDir, string? file)
+    {
+        if (!IsCacheDir(workspaceRoot, baseMapsDir) || !IsSafeMapName(file)) return;
+        string path = Path.Combine(CacheDir(workspaceRoot), Path.GetFileName(file!));
+        if (File.Exists(path) && File.Exists(TerrainLayers.FileFor(path))) return;
+        Prefetches[Path.GetFileName(file!)] = Task.Run(() => EnsureMapCore(workspaceRoot, file!));
+    }
+
+    /// <summary>T181: prefetches under way or done and not yet waited for by a build, by map file name.</summary>
+    private static readonly ConcurrentDictionary<string, Task> Prefetches = new(StringComparer.OrdinalIgnoreCase);
+
+    private static bool LayersDue(string name) => !(LayersRetryAtUtc.TryGetValue(name, out var at) && DateTime.UtcNow < at);
+
+    /// <summary>Ok false when the download failed (then it is asked again on its own, which logs the error); Bytes null when Storage has no such file.</summary>
+    private static (bool Ok, byte[]? Bytes) DownloadLayers(SupabaseStorage storage, string name)
+    {
+        try { return (true, storage.Download(Bucket, $"{Folder}/{StorageKey(TerrainLayers.FileFor(name))}")); }
+        catch { return (false, null); }
+    }
+
     /// <summary>The map's layers file from Storage, kept only when it loads and was made from this map file (T175).</summary>
-    private static void EnsureLayers(string mapPath, string name)
+    private static void EnsureLayers(string mapPath, string name, Task<(bool Ok, byte[]? Bytes)>? downloaded = null)
     {
         string layersPath = TerrainLayers.FileFor(mapPath);
         if (File.Exists(layersPath)) return;
-        if (LayersRetryAtUtc.TryGetValue(name, out var at) && DateTime.UtcNow < at) return;
+        if (!LayersDue(name)) return;
         string layersName = TerrainLayers.FileFor(name);
         try
         {
-            byte[]? bytes = Storage()?.Download(Bucket, $"{Folder}/{StorageKey(layersName)}");
+            var early = downloaded?.GetAwaiter().GetResult();
+            byte[]? bytes = early is { Ok: true } ? early.Value.Bytes : Storage()?.Download(Bucket, $"{Folder}/{StorageKey(layersName)}");
             string? why = null;
             if (bytes == null || bytes.Length == 0) why = "Storage에 없음";
             else

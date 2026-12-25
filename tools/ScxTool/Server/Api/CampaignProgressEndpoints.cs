@@ -104,6 +104,8 @@ public static partial class CampaignServer
                 ?? StrategicMapEngine.DefaultScenarioId);
 
             var scDef = StrategicMapEngine.LoadScenario(workspaceRoot, scenarioId);
+            // T181: the campaign's world, choices and chronicle in one go (three reads at once, not one after another)
+            using var readAhead = scDef == null ? null : StrategicMapEngine.GetStore(workspaceRoot).ReadAhead(userId, scenarioId);
             var world = StrategicMapEngine.LoadWorldState(workspaceRoot, scenarioId, userId);
             if (scDef != null && world == null)
             {
@@ -436,6 +438,8 @@ public static partial class CampaignServer
                 : QueryValue(ctx, "enableVoice");
 
             var scDef = StrategicMapEngine.LoadScenario(workspaceRoot, scenarioId);
+            // T181: the campaign's world, choices and chronicle in one go (three reads at once, not one after another)
+            using var readAhead = scDef == null ? null : StrategicMapEngine.GetStore(workspaceRoot).ReadAhead(userId, scenarioId);
             var world = StrategicMapEngine.LoadWorldState(workspaceRoot, scenarioId, userId);
             if (scDef == null)
             {
@@ -523,6 +527,7 @@ public static partial class CampaignServer
                 : PickBaseMap(baseMapsDir, allBaseMaps, world.UsedMaps, nextNodeDef, chosenOffer.MissionType, nextNum * 7919 + world.UsedMaps.Count,
                     nextNum, missionLimit, chosenOffer.MissionRole);
             if (!simulateMapBuild) RememberUsedMap(world.UsedMaps, nextBaseMap);
+            if (!simulateMapBuild) OnlineMapPool.Prefetch(workspaceRoot, baseMapsDir, nextBaseMap);   // T181: comes down while the AI writes
 
             string prevSummary = "";
             if (chronicle.RecentTurns.Count > 0)

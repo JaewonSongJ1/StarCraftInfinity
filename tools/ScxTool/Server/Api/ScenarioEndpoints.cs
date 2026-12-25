@@ -31,6 +31,8 @@ public static partial class CampaignServer
             bool includeFull = string.Equals(QueryValue(ctx, "full"), "true", StringComparison.OrdinalIgnoreCase);
             bool refresh = string.Equals(QueryValue(ctx, "refresh"), "true", StringComparison.OrdinalIgnoreCase);
             var defs = StrategicMapEngine.ListScenarioDefinitions(workspaceRoot, bypassCache: refresh);
+            // T181: every saved progress of the account in one read, not one read for each scenario and tournament
+            using var readAhead = StrategicMapEngine.GetStore(workspaceRoot).ReadAhead(userId, null);
             var rows = defs.Select(sc =>
             {
                 var ws = StrategicMapEngine.LoadWorldState(workspaceRoot, sc.Id, userId);
@@ -98,6 +100,8 @@ public static partial class CampaignServer
                 WriteJson(ctx.Response, 404, new { ok = false, error = $"시나리오 정의를 찾을 수 없습니다: {scenarioId}" });
                 return true;
             }
+            // T181: the campaign's world, choices and chronicle in one go (three reads at once, not one after another)
+            using var readAhead = StrategicMapEngine.GetStore(workspaceRoot).ReadAhead(userId, scenarioId);
             var world = StrategicMapEngine.LoadWorldState(workspaceRoot, scenarioId, userId);
             sc = StrategicMapEngine.ForWorld(workspaceRoot, sc, world); // the campaign's continent map (T048)
             var choices = StrategicMapEngine.LoadChoices(workspaceRoot, scenarioId, userId);

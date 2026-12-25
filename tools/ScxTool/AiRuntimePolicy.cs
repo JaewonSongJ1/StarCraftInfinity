@@ -98,7 +98,7 @@ public static class AiRuntimePolicy
         {
             if (Claim == null || Claim.Settled || !KeepOnCommit) return;
             Claim.Settle(true);
-            ServerAi = InfoOf(Claim.UserKey);
+            ServerAi = Claim.InfoIfKept;   // T181: from the claim's own counts, no second read
         }
 
         public void FinishMission(bool aiMadeMission, string? errorKind = null)
@@ -149,7 +149,14 @@ public static class AiRuntimePolicy
         public string UserKey { get; }
         public bool Settled { get; private set; }
 
-        public DailyClaim(string userKey) { UserKey = userKey; }
+        /// <summary>
+        /// T181: the account's missions as the claim found them (taken after its +1, given back as read before it), so
+        /// the answer after a kept mission needs no second read. It may count a give-back that came meanwhile as
+        /// still used: the page's number, never the limit (the limit is decided by the claim itself).
+        /// </summary>
+        public ServerAiInfo InfoIfKept { get; }
+
+        public DailyClaim(string userKey, ServerAiInfo infoIfKept) { UserKey = userKey; InfoIfKept = infoIfKept; }
 
         public void Settle(bool keep)
         {
@@ -157,7 +164,7 @@ public static class AiRuntimePolicy
             Settled = true;
             if (keep)
             {
-                Console.WriteLine($"[서버 AI] {ShortKey(UserKey)} 오늘 AI 미션 {InfoOf(UserKey).UsedToday}/{DailyMissions}개");
+                Console.WriteLine($"[서버 AI] {ShortKey(UserKey)} 오늘 AI 미션 {InfoIfKept.UsedToday}/{DailyMissions}개");
             }
             else
             {
@@ -176,36 +183,38 @@ public static class AiRuntimePolicy
     private static void GiveBack(string userKey) => Usage.TryIncrement(TodayKey(), new[] { MissionBackKey(userKey) });
 
     /// <summary>
-    /// Takes one of the account's missions for today, or says why not. The given-back count is read BEFORE the +1:
-    /// every give-back it sees belongs to an earlier claim, so taken - given back can only overstate the missions in
-    /// use, and no number of requests at once gets past the limit. A claim over the limit is given back at once.
+    /// Takes one of the account's missions for today, or says why not. The given-back count must be read BEFORE the +1
+    /// (T181: the caller passes the one its <see cref="ReadInfo"/> read, which comes before): every give-back it sees
+    /// belongs to an earlier claim, so taken - given back can only overstate the missions in use, and no number of
+    /// requests at once gets past the limit. A claim over the limit is given back at once. Taken is the count after the +1.
     /// </summary>
-    private static string? TryClaimMission(string userKey)
+    private static (string? Why, int Taken) TryClaimMission(string userKey, int backReadBefore)
     {
-        string today = TodayKey();
-        var back = Usage.TryGet(today, new[] { MissionBackKey(userKey) });
-        if (back == null) return "unavailable";
-        var taken = Usage.TryIncrement(today, new[] { MissionKey(userKey) });
-        if (taken == null) return "unavailable";
-        if (taken[MissionKey(userKey)] - back[MissionBackKey(userKey)] > DailyMissions)
+        var taken = Usage.TryIncrement(TodayKey(), new[] { MissionKey(userKey) });
+        if (taken == null) return ("unavailable", 0);
+        if (taken[MissionKey(userKey)] - backReadBefore > DailyMissions)
         {
             GiveBack(userKey);
-            return "limit";
+            return ("limit", taken[MissionKey(userKey)]);
         }
-        return null;
+        return (null, taken[MissionKey(userKey)]);
     }
 
     /// <summary>The account's missions today and whether the server's money for the day is spent; Unknown when unreadable.</summary>
-    internal static ServerAiInfo InfoOf(string userKey)
+    internal static ServerAiInfo InfoOf(string userKey) => ReadInfo(userKey).Info;
+
+    /// <summary>InfoOf with the given-back count it read (T181: a mission claim uses that count; -1 when unreadable).</summary>
+    private static (ServerAiInfo Info, int Back) ReadInfo(string userKey)
     {
         int limit = DailyMissions;
         var keys = new List<string> { MissionKey(userKey), MissionBackKey(userKey) };
         keys.AddRange(ServerAiBudget.Keys);
         var counts = Usage.TryGet(TodayKey(), keys);
-        if (counts == null) return new ServerAiInfo(true, limit, 0, 0, false, Unknown: true);
+        if (counts == null) return (new ServerAiInfo(true, limit, 0, 0, false, Unknown: true), -1);
+        RememberBudget(TodayKey(), counts);
         int used = Math.Clamp(counts[MissionKey(userKey)] - counts[MissionBackKey(userKey)], 0, limit);
         bool spent = ServerAiBudget.Exhausted(counts);
-        return new ServerAiInfo(true, limit, used, limit - used, spent, Unknown: false);
+        return (new ServerAiInfo(true, limit, used, limit - used, spent, Unknown: false), counts[MissionBackKey(userKey)]);
     }
 
     /// <summary>A usage key short enough for the log: "u:" and the first 8 characters of the id.</summary>
@@ -274,17 +283,63 @@ public static class AiRuntimePolicy
     {
         string kind = ServerAiBudget.KindOf(purpose);
         string today = TodayKey();
-        var counts = Usage.TryGet(today, ServerAiBudget.Keys);
-        if (counts == null) throw new AiProviderException(AiProviderException.ServerUnavailable, 0, "서버 AI 사용량을 읽지 못해 부르지 않음");
-        if (ServerAiBudget.SpentKrw(counts) + ServerAiBudget.PriceKrw(kind) > ServerAiBudget.BudgetKrw)
-            throw new AiProviderException(AiProviderException.ServerBudget, 0, "서버 AI 하루 예산을 다 써서 부르지 않음");
-        var after = Usage.TryIncrement(today, new[] { ServerAiBudget.Key(kind) });
+        // T181: the read and this call's +1 go out at once (one round trip, not two). The decision is made on the count
+        // after the +1, as before: calls of the same kind at once each see the others' +1; another kind's at the same
+        // moment may pass by one call's price at most. A call turned away keeps its +1 (counted, never called), so the
+        // day's spending can only be overstated. Resolve has already turned the AI away once the day's money is spent.
+        // Before either, the counts this server saw last (never more than the real ones, see KnownBudgetCounts) turn a
+        // call away uncounted when even they say it would not fit, as the old read-first check did. Without them (the
+        // server's first call of the day), the read comes first, as before.
+        Dictionary<string, int>? counts;
+        Dictionary<string, int>? after;
+        var known = KnownBudget(today);
+        if (known != null)
+        {
+            if (ServerAiBudget.SpentKrw(known) + ServerAiBudget.PriceKrw(kind) > ServerAiBudget.BudgetKrw)
+                throw new AiProviderException(AiProviderException.ServerBudget, 0, "서버 AI 하루 예산을 다 써서 부르지 않음");
+            var readTask = System.Threading.Tasks.Task.Run(() => Usage.TryGet(today, ServerAiBudget.Keys));
+            after = Usage.TryIncrement(today, new[] { ServerAiBudget.Key(kind) });
+            counts = readTask.GetAwaiter().GetResult();
+            if (counts == null) throw new AiProviderException(AiProviderException.ServerUnavailable, 0, "서버 AI 사용량을 읽지 못해 부르지 않음");
+        }
+        else
+        {
+            counts = Usage.TryGet(today, ServerAiBudget.Keys);
+            if (counts == null) throw new AiProviderException(AiProviderException.ServerUnavailable, 0, "서버 AI 사용량을 읽지 못해 부르지 않음");
+            RememberBudget(today, counts);
+            if (ServerAiBudget.SpentKrw(counts) + ServerAiBudget.PriceKrw(kind) > ServerAiBudget.BudgetKrw)
+                throw new AiProviderException(AiProviderException.ServerBudget, 0, "서버 AI 하루 예산을 다 써서 부르지 않음");
+            after = Usage.TryIncrement(today, new[] { ServerAiBudget.Key(kind) });
+        }
         if (after == null) throw new AiProviderException(AiProviderException.ServerUnavailable, 0, "서버 AI 사용량을 기록하지 못해 부르지 않음");
-        // Calls of the same kind at once each see the others' +1 here; another kind's at the same moment may pass by
-        // one call's price at most.
-        counts[ServerAiBudget.Key(kind)] = after[ServerAiBudget.Key(kind)];
+        counts[ServerAiBudget.Key(kind)] = Math.Max(counts[ServerAiBudget.Key(kind)], after[ServerAiBudget.Key(kind)]);
+        RememberBudget(today, counts);
         if (ServerAiBudget.SpentKrw(counts) > ServerAiBudget.BudgetKrw)
             throw new AiProviderException(AiProviderException.ServerBudget, 0, "서버 AI 하루 예산을 다 써서 부르지 않음");
+    }
+
+    /// <summary>
+    /// T181: the day's budget counts this server read or wrote last. Counts only grow in a day, so these are never more
+    /// than the real ones (another server's spending since makes them lower, which only lets a call reach the real check).
+    /// </summary>
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, int> KnownBudgetCounts = new(StringComparer.Ordinal);
+
+    private static void RememberBudget(string day, IReadOnlyDictionary<string, int> counts)
+    {
+        foreach (string k in ServerAiBudget.Keys)
+            if (counts.TryGetValue(k, out int v))
+                KnownBudgetCounts[$"{day}|{k}"] = v;
+    }
+
+    private static Dictionary<string, int>? KnownBudget(string day)
+    {
+        var d = new Dictionary<string, int>(StringComparer.Ordinal);
+        foreach (string k in ServerAiBudget.Keys)
+        {
+            if (!KnownBudgetCounts.TryGetValue($"{day}|{k}", out int v)) return null;
+            d[k] = v;
+        }
+        return d;
     }
 
     /// <summary>The providers a player may bring a key for (T107). Ollama is for this PC's own settings only.</summary>
@@ -361,7 +416,7 @@ public static class AiRuntimePolicy
         bool online = CampaignServer.IsOnlineCloudMode;
         bool serverAi = HasServerManagedAi();
         // Read for accounts whenever the server's AI is set up, also while they use their own key.
-        ServerAiInfo info = serverAi && account ? InfoOf(userKey) : Off;
+        var (info, backRead) = serverAi && account ? ReadInfo(userKey) : (Off, -1);
 
         var byok = ByokFrom(req);
         string? hdrVision = req.Headers["X-AI-Send-Map-Image"].ToString();
@@ -424,7 +479,7 @@ public static class AiRuntimePolicy
             DailyClaim? claim = null;
             if (charge == Charge.Mission)
             {
-                string? why = TryClaimMission(userKey);
+                var (why, taken) = TryClaimMission(userKey, backRead);
                 if (why != null)
                 {
                     info = InfoOf(userKey);
@@ -432,10 +487,12 @@ public static class AiRuntimePolicy
                         ? Builtin("server_quota_fallback", "builtin_daily_limit", DailyLimitNotice(DailyMissions))
                         : Builtin("server_quota_fallback", "builtin_unavailable", UnavailableNotice);
                 }
-                claim = new DailyClaim(userKey);
+                // T181: the counts after the claim from its own numbers (no second read); BudgetExhausted as read above
+                int usedNow = Math.Clamp(taken - backRead, 0, info.DailyLimit);
+                info = info with { UsedToday = usedNow, Remaining = info.DailyLimit - usedNow };
+                claim = new DailyClaim(userKey, info);
                 // Given back if the request ends without saying the AI made the mission (an error on the way).
                 req.HttpContext.Response.RegisterForDispose(claim);
-                info = InfoOf(userKey);
             }
             else if (charge == Charge.TurnPlan)
             {
