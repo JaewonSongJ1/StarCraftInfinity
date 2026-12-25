@@ -187,6 +187,21 @@ public static class BaseMapCatalog
 
     public static int MapSize(Entry m) => Math.Max(m.Width, m.Height);
 
+    /// <summary>T177: a big map has its short side at least this many tiles ...</summary>
+    public const int BigShortSide = 128;
+    /// <summary>T177: ... and its long side at least this many (192x192, 256x256, 128x192, 256x128 and the like; a long
+    /// thin map such as 64x256 is not big).</summary>
+    public const int BigLongSide = 192;
+    /// <summary>T177: the late missions take only big maps when at least this many big maps are left after the other
+    /// conditions and not used in the last three missions, so the pick still has a choice; fewer and they pick as before.
+    /// The 36 base maps hold 8 big ones, 6 with starts joined by ground: 3 left after the last three.</summary>
+    public const int MinBigCandidates = 3;
+    public static bool IsBig(Entry m) => ShortSide(m) >= BigShortSide && MapSize(m) >= BigLongSide;
+    /// <summary>T177: the late part of a campaign (the last size step, from 60% of it on; an endless campaign from its
+    /// 13th mission on, for good) is played on big maps.</summary>
+    public static bool LateMission(int missionNumber, int? missionLimit) =>
+        missionNumber > 0 && SizeStep(missionNumber, missionLimit) == SizeSteps.Length - 1;
+
     /// <summary>
     /// From the middle of the campaign on (size step 1 and up) the enemy starts with a larger base (T052, rule
     /// table tiers 3-4): maps narrower than this (short side, tiles) have no room for it and are left out when
@@ -504,6 +519,19 @@ public static class BaseMapCatalog
             {
                 candidates = joined;
                 sizeNote = (sizeNote == null ? "" : sizeNote + ", ") + "시작 위치가 땅으로 이어진 맵";
+            }
+        }
+
+        // T177: the late missions on big maps, after the player count, terrain and joined-ground conditions; only when
+        // enough big maps not used lately are left (36 base maps hold 8 big ones), else as before.
+        if (LateMission(req.MissionNumber, req.MissionLimit))
+        {
+            var recent = (req.UsedMaps ?? Array.Empty<string>()).TakeLast(3).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            var big = candidates.Where(IsBig).ToList();
+            if (big.Count(m => !recent.Contains(m.File)) >= MinBigCandidates && big.Count < candidates.Count)
+            {
+                candidates = big;
+                sizeNote = (sizeNote == null ? "" : sizeNote + ", ") + $"후반 큰 맵(짧은 변 {BigShortSide}·긴 변 {BigLongSide} 이상)";
             }
         }
 
