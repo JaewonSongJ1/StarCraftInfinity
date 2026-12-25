@@ -7,15 +7,18 @@ const http = require("node:http");
 const crypto = require("node:crypto");
 const { scriptFor } = require("../helpers/conference-script.cjs");
 
-function startFakeSupabase({ key = "sb_secret_test" } = {}) {
+// T181: latencyMs delays every answer of the database, functions and Storage (a round trip to a far region, such as
+// Seoul to Ireland, about 280 ms); aiLatencyMs delays the stand-in AI's answers. Both 0 unless set.
+function startFakeSupabase({ key = "sb_secret_test", latencyMs = 0, aiLatencyMs = 0 } = {}) {
   const tables = new Map();   // table -> array of rows
   const buckets = new Map();  // bucket id -> { public, objects: Map(path -> Buffer) }
   const rpc = new Map();      // function name -> (args) => result
-  const state = { storageDown: false, dbDown: false, calls: [], aiCalls: 0, aiMissions: false, missionCalls: 0, failRpc: new Set(), chatCalls: 0, failSavesAfterScript: false, scripted: false, usageReadBarrier: 0, holdBackReads: 0 };
+  const state = { storageDown: false, dbDown: false, calls: [], aiCalls: 0, aiMissions: false, missionCalls: 0, failRpc: new Set(), chatCalls: 0, failSavesAfterScript: false, scripted: false, usageReadBarrier: 0, holdBackReads: 0, latencyMs, aiLatencyMs };
   // T113: with usageReadBarrier = n, answers to get_ai_usage wait until n of them are asked (or 5 s), so n requests
   // all read the counts before any adds its +1: the overlap a check-then-add cap must survive.
   let waitingReads = [];
-  // T167: with holdBackReads = n, the first n reads of a lone "mission_back:" count wait until a give-back is added
+  // T167: with holdBackReads = n, the first n reads that include a "mission_back:" count (T181: also the account's
+  // whole count read, which a mission claim now takes its given-back count from) wait until a give-back is added
   // (or 3 s), and are answered with the count of that moment: a read that comes after its own +1 then sees a later
   // request's give-back, the overlap the order in TryClaimMission must survive.
   let heldBackReads = [];
@@ -46,6 +49,11 @@ function startFakeSupabase({ key = "sb_secret_test" } = {}) {
   const match = (row, f) => f.every(([k, v]) => String(row[k]) === v);
 
   function send(res, status, body, type = "application/json") {
+    const delay = res.req && res.req.url.startsWith("/ai/") ? state.aiLatencyMs : state.latencyMs;
+    if (delay > 0) return setTimeout(() => sendNow(res, status, body, type), delay);
+    sendNow(res, status, body, type);
+  }
+  function sendNow(res, status, body, type) {
     const buf = Buffer.isBuffer(body) ? body : Buffer.from(typeof body === "string" ? body : JSON.stringify(body));
     res.writeHead(status, { "Content-Type": type, "Content-Length": buf.length });
     res.end(buf);
@@ -93,7 +101,7 @@ function startFakeSupabase({ key = "sb_secret_test" } = {}) {
           if (state.failRpc.has(name.slice(4))) return send(res, 503, { message: "function down" });
           if (!fn) return send(res, 404, { message: "no function" });
           const args = json() || {};
-          if (name === "rpc/get_ai_usage" && state.holdBackReads > 0 && (args.p_keys || []).length === 1 && args.p_keys[0].startsWith("mission_back:")) {
+          if (name === "rpc/get_ai_usage" && state.holdBackReads > 0 && (args.p_keys || []).some(k => k.startsWith("mission_back:"))) {
             state.holdBackReads -= 1;
             heldBackReads.push(() => send(res, 200, fn(args)));
             setTimeout(releaseBackReads, 3000);

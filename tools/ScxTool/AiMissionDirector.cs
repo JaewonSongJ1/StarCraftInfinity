@@ -20,10 +20,7 @@ namespace ScxTool;
 /// </summary>
 public static class AiMissionDirector
 {
-    private static readonly HttpClient Http = new()
-    {
-        Timeout = TimeSpan.FromSeconds(45)
-    };
+    private static readonly HttpClient Http = RequestTiming.Client(RequestTiming.AiHandler, TimeSpan.FromSeconds(45));   // T181: timed
 
     private static readonly JsonSerializerOptions ReadJson = new()
     {

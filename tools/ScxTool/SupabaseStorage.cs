@@ -17,7 +17,7 @@ namespace ScxTool;
 /// </summary>
 public sealed class SupabaseStorage
 {
-    private static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(30) };
+    private static readonly HttpClient Http = RequestTiming.Client(RequestTiming.SupabaseHandler, TimeSpan.FromSeconds(30));   // T181: one shared, timed pool
     private static readonly ConcurrentDictionary<string, bool> EnsuredBuckets = new(StringComparer.Ordinal);
 
     private readonly string _url;
@@ -94,6 +94,30 @@ public sealed class SupabaseStorage
         using var res = Http.Send(req);
         if (!res.IsSuccessStatusCode)
             throw new HttpRequestException($"Storage 업로드 실패 ({(int)res.StatusCode}): {Trim(res.Content.ReadAsStringAsync().GetAwaiter().GetResult())}");
+    }
+
+    /// <summary>
+    /// T181: an upload into a private bucket that may not exist yet, without asking first: the bucket is made (private)
+    /// only when the upload answers that it is missing, then the upload is tried once more. Saves the bucket check's
+    /// round trip on the first upload of each server.
+    /// </summary>
+    public void UploadCreatingBucket(string bucket, string objectPath, byte[] bytes, string contentType = "application/octet-stream")
+    {
+        if (EnsuredBuckets.ContainsKey($"{_url}|{bucket}"))
+        {
+            Upload(bucket, objectPath, bytes, contentType);
+            return;
+        }
+        try
+        {
+            Upload(bucket, objectPath, bytes, contentType);
+        }
+        catch (HttpRequestException ex) when (ex.Message.Contains("not found", StringComparison.OrdinalIgnoreCase))
+        {
+            EnsurePrivateBucket(bucket);
+            Upload(bucket, objectPath, bytes, contentType);
+        }
+        EnsuredBuckets[$"{_url}|{bucket}"] = true;
     }
 
     /// <summary>The object's bytes, or null when it does not exist.</summary>

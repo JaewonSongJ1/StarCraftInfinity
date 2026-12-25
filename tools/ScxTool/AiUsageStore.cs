@@ -49,7 +49,7 @@ public sealed class MemoryAiUsageStore : IAiUsageStore
 /// </summary>
 public sealed class SupabaseAiUsageStore : IAiUsageStore
 {
-    private static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(5) };
+    private static readonly HttpClient Http = RequestTiming.Client(RequestTiming.SupabaseHandler, TimeSpan.FromSeconds(5));   // T181: one shared, timed pool
 
     private readonly string _url;
     private readonly string _key;

@@ -41,6 +41,14 @@ public interface ICampaignStore
     long SaveMissionFile(string userId, string scenarioId, string builtScxPath, string fileName);
     string? ResolveMissionFilePath(string userId, string scenarioId, string safeFileName);
     int ResetScenario(string userId, string scenarioId);
+
+    /// <summary>
+    /// T181: reads ahead, in one go, what the request is about to load one by one: with a scenario, its world state,
+    /// choices and chronicle at once; without, every saved progress of the account (the scenario list). The loads
+    /// inside the returned scope answer from that read; a save or reset in the scope drops it. Null when there is
+    /// nothing to gain (local files).
+    /// </summary>
+    IDisposable? ReadAhead(string userId, string? scenarioId) => null;
 }
 
 public sealed class LocalFileCampaignStore : ICampaignStore
