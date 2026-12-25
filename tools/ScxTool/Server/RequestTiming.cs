@@ -95,19 +95,16 @@ public sealed class RequestTiming
     /// <summary>
     /// One connection pool for every Supabase client (database, functions, Storage, login): connections stay open
     /// between requests and are shared, so a request does not pay a new TLS handshake to the far database for each
-    /// client. HTTP/2 where the server offers it (several calls at once on one connection); HTTP/1.1 otherwise.
+    /// client. HTTP/1.1 only: the Supabase calls are synchronous (HttpClient.Send), and .NET refuses a synchronous
+    /// send over HTTP/2 before it connects (NotSupportedException; T181 review). Calls at once each take their own
+    /// connection from the pool (up to 32), kept open for the next calls.
     /// </summary>
     public static readonly HttpMessageHandler SupabaseHandler = new TimedHandler(null, new SocketsHttpHandler
     {
         PooledConnectionIdleTimeout = TimeSpan.FromMinutes(5),
         PooledConnectionLifetime = TimeSpan.FromMinutes(15),
         MaxConnectionsPerServer = 32,
-        EnableMultipleHttp2Connections = true,
-        // an HTTP/2 connection is kept open between a player's actions with a ping every 30 s
-        KeepAlivePingDelay = TimeSpan.FromSeconds(30),
-        KeepAlivePingTimeout = TimeSpan.FromSeconds(15),
-        KeepAlivePingPolicy = HttpKeepAlivePingPolicy.Always,
-    }, http2: true);
+    });
 
     /// <summary>
     /// Opens the shared connection to Supabase while the server starts, so the first player's request does not pay
@@ -132,7 +129,7 @@ public sealed class RequestTiming
     {
         PooledConnectionIdleTimeout = TimeSpan.FromMinutes(5),
         PooledConnectionLifetime = TimeSpan.FromMinutes(15),
-    }, http2: false);
+    });
 
     /// <summary>A client on a shared pool; the pool is not closed with the client.</summary>
     public static HttpClient Client(HttpMessageHandler handler, TimeSpan timeout) =>
@@ -141,13 +138,8 @@ public sealed class RequestTiming
     private sealed class TimedHandler : DelegatingHandler
     {
         private readonly string? _kind;
-        private readonly bool _http2;
 
-        public TimedHandler(string? kind, HttpMessageHandler inner, bool http2) : base(inner)
-        {
-            _kind = kind;
-            _http2 = http2;
-        }
+        public TimedHandler(string? kind, HttpMessageHandler inner) : base(inner) => _kind = kind;
 
         private static string KindOf(HttpRequestMessage req)
         {
@@ -159,18 +151,8 @@ public sealed class RequestTiming
             return "기타";
         }
 
-        private void Prepare(HttpRequestMessage req)
-        {
-            if (_http2 && req.RequestUri?.Scheme == Uri.UriSchemeHttps)
-            {
-                req.Version = System.Net.HttpVersion.Version20;
-                req.VersionPolicy = HttpVersionPolicy.RequestVersionOrLower;
-            }
-        }
-
         protected override HttpResponseMessage Send(HttpRequestMessage request, CancellationToken cancellationToken)
         {
-            Prepare(request);
             var t = Current;
             if (t == null) return base.Send(request, cancellationToken);
             var sw = Stopwatch.StartNew();
@@ -186,7 +168,6 @@ public sealed class RequestTiming
 
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
-            Prepare(request);
             var t = Current;
             if (t == null) return await base.SendAsync(request, cancellationToken).ConfigureAwait(false);
             var sw = Stopwatch.StartNew();

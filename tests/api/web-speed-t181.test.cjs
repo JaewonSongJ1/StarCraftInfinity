@@ -108,6 +108,7 @@ async function timed(label, h, method, urlPath, body) {
   fs.appendFileSync(LOG, "");
   const before = fs.readFileSync(LOG, "utf8").length;
   const callsBefore = fake.state.calls.length;
+  fake.state.maxInFlight = 0;
   const r = await call(B, method, urlPath, { headers: h, body });
   assert.equal(r.status, 200, `${label}: ${r.text}`);
   let t;
@@ -117,6 +118,7 @@ async function timed(label, h, method, urlPath, body) {
     await new Promise(res => setTimeout(res, 50));
   }
   const kinds = Object.entries(t.kinds).map(([k, n]) => `${k} ${n}번`).join(", ") || "없음";
+  t.fakeMaxInFlight = fake.state.maxInFlight;
   rows.push({ label, total: t.total, wait: t.wait, kinds });
   // SCI_SPEED_TRACE=1: every call the fake saw for this request, in order
   if (process.env.SCI_SPEED_TRACE === "1") process.stdout.write(`\n# ${label}\n${fake.state.calls.slice(callsBefore).join("\n")}\n`);
@@ -152,6 +154,7 @@ test("lists and mission requests wait on the database a bounded number of times"
   ({ t } = await timed("시나리오 화면 (/api/scenario-state)", h, "GET", `/api/scenario-state?scenarioId=${SCENARIO}`));
   check(db(t) <= 3, t.line);
   check(t.maxOpen === db(t), "the campaign's three rows are read at once: " + t.line);
+  check(t.fakeMaxInFlight >= 3, `the three reads reach the database together, each on its own connection (${t.fakeMaxInFlight} at once)`);
 
   ({ t } = await timed("다음 미션 (새 맵 받음)", h, "POST", "/api/generate-next-mission", { scenarioId: SCENARIO }));
   check(n(t, "AI") === 1, t.line);
@@ -162,6 +165,7 @@ test("lists and mission requests wait on the database a bounded number of times"
 
   ({ t } = await timed("처음부터 다시 (reset-campaign)", h, "POST", "/api/reset-campaign", { scenarioId: SCENARIO }));
   check(t.maxOpen >= 4, "the three rows and the mission files are removed at once: " + t.line);
+  check(t.fakeMaxInFlight >= 4, `removed together at the database (${t.fakeMaxInFlight} at once)`);
 
   ({ t } = await timed("대회 시작", h, "POST", "/api/tournament/start", { scenarioId: TOURNAMENT, race: "Terran" }));
   check(n(t, "DB") <= 1 && n(t, "Storage") <= 2, t.line);

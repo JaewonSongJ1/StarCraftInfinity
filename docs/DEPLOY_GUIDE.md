@@ -104,4 +104,4 @@ HTTPS 주소 하나로 배포되므로 Chrome/Edge의 **`Maps 폴더 연결`(Fil
 - 종류: `인증`(로그인 토큰 확인), `DB`(표 읽기·쓰기), `함수`(AI 사용 횟수), `Storage`(맵 풀, 미션 파일), `AI`.
 - Cloud Logging에서 `textPayload:"[시간]"`로 찾습니다. 로컬 서버는 기본으로 적지 않고, `SCX_REQUEST_TIMING=1`이면 적습니다.
 - 로컬에서 웹과 비슷하게 재려면 가짜 Supabase에 왕복 지연을 넣어 `tests/api/web-speed-t181.test.cjs`만 돌립니다: `SCI_SPEED_LATENCY_MS=280 SCI_SPEED_AI_MS=3500 SCI_SPEED_REPORT=1` (요청별 표를 출력합니다. `SCI_SPEED_TRACE=1`이면 요청마다 가짜 Supabase가 받은 호출을 차례대로 보여 줍니다).
-- Supabase 연결은 모든 Supabase 호출이 하나의 연결 풀을 함께 쓰고, 서버가 켜질 때 미리 엽니다. HTTP/2를 받는 곳이면 HTTP/2로 여러 호출을 한 연결에 싣고, 쉬는 동안에도 30초마다 확인 신호를 보내 연결을 유지합니다.
+- Supabase 연결은 모든 Supabase 호출이 하나의 연결 풀을 함께 쓰고, 서버가 켜질 때 미리 엽니다. 쉬던 연결은 5분 동안 살려 둡니다. HTTP/1.1만 씁니다: Supabase 호출은 동기(`HttpClient.Send`)인데 .NET은 동기 호출을 HTTP/2로 보내지 않습니다(연결 전에 `NotSupportedException`). 동시에 보내는 호출은 풀에서 연결을 하나씩 따로 씁니다(최대 32개). `tests/api/supabase-https-t181.test.cjs`가 https 주소로 이 길을 시험합니다.

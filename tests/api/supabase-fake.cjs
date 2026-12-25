@@ -13,7 +13,7 @@ function startFakeSupabase({ key = "sb_secret_test", latencyMs = 0, aiLatencyMs 
   const tables = new Map();   // table -> array of rows
   const buckets = new Map();  // bucket id -> { public, objects: Map(path -> Buffer) }
   const rpc = new Map();      // function name -> (args) => result
-  const state = { storageDown: false, dbDown: false, calls: [], aiCalls: 0, aiMissions: false, missionCalls: 0, failRpc: new Set(), chatCalls: 0, failSavesAfterScript: false, scripted: false, usageReadBarrier: 0, holdBackReads: 0, latencyMs, aiLatencyMs };
+  const state = { storageDown: false, dbDown: false, calls: [], aiCalls: 0, aiMissions: false, missionCalls: 0, failRpc: new Set(), chatCalls: 0, failSavesAfterScript: false, scripted: false, usageReadBarrier: 0, holdBackReads: 0, latencyMs, aiLatencyMs, inFlight: 0, maxInFlight: 0, connections: 0 };
   // T113: with usageReadBarrier = n, answers to get_ai_usage wait until n of them are asked (or 5 s), so n requests
   // all read the counts before any adds its +1: the overlap a check-then-add cap must survive.
   let waitingReads = [];
@@ -60,6 +60,13 @@ function startFakeSupabase({ key = "sb_secret_test", latencyMs = 0, aiLatencyMs 
   }
 
   const server = http.createServer((req, res) => {
+    // T181 review: how many requests the fake is answering at once (calls sent together arrive together only when
+    // each has its own connection: HTTP/1.1 sends one request at a time on a connection)
+    if (!req.url.startsWith("/ai/")) {
+      state.inFlight += 1;
+      state.maxInFlight = Math.max(state.maxInFlight, state.inFlight);
+      res.on("close", () => { state.inFlight -= 1; });
+    }
     const chunks = [];
     req.on("data", c => chunks.push(c));
     req.on("end", () => {
@@ -209,6 +216,7 @@ function startFakeSupabase({ key = "sb_secret_test", latencyMs = 0, aiLatencyMs 
     });
   });
 
+  server.on("connection", () => { state.connections += 1; });
   return new Promise(resolve => {
     server.listen(0, "127.0.0.1", () => {
       const url = `http://127.0.0.1:${server.address().port}`;
