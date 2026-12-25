@@ -9,8 +9,8 @@ HTTPS 주소 하나로 배포되므로 Chrome/Edge의 **`Maps 폴더 연결`(Fil
 
 1. [Supabase](https://supabase.com/)에서 무료 프로젝트 생성 (리전: `Northeast Asia (Seoul)` 권장).
 2. 좌측 **SQL Editor**에서 [docs/supabase_schema.sql](supabase_schema.sql) 전체 내용을 붙여넣고 **Run** 실행.
-   - 이미 쓰던 프로젝트라면 파일 끝의 **AI 사용량** 구역(`ai_usage` 표와 함수)만 붙여넣어 실행하세요. 앞부분을 다시 실행하면 이미 있는 정책 때문에 오류가 납니다. 이 구역이 없으면 서버 AI 사용량은 서버 메모리로만 세어져, 재시작하면 0으로 돌아갑니다 (로그에 `[AI 사용량]` 안내가 남습니다).
-   - **AI 체험 미션**(T106) 구역(`trial_usage` 표와 `get_trial_usage`·`claim_trial`·`refund_trial` 함수)도 같은 방법으로 붙여넣어 실행합니다. 이 구역이 없으면 서버 AI로 미션을 만들지 않고 기본 대본으로 만듭니다 (로그에 `[체험]` 안내가 남습니다).
+   - 이미 쓰던 프로젝트라면 파일 끝의 **AI 사용량** 구역(`ai_usage` 표와 함수)만 붙여넣어 실행하세요. 앞부분을 다시 실행하면 이미 있는 정책 때문에 오류가 납니다. 서버 AI(AI 낮음)의 하루 미션 수와 하루 비용은 이 표로 셉니다(T163). 이 구역이 없거나 읽고 쓰지 못하면 서버 AI를 부르지 않고 AI 없이 만듭니다 (로그에 `[AI 사용량]` 안내가 남습니다).
+   - 예전의 AI 체험 미션(T106) 표 `trial_usage`와 함수는 T163부터 쓰지 않습니다. 지우는 SQL은 [supabase_schema.sql](supabase_schema.sql)에 넣지 않았습니다(지울지는 운영자가 정함).
 3. 좌측 **Project Settings → API**에서 아래 3개 값을 복사해 둡니다:
    - `SUPABASE_URL` (Project URL)
    - `SUPABASE_ANON_KEY` (`anon` `public` key)
@@ -47,19 +47,15 @@ HTTPS 주소 하나로 배포되므로 Chrome/Edge의 **`Maps 폴더 연결`(Fil
 | :--- | :---: | :--- | :--- |
 | `SCX_ONLINE_MODE` | 자동 (`Dockerfile`) | `true` | 온라인 웹 모드 활성화 (원격 종료 차단 · 웹 UI 최적화) |
 | `SCX_BIND_HOST` | 자동 (`Dockerfile`) | `+` | 컨테이너 외부 요청 수신 바인딩 |
-| `SERVER_AI_PROVIDER` | 권장 | `gemini` | 서버 기본 제공 AI (`gemini` / `claude` / `openai` / `deepseek`) |
-| `SERVER_AI_MODEL` | Ollama만 | (쓰지 않음) | Ollama의 모델. Gemini·Claude·OpenAI·DeepSeek는 README 4절의 품질 단계 표가 모델을 고르므로 이 값을 쓰지 않습니다(T102, T107) |
-| `SERVER_AI_QUALITY` | 선택 | `high` (기본) | 서버 기본 AI의 품질 단계 `none`(낮음, AI 연결 안 함) / `high`(높음). 예전 값 `low`는 `high`로 읽습니다(T132). 화면이 `X-AI-Quality`를 보내면 그 값이 우선합니다. 단계별 모델은 README 4절 |
-| `SERVER_AI_KEY` | 권장 | `AIza...` | 서버 기본 AI API 키 (무료 티어 유저용) |
-| `SERVER_AI_TRIAL_MISSIONS` | 선택 | `3` | 계정마다 평생 서버 AI로 만들 수 있는 체험 미션 수 (T106). 다 쓰면 본인 키가 없는 한 기본 대본 |
-| `SERVER_AI_GLOBAL_DAILY_MISSION_LIMIT` | 선택 | `200` | 서버 AI가 하루에 만드는 미션 수 상한, 모든 계정 합계 (T106, 미션당 약 52원이면 하루 약 1만 원). 넘으면 기본 대본, 체험 횟수는 줄지 않음. 옛 `SERVER_AI_GLOBAL_DAILY_LIMIT`(호출 수)는 더 읽지 않음 |
-| `SERVER_AI_USER_DAILY_LIMIT` | 선택 | `25` | 미션 요청 밖의 전황 분석(세계 정세) 서버 AI 호출의 계정별 일일 한도 (T106부터 미션은 체험 횟수로 셈) |
-| `SERVER_AI_GLOBAL_DAILY_TURNPLAN_LIMIT` | 선택 | `1500` | 미션 요청 밖의 전황 분석 서버 AI 호출의 하루 상한, 모든 계정 합계 (T106 검수 수정, 1회 약 6원이면 하루 약 9천 원). 넘으면 기본 전황 |
+| `SERVER_AI_PROVIDER` | 권장 | `gemini` | 서버가 제공하는 AI(AI 낮음)의 제공자 (`gemini` / `claude` / `openai` / `deepseek`) |
+| `SERVER_AI_MODEL` | Ollama만 | (쓰지 않음) | Ollama의 모델. Gemini·Claude·OpenAI·DeepSeek는 README 4절의 표가 모델을 고르므로 이 값을 쓰지 않습니다(T102, T107) |
+| `SERVER_AI_KEY` | 권장 | `AIza...` | 서버가 제공하는 AI의 API 키. 이 키로 나가는 호출은 화면이 무엇을 보내도 늘 가벼운 모델(`gemini-3.5-flash-lite`), 생각 설정 없이 나갑니다(T163) |
+| `SERVER_AI_USER_DAILY_MISSIONS` | 선택 | `10` | 계정마다 하루(한국 시간 0시 기준)에 서버 AI로 만드는 미션 수 (T163). AI가 미션을 만들었을 때만 하나로 셉니다. 넘으면 그 미션은 AI 없이 만들고 이유를 알립니다(`aiSource: builtin_daily_limit`) |
+| `SERVER_AI_DAILY_BUDGET_KRW` | 선택 | `10000` | 서버 AI가 하루(한국 시간)에 쓰는 돈의 한도(원), 모든 계정 합계 (T163). 호출마다(재시도 포함) 부르기 전에 종류별 어림 단가로 더해, 넘을 호출은 보내지 않습니다(`aiSource: builtin_budget`). 단가: 미션 약 9.2원, 세계 정세 약 9.8원, 미리보기 약 1.7원(실제보다 조금 높게, 근거는 `tools/ScxTool/ServerAiBudget.cs`) |
+| `SERVER_AI_USER_DAILY_TURNPLANS` | 선택 | `30` | 미션 요청 밖의 세계 정세(전황 분석) 서버 AI 호출의 계정별 하루 한도 (T163). 미션을 만들지 않고 세계 정세만 되풀이해 비용을 쓰는 것을 막습니다. 넘으면 기본 전황 |
 | `SERVER_AI_KEY_CHECK_PER_MINUTE` | 선택 | `5` | 본인 키 연결 확인(`POST /api/ai/check-key`)의 계정·IP별 1분 한도 (T107, 남의 키를 시험하는 데 쓰이지 않게) |
-| `SERVER_AI_PREVIEW_USER_DAILY_LIMIT` | 선택 | `300` | 지역 미리보기 AI의 로그인 사용자별 일일 한도 (미션 한도와 따로 셈, 초과 시 기본 문구) |
-| `SERVER_AI_PREVIEW_GUEST_DAILY_LIMIT` | 선택 | `100` | 지역 미리보기 AI의 게스트 접속 IP별 일일 한도 |
-| `SERVER_AI_PREVIEW_GLOBAL_DAILY_LIMIT` | 선택 | `3000` | 지역 미리보기 AI의 전체 일일 상한 |
-| `SERVER_AI_PREVIEW_PER_MINUTE` | 선택 | `10` | 지역 미리보기 AI의 계정·IP별 1분 한도 (자동 반복 요청 차단) |
+| `SERVER_AI_PREVIEW_USER_DAILY_LIMIT` | 선택 | `60` | 지역 미리보기 서버 AI의 계정별 하루 한도 (T163: 300에서 60으로. 미션 수와 따로 셈, 초과 시 기본 문구) |
+| `SERVER_AI_PREVIEW_PER_MINUTE` | 선택 | `10` | 지역 미리보기 서버 AI의 계정별 1분 한도 (자동 반복 요청 차단) |
 | `SCX_TRUSTED_PROXY_HOPS` | 선택 | `1` | 게스트 접속 IP를 `X-Forwarded-For`의 오른쪽에서 몇 번째 값으로 읽을지. Cloud Run만 쓰면 `1`, 앞에 Google 부하 분산기를 두면 `2`. 서버 시작 후 첫 요청 때 로그에 `[접속 IP] X-Forwarded-For 값 N개 ...`가 남으니 배포 후 한 번 확인하세요 |
 | `SUPABASE_URL` | 클라우드 저장 시 | `https://<project-id>.supabase.co` | Supabase Project URL |
 | `SUPABASE_PUBLISHABLE_KEY` *(또는 `SUPABASE_ANON_KEY`)* | 클라우드 저장 시 | `sb_publishable_...` | Supabase Publishable Key (Google JWT 검증) |

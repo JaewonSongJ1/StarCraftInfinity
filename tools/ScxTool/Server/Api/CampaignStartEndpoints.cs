@@ -131,7 +131,7 @@ public static partial class CampaignServer
             long aiCompileMs = swStep.ElapsedMilliseconds;
             var spec = compiled.Spec;
             var aiResult = compiled.AiCreative;
-            // T106: a trial mission counts only when the AI made the mission (its script, not the built-in one)
+            // T106, T163: one of the day's missions counts only when the AI made the mission (its script, not the built-in one)
             aiResStart.FinishMission(aiResult.UsedAi && aiResult.ScriptOutcome != "fallback", aiResult.ErrorKind);
 
             string genSpecDir = Path.Combine(workspaceRoot, "campaign", "generated_specs");
@@ -215,7 +215,7 @@ public static partial class CampaignServer
             var targetNodeRt = world.Nodes.FirstOrDefault(n => n.Id.Equals(chosenOffer.NodeId, StringComparison.OrdinalIgnoreCase));
             if (targetNodeRt != null) targetNodeRt.File = fileName;
             StrategicMapEngine.SaveWorldState(workspaceRoot, world, userId);
-            aiResStart.CommitMission();   // T106 review 3: the trial mission counts once the mission is saved
+            aiResStart.CommitMission();   // T106 review 3: the day's mission counts once the mission is saved (T163)
 
             // Sync legacy campaign_state.json for backwards compatibility (local single-user mode only)
             var state = isLocalUser ? SyncLegacyStateJson(statePath, world) : new JsonObject();
@@ -257,7 +257,7 @@ public static partial class CampaignServer
                 aiMode = aiResStart.Mode,
                 aiSource = aiResStart.AiSource,   // T106
                 aiSourceReason = aiResStart.AiSourceReason,   // T107
-                trial = aiResStart.Trial,
+                serverAi = aiResStart.ServerAi,   // T163
                 aiQuotaExceeded = aiResStart.QuotaExceeded,
                 aiNotice = aiResStart.Notice,
                 perf = new { totalMs, turnDirectorMs, aiCompileMs, voiceMs, scxBuildMs },
@@ -374,7 +374,7 @@ public static partial class CampaignServer
                 mapTiles: BaseMapTiles(baseMapsDir, pickedBaseMap));
             var spec = compiled.Spec;
             var aiResult = compiled.AiCreative;
-            // T106: a trial mission counts only when the AI made the mission (its script, not the built-in one)
+            // T106, T163: one of the day's missions counts only when the AI made the mission (its script, not the built-in one)
             aiResSw.FinishMission(aiResult.UsedAi && aiResult.ScriptOutcome != "fallback", aiResult.ErrorKind);
 
             string genSpecDir = Path.Combine(workspaceRoot, "campaign", "generated_specs");
@@ -467,7 +467,7 @@ public static partial class CampaignServer
                 aiModel = aiResult.UsedAi ? aiResult.Model : turnPlan.UsedAi ? turnPlan.Model : aiResult.Model,
                 aiSource = aiResSw.AiSource,   // T106
                 aiSourceReason = aiResSw.AiSourceReason,   // T107
-                trial = aiResSw.Trial,
+                serverAi = aiResSw.ServerAi,   // T163
                 missionId,
                 missionTitle = spec.Title,
                 missionType = spec.MissionType,

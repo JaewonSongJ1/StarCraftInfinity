@@ -17,6 +17,12 @@ public interface IAiUsageStore
 
     /// <summary>Adds one to each key and returns the new counts.</summary>
     Dictionary<string, int> Increment(string day, IReadOnlyList<string> keys);
+
+    /// <summary>Like Get, but null when the counts cannot be read (T163: then the server's AI is not used).</summary>
+    Dictionary<string, int>? TryGet(string day, IReadOnlyList<string> keys);
+
+    /// <summary>Like Increment, but null when the counts cannot be written (no memory stand-in).</summary>
+    Dictionary<string, int>? TryIncrement(string day, IReadOnlyList<string> keys);
 }
 
 /// <summary>Counters in this process only: local mode, and the fallback when the database cannot be reached.</summary>
@@ -29,6 +35,10 @@ public sealed class MemoryAiUsageStore : IAiUsageStore
 
     public Dictionary<string, int> Increment(string day, IReadOnlyList<string> keys) =>
         keys.Distinct().ToDictionary(k => k, k => _counts.AddOrUpdate($"{day}|{k}", 1, (_, v) => v + 1));
+
+    public Dictionary<string, int>? TryGet(string day, IReadOnlyList<string> keys) => Get(day, keys);
+
+    public Dictionary<string, int>? TryIncrement(string day, IReadOnlyList<string> keys) => Increment(day, keys);
 
     public void Clear() => _counts.Clear();
 }
@@ -107,6 +117,35 @@ public sealed class SupabaseAiUsageStore : IAiUsageStore
             LogFallback(ex);
             return _fallback.Increment(day, keys);
         }
+    }
+
+    public Dictionary<string, int>? TryGet(string day, IReadOnlyList<string> keys)
+    {
+        try { return Send("get_ai_usage", day, keys); }
+        catch (Exception ex) { LogStrict(ex); return null; }
+    }
+
+    public Dictionary<string, int>? TryIncrement(string day, IReadOnlyList<string> keys)
+    {
+        try { return Send("increment_ai_usage", day, keys); }
+        catch (Exception ex) { LogStrict(ex); return null; }
+    }
+
+    private Dictionary<string, int> Send(string function, string day, IReadOnlyList<string> keys)
+    {
+        var body = new JsonObject { ["p_day"] = day, ["p_keys"] = new JsonArray(keys.Distinct().Select(k => (JsonNode)k).ToArray()) };
+        using var req = Req(HttpMethod.Post, "rpc/" + function, body);
+        using var res = Http.Send(req);
+        return ReadCounts(res, keys);
+    }
+
+    private DateTime _lastStrictLogUtc = DateTime.MinValue;
+
+    private void LogStrict(Exception ex)
+    {
+        if (DateTime.UtcNow - _lastStrictLogUtc < TimeSpan.FromMinutes(1)) return;
+        _lastStrictLogUtc = DateTime.UtcNow;
+        Console.WriteLine($"[AI 사용량] DB(ai_usage)를 읽거나 쓰지 못해 서버 AI를 쓰지 않고 AI 없이 만듭니다. docs/supabase_schema.sql의 ai_usage 부분을 실행했는지 확인하세요: {ex.GetType().Name}");
     }
 
     private void LogFallback(Exception ex)

@@ -54,7 +54,7 @@ test("a guest is asked to log in before a mission is made", async () => {
   }
   const st = await call(B, "GET", "/api/state", { headers: guestA });
   assert.equal(st.json.loginRequired, true);
-  assert.equal(st.json.trial, null, "no trial count without an account (and no server AI here)");
+  assert.equal(st.json.ai.serverAi.available, false, "no server AI without an account (and none set up here)");
 });
 
 let missionA = null, userA, userB;
@@ -186,4 +186,10 @@ test("players starting the same mission at the same moment each get their own fi
   assert.deepEqual(loose, [], "mission files written straight into the shared output/ folder");
   const building = path.join(outDir, "building");
   assert.deepEqual(fs.existsSync(building) ? fs.readdirSync(building) : [], [], "build folders left behind");
+});
+
+// T163: /api/ai-quota is gone; /api/state's ai.serverAi says the same.
+test("the old /api/ai-quota is gone (T163)", async () => {
+  const r = await call(B, "GET", "/api/ai-quota", { headers: guestA });
+  assert.equal(r.status, 404);
 });

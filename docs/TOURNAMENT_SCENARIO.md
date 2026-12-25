@@ -251,7 +251,7 @@ tournament: {
 `POST /api/tournament/start` `{ scenarioId, race }`
 
 - 종족마다 정해진 선수와 길로 시작하고 첫 경기의 미션 파일을 만든다. 같은 대회의 저장이 있으면 새로 시작한다(전쟁 타입의 시작과 같다).
-- 응답: `{ ok, action: "started", tournament }`. AI를 부르지 않아 ai 칸과 체험 횟수(`trial`)가 없다(T162)
+- 응답: `{ ok, action: "started", tournament }`. AI를 부르지 않아 ai 칸(`aiSource`, `serverAi` 등)이 없다(T162, T163)
 - 오류: 404 `tournament_not_found`(대회가 없거나 꺼져 있음), 400 `race_not_playable`, 401 `login_required`(온라인에서 계정이 아님, 전쟁 타입과 같음), 500 `tournament_map_missing`(맵 파일이 없음. 디버그 모드에서는 맵 없이 `simulated: true`로 계속한다)
 
 ### 13.4 상태
@@ -299,7 +299,7 @@ tournament: {
 
 ### 13.8 경기 전 브리핑
 
-- 8절(T162). 서버는 AI를 부르지 않는다. 체험 횟수·본인 키·AI 품질 규칙은 대회에 쓰이지 않는다.
+- 8절(T162). 서버는 AI를 부르지 않는다. 하루 AI 미션 수·서버 비용 한도·본인 키·AI 품질 규칙은 대회에 쓰이지 않는다(T163).
 - 미션 파일의 게임 안 브리핑: 미션 목표 → 캐스터 한 줄(초상화 없는 글 한 줄, 읽는 시간은 글 길이로). 게임 안 목표도 같은 두 줄이다.
 - 서버 응답의 `currentMatch.briefing`은 `{line, objectives}`다(화면에서 보일지는 클라이언트가 정한다).
 - T144~T161의 AI 대본·검사 규칙은 없앴다(8.2절).

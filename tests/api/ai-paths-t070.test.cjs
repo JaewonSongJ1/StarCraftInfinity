@@ -1,8 +1,8 @@
 // T070: the AI paths the T062 review checked only by hand, and the Gemini key's way to Google.
 //   - the key goes in the x-goog-api-key header, never in the URL (generateContent and the model list)
-//   - (T102) the server's own AI (SERVER_AI_PROVIDER/KEY) follows the quality tier table (high by default; SERVER_AI_MODEL
-//     is not used with Gemini); X-AI-Quality "none" calls nothing
-//   - a player's own key (BYOK headers) with the old X-AI-Quality low: read as high (T132), the mission on helium
+//   - (T163) the server's own AI (SERVER_AI_PROVIDER/KEY) is always low: every call on flash-lite without thinking, also
+//     when the page sends X-AI-Quality high; X-AI-Quality "none" calls nothing
+//   - a player's own key (BYOK headers) with high: the mission on helium; with low the server's AI answers instead
 //   - a scenario in development: a saved campaign goes on; start-campaign and switch-race without a save are refused
 // A fake Gemini (SCI_GEMINI_BASE_URL, an operator-only variable) answers instead of Google: no key, no credits.
 "use strict";
@@ -104,20 +104,18 @@ function assertKeyOnlyInHeader(key) {
   }
 }
 
-test("the server's own AI follows the tier table (high by default), its key only in the header; quality none calls nothing", { skip: !enabled }, async () => {
+test("the server's own key never goes out with the heavy model or thinking, even when the page asks for high; quality none calls nothing", { skip: !enabled }, async () => {
   requests.length = 0;
-  const r = await call(B, "POST", "/api/start-campaign", { headers: SAVER, body: { scenarioId: "valkarion_sector", race: "Terran", missionLimit: 10, enableVoice: false } });
+  const r = await call(B, "POST", "/api/start-campaign", { headers: { ...SAVER, "X-AI-Quality": "high" }, body: { scenarioId: "valkarion_sector", race: "Terran", missionLimit: 10, enableVoice: false } });
   assert.equal(r.status, 200, r.text);
+  assert.equal(r.json.aiSource === "server" || r.json.aiSource === "builtin_ai_failed", true, r.json.aiSource);
   assertKeyOnlyInHeader(SERVER_KEY);
   const plan = requests.find(q => q.body.generationConfig.maxOutputTokens === 2600);
-  const mission = requests.find(q => /gemini-4-helium/.test(q.path));
-  assert.ok(plan && /gemini-3\.5-flash-lite/.test(plan.path) && plan.body.generationConfig.thinkingConfig === undefined, JSON.stringify(requests.map(q => q.path)));
-  assert.ok(mission, "no mission call on helium");
-  assert.deepEqual(mission.body.generationConfig.thinkingConfig, { thinkingLevel: "low" });
-  // every call but the turn plan is the mission (or its retry, when the fake answer does not read as a script): helium, low
-  for (const q of requests.filter(q => q !== plan)) {
-    assert.match(q.path, /gemini-4-helium/, JSON.stringify(requests.map(q => q.path)));
-    assert.deepEqual(q.body.generationConfig.thinkingConfig, { thinkingLevel: "low" });
+  const mission = requests.find(q => q.body.generationConfig.maxOutputTokens === 8192);
+  assert.ok(plan && mission, JSON.stringify(requests.map(q => [q.path, q.body.generationConfig.maxOutputTokens])));
+  for (const q of requests) {
+    assert.match(q.path, /gemini-3\.5-flash-lite/, JSON.stringify(requests.map(q => q.path)));
+    assert.equal(q.body.generationConfig.thinkingConfig, undefined);
   }
 
   requests.length = 0;
@@ -127,10 +125,19 @@ test("the server's own AI follows the tier table (high by default), its key only
   assert.equal(off.json.aiUsed, false);
 });
 
-test("a player's own key (BYOK) with the old quality low is high (T132): turn plan on flash-lite, the mission on helium, the key only in the header", { skip: !enabled }, async () => {
+test("a player's own key (BYOK) with high: turn plan on flash-lite, the mission on helium, the key only in the header; with low the server's key answers", { skip: !enabled }, async () => {
+  requests.length = 0;
+  const lo = await call(B, "POST", "/api/start-campaign", {
+    headers: { "X-User-Id": "paths-byok-low", "X-AI-Provider": "gemini", "X-AI-Key": BYOK_KEY, "X-AI-Quality": "low" },
+    body: { scenarioId: "taros_iv", race: "Zerg", missionLimit: 10, enableVoice: false }
+  });
+  assert.equal(lo.status, 200, lo.text);
+  assertKeyOnlyInHeader(SERVER_KEY);
+  assert.ok(requests.every(q => /gemini-3\.5-flash-lite/.test(q.path)));
+
   requests.length = 0;
   const r = await call(B, "POST", "/api/start-campaign", {
-    headers: { "X-User-Id": "paths-byok", "X-AI-Provider": "gemini", "X-AI-Key": BYOK_KEY, "X-AI-Model": "gemini-4-helium", "X-AI-Quality": "low" },
+    headers: { "X-User-Id": "paths-byok", "X-AI-Provider": "gemini", "X-AI-Key": BYOK_KEY, "X-AI-Model": "gemini-4-helium", "X-AI-Quality": "high" },
     body: { scenarioId: "taros_iv", race: "Zerg", missionLimit: 10, enableVoice: false }
   });
   assert.equal(r.status, 200, r.text);

@@ -1,9 +1,9 @@
-// T102: the AI quality tier picks every call's model and thinking level. T132: two tiers, none (the page's 낮음) and
-// high (높음, default); the old low reads as high.
+// T102: the AI quality tier picks every call's model and thinking level. T163: three tiers, none (AI 없음), low (낮음,
+// default: every call on the light model) and high (높음: the mission on the heavy model).
 //   - a saved quality "none" calls no AI at all: new campaign, region preview; /api/state says the tier
 //   - the region preview goes to flash-lite without thinking, in high as in the old low (the page sends X-AI-Quality)
 //   - the page's X-AI-Quality wins over the saved tier
-// (high's turn plan / mission split and the old-settings default: ai-helium-t062; the server's own AI and BYOK old low: ai-paths-t070)
+// (high's turn plan / mission split and the old-settings default: ai-helium-t062; the server's own AI and BYOK: ai-paths-t070)
 // A fake Gemini (SCI_GEMINI_BASE_URL, an operator-only variable) answers instead of Google: no key, no credits.
 "use strict";
 
@@ -121,8 +121,8 @@ test("the log lines show the tier and each call apart (T104)", { skip: !enabled 
   assert.equal(off.status, 200, off.text);
   await new Promise(r => setTimeout(r, 300));
   let log = fs.readFileSync(LOGF, "utf8").slice(before);
-  assert.match(log, /\[성능\] 캠페인 시작 .*\| AI 품질=낮음 \| 전황 분석=내장 \| 미션 브리핑=내장/);
-  assert.match(log, /\[DEBUG [^\]]*\] 미션 시작: .*\| AI 품질=낮음 \| 전황 분석=내장 \| 미션 브리핑=내장 \| 맵=/);
+  assert.match(log, /\[성능\] 캠페인 시작 .*\| AI 품질=없음 \| 전황 분석=내장 \| 미션 브리핑=내장/);
+  assert.match(log, /\[DEBUG [^\]]*\] 미션 시작: .*\| AI 품질=없음 \| 전황 분석=내장 \| 미션 브리핑=내장 \| 맵=/);
   assert.doesNotMatch(log, /AI=사용|AI=미사용|전황 분석 AI=/);
   assert.ok(!log.includes(KEY));
   // quality high from the page: both calls go out; the fake's answers do not read, so both fall back to the built-in logic
@@ -134,6 +134,15 @@ test("the log lines show the tier and each call apart (T104)", { skip: !enabled 
   assert.match(log, /\[AI 호출\] turn plan gemini\/gemini-3\.5-flash-lite 생각=none/);
   assert.match(log, /\[AI 호출\] mission gemini\/gemini-4-helium 생각=low/);
   assert.match(log, /\[성능\] 캠페인 시작 .*\| AI 품질=높음 \| 전황 분석=내장 \| 미션 브리핑=내장/);
+  // quality low (T163): the mission on the light model too
+  const mid2 = fs.readFileSync(LOGF, "utf8").length;
+  const lo = await call(B, "POST", "/api/start-campaign", { headers: { ...USER, "X-AI-Quality": "low" }, body: { scenarioId: "taros_iv", race: "Terran", missionLimit: 10, enableVoice: false } });
+  assert.equal(lo.status, 200, lo.text);
+  await new Promise(r => setTimeout(r, 300));
+  log = fs.readFileSync(LOGF, "utf8").slice(mid2);
+  assert.match(log, /\[AI 호출\] mission gemini\/gemini-3\.5-flash-lite 생각=none/);
+  assert.doesNotMatch(log, /helium/);
+  assert.match(log, /\[성능\] 캠페인 시작 .*\| AI 품질=낮음 \| 전황 분석=내장 \| 미션 브리핑=내장/);
 });
 
 // T133: the page draws its map picture from the written layout; a start that draws a new layout does not send it to
