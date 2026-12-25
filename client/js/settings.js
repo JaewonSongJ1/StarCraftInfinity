@@ -29,16 +29,16 @@ function loadSettings() {
 // --- AI QUALITY (T103; three tiers since T164, server T163) ---
 // none ("없음") = no AI, the built-in scripts.
 // low ("낮음", default) = the light model only. Online the server provides it: a few AI missions a day
-//   for each account (ai.serverAi); with the local build the player's own key from its settings.
+//   for each account (ai.serverAi); with the local build the key from its settings.
 // high ("높음") = the light model for the world situation and previews, the advanced model for mission
-//   briefings. Online only with the player's own key: without one the server makes it low (T163 1).
+//   briefings, with the player's own key: online without one the server makes it low (T163 1); the local
+//   build also uses the key from its settings.
 // The local server keeps the tier in its settings (aiQuality). Online it stays in this browser and goes
-// with each AI request as X-AI-Quality; the player's key goes along only with high (getByokRequestHeaders).
-// Anything else, an old saved aiThinkingLevel alone included, is low.
+// with each AI request as X-AI-Quality; the player's key goes along only with high (getByokRequestHeaders),
+// online and locally (T171). Anything else, an old saved aiThinkingLevel alone included, is low.
+// The screen names no model (T171): the server and each company pick their own.
 const AI_QUALITY_LEVELS = ["none", "low", "high"];
 const DEFAULT_AI_QUALITY = "low";
-// Model names shown in the local descriptions only; the server's table decides the real calls.
-const AI_QUALITY_MODELS = { light: "gemini-3.5-flash-lite", advanced: "gemini-4-helium" };
 // What the online "낮음" description says before the server has told its own number.
 const DEFAULT_SERVER_AI_DAILY_LIMIT = 10;
 
@@ -55,18 +55,18 @@ function getSavedAiQuality() {
 // The tier the next AI request asks for: online a saved "높음" without a kept key is "낮음".
 function getEffectiveAiQuality() {
   const tier = getSavedAiQuality();
-  if (tier === "high" && isAiKeyModeAvailable() && !getActiveAiKey()) return "low";
+  if (tier === "high" && isOnlineAiKeyMode() && !getActiveAiKey()) return "low";
   return tier;
 }
 
 // Online, the player picked "없음": missions are made without AI, and the key is not sent.
 function isOnlineNoAiQuality() {
-  return isAiKeyModeAvailable() && getSavedAiQuality() === "none";
+  return isOnlineAiKeyMode() && getSavedAiQuality() === "none";
 }
 
 // Online, the next mission uses the server's AI and so counts against today's missions.
 function isOnlineServerAiQuality() {
-  return isAiKeyModeAvailable() && getEffectiveAiQuality() === "low";
+  return isOnlineAiKeyMode() && getEffectiveAiQuality() === "low";
 }
 
 // Adds X-AI-Quality: high to a request that carries the player's own key (only "높음" sends it, and the
@@ -77,8 +77,8 @@ function withByokQualityHeader(headers) {
 }
 
 // Shows the field with a local server, and online to a signed-in account (T108, T131), with the
-// selected tier's description under it. Online the descriptions name no model, since the server and
-// each company pick their own; "높음" without a key says that it needs one.
+// selected tier's description under it (the same words locally, T171; online "낮음" adds today's number),
+// and the key section under it with "높음".
 function syncAiQualityField() {
   const field = document.getElementById("fieldAiQuality");
   if (!field) return;
@@ -86,36 +86,36 @@ function syncAiQualityField() {
   const online = !local && isAiKeySectionAvailable();
   const show = local || online;
   field.hidden = !show;
-  if (!show) return;
-  const sel = document.getElementById("cfgAiQuality");
-  const tier = normalizeAiQuality(sel && sel.value);
-  if (sel && sel.value !== tier) sel.value = tier;
-  const descEl = document.getElementById("aiQualityDesc");
-  if (descEl) {
-    const needsKey = online && tier === "high" && !byokFormHasKey();
-    let key = `ai_quality_${tier}_desc`;
-    if (online) key += needsKey ? "_online_nokey" : "_online";
-    const limit = serverAiQuota && serverAiQuota.dailyLimit > 0 ? serverAiQuota.dailyLimit : DEFAULT_SERVER_AI_DAILY_LIMIT;
-    descEl.textContent = t(key, { ...AI_QUALITY_MODELS, limit });
-    descEl.dataset.kind = needsKey ? "warn" : "";
+  if (show) {
+    const sel = document.getElementById("cfgAiQuality");
+    const tier = normalizeAiQuality(sel && sel.value);
+    if (sel && sel.value !== tier) sel.value = tier;
+    const descEl = document.getElementById("aiQualityDesc");
+    if (descEl) {
+      const key = online && tier === "low" ? "ai_quality_low_desc_online" : `ai_quality_${tier}_desc`;
+      const limit = serverAiQuota && serverAiQuota.dailyLimit > 0 ? serverAiQuota.dailyLimit : DEFAULT_SERVER_AI_DAILY_LIMIT;
+      descEl.textContent = t(key, { limit });
+    }
   }
+  syncByokVisibility();
 }
 
-// The player picked a tier in the dialog: "높음" without a key leads to the key section.
+// The player picked a tier in the dialog: "높음" opens the key section, and leads to it without a key.
 function onAiQualityPicked() {
   syncAiQualityField();
   const sel = document.getElementById("cfgAiQuality");
-  if (sel && normalizeAiQuality(sel.value) === "high" && isAiKeySectionAvailable() && getServerModeNow() !== "local" && !byokFormHasKey()) {
+  if (sel && normalizeAiQuality(sel.value) === "high" && !byokFormHasKey() && !hasLocalSettingsAiKey()) {
     focusByokKeyField();
   }
 }
 
-// "높음" online cannot be saved without a key: false (and a note in the key section) then.
+// "높음" cannot be saved without a key (one typed here, or locally one in the local settings): false (and a
+// note in the key section) then.
 function checkAiQualityNeedsKey() {
   const field = document.getElementById("fieldAiQuality");
   const sel = document.getElementById("cfgAiQuality");
-  if (!field || field.hidden || !sel || getServerModeNow() === "local" || !isAiKeySectionAvailable()) return true;
-  if (normalizeAiQuality(sel.value) !== "high" || byokFormHasKey()) return true;
+  if (!field || field.hidden || !sel || !isAiKeySectionAvailable()) return true;
+  if (normalizeAiQuality(sel.value) !== "high" || byokFormHasKey() || hasLocalSettingsAiKey()) return true;
   setByokCheckResult(t("ai_quality_high_needs_key"), "error");
   focusByokKeyField();
   return false;

@@ -2,12 +2,14 @@
 //  - three tiers since T164 (server T163): none ("없음"), low ("낮음", default), high ("높음"); anything
 //    else, or only an old aiThinkingLevel, is low;
 //  - with a local server, filled from its saved aiQuality (/api/state), with the selected
-//    tier's description under it (the local "낮음" uses the player's own key: no "서버가 제공");
+//    tier's description under it, the same words as online and no model name anywhere (T171);
 //  - saved to the local server as aiQuality alone, never with the other AI fields (the server keeps
 //    what the request leaves out, T077), not sent at all online, and aiThinkingLevel is no longer written;
 //  - a request with the player's own key (BYOK) carries X-AI-Quality: high;
-//  - online (T108) it is shown to a signed-in account, without model names, and kept in this browser;
-//    "높음" needs a key: picking it without one leads to the key section, and it cannot be saved so.
+//  - online (T108) it is shown to a signed-in account and kept in this browser;
+//  - "높음" opens the key section right under it (online and locally, T171) and needs a key: picking it
+//    without one leads to the key section, and it cannot be saved so; locally a key in the local
+//    settings is enough. Other tiers hide the section and keep a kept key.
 // Loads the real client scripts (app code included) into a sandbox with a catch-all fake DOM.
 "use strict";
 
@@ -137,18 +139,15 @@ test("with a local server the dialog shows the saved tier and its description", 
   assert.equal(app.el("fieldAiQuality").hidden, false);
   assert.equal(app.el("cfgAiQuality").value, "none");
   assert.match(String(app.el("aiQualityDesc").textContent), /AI 없이/);
-  // Picking another tier swaps the description.
+  // Picking another tier swaps the description: the same words as online, no model names (T171).
   app.el("cfgAiQuality").value = "high";
   await app.el("cfgAiQuality")._fire("change");
-  assert.match(String(app.el("aiQualityDesc").textContent), /gemini-4-helium/);
-  assert.match(String(app.el("aiQualityDesc").textContent), /gemini-3\.5-flash-lite/);
+  assert.equal(String(app.el("aiQualityDesc").textContent), "AI API(Claude, OpenAI, Gemini, DeepSeek 중 택1) 키를 연결하여 사용할 수 있습니다.");
   app.el("cfgAiQuality").value = "low";
   await app.el("cfgAiQuality")._fire("change");
   const low = String(app.el("aiQualityDesc").textContent);
-  assert.match(low, /gemini-3\.5-flash-lite/);
-  assert.doesNotMatch(low, /helium/);
-  assert.match(low, /본인 키/, "the local 낮음 uses the player's own key");
-  assert.doesNotMatch(low, /서버가 제공/, "nothing is provided by a server here");
+  assert.equal(low, "서버가 제공하는 기본 AI 모델을 사용합니다.", "no daily number with the local build");
+  assert.doesNotMatch(low, /gemini|flash|helium/i);
   app.el("cfgAiQuality").value = "none";
   await app.el("cfgAiQuality")._fire("change");
   assert.match(String(app.el("aiQualityDesc").textContent), /내장 대본/);
@@ -215,14 +214,15 @@ test("online the choice is shown to a signed-in account and is not posted to the
   await app.run("syncState()");
   assert.equal(app.run("serverStateMode"), "online");
   app.run("openSettingsModal()");
-  assert.equal(app.el("fieldByok").hidden, false);
   assert.equal(app.el("fieldAiQuality").hidden, false);
   assert.equal(app.el("cfgAiQuality").value, "low", "the default");
+  assert.equal(app.el("fieldByok").hidden, true, "the key section opens only with 높음 (T171)");
   assert.doesNotMatch(String(app.el("aiQualityDesc").textContent), /gemini/i);
-  assert.equal(String(app.el("aiQualityDesc").textContent), "서버가 제공합니다. 하루 5개까지 AI로 만듭니다.", "the server's own number");
+  assert.equal(String(app.el("aiQualityDesc").textContent), "서버가 제공하는 기본 AI 모델을 사용합니다. 하루 5개까지.", "the server's own number");
   app.el("cfgAiQuality").value = "none";
   await app.el("cfgAiQuality")._fire("change");
   assert.equal(String(app.el("aiQualityDesc").textContent), "AI 없이 내장 대본으로 미션을 만듭니다.");
+  assert.equal(app.el("fieldByok").hidden, true);
   await app.el("btnSettingsSave")._fire("click");
   assert.equal(app.posts.length, 1);
   assert.equal("aiQuality" in app.posts[0], false);
@@ -242,40 +242,82 @@ test("online 높음 without a key leads to the key section and cannot be saved; 
   let scrolled = 0;
   app.el("fieldByok").scrollIntoView = () => { scrolled++; };
   await app.el("cfgAiQuality")._fire("change");
+  assert.equal(app.el("fieldByok").hidden, false, "높음 opens the key section (T171)");
+  assert.equal(app.el("byokLocalNote").hidden, true, "online there are no local settings");
   assert.equal(scrolled, 1, "picking 높음 without a key goes to the key section");
-  assert.equal(String(app.el("aiQualityDesc").textContent), "본인 API 키가 필요합니다. 위 '내 API 키'에 키를 넣어 주세요.");
-  assert.equal(app.el("aiQualityDesc").dataset.kind, "warn");
+  assert.equal(String(app.el("aiQualityDesc").textContent), "AI API(Claude, OpenAI, Gemini, DeepSeek 중 택1) 키를 연결하여 사용할 수 있습니다.");
   await app.el("btnSettingsSave")._fire("click");
   assert.equal(app.el("modalSettings").hidden, false, "not saved");
   assert.equal(app.posts.length, 0);
-  assert.equal(String(app.el("byokCheckResult").textContent), "높음은 본인 API 키가 필요합니다. 키를 넣거나 낮음을 골라 주세요.");
-  // With a key typed in, 높음 says what it does and is saved with the key.
+  assert.equal(String(app.el("byokCheckResult").textContent), "높음은 AI API 키가 필요합니다. 아래에 키를 넣거나 낮음을 골라 주세요.");
+  // With a key typed in, 높음 is saved with the key.
   app.el("cfgByokKey").value = "AIzaSyTESTKEY-0123456789abcdef";
   app.el("chkByokRemember").checked = true;   // this sandbox has no sessionStorage
   await app.el("cfgByokKey")._fire("input");
-  assert.equal(String(app.el("aiQualityDesc").textContent), "연결한 내 API 키로 만듭니다. 미션 브리핑은 고급 모델이 씁니다.");
-  assert.equal(app.el("aiQualityDesc").dataset.kind, "");
   await app.el("btnSettingsSave")._fire("click");
   assert.equal(app.el("modalSettings").hidden, true);
   assert.equal(JSON.parse(app.store.get(app.run("SETTINGS_KEY"))).aiQuality, "high");
   const headers = JSON.parse(app.run("JSON.stringify(getByokRequestHeaders())"));
   assert.equal(headers["X-AI-Quality"], "high");
   assert.equal(headers["X-AI-Key"], "AIzaSyTESTKEY-0123456789abcdef");
+  // Picking 낮음 hides the section; saving then keeps the kept key (T171).
+  app.run("openSettingsModal()");
+  assert.equal(app.el("fieldByok").hidden, false);
+  app.el("cfgAiQuality").value = "low";
+  await app.el("cfgAiQuality")._fire("change");
+  assert.equal(app.el("fieldByok").hidden, true);
+  await app.el("btnSettingsSave")._fire("click");
+  assert.equal(app.el("modalSettings").hidden, true);
+  assert.equal(JSON.parse(app.run("JSON.stringify(loadAiKey())")).key, "AIzaSyTESTKEY-0123456789abcdef", "hidden, not deleted");
   // The key cleared later: the dialog shows what is made now, 낮음.
   app.run("clearAiKey()");
   app.run("openSettingsModal()");
   assert.equal(app.el("cfgAiQuality").value, "low");
 });
 
-test("with a local server the own-key section stays hidden and 높음 needs no key here", async () => {
+test("with a local server 높음 opens the key section; a key in the local settings is enough (T171)", async () => {
   const app = loadApp(LOCAL_STATE);
+  await new Promise(r => setTimeout(r, 30));
   await app.run("syncState()");
   app.run("openSettingsModal()");
-  assert.equal(app.el("fieldByok").hidden, true);
+  assert.equal(app.el("fieldByok").hidden, true, "none: hidden");
   app.el("cfgAiQuality").value = "high";
+  await app.el("cfgAiQuality")._fire("change");
+  assert.equal(app.el("fieldByok").hidden, false, "the same section as online");
+  assert.equal(app.el("byokLocalNote").hidden, false, "says the local settings' key is used");
   await app.el("btnSettingsSave")._fire("click");
   assert.equal(app.posts.length, 1);
   assert.equal(app.posts[0].aiQuality, "high");
+  assert.deepEqual(JSON.parse(app.run("JSON.stringify(getByokRequestHeaders())")), {}, "no key here: the local server uses its own");
+});
+
+test("with a local server without its own key, 높음 needs one here and sends it as headers only (T171)", async () => {
+  const app = loadApp(localState({ aiProvider: "none", aiQuality: "low" }));
+  await new Promise(r => setTimeout(r, 30));
+  await app.run("syncState()");
+  // The local server says no AI is set up.
+  app.run("serverAiInfo.available = false");
+  app.run("openSettingsModal()");
+  app.el("cfgAiQuality").value = "high";
+  await app.el("cfgAiQuality")._fire("change");
+  assert.equal(app.el("fieldByok").hidden, false);
+  assert.equal(app.el("byokLocalNote").hidden, true);
+  await app.el("btnSettingsSave")._fire("click");
+  assert.equal(app.el("modalSettings").hidden, false, "not saved without a key");
+  assert.equal(app.posts.length, 0);
+  app.el("cfgByokProvider").value = "claude";
+  app.el("cfgByokKey").value = "sk-ant-api03-localkey123";
+  app.el("chkByokRemember").checked = true;   // this sandbox has no sessionStorage
+  await app.el("btnSettingsSave")._fire("click");
+  assert.equal(app.el("modalSettings").hidden, true);
+  assert.equal(app.posts.length, 1);
+  assert.equal(JSON.stringify(app.posts[0]).includes("sk-ant"), false, "the key is not posted with the settings");
+  assert.equal(JSON.parse(app.store.get("sc_infinity_ai_key_v1")).owner, "local", "kept for the local build");
+  const headers = JSON.parse(app.run("JSON.stringify(getByokRequestHeaders())"));
+  assert.deepEqual(headers, { "X-AI-Provider": "claude", "X-AI-Key": "sk-ant-api03-localkey123", "X-AI-Quality": "high" });
+  // 낮음 locally sends nothing: the local server keeps the tier and uses its own settings.
+  app.run(`serverAiInfo.quality = "low"`);
+  assert.deepEqual(JSON.parse(app.run("JSON.stringify(getByokRequestHeaders())")), {});
 });
 
 test("the reset button puts the choice back to low", async () => {
@@ -292,15 +334,19 @@ test("both languages have the three tiers and their descriptions, and the old wo
   for (const lang of ["ko", "en"]) {
     const dict = JSON.parse(app.run(`JSON.stringify(I18N[${JSON.stringify(lang)}])`));
     for (const k of ["settings_ai_quality", "ai_quality_none", "ai_quality_low", "ai_quality_high",
-      "ai_quality_none_desc", "ai_quality_low_desc", "ai_quality_high_desc",
-      "ai_quality_none_desc_online", "ai_quality_low_desc_online", "ai_quality_high_desc_online", "ai_quality_high_desc_online_nokey",
-      "ai_quality_high_needs_key"]) {
+      "ai_quality_none_desc", "ai_quality_low_desc", "ai_quality_high_desc", "ai_quality_low_desc_online",
+      "ai_quality_high_needs_key", "ai_key_privacy", "ai_key_local_settings"]) {
       assert.ok(dict[k], `${lang}: ${k} missing`);
     }
-    assert.ok(dict.ai_quality_high_desc.includes("{light}") && dict.ai_quality_high_desc.includes("{advanced}"), `${lang}: model placeholders`);
-    assert.ok(dict.ai_quality_low_desc.includes("{light}"), `${lang}: light model placeholder`);
+    // T171: no model name anywhere in the tiers or the key section; 높음 names the four companies.
+    for (const [k, v] of Object.entries(dict)) {
+      if (/^(ai_quality|ai_key|settings_ai)/.test(k)) assert.doesNotMatch(v, /\{light\}|\{advanced\}|gemini-|flash|helium|gpt-|claude-|deepseek-/i, `${lang}: ${k} names a model`);
+    }
+    for (const company of ["Claude", "OpenAI", "Gemini", "DeepSeek"]) assert.ok(dict.ai_quality_high_desc.includes(company), `${lang}: ${company}`);
     assert.ok(dict.ai_quality_low_desc_online.includes("{limit}"), `${lang}: the server's number`);
-    for (const k of Object.keys(dict)) assert.ok(!/^ai_thinking_|^settings_ai_thinking|^settings_ai_model$|_desc_trial$|_desc_byok$|^settings_ai_quality_hint/.test(k), `${lang}: leftover ${k}`);
+    assert.ok(!dict.ai_quality_low_desc.includes("{limit}"), `${lang}: no number locally`);
+    assert.match(dict.ai_key_privacy, lang === "ko" ? /^입력한 키는 서버에 저장되지 않습니다\./ : /^The key you enter is not stored on the server\./);
+    for (const k of Object.keys(dict)) assert.ok(!/^ai_thinking_|^settings_ai_thinking|^settings_ai_model$|_desc_trial$|_desc_byok$|^settings_ai_quality_hint|^ai_quality_(none|high)_desc_online|_nokey$|^ai_key_intro$/.test(k), `${lang}: leftover ${k}`);
     assert.deepEqual([dict.ai_quality_none, dict.ai_quality_low, dict.ai_quality_high],
       lang === "ko" ? ["없음", "낮음 (기본)", "높음"] : ["None", "Low (default)", "High"]);
   }
@@ -309,4 +355,11 @@ test("both languages have the three tiers and their descriptions, and the old wo
   assert.deepEqual(select.match(/value="(\w+)"/g), ['value="none"', 'value="low"', 'value="high"']);
   assert.match(select, /value="low"[^>]*selected/);
   assert.doesNotMatch(html, /aiQualityHint(Local|Online)/, "no extra small print under the tiers");
+  // T171: the key section comes right after "AI 품질", and says first that the key is not stored.
+  const qualityAt = html.indexOf('id="fieldAiQuality"');
+  const byokAt = html.indexOf('id="fieldByok"');
+  assert.ok(qualityAt > 0 && byokAt > qualityAt, "AI 품질 first, then the key section");
+  assert.doesNotMatch(html.slice(qualityAt + 1, byokAt), /id="field/, "nothing between them");
+  const byok = html.slice(byokAt, html.indexOf('id="btnByokCheck"'));
+  assert.ok(byok.indexOf('data-i18n="ai_key_privacy"') < byok.indexOf('id="cfgByokProvider"'), "the storage note comes before the inputs");
 });

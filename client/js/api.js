@@ -15,10 +15,16 @@ let serverAiInfo = { available: false, provider: "none", sendMapImage: false, qu
 
 // The AI tier for requests that may make AI calls (T164, server T163): online "높음" with a kept key sends
 // it (ai-key.js) as X-AI-Provider / X-AI-Key with X-AI-Quality: high; "낮음" sends X-AI-Quality: low
-// alone (the server's AI, no key even when one is kept), "없음" X-AI-Quality: none alone. Empty with the
-// local build (its server keeps the tier itself) and while the mode is not known yet.
+// alone (the server's AI, no key even when one is kept), "없음" X-AI-Quality: none alone. The local build
+// keeps the tier in its own settings, so it gets only the key headers, with "높음" and a key kept here
+// (T171); else nothing, and its server uses its settings. Empty while the mode is not known yet.
 function getByokRequestHeaders() {
   if (!isAiKeyModeAvailable()) return {};
+  if (isLocalAiKeyMode()) {
+    const localTier = serverAiInfo.quality ? normalizeAiQuality(serverAiInfo.quality) : getSavedAiQuality();
+    const kept = localTier === "high" ? getActiveAiKey() : null;
+    return kept ? buildAiKeyHeaders(kept.provider, kept.key) : {};
+  }
   const tier = getEffectiveAiQuality();
   if (tier === "high") {
     const saved = getActiveAiKey();

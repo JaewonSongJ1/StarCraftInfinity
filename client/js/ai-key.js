@@ -6,9 +6,11 @@
 //  - The key never goes to our server's storage: it stays in this browser (sessionStorage, or
 //    localStorage when "remember on this device" is on) and is sent only as X-AI-* headers on the
 //    requests that make AI calls. It is never put in a URL, a log line or a message shown on screen.
-//  - The local desktop build keeps its own AI settings (campaign/settings.json): none of this shows there,
-//    and while the page does not yet know whether it talks to the local build or the online service,
-//    no key is shown or sent (T110).
+//  - The local build shows the same key section (T171): a key typed there stays in this browser the same
+//    way and goes as the same headers with "높음"; without one the local server uses the key in its own
+//    settings (campaign/settings.json), whose value never reaches the page. The local build has no sign-in,
+//    so its keys belong to "local". While the page does not yet know whether it talks to the local build or
+//    the online service, no key is shown or sent (T110).
 //  - A key belongs to the account that saved it (T110): it is read only while that account is signed in
 //    and is deleted as soon as this browser sees another account or none (sign-out here or in another
 //    tab, an expired sign-in, a different account). The "continue without AI" answer goes the same way.
@@ -47,8 +49,11 @@ function aiKeyStorages() {
 }
 
 // Who is signed in, as far as this page knows: "unknown" until the sign-in check has finished,
-// "" for no account, otherwise "acct:" + the account's id.
+// "" for no account, otherwise "acct:" + the account's id. The local build has no sign-in: "local" (T171).
 function getAiKeyAccount() {
+  const mode = getServerModeNow();
+  if (mode === "local") return "local";
+  if (mode !== "online") return "unknown";
   const auth = window.AuthClient;
   if (!auth) return "unknown";
   const st = auth.getState();
@@ -145,13 +150,29 @@ function saveAiKey(provider, key, remember) {
   }
 }
 
-// Only with the online service: never with the local build, and not while the mode is still unknown.
+// With the online service, and since T171 with the local build; not while the mode is still unknown.
 function isAiKeyModeAvailable() {
+  if (location.protocol === "file:") return false;
+  const mode = getServerModeNow();
+  return mode === "online" || mode === "local";
+}
+
+// The online service only: the server's daily AI missions, the status lines and the AI chips.
+function isOnlineAiKeyMode() {
   if (location.protocol === "file:") return false;
   return getServerModeNow() === "online";
 }
 
-// The key section is for a signed-in account online.
+function isLocalAiKeyMode() {
+  return isAiKeyModeAvailable() && getServerModeNow() === "local";
+}
+
+// The local server has an AI key in its own settings (it says only that AI is available, never the key).
+function hasLocalSettingsAiKey() {
+  return isLocalAiKeyMode() && !!serverAiInfo.available;
+}
+
+// The key section is for a signed-in account online, and for the local build.
 function isAiKeySectionAvailable() {
   return isAiKeyModeAvailable() && !!getAiKeyAccount() && getAiKeyAccount() !== "unknown";
 }
@@ -247,7 +268,7 @@ function aiKeyProviderLabel(provider) {
 // limit for today is reached, or that the count cannot be read now (unknown is not 0 left). "" when
 // nothing applies (the local build, a guest, "없음", a server without its own AI).
 function getAiStatusText() {
-  if (!isAiKeyModeAvailable()) return "";
+  if (!isOnlineAiKeyMode()) return "";
   const tier = getEffectiveAiQuality();
   if (tier === "high") return getActiveAiKey() ? t("ai_status_using_key") : "";
   if (tier !== "low" || !isOnlineSignedIn() || !serverAiQuota || !serverAiQuota.available) return "";
@@ -302,7 +323,7 @@ function renderMissionAiSource() {
   const el = document.getElementById("missionAiSource");
   if (!el) return;
   const source = typeof activeScenarioId !== "undefined" ? lastAiSourceByScenario[activeScenarioId] : "";
-  const tier = isAiKeyModeAvailable() ? aiSourceTier(source) : "";
+  const tier = isOnlineAiKeyMode() ? aiSourceTier(source) : "";
   el.hidden = !tier;
   const chipSource = document.getElementById("missionAiChipSource");
   if (chipSource) {
@@ -612,13 +633,29 @@ function syncByokRememberHint() {
   if (hint) hint.textContent = t(chk && chk.checked ? "ai_key_storage_device" : "ai_key_storage_tab");
 }
 
-// Fills the key section from what this browser holds. Shown only online.
+// T171: the key section opens right under "AI 품질" only while "높음" is picked there. Hiding it keeps a
+// kept key. With the local build it also says when the local settings already hold a key.
+function syncByokVisibility() {
+  const field = document.getElementById("fieldByok");
+  if (!field) return;
+  const quality = document.getElementById("fieldAiQuality");
+  const sel = document.getElementById("cfgAiQuality");
+  const show = isAiKeySectionAvailable() && !!quality && !quality.hidden
+    && !!sel && normalizeAiQuality(sel.value) === "high";
+  field.hidden = !show;
+  const note = document.getElementById("byokLocalNote");
+  if (note) note.hidden = !(show && hasLocalSettingsAiKey());
+}
+
+// Fills the key section from what this browser holds (online, or the local build); syncAiQualityField
+// opens it.
 function syncByokField() {
   const field = document.getElementById("fieldByok");
   if (!field) return;
-  const show = isAiKeySectionAvailable();
-  field.hidden = !show;
-  if (!show) return;
+  if (!isAiKeySectionAvailable()) {
+    field.hidden = true;
+    return;
+  }
   const saved = loadAiKey();
   const sel = document.getElementById("cfgByokProvider");
   if (sel) sel.value = saved ? saved.provider : AI_KEY_PROVIDERS[0];
@@ -772,7 +809,7 @@ const AI_KEY_RECHECK_MS = 60000;
 let aiKeyLastRecheck = 0;
 function recheckAccountOnReturn() {
   if (document.visibilityState && document.visibilityState !== "visible") return;
-  if (!window.AuthClient || !isAiKeyModeAvailable()) return;
+  if (!window.AuthClient || !isOnlineAiKeyMode()) return;
   const now = Date.now();
   if (now - aiKeyLastRecheck < AI_KEY_RECHECK_MS) return;
   aiKeyLastRecheck = now;
