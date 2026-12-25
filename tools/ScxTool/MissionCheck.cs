@@ -605,6 +605,8 @@ public static class MissionCheck
         var armyIds = new Dictionary<int, HashSet<int>>();
         foreach (int s in enemies.Append(Math.Max(0, human)))
             armyIds[s] = new[] { "t1", "t2", "t3" }.SelectMany(t => DifficultyRules.TechUnits(rules, RaceOf(s), t)).ToHashSet();
+        // T180: a sieged tank (placed by an enemy main) is the siege tank of the tech tiers
+        foreach (var ids in armyIds.Values) if (ids.Contains(5)) ids.Add(EnemyForces.SiegeTankSieged);
         var start = units.FirstOrDefault(u => u.UnitId == 214 && u.Owner == human);
         (int X, int Y) hp = start != null ? (start.X, start.Y) : (0, 0);
         double Tiles(ChkUnit u) => Math.Sqrt(Math.Pow(u.X - hp.X, 2) + Math.Pow(u.Y - hp.Y, 2)) / 32.0;
@@ -1004,6 +1006,8 @@ public static class MissionCheck
         counts?.WriteLine("tier,race,type,map,buildings,defense,army,bases,workers,squads,largestSquad,waves,playerArmy,playerWorkers,playerDefense,ruleBuildings,ruleDefense,ruleArmy,leftOut,crowded,farLost,buildMs,farTiles,nearestTiles,nearestPathTiles,farShare,farSharePath,clusters,chokeClusters,ambushAtChoke");
         // SCI_POOL_SEED=n: another set of random draws (each mission's seed plus n), to see a rule's spread (T109)
         int seedShift = int.TryParse(Environment.GetEnvironmentVariable("SCI_POOL_SEED"), out int ss) ? ss : 0;
+        // SCI_POOL_TYPES=a,b (T180): only these mission types (commando too), in place of the checked five
+        var poolTypes = Environment.GetEnvironmentVariable("SCI_POOL_TYPES") is { Length: > 0 } pt ? pt.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries) : CheckedTypes;
         // SCI_POOL_PART=k/n (T136): only the maps whose place in the list is k modulo n, each mission keeping its number
         // (tier, enemy race and seed) of a full run, so n parts side by side check exactly what one run does
         var part = PoolPart(Environment.GetEnvironmentVariable("SCI_POOL_PART"));
@@ -1016,16 +1020,16 @@ public static class MissionCheck
             foreach (string map in maps)
             {
                 mapIndex++;
-                if (part is { } pp && mapIndex % pp.Count != pp.Index) { built += CheckedTypes.Length; continue; }
+                if (part is { } pp && mapIndex % pp.Count != pp.Index) { built += poolTypes.Length; continue; }
                 // SCI_POOL_ONLY=part of a file name: only those maps, each mission keeping its number (tier and seed) of a full run
                 string? only = Environment.GetEnvironmentVariable("SCI_POOL_ONLY");
-                if (!string.IsNullOrEmpty(only) && !map.Contains(only, StringComparison.OrdinalIgnoreCase)) { built += CheckedTypes.Length; continue; }
+                if (!string.IsNullOrEmpty(only) && !map.Contains(only, StringComparison.OrdinalIgnoreCase)) { built += poolTypes.Length; continue; }
                 // T122: two enemy sides are built only on maps with three starts or more, as the campaign picks its maps
                 // (BaseMapCatalog MinPlayers 3); each mission keeps its number
                 if (PoolCompositionCamps(Environment.GetEnvironmentVariable("SCI_POOL_COMP")) > 1
                     && catalog?.Maps.FirstOrDefault(m => string.Equals(m.File, map, StringComparison.OrdinalIgnoreCase)) is { StartLocations: > 0 and < 3 })
-                { built += CheckedTypes.Length; compSkipped++; continue; }
-                foreach (string type in CheckedTypes)
+                { built += poolTypes.Length; compSkipped++; continue; }
+                foreach (string type in poolTypes)
                 {
                     string outName = $"CHECK_{type}_{built:D4}.scx";
                     List<string> problems;
@@ -1035,6 +1039,8 @@ public static class MissionCheck
                         // Enemy forces by the rule table (T052), the tiers in turn over the maps and types.
                         var clock = System.Diagnostics.Stopwatch.StartNew();
                         var spec = SampleSpec(map, type, outName);
+                        // SCI_POOL_CLOCK=1 (T180): test maps from the pool show the game time (not with a countdown of their own)
+                        if (Environment.GetEnvironmentVariable("SCI_POOL_CLOCK") == "1" && type is not ("survival" or "timed_raid" or "ally_rescue_defense")) spec.TestClockMinutes = LadderMatch.TestClockMinutes;
                         // the enemy's race in turn, so the protoss (power) and terran paths are checked too
                         var (eRace, eAi) = PoolEnemyRaces[built % PoolEnemyRaces.Length];
                         foreach (var ep in spec.Players.Where(p => p.Slot == 1)) { ep.Race = eRace; ep.AiScript = eAi; }
@@ -1076,6 +1082,11 @@ public static class MissionCheck
                                     c.PlayerArmy, c.PlayerWorkers, c.PlayerDefense, R(plan.Buildings), R(plan.Defense), R(plan.Army), leftOut, crowded, farLost, buildMs,
                                     cp.FarTiles, F((double?)cp.NearestTiles), F(cp.NearestPathTiles), F((double?)cp.FarShare), F(cp.FarSharePath), clusters, chokeClusters, ambush));
                             }
+                            // T180: never more enemy buildings than the deployments planned (a pylon put down for a building
+                            // without power takes another building's place; the T052 test failed once on one too many)
+                            int plannedB = spec.Players.Sum(p => p.Deployment?.BuildingCount ?? 0);
+                            int builtB = CountForces(path, rules).Buildings;
+                            if (builtB > plannedB) deployProblems.Add($"배치 규모: 건물 {builtB}, 계획 {plannedB}보다 많음");
                             // The map has no room left (the builder searched all of it): units it could not place, or
                             // squads it could not set apart (islands, small platforms), are a note, not a problem, when
                             // that is all that is wrong. Too many notes still fail the check (NoteShareMax).
@@ -1124,10 +1135,10 @@ public static class MissionCheck
         Console.WriteLine(PlacementGrid.TilesetDir() == null
             ? "[미션 점검] 타일셋 파일이 없어 지형 배치는 점검하지 않았습니다 (SCI_TILESET_DIR 또는 work/tilesets)."
             : "[미션 점검] 지형 배치 점검 포함");
-        Console.WriteLine($"[미션 점검] 맵 {maps.Count}개 × 미션 {CheckedTypes.Length}종 = {built}개 중 문제 {failed}개 (맵 {failedMaps.Count}개)" + (string.IsNullOrEmpty(Environment.GetEnvironmentVariable("SCI_POOL_ONLY")) ? "" : " (SCI_POOL_ONLY: 일부 맵만)"));
+        Console.WriteLine($"[미션 점검] 맵 {maps.Count}개 × 미션 {poolTypes.Length}종 = {built}개 중 문제 {failed}개 (맵 {failedMaps.Count}개)" + (string.IsNullOrEmpty(Environment.GetEnvironmentVariable("SCI_POOL_ONLY")) ? "" : " (SCI_POOL_ONLY: 일부 맵만)"));
         // one line a test adds up over the parts: missions built here, two-camp maps left out here, problems, notes,
         // and the whole run's mission count and note limit (the notes of all parts together must stay within it)
-        if (part is { } p2) Console.WriteLine(System.FormattableString.Invariant($"[pool-part] {p2.Index}/{p2.Count} built={builtHere} compSkipped={compSkipped} types={CheckedTypes.Length} failed={failed} notes={notes.Count} total={built} noteMax={built * NoteShareMax:0.###}"));
+        if (part is { } p2) Console.WriteLine(System.FormattableString.Invariant($"[pool-part] {p2.Index}/{p2.Count} built={builtHere} compSkipped={compSkipped} types={poolTypes.Length} failed={failed} notes={notes.Count} total={built} noteMax={built * NoteShareMax:0.###}"));
         return failed == 0 && !tooManyNotes && maps.Count > 0 ? 0 : 1;
     }
 }

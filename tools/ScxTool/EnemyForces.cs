@@ -33,8 +33,12 @@ public static class EnemyForces
 
     public sealed class DefenseCluster
     {
-        /// <summary>main_entrance | mineral_line | choke | outpost | target</summary>
+        /// <summary>main_entrance | mineral_line | choke | outpost | target; T180: main_front (by the main's town hall,
+        /// toward its way out), main_mineral (behind the main's mineral line), natural (the side's base nearest its main)</summary>
         public string Site { get; set; } = "main_entrance";
+        /// <summary>T180: units that stand with it, out of the army: sieged tanks, the marines of its bunkers.</summary>
+        public List<Group> Guards { get; set; } = new();
+        public bool IsBase => Site is "main_front" or "main_mineral" or "natural";
         public int OutpostIndex { get; set; } = -1;
         public List<Group> Units { get; set; } = new();
         /// <summary>A pylon that powers protoss cannons (0 for the other races).</summary>
@@ -83,6 +87,8 @@ public static class EnemyForces
         public bool TargetPylon { get; set; }
         /// <summary>Pylons the builder put down for buildings that had no powered spot (each takes a main building's place).</summary>
         public int ExtraPylons { get; set; }
+        /// <summary>T180: cannons of a side without a main base left out for want of a powered spot, its buildings all spoken for.</summary>
+        public int UnpoweredLeftOut { get; set; }
         /// <summary>T059, with terrain layers: defense clusters placed, those whose middle stands within 8 tiles of a choke on the way from the player to the main base, and field squads put by such a choke.</summary>
         public int Clusters { get; set; }
         public int ChokeClusters { get; set; }
@@ -90,6 +96,9 @@ public static class EnemyForces
         /// <summary>T059: clusters meant for an entrance or a choke, and those given a choke on the way.</summary>
         public int ChokeWanted { get; set; }
         public int ChokeSites { get; set; }
+        /// <summary>T180: the boxes (pixels) round the bunkers of a base cluster and their marines, for "Enter Closest Bunker" at the start.</summary>
+        [System.Text.Json.Serialization.JsonIgnore]
+        public List<(int L, int T, int R, int B)> BunkerBoxes { get; set; } = new();
 
         public int BuildingCount => (MainBase ? 1 : 0) + MainBuildings.Count + Outposts.Sum(o => 1 + o.Buildings.Count)
                                     + DefenseClusters.Count(c => c.Seed != 0) + TargetBuildings + (TargetPylon ? 1 : 0);
@@ -117,6 +126,7 @@ public static class EnemyForces
     };
     public static ushort WorkerOf(string race) => race switch { "Terran" => 7, "Protoss" => 64, _ => 41 };
     public const ushort Pylon = 156;
+    public const ushort Bunker = 125, Marine = 0, SiegeTankSieged = 30;
 
     /// <summary>Main-base buildings in the order they are added (production and supply first, tech later).</summary>
     private static readonly Dictionary<string, ushort[]> BaseBuildings = new()
@@ -285,13 +295,25 @@ public static class EnemyForces
         var buildingsBy = Split(buildings, shares);
         var defenseBy = Split(defense, shares);
         var clustersBy = Split(Math.Max(clusters, defense > 0 ? factions : 0), shares);
+        // T180: every side's main base (and natural, when it has a second base) keeps its own defense first, out of the
+        // side's total; what is left goes to the layout's clusters further out
+        var mainBy = new int[factions];
+        var natBy = new int[factions];
+        if (!commando)
+            for (int f = 0; f < factions; f++)
+            {
+                mainBy[f] = Math.Min(plan.BaseMain.Pick(rng), defenseBy[f]);
+                natBy[f] = basesBy[f] > 1 || outpostsBy[f] > 0 ? Math.Min(plan.BaseNatural.Pick(rng), defenseBy[f] - mainBy[f]) : 0;
+            }
+        var outerBy = Enumerable.Range(0, factions).Select(f => defenseBy[f] - mainBy[f] - natBy[f]).ToArray();
+        int BaseClusters(int f) => (mainBy[f] > 0 ? 1 : 0) + (mainBy[f] / 3 > 0 ? 1 : 0) + (natBy[f] > 0 ? 1 : 0);
         var armyBy = Split(army, shares);
         var squadsBy = Split(Math.Max(squads, factions), shares);
         // T122: the buildings every side must have (its HQ, major bases, outposts and the pylons of its cannon
         // clusters) first, then what is left of the budget split between the sides: a side's own share could not
         // even hold its fixed buildings, and two sides went over the plan's range (one side: the same as before)
-        int ClustersOf(int f) => defenseBy[f] == 0 ? 0 : Math.Clamp(clustersBy[f], (int)Math.Ceiling(defenseBy[f] / plan.ClusterSize.Max), Math.Max(1, defenseBy[f] / Math.Max(1, (int)plan.ClusterSize.Min)));
-        int FixedOf(int f) => basesBy[f] + outpostsBy[f] + (enemyRaces[f] == "Protoss" ? ClustersOf(f) : 0);
+        int ClustersOf(int f) => outerBy[f] == 0 ? 0 : Math.Clamp(clustersBy[f] - BaseClusters(f), (int)Math.Ceiling(outerBy[f] / plan.ClusterSize.Max), Math.Max(1, outerBy[f] / Math.Max(1, (int)plan.ClusterSize.Min)));
+        int FixedOf(int f) => basesBy[f] + outpostsBy[f] + (enemyRaces[f] == "Protoss" ? ClustersOf(f) + BaseClusters(f) : 0);
         // (two sides whose fixed buildings are more than the budget give up outposts, the side with most first: the
         // second side's HQ takes an outpost's place)
         if (factions > 1 && !commando)
@@ -328,14 +350,30 @@ public static class EnemyForces
             for (int o = 0; o < outpostsBy[f]; o++)
                 d.Outposts.Add(new Outpost { Hq = HqOf(race, 1) });
 
-            // defense clusters of 2-4 at the layout's places
-            int def = defenseBy[f];
-            int nClusters = ClustersOf(f);
-            var sites = ClusterSites(plan, d.Outposts.Count, nClusters);
-            var per = Split(def, Enumerable.Repeat(1.0 / Math.Max(1, nClusters), nClusters).ToArray());
+            // T180: the main's and the natural's own defense first: ground toward the way out, air behind the mineral line
             var defenseUnits = DifficultyRules.DefenseUnits(rules, race);
             ushort mainDef = (ushort)(defenseUnits.Length > 0 ? (race == "Terran" ? defenseUnits.Last() : defenseUnits[0]) : 125); // bunker / sunken / cannon
             ushort airDef = (ushort)(defenseUnits.Length > 1 ? (race == "Terran" ? defenseUnits[0] : defenseUnits[1]) : mainDef);
+            void BaseCluster(string site, int n, int air)
+            {
+                if (n <= 0) return;
+                if (airDef == mainDef || plan.Tier < 2) air = 0;
+                air = Math.Clamp(air, 0, n);
+                var cl = new DefenseCluster { Site = site, Seed = race == "Protoss" ? Pylon : (ushort)0 };
+                if (n - air > 0) cl.Units.Add(new Group { UnitId = mainDef, Count = n - air });
+                if (air > 0) cl.Units.Add(new Group { UnitId = airDef, Count = air });
+                d.DefenseClusters.Add(cl);
+            }
+            int behind = mainBy[f] / 3;
+            BaseCluster("main_front", mainBy[f] - behind, (mainBy[f] - behind) / 3);
+            BaseCluster("main_mineral", behind, behind - (behind >= 3 ? 1 : 0));
+            BaseCluster("natural", natBy[f], natBy[f] >= 2 ? Math.Max(1, natBy[f] / 3) : 0);
+
+            // defense clusters of 2-4 at the layout's places
+            int def = outerBy[f];
+            int nClusters = ClustersOf(f);
+            var sites = ClusterSites(plan, d.Outposts.Count, nClusters);
+            var per = Split(def, Enumerable.Repeat(1.0 / Math.Max(1, nClusters), nClusters).ToArray());
             for (int c = 0; c < nClusters; c++)
             {
                 var (site, idx) = sites[c];
@@ -379,6 +417,22 @@ public static class EnemyForces
 
             // army: squads beside clusters (guarded share), the rest in the field; escort and route for their types
             int armyLeft = armyBy[f];
+            // T180: terran: sieged tanks by the main's front and the marines of the main's and natural's bunkers, out of
+            // the army (a quarter of it at most each)
+            if (race == "Terran" && d.DefenseClusters.FirstOrDefault(c => c.Site == "main_front") is { } front)
+            {
+                int tanks = Math.Min(plan.BaseTanks.Pick(rng), armyLeft / 4);
+                if (tanks > 0) { front.Guards.Add(new Group { UnitId = SiegeTankSieged, Count = tanks }); armyLeft -= tanks; }
+                int marineCap = armyLeft / 4;
+                foreach (var cl in d.DefenseClusters.Where(c => c.IsBase))
+                {
+                    int bunkers = cl.Units.Where(g => g.UnitId == Bunker).Sum(g => g.Count);
+                    int m = Math.Min(bunkers * plan.BunkerMarines, marineCap);
+                    if (m <= 0) continue;
+                    cl.Guards.Add(new Group { UnitId = Marine, Count = m });
+                    armyLeft -= m; marineCap -= m;
+                }
+            }
             var airBudget = AirBudget.For(plan, armyLeft);
             if (f == 0 && targetUnit != 0)
             {
