@@ -13,9 +13,8 @@
 |---|---|
 | `scenarios/<id>/scenario.json` | 서버가 읽는 시나리오 정본 (세력, 도시, 관계, 사건) |
 | `scenarios/<id>/SCENARIO.md` | 세계관과 서사 지침 (AI에 전달됨) |
-| `scenarios/<id>/map.geojson` | 지역 경계 |
 | `client/data/scenarios.js` | 화면용 시나리오 데이터. **자동 생성**(`node scripts/build-client-scenarios.cjs`, T088) — 직접 고치지 않는다 |
-| `client/data/maps.js`, `han_china_map.js` | 화면용 지도 데이터 (`scripts/vectorize-maps.ps1`로 생성) |
+| `client/data/maps.js`, `han_china_map.js` | 화면용 지도 데이터. 지역 경계의 하나뿐인 원본 (`scripts/vectorize-maps.ps1`로 생성) |
 | `docs/GLOBAL_CAMPAIGN_RULES.md` | 모든 시나리오 공통 규칙 (문체, 미션 유형) |
 | `docs/BRIEFING_GUIDE.md`, `docs/MISSION_TYPES.md`, `docs/SCENARIO_GUIDE.md` | 브리핑, 미션 유형, 시나리오 작성법 |
 
