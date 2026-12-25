@@ -389,6 +389,9 @@ public static partial class MissionSpecBuilder
         var way = layers.WayTiles(hall.X, hall.Y, toward.X, toward.Y, 1, 0);
         var near = layers.WayTiles(hall.X, hall.Y, toward.X, toward.Y, 5, 0);
         int plateau = layers.PlateauAt(hall.X, hall.Y);
+        // T182: on the hall's own ground (a corner behind the minerals can be cut off: seen on Neo Legacy of Char's SE)
+        int region = layers.RegionAt(hall.X, hall.Y);
+        bool OwnGround(double x, double y) => region == 0 || layers.RegionAt((int)x, (int)y) == region;
         var taken = new List<(int Tx, int Ty, int W, int H)>();
         bool Free(int tx, int ty, int w, int h) => Gap(tx, ty, w, h, htx, hty, 4, 3) >= 3 && taken.All(t => Gap(tx, ty, w, h, t.Tx, t.Ty, t.W, t.H) >= 2);
 
@@ -410,6 +413,7 @@ public static partial class MissionSpecBuilder
                     if (D(c, toward) > len - 2 * 32) continue;
                     if (zerg && D(c, hall) > ZergCreepTiles * 32) continue;
                     if (plateau != 0 && layers.PlateauAt(c.X, c.Y) != plateau) continue;
+                    if (!OwnGround(c.X, c.Y)) continue;
                     cands.Add(((tx, ty), D(c, gate)));
                 }
         }
@@ -430,6 +434,7 @@ public static partial class MissionSpecBuilder
                     if (dt > hallTo - dh / 3) continue;   // the player's side of the hall
                     if (zerg && D(c, hall) > ZergCreepTiles * 32) continue;
                     if (plateau != 0 && layers.PlateauAt(c.X, c.Y) != plateau) continue;
+                    if (!OwnGround(c.X, c.Y)) continue;
                     cands.Add(((tx, ty), D(c, gate)));
                 }
         }
@@ -454,6 +459,8 @@ public static partial class MissionSpecBuilder
                     if (off < 1 * 32 || off > 4 * 32) continue;
                     if (zerg && D(c, hall) > ZergCreepTiles * 32) continue;
                     if (layers.AtNear(fromHall, (int)c.Item1, (int)c.Item2) == int.MaxValue) continue;
+                    if (plateau != 0 && layers.PlateauAt((int)c.Item1, (int)c.Item2) != plateau) continue;
+                    if (!OwnGround(c.Item1, c.Item2)) continue;
                     mc.Add(((tx, ty), D(c, mid)));
                 }
             foreach (var (tl, _) in mc.OrderBy(c => c.Score).ThenBy(c => c.Tl.Ty).ThenBy(c => c.Tl.Tx))

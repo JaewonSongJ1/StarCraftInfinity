@@ -126,6 +126,13 @@ test.after(async () => {
 });
 
 const user = id => ({ "X-User-Id": id });
+// T182: a match's starts are drawn each time its file is made: two different corners, not a pair the map's data excludes
+const CORNERS = ["SW", "NW", "NE", "SE"];
+function startOk(mapId, s) {
+  const map = DATA.tournament.maps.find(x => x.id === mapId) || {};
+  const bad = (map.excludedStarts || []).some(e => e.pair.includes(s.player) && e.pair.includes(s.opponent));
+  return CORNERS.includes(s.player) && CORNERS.includes(s.opponent) && s.player !== s.opponent && !bad;
+}
 const NONE = { "X-AI-Quality": "none" };
 
 async function start(s, who, race, headers = {}, sc = SC) {
@@ -250,7 +257,7 @@ for (const race of RACES) {
       assert.equal(t.progress.today, m.history.date);
       assert.equal(cur.opponent.name, m.opponent.name);
       assert.equal(cur.map.id, m.map);
-      assert.deepEqual(cur.start, m.start);
+      assert.ok(startOk(m.map, cur.start), JSON.stringify(cur.start));
       assert.equal(cur.strength.tier, m.strength.tier);
       assert.equal(cur.strength.builtLevel, m.strength.tier);
       assert.equal(cur.attempt, 1);
@@ -353,7 +360,7 @@ test("the bracket follows each route's edits; the seats of a stage not yet reach
   assertHidden(tt);
 });
 
-test("a defeat replays the same match: same file and briefing, no AI call, the attempt counts up (T144)", { skip: !enabled }, async () => {
+test("a defeat replays the same match made again with other starts: same file name and briefing, no AI call, the attempt counts up (T144, T182)", { skip: !enabled }, async () => {
   const who = "retry1";
   const before = ai.calls;
   let r = await start(S, who, "Zerg");
@@ -367,12 +374,21 @@ test("a defeat replays the same match: same file and briefing, no AI call, the a
   let cur = r.tournament.progress.currentMatch;
   assert.equal(cur.id, first.id);
   assert.equal(cur.attempt, 2);
+  assert.equal(r.newMission, true, "made anew");
   assert.equal(cur.mission.fileName, first.mission.fileName);
-  assert.equal(cur.mission.generatedAtUtc, first.mission.generatedAtUtc);
+  assert.notEqual(cur.mission.generatedAtUtc, first.mission.generatedAtUtc);
+  assert.ok(startOk(cur.map.id, cur.start) && startOk(first.map.id, first.start));
+  assert.notDeepEqual(cur.start, first.start, "the last attempt's starts again");
   assert.deepEqual(cur.briefing, first.briefing);
   assert.equal(ai.calls, before, "the AI was asked for a retry");
+  if (HAS_MAPS) {
+    const file = await download(S, who, cur.mission);
+    const chk = spawnSync("dotnet", [SCXTOOL, "check-mission", file], { encoding: "utf8" });
+    assert.equal(chk.status, 0, chk.stdout + chk.stderr);
+  }
   r = await report(S, who, "defeat");
   assert.equal(r.tournament.progress.currentMatch.attempt, 3);
+  assert.notDeepEqual(r.tournament.progress.currentMatch.start, cur.start);
   assert.equal(r.tournament.progress.matches[0].losses, 2);
   r = await report(S, who, "victory");
   assert.equal(r.action, "next_match");
@@ -467,7 +483,7 @@ test("a tournament match on Neo Hall of Valhalla runs the island AI with air wav
         // joined on the ground: the script the level and style give (as the same match built alone), and no air waves
         const alone = path.join(S.ws, "..", `t144-alone-${m.id}.scx`);
         const b = spawnSync("dotnet", [SCXTOOL, "build-ladder-match", path.join(REPO, "scenarios", SC, "maps"), `${m.map}.scx`, path.dirname(alone), path.basename(alone),
-          "Terran", m.start.player, m.opponent.race, m.start.opponent, String(cur.strength.builtLevel), m.strength.style], { encoding: "utf8" });
+          "Terran", cur.start.player, m.opponent.race, cur.start.opponent, String(cur.strength.builtLevel), m.strength.style], { encoding: "utf8" });
         assert.equal(b.status, 0, b.stdout + b.stderr);
         assert.doesNotMatch(b.stdout, /\[섬\]/);
         assert.equal(tr.base, matchTriggers(alone).base, m.id);
@@ -719,4 +735,36 @@ test("the Docker image takes the tournament's data and maps (T170)", () => {
   const tracked = spawnSync("git", ["ls-files", `scenarios/${SC}`], { cwd: REPO, encoding: "utf8" }).stdout.split(/\r?\n/).filter(Boolean);
   assert.ok(tracked.includes(`scenarios/${SC}/scenario.json`), "scenario.json is not in Git");
   for (const m of DATA.tournament.maps) assert.ok(tracked.some(f => f.startsWith(`scenarios/${SC}/maps/`) && f.endsWith(".scx") && f.includes(m.id)), `${m.id} map is not in Git`);
+});
+
+test("new starts without a result: the match made again with other starts, the record and attempt kept; the server log survives overlapping builds (T182)", { skip: !enabled }, async () => {
+  const before = ai.calls;
+  const who = ["starts1", "starts2", "starts3"];
+  const firsts = [];
+  for (const w of who) firsts.push((await start(S, w, "Terran", NONE)).tournament.progress.currentMatch);
+  // three at once: each builds with the builder's log silenced for its own request only
+  const answers = await Promise.all(who.map(w => call(S.B, "POST", "/api/mission/new-starts", { headers: { ...user(w), ...NONE }, body: { scenarioId: SC } })));
+  answers.forEach((r, k) => {
+    assert.equal(r.status, 200, r.text);
+    assert.equal(r.json.newMission, true, r.json.message);
+    const cur = r.json.tournament.progress.currentMatch;
+    assert.equal(cur.id, firsts[k].id);
+    assert.equal(cur.attempt, 1, "the attempt counts only losses");
+    assert.equal(cur.mission.fileName, firsts[k].mission.fileName);
+    assert.notEqual(cur.mission.generatedAtUtc, firsts[k].mission.generatedAtUtc);
+    assert.ok(startOk(cur.map.id, cur.start));
+    assert.notDeepEqual(cur.start, firsts[k].start);
+    assert.equal(r.json.tournament.progress.results.length, 0, "no result recorded");
+  });
+  assert.equal(ai.calls, before, "the AI was asked");
+  // the log goes on after them (a later request's line is there)
+  await report(S, who[0], "victory", NONE);
+  await new Promise(r => setTimeout(r, 300));
+  const log = fs.readFileSync(S.logFile, "utf8");
+  assert.equal((log.match(/\[자리 바꾸기\] 대회/g) || []).length >= 3, true, "the new-starts lines");
+  assert.match(log.slice(log.lastIndexOf("[자리 바꾸기]")), /\[대회\] t1 승리/, "the server log stopped after the overlapping builds");
+  // no progress: as the other tournament calls
+  const none = await call(S.B, "POST", "/api/mission/new-starts", { headers: { ...user("starts-none"), ...NONE }, body: { scenarioId: SC } });
+  assert.equal(none.status, 404);
+  assert.equal(none.json.code, "no_progress");
 });

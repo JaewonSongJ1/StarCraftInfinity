@@ -105,10 +105,17 @@ public static partial class CampaignServer
             var record = state.Record(match.Id);
             if (outcome == "defeat")
             {
-                // the same match again: same mission file (as a war mission's retry)
+                // T182: the same match again, made anew with other starts (not the last pair); when that fails, the same file
                 record.Losses++;
+                var last = state.CurrentMission;
+                (string, string)? lastStarts = last?.PlayerStart != null && last.OpponentStart != null
+                    ? (last.PlayerStart, last.OpponentStart) : (match.Start.Player, match.Start.Opponent);
+                var again = BuildTournamentMatch(r, def, route, state, match, lastStarts);
+                bool remade = again.Error == null && again.Mission != null;
+                if (remade) state.CurrentMission = again.Mission;
+                else Console.WriteLine($"[대회] {match.Id} 재도전: 새 자리로 만들지 못해 같은 파일로 다시 합니다");
                 TournamentRepository.SaveState(workspaceRoot, state, userId);
-                WriteJson(ctx.Response, 200, TournamentAnswer("retry", def, state, rec));
+                WriteJson(ctx.Response, 200, TournamentAnswer("retry", def, state, rec, newMission: remade));
                 return true;
             }
 
@@ -212,8 +219,9 @@ public static partial class CampaignServer
     /// match's two objectives (TournamentBriefing), the gg with the opponent's id (T146), the data's gifts (T158). No AI.
     /// </summary>
     internal static MissionSpecBuilder.MissionSpec TournamentMatchSpec(TournamentDefinition def, TournamentRoute route, string race,
-        TournamentMatch match, string baseMapFile, string fileName)
+        TournamentMatch match, string baseMapFile, string fileName, (string Player, string Opponent)? starts = null)
     {
+        var (playerStart, opponentStart) = starts ?? (match.Start.Player, match.Start.Opponent);
         string title = TournamentBriefing.MatchName(def, match);
         int builtLevel = Math.Clamp(match.Strength.Tier, 1, LadderMatch.MaxLevel);
         // T146: the computer types gg with the opponent's in-game id (its name when the data has none); the last match decides the title
@@ -221,16 +229,18 @@ public static partial class CampaignServer
         // T158: units given to the computer at a game second from the match data (e.g. two Dropships at 8:00)
         var gifts = match.Strength.Gifts.Where(g => g.AtSeconds > 0 && g.UnitId is >= 0 and < 228 && g.Count > 0)
             .Select(g => new MissionSpecBuilder.GiftSpec { AtSeconds = (uint)g.AtSeconds, UnitId = (ushort)g.UnitId, Count = g.Count }).ToList();
-        var spec = LadderMatch.Spec(baseMapFile, fileName, title, race, match.Start.Player, match.Opponent.Race, match.Start.Opponent, builtLevel,
+        var spec = LadderMatch.Spec(baseMapFile, fileName, title, race, playerStart, match.Opponent.Race, opponentStart, builtLevel,
             match.Strength.Style, who, gifts, TournamentBriefing.Objectives(def, route, match));
         spec.Briefing.Steps = TournamentBriefing.ToSteps(def, route, match);
         return spec;
     }
 
-    /// <summary>A match's mission file (LadderMatch on the tournament's own map) with its briefing.</summary>
+    /// <summary>A match's mission file (LadderMatch on the tournament's own map) with its briefing; its starts drawn anew
+    /// (T182), not <paramref name="avoid"/> (a retry's last pair).</summary>
     private static TournamentBuild BuildTournamentMatch(RequestScope r, TournamentDefinition def, TournamentRoute route, TournamentState state,
-        TournamentMatch match)
+        TournamentMatch match, (string Player, string Opponent)? avoid = null)
     {
+        var starts = TournamentStarts.Pick(def, match, Random.Shared, avoid);
         string ws = r.WorkspaceRoot;
         var found = TournamentRepository.FindMap(ws, def, match.Map);
         bool simulated = found == null;
@@ -245,11 +255,12 @@ public static partial class CampaignServer
         var mission = new TournamentMissionRuntime
         {
             MatchId = match.Id, FileName = fileName, Simulated = simulated, BuiltLevel = builtLevel,
-            BaseMap = found?.File ?? "", GeneratedAtUtc = DateTime.UtcNow.ToString("o")
+            BaseMap = found?.File ?? "", GeneratedAtUtc = DateTime.UtcNow.ToString("o"),
+            PlayerStart = starts.Player, OpponentStart = starts.Opponent
         };
         if (!simulated)
         {
-            var spec = TournamentMatchSpec(def, route, state.Race, match, found!.Value.File, fileName);
+            var spec = TournamentMatchSpec(def, route, state.Race, match, found!.Value.File, fileName, starts);
             string? deployDir = null;
             if (!IsOnlineCloudMode)
             {
@@ -261,11 +272,9 @@ public static partial class CampaignServer
             string buildDir = Path.Combine(ws, "output", "building", Guid.NewGuid().ToString("N"));
             try
             {
-                var saved = Console.Out;
                 string builtPath;
-                Console.SetOut(TextWriter.Null);   // the builder's step log is long; the server log keeps one line
-                try { (builtPath, _) = MissionSpecBuilder.BuildFromSpec(spec, found.Value.Dir, buildDir, randomizeCorners: false); }
-                finally { Console.SetOut(saved); }
+                // the builder's step log is long; the server log keeps one line (this request only: QuietConsole)
+                using (QuietConsole.Begin()) (builtPath, _) = MissionSpecBuilder.BuildFromSpec(spec, found.Value.Dir, buildDir, randomizeCorners: false);
                 if (deployDir != null) DeployedMissionLog.Deploy(ws, r.UserId, def.Id, deployDir, builtPath);
                 mission.ScxSizeBytes = MirrorMissionToScenarioStore(ws, r.UserId, def.Id, builtPath, fileName);
             }
@@ -282,7 +291,7 @@ public static partial class CampaignServer
             mission.DownloadUrl = BuildMissionDownloadUrl(def.Id, fileName);
         }
         else DebugLog($"[대회] 맵 파일이 없어 {match.Id}의 .scx 생성을 건너뜀 (디버그 모의)");
-        Console.WriteLine($"[성능] 대회 경기 {def.Id} {match.Id} | 총 {sw.ElapsedMilliseconds}ms");
+        Console.WriteLine($"[성능] 대회 경기 {def.Id} {match.Id} | 시작 {starts.Player}·상대 {starts.Opponent} | 총 {sw.ElapsedMilliseconds}ms");
         return new(mission);
     }
 
@@ -327,11 +336,12 @@ public static partial class CampaignServer
         return new(rep.DurationFormatted, rep.Players.FirstOrDefault()?.Apm ?? 0, source);
     }
 
-    private static object TournamentAnswer(string action, TournamentDefinition def, TournamentState state, MatchReplay? rec) => new
+    private static object TournamentAnswer(string action, TournamentDefinition def, TournamentState state, MatchReplay? rec, bool? newMission = null) => new
     {
         ok = true,
         debug = _debugMode,
         action,
+        newMission,   // T182, retry only: true when the match was made anew with other starts (download it again), false: the same file
         tournament = TournamentView(def, state),
         duration = rec?.Duration,
         apm = rec?.Apm,
@@ -385,7 +395,8 @@ public static partial class CampaignServer
                 {
                     id = current.Id, stageName = current.StageName, set = current.Set, date = current.History.Date,
                     opponent = Side(current.Opponent), map = MapOf(current.Map),
-                    start = new { player = current.Start.Player, opponent = current.Start.Opponent },
+                    // T182: the starts of the file made (drawn each time); the data's in progress saved before
+                    start = new { player = state.CurrentMission?.PlayerStart ?? current.Start.Player, opponent = state.CurrentMission?.OpponentStart ?? current.Start.Opponent },
                     strength = new { tier = current.Strength.Tier, style = current.Strength.Style, builtLevel = state.CurrentMission?.BuiltLevel ?? Math.Clamp(current.Strength.Tier, 1, LadderMatch.MaxLevel) },
                     attempt = (state.Matches.FirstOrDefault(x => x.MatchId == current.Id)?.Losses ?? 0) + 1,
                     matchArgs = MatchArgs(def, route, current),
