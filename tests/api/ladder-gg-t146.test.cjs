@@ -53,7 +53,7 @@ function triggers(trig, str) {
     }
     for (let a = 0; a < 64; a++) {
       const o = t + 320 + a * 32, type = trig[o + 26];
-      if (type) acts.push({ type, text: str[trig.readUInt32LE(o + 4)], wav: str[trig.readUInt32LE(o + 8)], time: trig.readUInt32LE(o + 12), g2: trig.readUInt32LE(o + 20), n: trig[o + 27], u: trig.readUInt16LE(o + 24) });
+      if (type) acts.push({ type, text: str[trig.readUInt32LE(o + 4)], wav: str[trig.readUInt32LE(o + 8)], time: trig.readUInt32LE(o + 12), g2: trig.readUInt32LE(o + 20), script: trig.toString("latin1", o + 20, o + 24), n: trig[o + 27], u: trig.readUInt16LE(o + 24) });
     }
     out.push({ conds, acts, players: [...trig.subarray(t + 2372, t + 2380)] });
   }
@@ -106,7 +106,8 @@ test("a crushed computer types gg under its id in its colour with the chat sound
   // no defeat after the gg, and no trigger base after it
   const defeat = m.trig.find(t => t.acts.some(a => a.type === 2));
   assert.ok(sw(defeat, GG, false), "the player can lose after the gg");
-  const bases = m.trig.filter(t => t.acts.some(a => a.type === 44 && a.u === 106));   // T156: attack groups make units too
+  // T187: a base comes with the Area Town script (it builds the hall itself)
+  const bases = m.trig.filter(t => t.acts.some(a => a.type === 16 && /^[TZP]ARx$/.test(a.script)));
   assert.ok(bases.length >= 1 && bases.every(t => sw(t, GG, false)), "a base can come after the gg");
   // nor to a crushed computer: it needs more SCVs than the gg allows
   assert.ok(bases.every(t => t.conds.some(x => x.type === 2 && x.grp === 1 && x.u === 7 && x.cmp === 0 && x.amt === 3)), "a crushed computer gets a base");
@@ -136,8 +137,9 @@ test("without the computer's name a match ends as before, on destroying every bu
   const wins = victory(m);
   assert.equal(wins.length, 1);
   assert.deepEqual(wins[0].conds.map(c => [c.type, c.u, c.amt, c.cmp]), [[2, BUILDINGS, 0, 1]]);
-  // T179: the bases and defense buildings have switches of their own (from 100); none of the gg's
-  assert.ok(!m.trig.some(t => t.conds.some(c => c.type === 11 && c.sw >= 200) || t.acts.some(a => a.type === 13 && a.g2 >= 200)), "a gg switch without the gg");
+  // T179: the bases and defense buildings have switches of their own (from 100), the drops theirs (from 202); none of the gg's
+  const gg = s => s === 200 || s === 201;
+  assert.ok(!m.trig.some(t => t.conds.some(c => c.type === 11 && gg(c.sw)) || t.acts.some(a => a.type === 13 && gg(a.g2))), "a gg switch without the gg");
   assert.match(m.objectives, /상대의 건물을 모두 파괴하십시오/);
   assert.doesNotMatch(m.objectives, /GG/);
 });

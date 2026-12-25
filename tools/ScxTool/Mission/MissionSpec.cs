@@ -63,17 +63,11 @@ public static partial class MissionSpecBuilder
         /// <summary>T142: game seconds at which a computer gets its next base (natural first): a town hall and workers at
         /// the expansion, and the stock "Area Town" script there. Skipped while the player has units there.</summary>
         public List<uint> ExpandAtSeconds { get; set; } = new();
-        /// <summary>T142: workers each such base starts with.</summary>
+        /// <summary>T142: workers each such base gets once its town hall stands (the one that built it besides).</summary>
         public int ExpandWorkers { get; set; } = 6;
-        /// <summary>T179: how those bases come. "create" (default): the town hall made at the time (retried while a
-        /// critter or a unit stands in the way), its workers once it stands. "worker": one worker made at the spot and the
-        /// stock "Area Town" script run there, which builds the town hall itself (TARx: build 1 Command Center), with
-        /// the hall's price given; made as "create" <see cref="ExpandFallbackSeconds"/> later when there is still none.</summary>
-        public string ExpandMode { get; set; } = "create";
-        /// <summary>T179: seconds after its time that a base not built by the computer is made after all ("worker" mode).</summary>
-        public uint ExpandFallbackSeconds { get; set; } = 150;
-        /// <summary>T179: defense buildings (and siege tanks) made at the computer's main and natural at set times while
-        /// the player sees nothing there; each made once (a destroyed one does not come back).</summary>
+        /// <summary>T179, T187: defense buildings made at the computer's bases at set times while the player sees nothing
+        /// there, each once (a destroyed one does not come back), and only while the base has fewer of that kind than
+        /// planned up to it (the computer's own count).</summary>
         public List<DefenseSpec> Defenses { get; set; } = new();
         /// <summary>T149: when this computer's start and the player's are not joined on the ground (an island map), this AI
         /// script runs instead (the melee scripts have an island program: transports and air units), and the air waves come.</summary>
@@ -90,6 +84,8 @@ public static partial class MissionSpecBuilder
         /// <summary>T156, T158: a drop with transports given to the computer (on any map), as the AI scripts of ground
         /// maps never use transports; null none.</summary>
         public DropSpec? OpeningDrop { get; set; }
+        /// <summary>T187: drops through the game (terran: two Dropships with troops made at the main), on any map.</summary>
+        public List<DropSpec> Raids { get; set; } = new();
         /// <summary>T158: units the computer gets at its main at a game second, while its main stands (e.g. two Dropships
         /// at 8:00); not at the start, so nothing flies in early.</summary>
         public List<GiftSpec> Gifts { get; set; } = new();
@@ -172,7 +168,8 @@ public static partial class MissionSpecBuilder
     public class DefenseSpec
     {
         public uint AtSeconds { get; set; }
-        /// <summary>"main" or "natural" (the first trigger base's spot; only once a town hall stands there).</summary>
+        /// <summary>"main", "natural" (the first trigger base's spot) or "third" (the second's; T187); the last two only
+        /// once a town hall stands there.</summary>
         public string Base { get; set; } = "main";
         /// <summary>"front" (the way out towards the player) or "mineral" (by the mineral line).</summary>
         public string Spot { get; set; } = "front";
@@ -204,6 +201,10 @@ public static partial class MissionSpecBuilder
         public ushort Transport { get; set; } = 11;
         public List<List<WaveUnit>> Loads { get; set; } = new();
         public bool OwnTransports { get; set; }
+        /// <summary>T187: a drop of the game's course (made transports): only while fewer than
+        /// MissionSpecBuilder.DropshipCap transports fly, while the computer still has workers, and it lands at the spots
+        /// in an order turned by one each time, so it does not come to the same place.</summary>
+        public bool Raid { get; set; }
     }
 
     /// <summary>T146: who concedes and what the screen shows: a chat-like line in the loser's colour, then the announcer's line.</summary>

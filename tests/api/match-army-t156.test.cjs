@@ -70,6 +70,8 @@ const suicides = m => m.trig.filter(t => t.acts.some(a => a.type === 15 && a.scr
 const squads = m => m.trig.filter(t => t.players[1] === 1 && t.acts.length >= 4 && t.acts.every(a => a.type === 44 || (a.type === 46 && a.n === 2))
   && t.acts.some(a => a.type === 46) && !t.conds.some(c => c.type === 11 && c.sw >= 202));
 const sends = m => m.trig.filter(t => t.acts.some(a => a.type === 13 && a.g2 >= 202 && a.n === 4));
+// T187: a drop of the game's course keeps the transports flying at once to a cap (Command at most)
+const isRaid = t => t.conds.some(c => c.type === 2 && c.cmp === 1 && (c.u === 11 || c.u === 69));
 const landings = m => m.trig.filter(t => t.conds.some(c => c.type === 11 && c.sw >= 202 && c.cmp === 2));
 
 // T158: the share of the full group the first, second and later groups bring (rounded up)
@@ -94,8 +96,11 @@ test("on a ground map each attack time from 7:00 brings a mixed group from the c
     assert.ok(sw(t, GG, false));
   });
   assert.deepEqual(sq.slice(0, 2).map(t => Object.fromEntries(t.acts.filter(a => a.type === 44).map(a => [a.u, a.n]))), [{ 0: 6, 5: 2, 34: 2 }, { 0: 9, 5: 3, 34: 3 }]);
-  assert.match(m.out, new RegExp(`\\[조합\\] P2: 공격 때마다 조합 병력 ${sq.length}번`));
-  assert.equal(sends(m).length, 0, "no drop without start transports on a ground map");
+  // T187: and the insane AI's early attack: 16 Marines at 6:00 on level 7 (the same trigger kind, two actions)
+  const rush = m.trig.filter(t => t.players[1] === 1 && t.acts.length === 2 && t.acts[0].type === 44 && t.acts[1].type === 46 && t.acts[1].n === 2 && !t.conds.some(c => c.type === 11 && c.sw >= 202));
+  assert.deepEqual(rush.map(t => [at(t), t.acts[0].u, t.acts[0].n]), [[360, 0, 16]]);
+  assert.match(m.out, new RegExp(`\\[조합\\] P2: 공격 때마다 조합 병력 ${sq.length + 1}번`));
+  assert.ok(sends(m).every(isRaid), "only the drops of the game's course on a ground map without start transports");
 
   // zerg and protoss groups; the 4:30 and 7:00 rush attacks bring none (its own units only); levels 1-3 have none
   const z = squads(build("neo_jungle_story.scx", "T156_z8.scx", ["Terran", "SW", "Zerg", "NE", "8", "rush"]));
@@ -119,10 +124,10 @@ test("attacks are fewer and bigger: level 8 every four minutes, a rush attack ne
 
 test("on an island map the attacks from 9:00 are drops into the player's main, without escort, growing from 2 transports; each transport that arrives brings its load (T156, T158)", { skip: !enabled }, () => {
   const m = build("neo_hall_of_valhalla.scx", "T156_v6.scx", ["Zerg", "NW", "Terran", "SE", "6", "standard", "결승", "--ai-name=상대"]);
-  assert.match(m.out, /\[드랍\] P2: 드랍 \d+번, 내릴 자리 3곳/);
+  assert.match(m.out, /\[드랍\] P2: 드랍 \d+번\(게임 내내 \d+번\), 내릴 자리 4곳/);
   const human = m.all.find(u => u.owner === 0 && u.id === 131), ai = m.all.find(u => u.owner === 1 && u.id === 106);
   const resources = m.all.filter(u => [176, 177, 178, 188].includes(u.id));
-  const s = sends(m), l = landings(m);
+  const s = sends(m).filter(t => !isRaid(t)), l = landings(m);
   // where each drop flies: its transports, made at the computer's start, move from there
   const goTo = t => { const ships = t.acts.find(a => a.type === 44 && a.u === 11); return t.acts.find(a => a.type === 46 && a.u === 11 && a.loc === ships.loc).g2; };
   const spots = [...new Set(s.map(goTo))];
@@ -135,7 +140,8 @@ test("on an island map the attacks from 9:00 are drops into the player's main, w
   }
   const times = [...new Set(s.map(at))];
   assert.deepEqual(times, suicides(m).filter(t => t >= 540), "a drop at each attack time from 9:00");
-  assert.match(m.out, new RegExp(`드랍 ${times.length}번`));
+  const raids = new Set(sends(m).filter(isRaid).map(at)).size;
+  assert.match(m.out, new RegExp(`드랍 ${times.length + raids}번\\(게임 내내 ${raids}번\\)`));
   for (const t of s) {
     const T = at(t), k = times.indexOf(T), ships = t.acts.find(a => a.type === 44 && a.u === 11), home = ships.loc;
     // 2 transports first, one more each drop, up to 3, from 15:00 4 (level 6)
@@ -177,7 +183,8 @@ test("on an island map the attacks from 9:00 are drops into the player's main, w
   const p = build("neo_hall_of_valhalla.scx", "T156_p7.scx", ["Zerg", "NW", "Protoss", "SE", "7"]);
   const late = landings(p).filter(x => at(x) >= 900).map(x => Object.fromEntries(x.acts.filter(a => a.type === 44).map(a => [a.u, a.n])));
   assert.ok(late.some(x => x[65] === 4) && late.some(x => x[68] === 1 && x[65] === 2), JSON.stringify(late.slice(0, 4)));
-  assert.ok(sends(p).every(t => t.acts.some(a => a.type === 44 && a.u === 69)));
+  assert.ok(sends(p).length > 0 && sends(p).every(t => t.acts.some(a => a.type === 44 && a.u === 69)));
+  assert.ok(!sends(p).some(isRaid), "protoss gets no drops of the game's course (T187)");
 });
 
 test("gifts: two Dropships made at the computer's main at 8:00 while it stands, and one small drop with them at 9:00, on any map (T158)", { skip: !enabled }, () => {
@@ -214,11 +221,11 @@ test("gifts: two Dropships made at the computer's main at 8:00 while it stands, 
       for (const x of lands) assert.deepEqual(Object.fromEntries(x.acts.filter(a => a.type === 44).map(a => [a.u, a.n])), { 0: 3, 34: 1 });
     }
   }
-  // without gifts: no dropship and no drop on a ground map
+  // without gifts: no dropship at the start and no gift drop on a ground map; T187: the drops of the game's course only
   const none = build("neo_jungle_story.scx", "T158_g_none.scx", ["Zerg", "SW", "Terran", "NE", "7", "standard", "결승", "--ai-name=임요환"]);
   assert.equal(none.all.filter(u => u.owner === 1 && u.id === 11).length, 0);
-  assert.ok(!none.trig.some(t => t.acts.some(a => a.type === 44 && a.u === 11)));
-  assert.equal(sends(none).length, 0);
+  assert.ok(sends(none).length > 0 && sends(none).every(isRaid));
+  assert.ok(sends(none).every(t => at(t) >= 600), "none before 10:00 without a gift drop");
 });
 
 test("the match data gives the dropships at 8:00 to the final's six matches against the Terran champion, by a data field (T156, T158)", () => {
@@ -229,8 +236,12 @@ test("the match data gives the dropships at 8:00 to the final's six matches agai
       assert.ok(!("startUnits" in m.strength), `${m.id}: the old field`);
       const g = m.strength.gifts || [];
       if (m.stage === "final" && m.opponent.name === champion && race !== "Terran")
+      {
         assert.deepEqual(g.map(u => [u.atSeconds, u.unitId, u.count]), [[480, 11, 2]], m.id);
-      else assert.equal(g.length, 0, `${m.id} has gifts`);
+        // T187: drops through the game more often than the other terrans (by level: 3:45 from the final)
+        assert.equal(m.strength.dropEverySeconds, 150, m.id);
+      }
+      else { assert.equal(g.length, 0, `${m.id} has gifts`); assert.ok(!("dropEverySeconds" in m.strength), `${m.id} drop interval`); }
     }
   // the code knows no player
   for (const f of ["tools/ScxTool/LadderMatch.cs", "tools/ScxTool/MissionSpecBuilder.cs", "tools/ScxTool/Server/Api/TournamentEndpoints.cs", "tools/ScxTool/Tournament/TournamentModels.cs"])

@@ -215,7 +215,7 @@ public static partial class CampaignServer
         var gifts = match.Strength.Gifts.Where(g => g.AtSeconds > 0 && g.UnitId is >= 0 and < 228 && g.Count > 0)
             .Select(g => new MissionSpecBuilder.GiftSpec { AtSeconds = (uint)g.AtSeconds, UnitId = (ushort)g.UnitId, Count = g.Count }).ToList();
         var spec = LadderMatch.Spec(baseMapFile, fileName, title, race, playerStart, match.Opponent.Race, opponentStart, builtLevel,
-            match.Strength.Style, who, gifts, TournamentBriefing.Objectives(def, route, match));
+            match.Strength.Style, who, gifts, TournamentBriefing.Objectives(def, route, match), match.Strength.DropEverySeconds);
         spec.Briefing.Steps = TournamentBriefing.ToSteps(def, route, match);
         return spec;
     }

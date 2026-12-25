@@ -1,7 +1,7 @@
 // T149: on a map whose starts are not joined on the ground (Neo Hall of Valhalla 2.0: cliffs close every main), the
 // computer runs the melee script, whose island program builds transports and air units, instead of the campaign
 // insane script, which has none; and at its attack times air units made at its main fly at the player's start.
-// Maps joined on the ground keep the insane script and get no air waves.
+// Maps joined on the ground get no air waves. T187: they run the melee script too (every level from 2).
 "use strict";
 
 const test = require("node:test");
@@ -55,11 +55,14 @@ const baseScript = m => m.trig.flatMap(t => t.acts).find(a => a.type === 16 && /
 const AIR = new Set([8, 12, 43, 44, 47, 62, 70]);
 // an air wave flying alone: made, then sent to attack (T156: a wave at a drop's time flies with the drop instead)
 const waves = m => m.trig.filter(t => t.acts.length === 2 && t.acts[0].type === 44 && AIR.has(t.acts[0].u) && t.acts[1].type === 46 && t.acts[1].n === 2);
-// T156: the drops' send triggers (a drop switch set, transports made), the first spot's for each time
-function sends(m) {
+// T156: the drops' send triggers (a drop switch set, transports made), the first spot's for each time. T187: the drops
+// of the game's course (raids) apart: their send triggers keep the transports flying at once to a cap (Command at most)
+const isRaid = t => t.conds.some(c => c.type === 2 && c.cmp === 1 && (c.u === 11 || c.u === 69));
+function sends(m, raids = false) {
   const byTime = new Map();
   for (const t of m.trig) {
     if (!t.acts.some(a => a.type === 13 && a.g2 >= 202) || !t.acts.some(a => a.type === 44 && (a.u === 11 || a.u === 69))) continue;
+    if (isRaid(t) !== raids) continue;
     const at = t.conds.find(c => c.type === 12 && c.cmp === 0).amt;
     if (!byTime.has(at)) byTime.set(at, t);
   }
@@ -77,6 +80,10 @@ test("on Neo Hall of Valhalla the computer runs the melee script's island progra
   // the player has nothing there, within five minutes, before a gg
   const attacks = m.trig.filter(t => t.acts.some(a => a.type === 15 && a.script === "Suic")).map(t => t.conds[0].amt);
   assert.deepEqual([...sends(m).keys()], attacks.filter(t => t >= 540));
+  // T187: terran drops through the game as well, never before 8:00 nor within 1:30 of an island drop
+  const raids = [...sends(m, true).keys()];
+  assert.ok(raids.length >= 3, JSON.stringify(raids));
+  assert.ok(raids.every(r => r >= 480 && attacks.filter(t => t >= 540).every(t => Math.abs(t - r) >= 90)), JSON.stringify(raids));
   for (const [at, t] of sends(m)) {
     const ship = t.acts.find(a => a.type === 44 && a.u === 11);
     assert.equal(t.players[1], 1, "the computer's trigger");
@@ -87,7 +94,7 @@ test("on Neo Hall of Valhalla the computer runs the melee script's island progra
   }
 });
 
-test("zerg keeps its air waves from 12:00 only; protoss none; none below level 4; a ground map keeps the insane script (T149, T158)", { skip: !enabled }, () => {
+test("zerg keeps its air waves from 12:00 only; protoss none; none below level 4; a ground map has no air waves (T149, T158, T187)", { skip: !enabled }, () => {
   const z = build("neo_hall_of_valhalla.scx", "T149_z8.scx", ["Terran", "NW", "Zerg", "SE", "8"]);
   assert.equal(baseScript(z), "ZMCx");
   // level 8: 6 Mutalisks, from 15:00 2 Guardians and a Devourer; nothing before 12:00
@@ -103,9 +110,9 @@ test("zerg keeps its air waves from 12:00 only; protoss none; none below level 4
   const low = build("neo_hall_of_valhalla.scx", "T149_z3.scx", ["Terran", "SW", "Zerg", "NE", "3"]);
   assert.equal(baseScript(low), "ZMCx");
   assert.equal(waves(low).length, 0);
-  // joined on the ground: as before
+  // joined on the ground: no air waves (T187: the melee script on every level)
   const j = build("neo_jungle_story.scx", "T149_j7.scx", ["Zerg", "SW", "Terran", "NE", "7"]);
-  assert.equal(baseScript(j), "TSUx");
+  assert.equal(baseScript(j), "TMCx");
   assert.equal(waves(j).length, 0);
   assert.doesNotMatch(j.out, /\[섬\]/);
 });

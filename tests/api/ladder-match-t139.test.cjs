@@ -74,11 +74,15 @@ test("a 1:1 match starts each side with its main building, four workers and 50 m
   assert.doesNotMatch(m.verify, /c12\(/, "a level 1 computer gets nothing by the clock");
 });
 
-test("higher levels add the insane script, resources each minute and timed attacks; a style shifts them (T139)", { skip: !enabled }, () => {
+test("higher levels add resources each minute and timed attacks; a style shifts them; the melee script on every level (T139, T187)", { skip: !enabled }, () => {
   const l5 = build("T139_match_l5.scx", ["Zerg", "SW", "Terran", "NE", "5", "rush"]);
   // the base script runs at the computer's start (action 16); the attack script without a location (action 15),
   // as real maps run "Suic" (T139 review)
-  assert.match(l5.verify, /RunAI\('TSUx', loc=\d+\)/);
+  // T187: the melee script on every level (the user's choice), with more to start with; --ai=insane keeps the old one
+  assert.match(l5.verify, /RunAI\('TMCx', loc=\d+\)/);
+  assert.match(l5.verify, /SetRes\(P2, 450, type=0\); SetRes\(P2, 100, type=1\); RunAI\('TMCx'/);
+  const old = build("T139_match_l5i.scx", ["Zerg", "SW", "Terran", "NE", "5", "rush", "x", "--ai=insane"]);
+  assert.match(old.verify, /RunAI\('TSUx', loc=\d+\)/);
   assert.match(l5.verify, /RunAI\('Suic'\)/);
   assert.doesNotMatch(l5.verify, /RunAI\('Suic', loc=/);
   const actions = actionTypes(l5.file);
@@ -90,7 +94,7 @@ test("higher levels add the insane script, resources each minute and timed attac
   // the attacks of level 5, with the rush style's two early ones
   const attacks = lines.filter(l => /Suic/.test(l)).map(l => Number(l.match(/amt=(\d+)/)[1]));
   assert.deepEqual(attacks, [270, 420, 660, 900, 1140, 1380]);
-  // the macro style keeps the melee AI and attacks three minutes later
+  // the macro style attacks three minutes later
   const macro = build("T139_match_l4m.scx", ["Protoss", "NW", "Terran", "SE", "4", "macro"]);
   assert.match(macro.verify, /RunAI\('TMCx'/);
   const late = macro.verify.split(/\r?\n/).filter(l => /Suic/.test(l)).map(l => Number(l.match(/amt=(\d+)/)[1]));

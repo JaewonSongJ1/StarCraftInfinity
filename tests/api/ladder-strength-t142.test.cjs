@@ -60,29 +60,25 @@ function build(name, args) {
   return { out: r.out, s, trig: triggers(s.TRIG), all: units(s.UNIT) };
 }
 
-// T156: attack groups also make units; a base is the trigger that runs Area Town. T179: that one gives the workers once
-// the town hall stands; the hall is made by its own triggers. T184: by one trigger over its window, only
-// when its box is empty, never repeated (a failed Create Unit shows the game's error text)
+// T187: a base is the trigger that runs Area Town at the spot with a worker and the hall's price: the town builds its own
+// hall (a hall made by trigger before the script brought a second one). Once, only when the hall's box is empty (T184);
+// the workers come by another trigger once the hall stands. No town hall is made by trigger.
 const expansions = m => m.trig.filter(t => t.acts.some(a => a.type === 16 && /^[TZP]ARx$/.test(a.script)));
 const HALLS = [106, 131, 154];
 const makers = m => m.trig.filter(t => t.acts.some(a => a.type === 44 && HALLS.includes(a.u)));
-// the first try of each base, in the bases' order
-const firstTries = m => { const seen = new Set(); return makers(m).filter(t => { const l = t.acts.find(a => a.type === 44).loc; if (seen.has(l)) return false; seen.add(l); return true; }); };
 const CRITTERS = [89, 90, 93, 94, 95, 96];
 
-test("a computer gets its natural and later bases by trigger, only where and when it fits (T142)", { skip: !enabled }, () => {
+test("a computer gets its natural and later bases by trigger, only where and when it fits (T142, T187)", { skip: !enabled }, () => {
   const m = build("T142_l8.scx", ["Zerg", "SW", "Terran", "NE", "8"]);
   const ex = expansions(m);
   assert.ok(ex.length >= 2, `${ex.length} bases on ${MAP}\n${m.out}`);
   const ai = m.all.find(u => u.owner === 1 && u.id === 106), human = m.all.find(u => u.owner === 0 && u.id === 131);
   const resources = m.all.filter(u => [176, 177, 178, 188].includes(u.id));
-  const times = [210, 510, 840, 1200];
+  // T187: the level's times two minutes later (the melee AI takes bases itself first)
+  const times = [330, 630, 960, 1320];
   const spots = [];
-  const mk = firstTries(m);
-  assert.equal(mk.length, ex.length);
-  assert.equal(makers(m).length, ex.length, "one trigger makes each base");
-  ex.forEach((staff, k) => {
-    const t = mk[k];
+  assert.equal(makers(m).length, 0, "no town hall made by trigger");
+  ex.forEach((t, k) => {
     assert.equal(t.players[1], 1, "the computer's trigger");
     const at = t.conds.filter(c => c.type === 12);
     // its time and the five minutes after it
@@ -97,27 +93,28 @@ test("a computer gets its natural and later bases by trigger, only where and whe
     const mine = t.conds.find(c => c.type === 3 && c.grp === 1 && c.cmp === 1);
     assert.ok(none && none.u === ANY_UNIT && none.cmp === 1 && none.amt === 0, JSON.stringify(t.conds));
     assert.ok(mine && mine.u === BUILDINGS && mine.amt === 0 && mine.loc === none.loc, JSON.stringify(t.conds));
-    // T184: a command center at the town hall's box, made only when nothing of any player stands in it, once;
-    // in each third of the window the spot cleared once (critters removed, the computer's units sent to its main); the insane
-    // computer may hold more hatcheries in its main, so no count of town halls (only the melee one, match-defense-t179)
-    const hq = t.acts.find(a => a.type === 44);
-    assert.deepEqual([hq.g1, hq.u, hq.n], [1, 106, 1]);
-    assert.deepEqual(t.acts.map(a => a.type), [44], "only the create");
-    for (const slot of [0, 1]) assert.ok(t.conds.some(c => c.type === 3 && c.grp === slot && c.u === ANY_UNIT && c.cmp === 1 && c.amt === 0 && c.loc === hq.loc), `empty of P${slot + 1}`);
-    const clears = m.trig.filter(x => x.acts.some(a => a.type === 46 && a.u === 230 && a.loc === hq.loc && a.g2 === main.loc && a.n === 0));
-    assert.deepEqual(clears.map(x => x.conds.find(c => c.type === 12 && c.cmp === 0).amt), [times[k], times[k] + 100, times[k] + 200], "cleared once in each third");
-    for (const x of clears) assert.deepEqual(x.acts.filter(a => a.type === 25).map(a => [a.g1, a.u, a.loc, a.n]), CRITTERS.map(c => [11, c, hq.loc, 0]));
-    assert.ok(!m.trig.some(x => x.acts.some(a => a.type === 44 && a.loc === hq.loc && a.u === 106) && x.acts.some(a => a.type === 3)), "a create repeated");
-    assert.ok(!t.conds.some(c => c.type === 2 && c.u === 106), "no count of town halls");
+    // T187: an SCV, the command center's price and Area Town (action 16, as the campaign maps) at the town hall's box,
+    // only when nothing of any player stands in it, once (a switch); in each third of the window the spot cleared once
+    // (critters removed, the computer's units sent to its main); the melee computer not when it holds that many halls
+    const script = t.acts.find(a => a.type === 16), scv = t.acts.find(a => a.type === 44), price = t.acts.find(a => a.type === 26);
+    assert.deepEqual([script.script, scv.g1, scv.u, scv.n, scv.loc], ["TARx", 1, 7, 1, script.loc]);
+    assert.deepEqual([price.g1, price.g2], [1, 400]);
+    const hall = script.loc;
+    for (const slot of [0, 1]) assert.ok(t.conds.some(c => c.type === 3 && c.grp === slot && c.u === ANY_UNIT && c.cmp === 1 && c.amt === 0 && c.loc === hall), `empty of P${slot + 1}`);
     const made = t.conds.find(c => c.type === 11 && c.cmp === 3).sw;
-    // once it stands: six SCVs there and Area Town (action 16, as the campaign maps), once
-    assert.ok(staff.conds.some(c => c.type === 3 && c.grp === 1 && c.u === 106 && c.amt === 1 && c.cmp === 0 && c.loc === hq.loc));
-    assert.ok(staff.conds.some(c => c.type === 11 && c.sw === made && c.cmp === 3));
-    assert.ok(staff.acts.some(a => a.type === 13 && a.g2 === made && a.n === 4), "the made switch set");
-    assert.ok(!staff.acts.some(a => a.type === 3), "the workers come once");
-    const workers = staff.acts.find(a => a.type === 44), script = staff.acts.find(a => a.type === 16);
-    assert.deepEqual([workers.g1, workers.u, workers.n, workers.loc], [1, 7, 6, hq.loc]);
-    assert.deepEqual([script.script, script.loc], ["TARx", hq.loc]);
+    assert.ok(t.acts.some(a => a.type === 13 && a.g2 === made && a.n === 4), "the made switch set");
+    assert.ok(!t.acts.some(a => a.type === 3), "run once");
+    assert.ok(t.conds.some(c => c.type === 2 && c.grp === 1 && c.u === 106 && c.cmp === 1 && c.amt === k + 1), "the melee computer's halls counted");
+    const clears = m.trig.filter(x => x.acts.some(a => a.type === 46 && a.u === 230 && a.loc === hall && a.g2 === main.loc && a.n === 0));
+    assert.deepEqual(clears.map(x => x.conds.find(c => c.type === 12 && c.cmp === 0).amt), [times[k], times[k] + 100, times[k] + 200], "cleared once in each third");
+    for (const x of clears) assert.deepEqual(x.acts.filter(a => a.type === 25).map(a => [a.g1, a.u, a.loc, a.n]), CRITTERS.map(c => [11, c, hall, 0]));
+    // once a command center stands round the spot: six SCVs, once
+    const staff = m.trig.find(x => x.conds.some(c => c.type === 11 && c.sw === made && c.cmp === 2) && x.acts.some(a => a.type === 44 && a.u === 7));
+    assert.ok(staff.conds.some(c => c.type === 3 && c.grp === 1 && c.u === 106 && c.amt === 1 && c.cmp === 0 && c.loc === none.loc));
+    assert.ok(!staff.acts.some(a => a.type === 3 || a.type === 16), "the workers come once, no second script");
+    const workers = staff.acts.find(a => a.type === 44);
+    assert.deepEqual([workers.g1, workers.u, workers.n, workers.loc], [1, 7, 6, hall]);
+    const hq = { loc: hall };
     const big = loc(m.s.MRGN, hq.loc), area = loc(m.s.MRGN, none.loc);
     // T184: the town hall's 4 by 3 tiles and two tiles round them
     assert.deepEqual([big.r - big.l, big.b - big.t], [256, 224], "a town hall's 4 by 3 tiles and 2 round");
@@ -141,15 +138,15 @@ test("a computer gets its natural and later bases by trigger, only where and whe
   assert.equal(Math.min(...d), d[0]);
 });
 
-test("each race gets its own town hall, workers and Area Town script; level 1 gets none (T142)", { skip: !enabled }, () => {
+test("each race gets its own worker, price and Area Town script; level 1 gets none (T142, T187)", { skip: !enabled }, () => {
+  // T187: a worker and the hall's price with the script (a drone becomes the hatchery); no hall made by trigger
   const zm = build("T142_z2.scx", ["Terran", "NW", "Zerg", "SE", "2"]), z = expansions(zm);
   assert.equal(z.length, 1);
-  assert.deepEqual(makers(zm)[0].acts.filter(a => a.type === 44).map(a => [a.u, a.n]), [[131, 1]]);
-  assert.deepEqual(z[0].acts.filter(a => a.type === 44 || a.type === 16).map(a => a.type === 16 ? a.script : [a.u, a.n]), [[41, 6], "ZARx"]);
-  assert.equal(makers(zm)[0].conds.find(c => c.type === 12 && c.cmp === 0).amt, 390);
+  assert.equal(makers(zm).length, 0);
+  assert.deepEqual(z[0].acts.filter(a => a.type === 44 || a.type === 26 || a.type === 16).map(a => a.type === 16 ? a.script : a.type === 26 ? ["$", a.g2] : [a.u, a.n]), [[41, 1], ["$", 300], "ZARx"]);
+  assert.equal(z[0].conds.find(c => c.type === 12 && c.cmp === 0).amt, 390 + 120);
   const pm = build("T142_p3.scx", ["Zerg", "SW", "Protoss", "NE", "3"]), p = expansions(pm);
-  assert.deepEqual(makers(pm)[0].acts.filter(a => a.type === 44).map(a => [a.u, a.n]), [[154, 1]]);
-  assert.deepEqual(p[0].acts.filter(a => a.type === 44 || a.type === 16).map(a => a.type === 16 ? a.script : [a.u, a.n]), [[64, 6], "PARx"]);
+  assert.deepEqual(p[0].acts.filter(a => a.type === 44 || a.type === 26 || a.type === 16).map(a => a.type === 16 ? a.script : a.type === 26 ? ["$", a.g2] : [a.u, a.n]), [[64, 1], ["$", 400], "PARx"]);
   assert.equal(expansions(build("T142_t1.scx", ["Zerg", "SW", "Terran", "NE", "1"])).length, 0, "the melee AI expands itself");
 });
 

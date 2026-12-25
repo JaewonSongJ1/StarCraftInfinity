@@ -1,10 +1,9 @@
 // T179: the user played the final's test maps: the computer's defense was far too thin, and its bases "appeared"
 // (one did not, a critter in the way).
-//   - defense at the computer's main and natural: bunkers with marines, missile turrets and siege tanks (terran),
-//     sunken and spore colonies (zerg), photon cannons in a pylon's power (protoss), more each stage; each comes once
-//     while the player sees nothing there and is tried again while its spot is taken
-//   - a base's town hall is tried again while it is not there (critters removed, the computer's units sent home), its
-//     workers come once it stands; "worker" mode lets the Area Town script build the hall, "melee" the melee script
+//   - defense at the computer's bases: bunkers with marines and missile turrets (terran), sunken and spore colonies
+//     (zerg), photon cannons by a pylon (protoss), more each stage; each comes once while the player sees nothing there
+// T187: the bases (natural, third) first, then the main; mostly ground defense; each only while the base has fewer of
+// its kind (what the melee AI built counts). The melee AI on every level; a base by the Area Town script with a worker.
 "use strict";
 
 const test = require("node:test");
@@ -71,25 +70,33 @@ const firstOfEach = list => { const seen = new Set(); return list.filter(t => { 
 const makers = (m, uid) => firstOfEach(creates(m, uid));
 const centre = (m, n) => { const b = loc(m.s.MRGN, n); return { x: (b.l + b.r) / 2, y: (b.t + b.b) / 2 }; };
 
-test("defense at the computer's main grows each stage: the round of 16 one bunker and one turret, the final more with siege tanks (T179)", { skip: !enabled }, () => {
+test("defense grows each stage, at the natural and the third first, then the main; each only while that base has fewer of its kind (T179, T187)", { skip: !enabled }, () => {
   const two = build("neo_jungle_story.scx", "T179_t2.scx", ["Zerg", "SW", "Terran", "NE", "2"]);
-  assert.match(two.out, /\[방어\] P2: 본진 2\/2/);
-  assert.equal(makers(two, 125).length, 1);
-  assert.equal(makers(two, 124).length, 1);
+  assert.match(two.out, /\[방어\] P2: 앞마당 1\/1, 본진 1\/1/);
+  assert.equal(makers(two, 125).length, 2);
+  assert.equal(makers(two, 124).length, 0);
   const eight = build("neo_jungle_story.scx", "T179_t8.scx", ["Zerg", "SW", "Terran", "NE", "8", "rush"]);
   const count = m => DEFENSE.reduce((n, u) => n + makers(m, u).length, 0);
   const five = build("neo_jungle_story.scx", "T179_t5.scx", ["Zerg", "SW", "Terran", "NE", "5"]);
   assert.ok(count(two) < count(five) && count(five) < count(eight), `${count(two)} ${count(five)} ${count(eight)}`);
-  assert.ok(eight.trig.filter(t => t.acts.some(a => a.type === 44 && a.u === 30)).length >= 2, "siege tanks");
+  // T187: no siege tanks (the timed all-out attack would take them along)
+  assert.equal(eight.trig.filter(t => t.acts.some(a => a.type === 44 && a.u === 30)).length, 0, "siege tanks");
   assert.equal(build("neo_jungle_story.scx", "T179_t1.scx", ["Zerg", "SW", "Terran", "NE", "1"]).trig.filter(t => t.acts.some(a => a.type === 44 && DEFENSE.includes(a.u))).length, 0, "level 1 none");
+  assert.match(eight.out, /\[방어\] P2: 앞마당 5\/5, 두 번째 멀티 3\/3, 본진 4\/4/);
 
   const ai = eight.all.find(u => u.owner === 1 && u.id === 106);
+  const byBase = new Map();
   for (const uid of [124, 125]) for (const t of makers(eight, uid)) {
     const make = t.acts.find(a => a.type === 44 && a.u === uid);
     // only while the player has nothing round that base, its main stands, before the gg; ten minutes from its time,
     // by one trigger (T184)
-    assert.ok(t.conds.some(c => c.type === 3 && c.grp === 0 && c.u === ANY_UNIT && c.amt === 0 && c.cmp === 1));
+    const watch = t.conds.find(c => c.type === 3 && c.grp === 0 && c.u === ANY_UNIT && c.amt === 0 && c.cmp === 1);
+    assert.ok(watch);
     assert.ok(t.conds.some(c => c.type === 3 && c.grp === 1 && c.u === BUILDINGS && c.amt === 1 && c.cmp === 0));
+    // T187: the base (its watched box) has fewer of this kind than planned up to this one: the computer's own count
+    const fewer = t.conds.find(c => c.type === 3 && c.grp === 1 && c.u === uid && c.cmp === 1 && c.loc === watch.loc);
+    assert.ok(fewer, JSON.stringify(t.conds));
+    (byBase.get(`${watch.loc}:${uid}`) ?? byBase.set(`${watch.loc}:${uid}`, []).get(`${watch.loc}:${uid}`)).push([at(t), fewer.amt]);
     const tries = creates(eight, uid).filter(x => x.acts.find(a => a.type === 44).loc === make.loc);
     assert.deepEqual(tries.map(x => [at(x), x.conds.find(c => c.type === 12 && c.cmp === 1).amt]), [[at(t), at(t) + 600]]);
     for (const x of tries) {
@@ -115,61 +122,62 @@ test("defense at the computer's main grows each stage: the round of 16 one bunke
       assert.ok(once.acts.some(a => a.type === 16 && a.script === "EnBk" && a.loc === make.loc));
     }
   }
-  // the main's defense near its town hall (the natural's near the natural)
-  const main = makers(eight, 125).map(t => centre(eight, t.acts.find(a => a.type === 44).loc)).filter(c => Math.hypot(c.x - ai.x, c.y - ai.y) <= 13 * 32);
-  // (the third needs a spot in front the main may not have: Neo Jungle Story's main gives two)
-  assert.ok(main.length >= 2, `bunkers at the main: ${main.length}`);
-  assert.match(eight.out, /\[방어\] P2: 본진 [7-9]\/9, 앞마당 [4-6]\/6/);
+  // the k-th of a kind at a base needs fewer than k there, in time order
+  for (const [k, list] of byBase) assert.deepEqual(list.sort((a, b) => a[0] - b[0]).map(x => x[1]), list.map((_, i) => i), k);
+  // the main's defense near its town hall and after the natural's first
+  const bunkers = makers(eight, 125).map(t => ({ at: at(t), ...centre(eight, t.acts.find(a => a.type === 44).loc) }));
+  const main = bunkers.filter(c => Math.hypot(c.x - ai.x, c.y - ai.y) <= 13 * 32), away = bunkers.filter(c => !main.includes(c));
+  assert.ok(main.length >= 1 && away.length >= 2, `bunkers at the main ${main.length}, at the bases ${away.length}`);
+  assert.ok(Math.min(...away.map(c => c.at)) < Math.min(...main.map(c => c.at)), "the bases first");
   for (const c of main) assert.ok(Math.hypot(c.x - ai.x, c.y - ai.y) >= 3 * 32, "on the town hall");
 });
 
-test("zerg colonies stand within its creep, protoss cannons in a pylon's power that comes first; the natural only once its hall stands (T179)", { skip: !enabled }, () => {
+test("zerg colonies stand within its creep, mostly sunken; protoss cannons by a pylon that comes first, at its bases; a base's defense only once a hall stands there (T179, T187)", { skip: !enabled }, () => {
   const z = build("neo_legacy_of_char.scx", "T179_z7.scx", ["Terran", "SE", "Zerg", "NW", "7"]);
   const hatch = z.all.find(u => u.owner === 1 && u.id === 131);
   const sunk = makers(z, 146), spore = makers(z, 144);
-  assert.ok(sunk.length >= 3 && spore.length >= 3, `${sunk.length} sunken, ${spore.length} spore`);
-  const halls = creates(z, 131).map(t => t.acts.find(a => a.type === 44).loc);
+  assert.ok(sunk.length >= 5 && spore.length >= 2 && sunk.length > spore.length, `${sunk.length} sunken, ${spore.length} spore`);
+  const bases = z.trig.filter(t => t.acts.some(a => a.type === 16 && a.script === "ZARx"));
+  const areas = bases.map(t => t.conds.find(c => c.type === 3 && c.grp === 0 && c.u === ANY_UNIT && c.loc !== t.acts.find(a => a.type === 16).loc).loc);
   for (const t of [...sunk, ...spore]) {
     const c = centre(z, t.acts.find(a => a.type === 44).loc);
     const natural = t.conds.find(x => x.type === 3 && x.u === 131 && x.cmp === 0);
     const hall = natural ? centre(z, natural.loc) : { x: hatch.x, y: hatch.y };
-    if (natural) assert.ok(halls.includes(natural.loc), "the natural's hall box");
+    if (natural) assert.ok(areas.includes(natural.loc), "a hatchery in the base's watched box");
     assert.ok(Math.hypot(c.x - hall.x, c.y - hall.y) <= 7 * 32 + 32, `a colony ${Math.round(Math.hypot(c.x - hall.x, c.y - hall.y) / 32)} tiles from its hatchery`);
   }
   assert.ok([...sunk, ...spore].some(t => t.conds.some(x => x.type === 3 && x.u === 131 && x.cmp === 0)), "natural defense");
 
   const p = build("neo_legacy_of_char.scx", "T179_p8.scx", ["Terran", "SE", "Protoss", "NW", "8"]);
+  assert.match(p.out, /\[방어\] P2: 앞마당 5\/5, 두 번째 멀티 3\/3, 본진 4\/4/);
   const pylons = makers(p, 156), cannons = makers(p, 162);
-  assert.ok(pylons.length >= 2 && cannons.length >= 4, `${pylons.length} pylons, ${cannons.length} cannons`);
+  assert.ok(pylons.length >= 4 && cannons.length >= 12, `${pylons.length} pylons, ${cannons.length} cannons`);
   for (const t of cannons) {
     const c = centre(p, t.acts.find(a => a.type === 44).loc);
     const power = pylons.filter(y => at(y) <= at(t)).map(y => centre(p, y.acts.find(a => a.type === 44).loc));
     assert.ok(power.some(q => Math.abs(q.x - c.x) <= 6 * 32 && Math.abs(q.y - c.y) <= 4 * 32), `a cannon at ${c.x},${c.y} out of power`);
   }
+  const nexus = p.all.find(u => u.owner === 1 && u.id === 154);
+  assert.ok(cannons.filter(t => { const c = centre(p, t.acts.find(a => a.type === 44).loc); return Math.hypot(c.x - nexus.x, c.y - nexus.y) > 15 * 32; }).length >= 8, "cannons at the bases");
 });
 
-test("a base's hall is made again while it is not there, workers once it stands; worker mode builds it with the Area Town script; melee mode (T179)", { skip: !enabled }, () => {
-  const w = build("neo_jungle_story.scx", "T179_w.scx", ["Zerg", "SW", "Terran", "NE", "7", "standard", "결승", "--expand=worker"]);
-  const send = w.trig.filter(t => t.acts.some(a => a.type === 44 && a.u === 7 && a.n === 1) && t.acts.some(a => a.type === 16 && a.script === "TARx"));
-  assert.ok(send.length >= 2, `${send.length} worker bases`);
-  for (const t of send) {
-    // one SCV, the command center's price, and the Area Town script at the spot
-    assert.ok(t.acts.some(a => a.type === 26 && a.g1 === 1 && a.g2 === 400 && a.n === 8));
-    const hall = t.acts.find(a => a.type === 44).loc;
-    const made = w.trig.find(x => x.acts.some(a => a.type === 44 && a.u === 106 && a.loc === hall));
-    assert.equal(at(made), at(t) + 150, "made after all only later");
-  }
-  const melee = build("neo_jungle_story.scx", "T179_m.scx", ["Zerg", "SW", "Terran", "NE", "7", "standard", "결승", "--ai=melee"]);
+test("the melee AI on every level from 2 with more to start with; a base by the Area Town script, none made by trigger (T179, T187)", { skip: !enabled }, () => {
+  const melee = build("neo_jungle_story.scx", "T179_m.scx", ["Zerg", "SW", "Terran", "NE", "7", "standard", "결승"]);
   const init = melee.trig.find(t => t.players[1] === 1 && t.acts.some(a => a.type === 16 && a.script === "TMCx"));
   assert.ok(init, "the melee script");
   assert.ok(init.acts.some(a => a.type === 26 && a.g2 === 450 && a.u === 0), "more to start with");
-  const first = creates(melee, 106).map(at);
-  // T184: the melee computer builds its own defense: none made by trigger
-  assert.equal(DEFENSE.reduce((n, u) => n + creates(melee, u).length, 0), 0, "trigger defense in melee mode");
-  assert.equal(Math.min(...first), 240 + 120, "trigger bases two minutes later");
-  // the melee computer builds its own bases: none made once it holds as many town halls (k+1)
-  const halls = makers(melee, 106).sort((a, b) => at(a) - at(b));
-  halls.forEach((t, k) => assert.ok(t.conds.some(c => c.type === 2 && c.grp === 1 && c.u === 106 && c.cmp === 1 && c.amt === k + 1), "town halls held"));
-  // the made way (the starleague's) has no such count: the insane zerg may make more hatcheries in its main
-  assert.ok(!w.trig.some(t => t.conds.some(c => c.type === 2 && c.u === 106 && c.cmp === 1 && c.amt >= 1)));
+  assert.ok(init.acts.some(a => a.type === 26 && a.g2 === 100 && a.u === 1), "gas to start with");
+  assert.equal(creates(melee, 106).length, 0, "a command center made by trigger");
+  const send = melee.trig.filter(t => t.acts.some(a => a.type === 44 && a.u === 7 && a.n === 1) && t.acts.some(a => a.type === 16 && a.script === "TARx"));
+  assert.ok(send.length >= 2, `${send.length} bases`);
+  assert.equal(Math.min(...send.map(at)), 240 + 120, "trigger bases two minutes later");
+  // one SCV, the command center's price and Area Town at the spot; not once it holds as many town halls (k+1)
+  send.sort((a, b) => at(a) - at(b)).forEach((t, k) => {
+    assert.ok(t.acts.some(a => a.type === 26 && a.g1 === 1 && a.g2 === 400 && a.n === 8));
+    assert.ok(t.conds.some(c => c.type === 2 && c.grp === 1 && c.u === 106 && c.cmp === 1 && c.amt === k + 1), "town halls held");
+  });
+  // level 1 has the melee AI and nothing more to start with
+  const one = build("neo_jungle_story.scx", "T179_m1.scx", ["Zerg", "SW", "Terran", "NE", "1"]);
+  const i1 = one.trig.find(t => t.players[1] === 1 && t.acts.some(a => a.type === 16 && a.script === "TMCx"));
+  assert.ok(i1 && !i1.acts.some(a => a.type === 26 && a.g2 === 450), "level 1 as a melee start");
 });
