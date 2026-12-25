@@ -69,10 +69,11 @@ flowchart LR
 
 | 시나리오 | ID | 소개 | 상세 설정 |
 | :--- | :---: | :--- | :---: |
-| **발카리온 섹터 정복전** | `valkarion_sector` | 미개척 우주 권역 발카리온 섹터의 13개 행성과 행성당 1~8개 대륙(모두 58개)을 무대로, 한 대륙을 평정하면 다음 대륙과 다음 행성으로 이어지는 성간 정복 대장정입니다. | [SCENARIO.md](scenarios/valkarion_sector/SCENARIO.md) |
 | **타로스-IV 대륙 전선** | `taros_iv` | 변방 행성 타로스-IV의 단일 대륙(황혼 균열 대륙)에서 칼락스 군체·헬리온 개척단·오린 수호회가 광맥을 두고 겨루는 단기 집중 정복 시나리오입니다. | [SCENARIO.md](scenarios/taros_iv/SCENARIO.md) |
-| **삼국지: 중원쟁패** (개발중) | `three_kingdoms` | 고증 보강 중이라 지금은 새로 시작할 수 없습니다. 역사 소설 삼국지에 기반한 스타크래프트 미션 시나리오입니다. 황건적의 난부터 천하통일까지, 군웅할거와 주요 역사 사건 속에서 조조(테란)·유비(저그)·손견(프로토스)의 중원 쟁패를 펼칩니다. | [SCENARIO.md](scenarios/three_kingdoms/SCENARIO.md) |
+| **발카리온 섹터 정복전** | `valkarion_sector` | 미개척 우주 권역 발카리온 섹터의 13개 행성과 행성당 1~8개 대륙(모두 58개)을 무대로, 한 대륙을 평정하면 다음 대륙과 다음 행성으로 이어지는 성간 정복 대장정입니다. | [SCENARIO.md](scenarios/valkarion_sector/SCENARIO.md) |
 | **지구 침공 전선** (초안) | `earth_invasion` | 저그가 지구를 침공하여 정복하려 하고, 이를 저지하려는 테란과 프로토스의 연합 및 갈등에 대하여 다룹니다. 세계 지도를 무대로 인류 구원 또는 지구 정복의 대장정을 경험할 수 있습니다. | [SCENARIO.md](scenarios/earth_invasion/SCENARIO.md) |
+| **2001 코카콜라 온게임넷 스타리그** | `starleague_2001` | 2001년 스타리그의 한 선수가 되어 16강부터 결승까지 여섯 경기를 대진표를 따라 치르는 1:1 대회 시나리오입니다. 실제 스타리그 역사에 기반해서 재구성되었습니다. | [규격 문서](docs/TOURNAMENT_SCENARIO.md) |
+| **삼국지: 중원쟁패** (개발중) | `three_kingdoms` | 고증 보강 중이라 지금은 새로 시작할 수 없습니다. 역사 소설 삼국지에 기반한 스타크래프트 미션 시나리오입니다. 황건적의 난부터 천하통일까지, 군웅할거와 주요 역사 사건 속에서 조조(테란)·유비(저그)·손견(프로토스)의 중원 쟁패를 펼칩니다. | [SCENARIO.md](scenarios/three_kingdoms/SCENARIO.md) |
 
 ---
 
