@@ -42,7 +42,7 @@ function actionTypes(file) {
 
 function build(name, args) {
   fs.mkdirSync(DIR, { recursive: true });
-  const r = scxTool("build-ladder-match", REPO_MAPS, MAP, DIR, name, ...args);
+  const r = scxTool("build-ladder-match", REPO_MAPS, MAP, DIR, name, ...args, "--clock=off");   // T184: no test clock in what the tests read
   assert.equal(r.status, 0, r.out);
   return { file: path.join(DIR, name), out: r.out, verify: scxTool("verify", path.join(DIR, name)).out };
 }

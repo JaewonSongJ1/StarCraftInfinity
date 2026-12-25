@@ -68,6 +68,8 @@ public static class MissionCheck
             if (a.Type == ActPlayWav) CheckString("트리거 소리", a.Wav);
         }
 
+        problems.AddRange(BuildingCreateProblems(doc.GetSectionData("TRIG")));
+
         var brief = ReadTriggers(doc.GetSectionData("MBRF"));
         var briefActions = brief.SelectMany(t => t).ToList();
         if (!briefActions.Any(a => a.Type == BrObjectives)) problems.Add("브리핑의 미션 목표 없음");
@@ -271,6 +273,48 @@ public static class MissionCheck
             if (!MissionSpecBuilder.TerrainAllows(grid, u.X, u.Y, hw, hh, isB) && !(!isB && fine != null && fine.UnitStands(u.X, u.Y, hw, hh)))
                 problems.Add($"P{u.Owner + 1} 유닛 {u.UnitId}이 ({u.X},{u.Y})에서 {(isB ? "지을 수 없는" : "걸을 수 없는")} 곳에 있음");
         }
+        return problems;
+    }
+
+    /// <summary>
+    /// T184: a building made by trigger during the game (Create Unit of a building) must not repeat (Preserve Trigger: a
+    /// failed Create Unit shows the game's error text each time) and must wait until its spot is empty: a condition "no
+    /// unit (Any unit) of that player in that location" for every player the trigger checks there, at least one.
+    /// </summary>
+    public static List<string> BuildingCreateProblems(byte[]? trig)
+    {
+        var problems = new List<string>();
+        if (trig == null) return problems;
+        // (a building's spot gets one trigger that makes it: a failure with the spot empty would fail again)
+        var made = new Dictionary<(ushort, uint), int>();
+        for (int t = 0; t + 2400 <= trig.Length; t += 2400)
+        {
+            bool preserved = false;
+            var creates = new List<(ushort Unit, uint Loc)>();
+            for (int i = 0; i < 64; i++)
+            {
+                int o = t + 320 + i * 32;
+                byte type = trig[o + 26];
+                if (type == 3) preserved = true;
+                ushort uid = BitConverter.ToUInt16(trig, o + 24);
+                if (type == 44 && uid < 228 && MissionSpecBuilder.Footprint(uid).IsBuilding) creates.Add((uid, BitConverter.ToUInt32(trig, o)));
+            }
+            foreach (var (uid, loc) in creates)
+            {
+                made[(uid, loc)] = made.GetValueOrDefault((uid, loc)) + 1;
+                if (preserved) problems.Add($"건물 {uid}을 만드는 트리거가 되풀이됨(로케이션 {loc}): 실패하면 게임 오류 문구가 계속 뜬다");
+                bool empty = false;
+                for (int i = 0; i < 16; i++)
+                {
+                    int o = t + i * 20;
+                    if (trig[o + 15] == 3 && trig[o + 14] == 1 && BitConverter.ToUInt32(trig, o + 8) == 0
+                        && BitConverter.ToUInt16(trig, o + 12) == 229 && BitConverter.ToUInt32(trig, o) == loc) empty = true;
+                }
+                if (!empty) problems.Add($"건물 {uid}을 그 자리가 비었는지 보지 않고 만듦(로케이션 {loc})");
+            }
+        }
+        foreach (var ((uid, loc), n) in made)
+            if (n > 1) problems.Add($"건물 {uid}을 한 자리에서 {n}번 만들려 함(로케이션 {loc}): 실패하면 오류 문구가 그만큼 뜬다");
         return problems;
     }
 
