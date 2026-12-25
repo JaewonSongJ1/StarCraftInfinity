@@ -48,7 +48,7 @@ HTTPS 주소 하나로 배포되므로 Chrome/Edge의 **`Maps 폴더 연결`(Fil
 | `SCX_ONLINE_MODE` | 자동 (`Dockerfile`) | `true` | 온라인 웹 모드 활성화 (원격 종료 차단 · 웹 UI 최적화) |
 | `SCX_BIND_HOST` | 자동 (`Dockerfile`) | `+` | 컨테이너 외부 요청 수신 바인딩 |
 | `PORT` | 자동 (`Dockerfile`, Cloud Run) | `8080` (로컬 기본 `5050`) | 서버가 듣는 포트. 명령줄 포트가 있으면 그것이 먼저 |
-| `WORKSPACE_ROOT` | 자동 (`Dockerfile`) | `/app/workspace` | `client`·`scenarios`·`campaign`이 있는 작업 폴더. 명령줄 폴더가 있으면 그것이 먼저 |
+| `WORKSPACE_ROOT` | 자동 (`Dockerfile`) | `/app/workspace` | `client`·`scenarios`·`campaign`이 있는 작업 폴더. 명령줄 폴더가 있으면 그것이 먼저. 대회 시나리오(스타리그)의 데이터와 경기 맵(`scenarios/starleague_2001/maps/`)도 `scenarios/`째로 이미지에 들어가며, 온라인에서도 목록에 보입니다(T170. 숨기던 `SCX_TOURNAMENT_PREVIEW`는 없앴습니다) |
 | `K_SERVICE` | 자동 (Cloud Run) | (Cloud Run이 넣음) | 있으면 `SCX_ONLINE_MODE` 없이도 온라인 모드로 봅니다. `RENDER`·`FLY_APP_NAME`·`RAILWAY_ENVIRONMENT`도 같은 뜻으로 읽습니다(다른 호스트용, 지금은 쓰지 않음) |
 | `SERVER_AI_PROVIDER` | 권장 | `gemini` | 서버가 제공하는 AI(AI 낮음)의 제공자 (`gemini` / `claude` / `openai` / `deepseek`) |
 | `SERVER_AI_MODEL` | Ollama만 | (쓰지 않음) | Ollama의 모델. Gemini·Claude·OpenAI·DeepSeek는 README 4절의 표가 모델을 고르므로 이 값을 쓰지 않습니다(T102, T107) |
@@ -61,7 +61,6 @@ HTTPS 주소 하나로 배포되므로 Chrome/Edge의 **`Maps 폴더 연결`(Fil
 | `SERVER_AI_PREVIEW_USER_DAILY_LIMIT` | 선택 | `60` | 지역 미리보기 서버 AI의 계정별 하루 한도 (T163: 300에서 60으로. 미션 수와 따로 셈, 초과 시 기본 문구) |
 | `SERVER_AI_PREVIEW_PER_MINUTE` | 선택 | `10` | 지역 미리보기 서버 AI의 계정별 1분 한도 (자동 반복 요청 차단) |
 | `SCX_ALLOWED_HOSTS` | 선택 (로컬) | `mypc.local` | 로컬 서버가 `localhost`·`127.0.0.1`·`[::1]` 말고도 응답할 이름(쉼표 목록). DNS rebinding을 막느라 그 밖의 Host는 거절합니다(T113) |
-| `SCX_TOURNAMENT_PREVIEW` | 선택 (로컬) | `0` | 로컬에서 대회 초안(`scenario.tournament.json`)을 목록에 보이지 않게 할 때 `0` 또는 `false` (T157). 온라인에서는 늘 숨김 |
 | `SCX_START_ERROR_FILE` | 자동 (런처) | (런처가 정함) | 서버가 시작하지 못한 이유를 적을 파일. `StarCraftInfinity.exe`가 넣습니다(T155) |
 | `SCX_AUTH_CACHE_SECONDS` · `SCX_AUTH_CACHE_MAX` | 시험용 | `300` · `5000` | 확인한 로그인 토큰을 다시 묻지 않고 믿는 시간(초)과 기억하는 토큰 수(T116). 운영에서는 두지 않습니다 |
 | `SCX_TRUSTED_PROXY_HOPS` | 선택 | `1` | 게스트 접속 IP를 `X-Forwarded-For`의 오른쪽에서 몇 번째 값으로 읽을지. Cloud Run만 쓰면 `1`, 앞에 Google 부하 분산기를 두면 `2`. 서버 시작 후 첫 요청 때 로그에 `[접속 IP] X-Forwarded-For 값 N개 ...`가 남으니 배포 후 한 번 확인하세요 |

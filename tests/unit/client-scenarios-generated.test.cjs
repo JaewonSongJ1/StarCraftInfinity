@@ -18,12 +18,14 @@ test("client/data/scenarios.js is what build-client-scenarios.cjs writes", () =>
   assert.ok(current === build(), "client/data/scenarios.js is out of date: run `node scripts/build-client-scenarios.cjs`");
 });
 
-test("every scenario.json reaches the client unchanged, in the server's order", () => {
+test("every war scenario.json reaches the client unchanged, in the server's order", () => {
   const ctx = { window: {} };
   vm.runInNewContext(fs.readFileSync(OUT, "utf8"), ctx);
   const client = JSON.parse(JSON.stringify(ctx.window.SCENARIOS));
   const dirs = fs.readdirSync(path.join(ROOT, "scenarios"))
-    .filter(d => fs.existsSync(path.join(ROOT, "scenarios", d, "scenario.json")));
+    .filter(d => fs.existsSync(path.join(ROOT, "scenarios", d, "scenario.json")))
+    // T170: a tournament (type "tournament") comes from the server only
+    .filter(d => !JSON.parse(fs.readFileSync(path.join(ROOT, "scenarios", d, "scenario.json"), "utf8")).type);
   assert.deepStrictEqual(client.map(s => s.id).sort(), dirs.slice().sort());
   for (const sc of client) {
     const json = JSON.parse(fs.readFileSync(path.join(ROOT, "scenarios", sc.id, "scenario.json"), "utf8"));

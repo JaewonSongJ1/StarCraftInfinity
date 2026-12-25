@@ -1,6 +1,7 @@
 // T144: the tournament scenario type on the server (docs/TOURNAMENT_SCENARIO.md 13): start, report and retry, the
 // ending, the bracket with results hidden by the match day, saves (local files and Supabase), the pre-match briefing
-// (T162: the caster's one line and two objectives from the data, no AI: a fake AI counts any call), and the draft (scenario.tournament.json opens locally unless SCX_TOURNAMENT_PREVIEW=0, never online; T157).
+// (T162: the caster's one line and two objectives from the data, no AI: a fake AI counts any call), and the list (T170: public
+// online too, scenario.json with "type": "tournament"). Online play with accounts is tested at the end (T170).
 // The match missions are built on the four maps in scenarios/starleague_2001/maps/ (T148).
 "use strict";
 
@@ -11,7 +12,7 @@ const path = require("node:path");
 const net = require("node:net");
 const http = require("node:http");
 const { spawn, spawnSync } = require("node:child_process");
-const { call, looksLikeScx } = require("../helpers/api.cjs");
+const { call, looksLikeScx, login } = require("../helpers/api.cjs");
 const { startFakeSupabase } = require("./supabase-fake.cjs");
 
 const LOCAL_WS = process.env.SCI_LOCAL_WS;
@@ -20,7 +21,7 @@ const SCXTOOL = LOCAL_WS ? path.join(LOCAL_WS, "..", "server", "ScxTool.dll") : 
 const enabled = !!LOCAL_WS && fs.existsSync(SCXTOOL);
 const SC = "starleague_2001";
 const REPO = path.resolve(__dirname, "..", "..");
-const DATA = JSON.parse(fs.readFileSync(path.join(REPO, "scenarios", SC, "scenario.tournament.json"), "utf8").replace(/^\uFEFF/, ""));
+const DATA = JSON.parse(fs.readFileSync(path.join(REPO, "scenarios", SC, "scenario.json"), "utf8").replace(/^\uFEFF/, ""));
 const HAS_MAPS = fs.existsSync(path.join(REPO, "scenarios", SC, "maps", "ragnarok.scx"));
 const RACES = ["Terran", "Zerg", "Protoss"];
 
@@ -60,7 +61,7 @@ const objectives = (race, i) => [
   "상대에게 GG를 받아내고 승리하세요."
 ];
 
-async function startServer(name, { online = false, preview = null, supabase = false, keep = false } = {}) {
+async function startServer(name, { online = false, supabase = false, keep = false, env: extraEnv = {} } = {}) {
   const ws = path.join(LOCAL_WS, "..", `ws-${name}`);
   if (!keep) {
     fs.rmSync(ws, { recursive: true, force: true });
@@ -76,7 +77,7 @@ async function startServer(name, { online = false, preview = null, supabase = fa
   const env = { ...process.env };
   for (const k of Object.keys(env)) if (/^(SERVER_AI_|SUPABASE_|SCX_|GEMINI|OPENAI|ANTHROPIC)/i.test(k)) delete env[k];
   env.DOTNET_CLI_TELEMETRY_OPTOUT = "1";
-  if (preview != null) env.SCX_TOURNAMENT_PREVIEW = preview;   // unset: the default (shown locally, T157)
+  Object.assign(env, extraEnv);
   if (online) env.SCX_ONLINE_MODE = "true";
   if (supabase) Object.assign(env, { SUPABASE_URL: fake.url, SUPABASE_SECRET_KEY: fake.key });
   const port = await freePort();
@@ -100,7 +101,7 @@ async function stopServer(s) {
   await s.exited;
 }
 
-let S;   // the main test server: local, debug, no preview setting (the tournament is shown by default)
+let S;   // the main test server: local, debug
 test.before(async () => {
   if (!enabled) return;
   fakeAi = http.createServer((req, res) => {
@@ -191,42 +192,29 @@ async function download(s, who, mission) {
   return file;
 }
 
-test("locally the tournament is listed with no setting and hidden with SCX_TOURNAMENT_PREVIEW=0; online it is never shown (T144, T157)", { skip: !enabled }, async () => {
-  // SCX_TOURNAMENT_PREVIEW=0 (or false) hides it locally
-  for (const v of ["0", "false"]) {
-    const off = await startServer(`tournament-off-${v}`, { preview: v });
-    const list = await call(off.B, "GET", "/api/scenarios", { headers: user("hide1") });
-    assert.equal(list.status, 200);
-    assert.ok(!list.json.scenarios.some(x => x.id === SC), `listed with ${v}`);
-    assert.ok(list.json.scenarios.every(x => x.type === "war"), "a war campaign without type war");
-    assert.equal((await call(off.B, "GET", `/api/tournament/state?scenarioId=${SC}`, { headers: user("hide1") })).status, 404);
-    assert.equal((await call(off.B, "POST", "/api/tournament/start", { headers: user("hide1"), body: { scenarioId: SC, race: "Terran" } })).status, 404);
-    await stopServer(off);
-  }
-  // online, never: with no setting and with SCX_TOURNAMENT_PREVIEW=1
-  for (const v of [null, "1"]) {
-    const on = await startServer(`tournament-online-${v ?? "unset"}`, { online: true, preview: v });
-    const g = { "X-Guest-Id": "a".repeat(32) };
-    const ol = await call(on.B, "GET", "/api/scenarios", { headers: g });
-    assert.equal(ol.status, 200, ol.text);
-    assert.ok(!ol.json.scenarios.some(x => x.id === SC), `listed online (${v})`);
-    assert.equal((await call(on.B, "GET", `/api/tournament/state?scenarioId=${SC}`, { headers: g })).status, 404);
-    for (const p of ["start", "report", "build"])
-      assert.ok([401, 404].includes((await call(on.B, "POST", `/api/tournament/${p}`, { headers: g, body: { scenarioId: SC, race: "Terran", outcome: "victory" } })).status), `${p} online (${v})`);
-    await stopServer(on);
-  }
-  // the shared local test server runs with no setting: listed
-  const sh = await call(LOCAL_BASE, "GET", "/api/scenarios", { headers: user("hide1") });
-  assert.ok(sh.json.scenarios.some(x => x.id === SC), "not listed locally with no setting");
-  // locally with no setting: listed after the war campaigns, as a tournament
-  const pl = await call(S.B, "GET", "/api/scenarios", { headers: user("hide1") });
+test("the tournament is listed locally and online, between Earth Invasion and Three Kingdoms (T144, T170)", { skip: !enabled }, async () => {
+  const order = ["taros_iv", "valkarion_sector", "earth_invasion", SC, "three_kingdoms"];
+  // locally: the shared test server and this one, with no setting
+  const sh = await call(LOCAL_BASE, "GET", "/api/scenarios", { headers: user("list1") });
+  assert.deepEqual(sh.json.scenarios.map(x => x.id), order);
+  const pl = await call(S.B, "GET", "/api/scenarios", { headers: user("list1") });
+  assert.deepEqual(pl.json.scenarios.map(x => x.id), order);
   const t = pl.json.scenarios.find(x => x.id === SC);
-  assert.ok(t, "not listed locally");
   assert.equal(t.type, "tournament");
   assert.equal(t.matchCount, 6);
   assert.equal(t.selectNote, DATA.selectNote);
   assert.deepEqual(t.playableRaces, RACES);
-  assert.equal(pl.json.scenarios.at(-1).id, SC);
+  assert.ok(pl.json.scenarios.filter(x => x.id !== SC).every(x => x.type === "war"), "a war campaign without type war");
+  // the old switch does nothing now
+  const off = await startServer("tournament-off", { env: { SCX_TOURNAMENT_PREVIEW: "0" } });
+  assert.ok((await call(off.B, "GET", "/api/scenarios", { headers: user("list1") })).json.scenarios.some(x => x.id === SC), "hidden by the old switch");
+  await stopServer(off);
+  // online, a guest sees it too (in the same order)
+  const on = await startServer("tournament-online-list", { online: true });
+  const ol = await call(on.B, "GET", "/api/scenarios", { headers: { "X-Guest-Id": "a".repeat(32) } });
+  assert.equal(ol.status, 200, ol.text);
+  assert.deepEqual(ol.json.scenarios.map(x => x.id), order);
+  await stopServer(on);
 });
 
 test("a scenario.json of a type the server does not know is left out; a tournament is never read as a war campaign (T144)", { skip: !enabled }, async () => {
@@ -499,7 +487,7 @@ function briefingActions(file) {
     .map(m => ({ type: +m[1], time: +m[2], slot: +m[3], unit: +m[4], text: m[5] }));
 }
 
-test("the match's briefing is the caster's one line with no portrait, and the objectives are the match and the gg (T162)", { skip: !enabled || !HAS_MAPS }, async () => {
+test("the match's briefing is the caster's one line with no portrait for 30 seconds, and the objectives are the match and the gg (T162, T170)", { skip: !enabled || !HAS_MAPS }, async () => {
   const who = "one-line";
   const t = (await start(S, who, "Terran")).tournament;
   const file = await download(S, who, t.progress.currentMatch.mission);
@@ -511,7 +499,9 @@ test("the match's briefing is the caster's one line with no portrait, and the ob
   // the whole texts, as verify lists the briefing (dump-briefing cuts them at 50 characters)
   const v = spawnSync("dotnet", [SCXTOOL, "verify", file], { encoding: "utf8" });
   const brief = v.stdout.split(/\r?\n/).map(l => l.replace(/[\x01-\x1f]/g, ""));
-  assert.ok(brief.some(l => /\] Text\(\d+ms\): /.test(l) && l.endsWith(`): ${casterLine("Terran", 0)}`)), "the caster's line");
+  assert.ok(brief.some(l => /\] Text\(30000ms\): /.test(l) && l.endsWith(`): ${casterLine("Terran", 0)}`)), "the caster's line, 30 seconds (T170)");
+  // T170: the briefing waits as long as the text shows (a briefing Wait counts real milliseconds), past the 20-second cap of other briefings
+  assert.ok(brief.some(l => /\] Wait\(30000ms\)$/.test(l)), "no 30-second wait");
   assert.ok(brief.some(l => l.endsWith(`MissionObjectives: ${objectives("Terran", 0).join(" / ")}`)), "the objectives");
   // the game shows the same objectives string; the defeat line is gone
   assert.ok(/SetMissionObjectives/.test(v.stdout));
@@ -533,7 +523,7 @@ test("the older data reads too: commentators, scripts and traits are left alone,
     for (const mt of rt.matches) { mt.script = [{ who: "caster", text: "시험용 대본" }]; mt.talkingPoints = ["시험용"]; }
   }
   fs.mkdirSync(path.join(S.ws, "scenarios", id), { recursive: true });
-  fs.writeFileSync(path.join(S.ws, "scenarios", id, "scenario.tournament.json"), JSON.stringify(d, null, 2));
+  fs.writeFileSync(path.join(S.ws, "scenarios", id, "scenario.json"), JSON.stringify(d, null, 2));
   const calls = ai.calls;
   let t = (await start(S, "old1", "Zerg", {}, id)).tournament;
   assert.equal(t.selectNote, null);
@@ -616,4 +606,116 @@ test("with Supabase the progress lives in campaign_states (no new table) and rea
   assert.equal(war.status, 200, war.text);
   assert.equal((await state(s, who)).json.tournament.progress.currentMatchId, "t2");
   await stopServer(s);
+});
+
+// ---- T170: online (Supabase, accounts) ----
+
+// A replay the server's analyzer reads: the id, a 633-byte header and an empty command list, each stored raw.
+function fakeReplay() {
+  const section = buf => { const h = Buffer.alloc(12); h.writeUInt32LE(0, 0); h.writeUInt32LE(1, 4); h.writeUInt32LE(buf.length, 8); return Buffer.concat([h, buf]); };
+  return Buffer.concat([section(Buffer.from("reRS")), section(Buffer.alloc(633)), section(Buffer.alloc(4))]).toString("base64");
+}
+
+test("online: accounts play the tournament to the end with uploaded replays, each account its own progress, guests only look (T170)", { skip: !enabled || !HAS_MAPS }, async () => {
+  let on = await startServer("tournament-online", { online: true, supabase: true });
+  const guest = { "X-Guest-Id": "b".repeat(32) };
+  const A = await login(on.B, "t170-a"), B = await login(on.B, "t170-b");
+  const post = (h, p, body) => call(on.B, "POST", `/api/tournament/${p}`, { headers: h, body: { scenarioId: SC, ...body } });
+  const st = h => call(on.B, "GET", `/api/tournament/state?scenarioId=${SC}`, { headers: h });
+  const replay = { replayBase64: fakeReplay(), replayFileName: "LastReplay.rep" };
+
+  // a guest sees the tournament and its bracket, but starts nothing
+  const g0 = await st(guest);
+  assert.equal(g0.status, 200, g0.text);
+  assert.equal(g0.json.hasProgress, false);
+  for (const p of ["start", "report", "build"]) {
+    const r = await post(guest, p, { race: "Terran", outcome: "victory" });
+    assert.equal(r.status, 401, `${p}: ${r.text}`);
+    assert.equal(r.json.error, "login_required", p);
+  }
+  assert.equal((await post({}, "start", { race: "Terran" })).status, 401, "no identity");
+
+  // an account starts: the mission is built online, kept in Storage, not put in any folder of the server
+  let r = await post(A.headers, "start", { race: "Terran" });
+  assert.equal(r.status, 200, r.text);
+  let cur = r.json.tournament.progress.currentMatch;
+  assert.equal(cur.id, "t1");
+  assert.equal(cur.mission.simulated, false);
+  assert.ok(!cur.mission.deployPath, "online the server deploys nowhere");
+  assert.deepEqual(cur.briefing, { line: casterLine("Terran", 0), objectives: objectives("Terran", 0) });
+  const first = cur.mission.fileName;
+  const dl = await call(on.B, "GET", cur.mission.downloadUrl, { headers: A.headers, raw: true });
+  assert.equal(dl.status, 200);
+  assert.ok(looksLikeScx(dl.bytes), "not a mission file");
+  // nobody else gets the file, reads or moves the progress
+  assert.equal((await call(on.B, "GET", cur.mission.downloadUrl, { headers: B.headers, raw: true })).status, 404);
+  assert.equal((await call(on.B, "GET", cur.mission.downloadUrl, { headers: guest, raw: true })).status, 404);
+  assert.equal((await st(B.headers)).json.hasProgress, false);
+  assert.equal((await st({ ...guest, "X-User-Id": A.userId })).json.hasProgress, false, "X-User-Id is honoured online");
+  assert.equal((await post(B.headers, "report", { outcome: "victory", ...replay })).status, 404);
+  assert.equal((await post(B.headers, "build", {})).status, 404);
+
+  // no replay: the server has no LastReplay.rep online, so the page asks for the file (a 404 without a code)
+  r = await post(A.headers, "report", { outcome: "victory" });
+  assert.equal(r.status, 404, r.text);
+  assert.ok(!r.json.code, r.text);
+  assert.equal((await call(on.B, "POST", "/api/tournament/report?debugWin=true", { headers: A.headers, body: { scenarioId: SC, outcome: "victory" } })).status, 403);
+  // a lost match with its replay: the same match again, the same file
+  r = await post(A.headers, "report", { outcome: "defeat", ...replay });
+  assert.equal(r.status, 200, r.text);
+  assert.equal(r.json.action, "retry");
+  assert.equal(r.json.source, "uploaded_replay");
+  cur = r.json.tournament.progress.currentMatch;
+  assert.equal(cur.attempt, 2);
+  assert.equal(cur.mission.fileName, first);
+  // six wins with replays: the title
+  for (let i = 0; i < 6; i++) {
+    r = await post(A.headers, "report", { outcome: "victory", ...replay });
+    assert.equal(r.status, 200, r.text);
+    assert.equal(r.json.action, i === 5 ? "champion" : "next_match");
+    if (i < 5) {
+      const m = r.json.tournament.progress.currentMatch.mission;
+      assert.equal((await call(on.B, "GET", m.downloadUrl, { headers: A.headers, raw: true })).status, 200, `match ${i + 2} file`);
+    }
+  }
+  const p = r.json.tournament.progress;
+  assert.equal(p.phase, "champion");
+  assert.equal(p.ending.text, DATA.routes.Terran.ending.text);
+  const la = (await call(on.B, "GET", "/api/scenarios", { headers: A.headers })).json.scenarios.find(x => x.id === SC);
+  assert.equal(la.completed, true);
+  assert.equal(la.playerRace, "Terran");
+  assert.equal((await call(on.B, "GET", "/api/scenarios", { headers: B.headers })).json.scenarios.find(x => x.id === SC).hasProgress, false);
+  // the progress is the account's row in campaign_states, the files under its own folder in Storage
+  const row = (fake.tables.get("campaign_states") || []).find(x => x.user_id === A.userId && x.scenario_id === SC);
+  assert.ok(row && row.world_state_json.stateType === "tournament" && row.world_state_json.champion === true, "no champion row");
+  assert.ok([...fake.buckets.get("missions").objects.keys()].some(k => k.startsWith(`${A.userId}/${SC}/`)), "no mission file in Storage");
+
+  // B plays its own: A's title stays
+  assert.equal((await post(B.headers, "start", { race: "Zerg" })).status, 200);
+  assert.equal((await st(A.headers)).json.tournament.progress.phase, "champion");
+  // after a restart with nothing on the disk, both come back from Supabase
+  await stopServer(on);
+  fs.rmSync(path.join(on.ws, "campaign", "users"), { recursive: true, force: true });
+  on = await startServer("tournament-online", { online: true, supabase: true, keep: true });
+  assert.equal((await st(A.headers)).json.tournament.progress.phase, "champion");
+  assert.equal((await st(B.headers)).json.tournament.progress.race, "Zerg");
+  // starting over: A's reset clears A's only, and a new start works
+  assert.equal((await call(on.B, "POST", "/api/reset-campaign", { headers: A.headers, body: { scenarioId: SC } })).status, 200);
+  assert.equal((await st(A.headers)).json.hasProgress, false);
+  assert.equal((await st(B.headers)).json.hasProgress, true);
+  r = await post(A.headers, "start", { race: "Protoss" });
+  assert.equal(r.status, 200, r.text);
+  assert.equal(r.json.tournament.progress.currentMatchId, "p1");
+  await stopServer(on);
+});
+
+test("the Docker image takes the tournament's data and maps (T170)", () => {
+  const docker = fs.readFileSync(path.join(REPO, "Dockerfile"), "utf8");
+  assert.match(docker, /^COPY scenarios\/ \/app\/workspace\/scenarios\/$/m);
+  const ignored = fs.readFileSync(path.join(REPO, ".dockerignore"), "utf8").split(/\r?\n/).map(x => x.trim()).filter(x => x && !x.startsWith("#"));
+  for (const x of ignored) assert.ok(!/^(\*\*\/)?(scenarios|\*\.scx|\*\.json|maps)\b/.test(x), `.dockerignore leaves out ${x}`);
+  // the files are in Git, so the image built from the repository has them
+  const tracked = spawnSync("git", ["ls-files", `scenarios/${SC}`], { cwd: REPO, encoding: "utf8" }).stdout.split(/\r?\n/).filter(Boolean);
+  assert.ok(tracked.includes(`scenarios/${SC}/scenario.json`), "scenario.json is not in Git");
+  for (const m of DATA.tournament.maps) assert.ok(tracked.some(f => f.startsWith(`scenarios/${SC}/maps/`) && f.endsWith(".scx") && f.includes(m.id)), `${m.id} map is not in Git`);
 });

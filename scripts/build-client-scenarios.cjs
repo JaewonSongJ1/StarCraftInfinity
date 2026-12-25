@@ -7,8 +7,10 @@
 //
 // The list holds every scenario.json as it is, the same objects the server sends with
 // /api/scenarios?full=true, so opening index.html as a file shows the same data as the web.
-// Order follows the server (ScenarioRepository): "order", then the default scenario,
-// then playable / draft / in development, then id.
+// Order follows the server (ScenarioRepository.OrderScenarios): those in development last, then "order",
+// then the default scenario, then playable / draft, then id.
+// A tournament (scenario.json "type": "tournament", T170) is left out: the server lists it with its own small entry,
+// and the screen before the server answers has nothing to play it with.
 "use strict";
 
 const fs = require("node:fs");
@@ -38,6 +40,8 @@ function loadScenarios() {
       throw new Error(`${path.relative(ROOT, file)}: ${e.message}`);
     }
     if (!sc || typeof sc.id !== "string" || !sc.id) throw new Error(`${path.relative(ROOT, file)}: no "id"`);
+    const type = typeof sc.type === "string" ? sc.type.trim().toLowerCase() : "";
+    if (type && type !== "war") continue;
     list.push(sc);
   }
   const statusRank = s => {
@@ -50,6 +54,7 @@ function loadScenarios() {
     return x < y ? -1 : x > y ? 1 : 0;
   };
   return list.sort((a, b) =>
+    (statusRank(a) === 2 ? 1 : 0) - (statusRank(b) === 2 ? 1 : 0) ||
     orderOf(a) - orderOf(b) ||
     (a.id.toLowerCase() === DEFAULT_SCENARIO_ID ? 0 : 1) - (b.id.toLowerCase() === DEFAULT_SCENARIO_ID ? 0 : 1) ||
     statusRank(a) - statusRank(b) ||

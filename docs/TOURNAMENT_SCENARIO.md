@@ -2,7 +2,7 @@
 
 전쟁 지도 대신 대진표로 진행하는 "대회" 타입 시나리오의 데이터 규격입니다. 서버-AI(진행·저장·브리핑), 서버-맵(1:1 경기 미션), 클라이언트(대진표 화면)가 이 문서를 보고 작업합니다.
 
-- 만든 작업: T143 (계획 P020). 첫 데이터: `scenarios/starleague_2001/scenario.tournament.json` (2001 코카콜라 스타리그)
+- 만든 작업: T143 (계획 P020). 첫 데이터: `scenarios/starleague_2001/scenario.json` (2001 코카콜라 스타리그. T170까지는 `scenario.tournament.json`이라는 초안 이름이었다)
 - 상태: **초안.** 총괄이 서버-AI·클라이언트와 맞춘 뒤 승인한다. 바뀌면 이 문서와 데이터를 함께 고친다.
 - 전쟁 타입 규격은 [SCENARIO_GUIDE.md](SCENARIO_GUIDE.md)에 있다. 이 문서는 대회 타입에만 해당한다.
 
@@ -18,19 +18,24 @@ scenario.json 맨 위에 `type`을 둔다.
 - 이미 있는 `kind`(`generative`·`fixed`, 미션을 AI로 만드는지)와는 다른 칸이다. 대회 타입은 `kind`를 쓰지 않는다.
 - 모르는 `type` 값은 서버와 화면이 시나리오 목록에서 빼는 것을 권한다(잘못 열어 전쟁 캠페인으로 시작하지 않게).
 
-## 2. 지금 게임에서 숨겨 두는 방법
+## 2. 파일 이름과 전쟁 타입을 읽는 곳 (T170)
 
-서버(`ScenarioRepository`)와 클라이언트 목록 생성(`scripts/build-client-scenarios.cjs`), 시나리오 검사(`check-scenario.cjs --all`), 단위 테스트는 모두 `scenarios/<id>/scenario.json`만 읽는다. 그래서 대회 데이터는 **`scenario.tournament.json`** 이라는 이름으로 둔다.
+대회도 전쟁 타입처럼 `scenarios/<id>/scenario.json`에 둔다. 공개 여부는 다른 시나리오처럼 `status`로 정한다(`in_development`이면 목록 맨 아래에 보이고 새로 시작할 수 없다).
 
-- 서버와 화면이 `type: "tournament"`를 알게 되면, 그 작업에서 파일 이름을 `scenario.json`으로 바꾼다. 내용은 그대로 쓴다.
-- 그 전까지는 시나리오 목록, `client/data/scenarios.js`, 검사 스크립트에 나타나지 않는다.
-- `tests/unit/tournament-draft.test.cjs`가 이 파일이 아직 `scenario.json`이 아닌지와 데이터가 서로 맞는지 확인한다. 이름을 바꿀 때 이 테스트의 첫 항목도 함께 고친다.
+- T143~T169에는 `scenario.tournament.json`이라는 초안 이름으로 두고 숨김 스위치(`SCX_TOURNAMENT_PREVIEW`)로 로컬에서만 보였다. T170에서 이름을 바꾸고 스위치를 없앴다(사용자 결정 2026-12-25: 온라인에도 공개, 실제 선수 이름 사용).
+- 전쟁 타입만 읽는 곳은 `type`이 없거나 `"war"`인 파일만 읽는다:
+  - 서버 `ScenarioRepository.LoadScenario`: 전쟁 목록과 전쟁 주소에 대회가 들어가지 않는다(13절).
+  - `scripts/build-client-scenarios.cjs`: `client/data/scenarios.js`(서버 연결 전 화면)에 대회를 넣지 않는다. 대회는 서버 목록(13.1)으로만 보인다.
+  - `check-scenario.cjs`: `--all`은 대회를 건너뛰고, 대회 폴더를 직접 주면 "검사하지 않는다" 경고만 낸다.
+- `tests/unit/tournament-draft.test.cjs`가 데이터가 서로 맞는지와 위 세 곳이 대회를 건너뛰는지 확인한다.
+- 이미 저장된 진행은 그대로 이어진다. 진행은 시나리오 id(`starleague_2001`)로 저장되고 파일 이름과 상관없다(13.7).
 
 ## 3. 맨 위 칸
 
 | 칸 | 형식 | 뜻 |
 |---|---|---|
 | `id`, `name`, `subtitle`, `description`, `author`, `status` | 전쟁 타입과 같다 | 시나리오 고르기 화면에 쓴다 |
+| `order` | 정수 | 시나리오 목록의 자리. 전쟁 타입과 같은 줄에서 함께 센다(13.1). 스타리그는 4 |
 | `selectNote` | 문자열 | 시나리오 고르기 화면에만 보여 줄 한 줄. 스타리그: "본 시나리오는 실제 스타리그 역사에 기반해서 재구성되었습니다." 그 밖의 안내 문구는 두지 않는다(사용자 결정 2026-12-25) |
 | `type` | `"tournament"` | 1절 |
 | `playableRaces` | `["Terran","Zerg","Protoss"]` | 고를 수 있는 종족. 종족마다 플레이어 선수와 길(`routes`)이 하나씩 있다 |
@@ -139,6 +144,7 @@ bracket.stages[]:
   - `코카콜라 스타리그 16강 A조 5경기 임요환(당신) vs 김신덕`
   - `상대에게 GG를 받아내고 승리하세요.`
 - 미션 제목도 경기 이름이다.
+- 캐스터 한 줄은 브리핑 화면에 **30초** 보인다(T170, `TournamentBriefing.CasterLineMs`). 플레이어가 "시작"을 누르면 바로 넘어간다. 다른 브리핑의 글 길이 규칙(최대 20초, `BriefingTiming`)은 그대로다. 브리핑 트리거의 글 시간과 Wait는 게임 속도와 상관없는 실제 밀리초다.
 - 브리핑과 목표는 같은 함수(`TournamentBriefing`)로 만든다. 확인용으로 `ScxTool build-tournament-match <workspace> <scenarioId> <race> <matchId> <outDir> <outFile> [title]`이 서버와 같은 미션을 만든다.
 
 ### 8.1 없앤 칸 (T162)
@@ -185,17 +191,18 @@ bracket.stages[]:
 - 박정석 편 8강은 장진남 선수와 라그나로크에서 치른다(`ro8.A.g2`, 실제로는 조정현 대 장진남). 원문으로는 그 경기의 맵을 정할 수 없어 가정한 경기의 게임 설정으로 쓴다(`history.note`).
 - 선수 스타일과 맵 유불리의 출처: 한국어 위키백과(선수 문서, 대회 문서의 맵 전적 표), 게임메카 스타리그 회고 기사, 경향신문 2001년 9월 기사. 나무위키는 자동 읽기가 막혀(403) 읽지 않았고, Liquipedia·TL.net도 쓰지 않았다.
 - 시작 위치는 자료에 없어 게임 설정으로 정했다.
-- 실명과 대회·후원사 이름을 그대로 쓴다. 웹에 올리기 전에 사용자에게 한 번 더 여쭙는다(P020).
+- 실명과 대회·후원사 이름을 그대로 쓴다. 온라인 공개는 사용자가 알고 정했다(T170, 2026-12-25).
 
 ## 13. 서버 요청·응답 (T144)
 
 서버-AI가 정한 대회 타입의 주소와 모양이다. 클라이언트·디자인은 이 절을 보고 화면을 준비한다. 대회는 아래 `/api/tournament/...`만 쓴다. 전쟁 타입의 주소에 대회 id를 넣으면 대회 저장은 바뀌지 않는다: `/api/start-campaign`, `/api/scenario-state`, `/api/generate-next-mission`, `/api/switch-race`, `/api/complete-mission`(승리)은 404이고, `/api/complete-mission`(패배)·`/api/scenario-settings`·`/api/state`는 전쟁 타입처럼 200으로 답하지만 대회 진행은 읽지도 쓰지도 않는다. `/api/reset-campaign {scenarioId}`만 대회 진행을 지운다(13.5).
 
-### 13.1 켜는 방법 (지금은 숨김)
+### 13.1 목록 (T170: 로컬과 온라인 모두 공개)
 
 - 서버는 `scenarios/<id>/scenario.json`을 읽을 때 `type`을 먼저 본다. 없거나 `"war"`이면 지금처럼 전쟁 타입, `"tournament"`이면 대회 타입, 그 밖의 값은 목록에서 뺀다.
-- `scenario.tournament.json`은 **로컬에서는 기본으로 읽는다**(T157: `StarCraftInfinity.exe`로 켜면 환경 변수 없이 목록에 보인다). 환경 변수 **`SCX_TOURNAMENT_PREVIEW=0`**(또는 `false`)이면 숨긴다. **온라인 모드에서는 이 값과 상관없이 늘 숨긴다**(실제 선수 이름이 들어 있어 공개는 사용자가 정한다).
-- 켜져 있으면 `GET /api/scenarios` 목록에 대회 항목이 붙는다. 전쟁 항목에는 `type: "war"`가 붙는다.
+- 대회는 로컬과 온라인 모두 `GET /api/scenarios` 목록에 나온다. 숨기는 환경 변수는 없다(T157의 `SCX_TOURNAMENT_PREVIEW`는 T170에서 없앴다). 전쟁 항목에는 `type: "war"`가 붙는다.
+- 순서: 전쟁 타입과 대회를 한 줄로 세운다(`ScenarioRepository.OrderScenarios`). `status: "in_development"`(아직 공개하지 않은 시나리오)는 늘 맨 아래, 그다음 `order`, `order`가 없으면 기본 시나리오(타로스-IV) → 정식 → 시험판(`draft`), 마지막으로 id. 지금 순서: 타로스-IV, 발카리온, 지구 침공, 스타리그, 삼국지. 화면은 서버가 준 순서대로 그린다. `client/data/scenarios.js`도 같은 규칙으로 만든다(대회는 빠진다, 2절).
+- 온라인에서는 누구나 목록과 대회 보기(13.4)를 볼 수 있다. 시작·결과 보고·경기 다시 만들기는 로그인한 계정만 한다(게스트는 401 `login_required`). 진행·미션 파일은 계정마다 따로이고, 다른 계정의 것은 읽거나 바꿀 수 없다(`X-User-Id` 머리글은 온라인에서 쓰지 않는다).
 
 ```
 { id, name, subtitle, description, selectNote, type: "tournament", status, playableRaces,
@@ -300,7 +307,7 @@ tournament: {
 ### 13.8 경기 전 브리핑
 
 - 8절(T162). 서버는 AI를 부르지 않는다. 하루 AI 미션 수·서버 비용 한도·본인 키·AI 품질 규칙은 대회에 쓰이지 않는다(T163).
-- 미션 파일의 게임 안 브리핑: 미션 목표 → 캐스터 한 줄(초상화 없는 글 한 줄, 읽는 시간은 글 길이로). 게임 안 목표도 같은 두 줄이다.
+- 미션 파일의 게임 안 브리핑: 미션 목표 → 캐스터 한 줄(초상화 없는 글 한 줄, 30초 동안 보인다. T170). 게임 안 목표도 같은 두 줄이다.
 - 서버 응답의 `currentMatch.briefing`은 `{line, objectives}`다(화면에서 보일지는 클라이언트가 정한다).
 - T144~T161의 AI 대본·검사 규칙은 없앴다(8.2절).
 
