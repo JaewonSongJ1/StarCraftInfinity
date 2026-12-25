@@ -519,7 +519,7 @@ function renderWarRoom(sc) {
   renderHeroes(sc);
   renderChronicleAndDiplomacy(sc);
   renderMissionProgress(sc);
-  renderAiTrialStatus();
+  renderAiStatus();
   updateActionButtonsUi();
   // Keep the ending text under the map (a language switch re-applies the default banner text).
   if (isConquestComplete(sc)) {

@@ -18,7 +18,7 @@ let pendingTournamentOutcome = null;
 // (T144 검수 기록 2).
 let tournamentRequestBusy = false;
 
-// T162: a tournament match calls no AI, so nothing about trials or keys is asked; only a sign-in about to run out
+// T162: a tournament match calls no AI, so nothing about AI limits or keys is asked; only a sign-in about to run out
 // is refreshed before the request goes (as confirmAiForNextMission does for a war mission).
 async function refreshTournamentSignIn() {
   if (window.AuthClient && typeof window.AuthClient.ensureFresh === "function") {
@@ -623,7 +623,7 @@ function renderTournamentRoom(sc) {
 
   renderTournamentInspector(sc, tour, showEnding);
   renderTournamentCta(sc, tour);
-  renderAiTrialStatus();
+  renderAiStatus();
 }
 
 function renderTournamentInspector(sc, tour, showEnding) {

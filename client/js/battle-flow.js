@@ -111,7 +111,7 @@ async function onUpdateBattlefield(uploadedReplay = null) {
       openLoginRequiredModal();
       return;
     }
-    if (data && data.trial) applyTrialInfo(data.trial);
+    if (data && data.serverAi) applyServerAiQuota(data.serverAi);
     if (!res.ok || !data.ok) {
       // Seamless online fallback: if server cannot find local LastReplay.rep (HTTP 404) and no replay was uploaded yet,
       // open the .rep file picker directly from '전장 상황 업데이트' so no separate upload button is needed!
@@ -227,7 +227,7 @@ async function onNextMission() {
     return;
   }
   const btn = document.getElementById("btnNextMission");
-  // Online: signed in, and told before the mission is made without AI once the trial is used up (T108).
+  // Online: signed in, and told before the mission is made without AI once today's AI missions are used up (T164).
   if (!ensureSignedInForOnlinePlay()) return;
   if (!(await confirmAiForNextMission())) return;
   if (!(await ensureMissionFolderReady(btn))) return;
@@ -288,7 +288,7 @@ async function onNextMission() {
       return;
     }
     if (!res.ok || !data.ok) {
-      if (data && data.trial) applyTrialInfo(data.trial);
+      if (data && data.serverAi) applyServerAiQuota(data.serverAi);
       // Generating the next mission reads no replay, so a 404 here is not a missing LastReplay.rep:
       // the server only answers 404 when it cannot find this scenario's definition.
       if (res.status === 404) {

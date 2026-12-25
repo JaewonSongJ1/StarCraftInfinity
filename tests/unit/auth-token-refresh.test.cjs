@@ -708,7 +708,7 @@ test("page: other calls answering 503 auth_unavailable say the sign-in server is
   // Calls the page makes on its own: one note, not one per call.
   await run("syncState()");
   await run("syncServerScenariosSummary(true)");
-  await run("refreshAiTrialFromServer()");
+  await run("refreshAiQuotaFromServer()");
   assert.ok(backend.apiDownCalls >= 3);
   assert.deepEqual([...page.sandbox.__toasts], [note]);
 
@@ -922,7 +922,7 @@ test("the /api/auth/me retry timer is set once however often the server fails (i
   assert.equal(app.timers.slice(before).filter(t => t.ms === 30000).length, 2);
 });
 
-test("page: no mission starts while another account's token is still being checked (no trial spent)", async () => {
+test("page: no mission starts while another account's token is still being checked (nothing counted)", async () => {
   const backend = makeBackend();
   const page = loadPage(backend);
   signIn(page.sandbox.localStorage, backend, "u1");
@@ -947,11 +947,11 @@ test("page: no mission starts while another account's token is still being check
   assert.equal(run("ensureSignedInForOnlinePlay()"), true);
 });
 
-test("switching race goes through the same sign-in and trial checks as starting a mission", () => {
+test("switching race goes through the same sign-in and AI limit checks as starting a mission", () => {
   const src = fs.readFileSync(path.join(CLIENT_DIR, "js", "scenario-select.js"), "utf8");
   const body = src.slice(src.indexOf("async function applySwitchRaceConfirmed()"));
   const head = body.slice(0, body.indexOf('fetch("/api/switch-race"'));
   assert.ok(head.includes("ensureSignedInForOnlinePlay()"), "sign-in check");
-  assert.ok(head.includes("await confirmAiForNextMission()"), "trial check");
+  assert.ok(head.includes("await confirmAiForNextMission()"), "AI limit check");
   assert.ok(head.indexOf("ensureSignedInForOnlinePlay()") < head.indexOf("raceMap[sc.id] = newRace"), "before anything changes");
 });
