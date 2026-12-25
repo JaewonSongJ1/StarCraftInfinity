@@ -76,8 +76,6 @@ public static partial class StrategicMapEngine
         WarChronicle chronicle,
         NodeRuntimeState? fp,
         string durationFormatted,
-        double apm,
-        int enemyOrders,
         VictoryResolutionResult res)
     {
         var defById = sc.Nodes.ToDictionary(n => n.Id, StringComparer.OrdinalIgnoreCase);

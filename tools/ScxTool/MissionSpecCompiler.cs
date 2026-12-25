@@ -21,14 +21,12 @@ public static class MissionSpecCompiler
         string PrimaryObjectiveSummary,
         string OptionalObjectiveSummary,
         int DifficultyTier,
-        string DifficultyLabel,
         // T121: the enemy sides the briefing talks about (debug server answer and tests: the same count as the map's)
         IReadOnlyList<string>? BriefingEnemySides = null);
 
     public sealed record DifficultyProfile(
         int Tier,
         string Label,
-        double Progress,
         int EnemyCount,
         int EnemyBaseTier,
         int PlayerBaseTier,
@@ -66,24 +64,24 @@ public static class MissionSpecCompiler
     public static DifficultyProfile ComputeDifficultyProfile(int missionNum, int? missionLimit, string missionRole = "normal")
     {
         if (missionNum <= 1)
-            return new DifficultyProfile(1, "입문 (손풀기)", 0.0, 1, 1, 1, 300, 150, 500, 200);
+            return new DifficultyProfile(1, "입문 (손풀기)", 1, 1, 1, 300, 150, 500, 200);
 
         // T122: the last mission (final_cleanup) has two enemy sides at least (T120 opponentMix: late phase, minCamps 2)
         if (missionRole is "faction_elimination" or "final_cleanup" ||
             (missionLimit.HasValue && missionNum >= missionLimit.Value))
-            return new DifficultyProfile(2, "보통 (잔당 소탕)", 1.0, missionRole == "faction_elimination" ? 1 : 2, 2, 3, 520, 260, 800, 400);
+            return new DifficultyProfile(2, "보통 (잔당 소탕)", missionRole == "faction_elimination" ? 1 : 2, 2, 3, 520, 260, 800, 400);
 
         if (missionRole == "climax" || (missionLimit.HasValue && missionNum == missionLimit.Value - 1))
-            return new DifficultyProfile(4, "극한 (최종 결전)", 0.9, 2, 3, 3, 1150, 580, 750, 350);
+            return new DifficultyProfile(4, "극한 (최종 결전)", 2, 3, 3, 1150, 580, 750, 350);
 
         double denom = missionLimit.HasValue ? Math.Max(1.0, missionLimit.Value - 3) : 14.0;
         double p = Math.Clamp((double)(missionNum - 2) / denom, 0.0, 1.0);
 
         if (p < 0.35)
-            return new DifficultyProfile(2, "보통 (초반 균형)", p, 1, 2, 1, (uint)(500 + p * 350), (uint)(250 + p * 175), 550, 250);
+            return new DifficultyProfile(2, "보통 (초반 균형)", 1, 2, 1, (uint)(500 + p * 350), (uint)(250 + p * 175), 550, 250);
         if (p < 0.65)
-            return new DifficultyProfile(3, "어려움 (전선 격화)", p, 2, 2, 2, (uint)(650 + p * 350), (uint)(325 + p * 175), 650, 300);
-        return new DifficultyProfile(4, "극한 (결전)", p, 2, 3, 3, (uint)(950 + (p - 0.65) * 650), (uint)(480 + (p - 0.65) * 320), 750, 350);
+            return new DifficultyProfile(3, "어려움 (전선 격화)", 2, 2, 2, (uint)(650 + p * 350), (uint)(325 + p * 175), 650, 300);
+        return new DifficultyProfile(4, "극한 (결전)", 2, 3, 3, (uint)(950 + (p - 0.65) * 650), (uint)(480 + (p - 0.65) * 320), 750, 350);
     }
 
     public static CompiledMissionResult Compile(
@@ -558,7 +556,7 @@ public static class MissionSpecCompiler
         // Enemy forces, waves and the player's start by the rule table (T052); without the table, the fixed bases above.
         EnemyForces.ApplyToSpec(spec, forcesRules, diff.Tier, offer.MissionRole, mapTiles > 0 ? mapTiles : 16384, heroUid, new Random(forcesSeed));
 
-        return new CompiledMissionResult(spec, slotFactionIds, aiResult, primarySummary, optionalSummary, diff.Tier, diff.Label,
+        return new CompiledMissionResult(spec, slotFactionIds, aiResult, primarySummary, optionalSummary, diff.Tier,
             twoEnemySides ? new[] { bE1Fac.Name, bE2Fac.Name } : new[] { bE1Fac.Name });
     }
 
@@ -684,7 +682,8 @@ public static class MissionSpecCompiler
         _ => (48, 54, (uint)(680 + tier * 160), (byte)(3 + tier), (ushort)(36 + tier * 7))          // Ultralisk hero
     };
 
-    private static string NormalizeRace(string raw) => raw.Trim().ToLowerInvariant() switch
+    /// <summary>A race name as the game writes it: Terran, Protoss, else Zerg (also the server's, for old saves and requests).</summary>
+    internal static string NormalizeRace(string raw) => raw.Trim().ToLowerInvariant() switch
     {
         "terran" => "Terran",
         "protoss" => "Protoss",

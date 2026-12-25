@@ -8,8 +8,6 @@ namespace ScxTool;
 // It is format data, not artwork, music or a map.
 public static class Vcod
 {
-    public const int Length = 1040;
-
     private static readonly byte[] StandardBytes = Convert.FromBase64String(
         "NBnKd5ncaHEKYL/Dp+d1px8pfabXsDq7zDEk7RdMEwtlIKK3kb0Ya43DXd3ietU39llk1GOaEg9DXC5G43T4KghqNwY39tY7DpRj" +
         "FkVnXOzXe/e3GvzUnnP6P4wuwOEP0XQJB5XjZNd1Fmh0madP2tUgGB/n5qC+prbjH8oM73Ax1RoxTbgkNeP4x33hGlje9AUnQ7qs" +

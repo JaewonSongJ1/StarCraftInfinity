@@ -218,7 +218,7 @@ public static class MapTopologyAnalyzer
                 ? "interior_cleanup"
                 : (hasPlayerNb && otherRaces.Count >= 1 ? "three_way_junction" : "border_clash");
 
-            string missionRole = StrategicMapEngine.ClassifyMissionRole(sc, world, cand);
+            string missionRole = StrategicMapEngine.ClassifyMissionRole(world, cand);
             int hopsToCapital = ComputeMinHopsToEnemyCapital(sc, world, adj, cand.Id, cand.Owner);
 
             if (battleType == "interior_cleanup")
@@ -296,7 +296,7 @@ public static class MapTopologyAnalyzer
                 }
             }
 
-            var suggestedTypes = SuggestMissionTypes(sc, world, def, cand, ownerFac, battleType, missionRole, vulnPattern);
+            var suggestedTypes = SuggestMissionTypes(sc, world, def, cand, battleType, missionRole, vulnPattern);
 
             report.Candidates.Add(new CandidateNodeBrief
             {
@@ -396,7 +396,6 @@ public static class MapTopologyAnalyzer
         CampaignWorldState world,
         ScenarioNodeDef def,
         NodeRuntimeState cand,
-        ScenarioFactionDef ownerFac,
         string battleType,
         string missionRole,
         SpatialPatternFinding? vulnPattern)

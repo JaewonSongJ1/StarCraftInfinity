@@ -73,8 +73,6 @@ public static class TournamentRepository
         return PreviewEnabled ? Read(Path.Combine(dir, DraftFileName)) : null;
     }
 
-    public static bool Exists(string workspaceRoot, string? scenarioId) => Load(workspaceRoot, scenarioId) != null;
-
     public static List<TournamentDefinition> List(string workspaceRoot)
     {
         string root = Path.Combine(workspaceRoot, "scenarios");

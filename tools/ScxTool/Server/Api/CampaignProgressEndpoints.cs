@@ -107,7 +107,7 @@ public static partial class CampaignServer
             var world = StrategicMapEngine.LoadWorldState(workspaceRoot, scenarioId, userId);
             if (scDef != null && world == null)
             {
-                string fallbackRace = NormalizeRace(legacyState["playerRace"]?.GetValue<string>() ?? "Terran");
+                string fallbackRace = MissionSpecCompiler.NormalizeRace(legacyState["playerRace"]?.GetValue<string>() ?? "Terran");
                 (world, _, _) = StrategicMapEngine.InitializeCampaign(workspaceRoot, scDef, fallbackRace, missionLimitRaw, legacyState["enableVoice"]?.GetValue<bool>() ?? false, userId);
             }
 
@@ -434,7 +434,7 @@ public static partial class CampaignServer
             }
             if (world == null)
             {
-                string fallbackRace = NormalizeRace(legacyState["playerRace"]?.GetValue<string>() ?? "Terran");
+                string fallbackRace = MissionSpecCompiler.NormalizeRace(legacyState["playerRace"]?.GetValue<string>() ?? "Terran");
                 (world, _, _) = StrategicMapEngine.InitializeCampaign(workspaceRoot, scDef, fallbackRace, missionLimitRaw, legacyState["enableVoice"]?.GetValue<bool>() ?? false, userId);
             }
             scDef = StrategicMapEngine.ForWorld(workspaceRoot, scDef, world); // T048
@@ -552,7 +552,7 @@ public static partial class CampaignServer
             if (world.EnableVoice && !simulateMapBuild)
             {
                 swNextStep.Restart();
-                var (okVoice, vDir, vMsg) = TryGenerateBriefingVoices(workspaceRoot, nextId, world.PlayerRace, spec, chosenOffer.EnemyRace1, chosenOffer.EnemyRace2, world.ActiveHero.Name, null);
+                var (okVoice, vDir, vMsg) = TryGenerateBriefingVoices(workspaceRoot, nextId, world.PlayerRace, spec, null);
                 nextVoiceMs = swNextStep.ElapsedMilliseconds;
                 if (okVoice) wavDir = vDir;
                 else voiceNote = $" ({vMsg})";

@@ -102,11 +102,4 @@ public static partial class CampaignServer
         File.WriteAllText(statePath, state.ToJsonString(PrettyJson), Encoding.UTF8);
         return state;
     }
-
-    private static string NormalizeRace(string raw) => raw.Trim().ToLowerInvariant() switch
-    {
-        "terran" => "Terran",
-        "protoss" => "Protoss",
-        _ => "Zerg"
-    };
 }

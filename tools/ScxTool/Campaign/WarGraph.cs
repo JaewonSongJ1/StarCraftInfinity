@@ -189,7 +189,7 @@ public static partial class StrategicMapEngine
         return chosen;
     }
 
-    public static string ClassifyMissionRole(ScenarioDefinition sc, CampaignWorldState world, NodeRuntimeState node)
+    public static string ClassifyMissionRole(CampaignWorldState world, NodeRuntimeState node)
     {
         if (node.IsDeepStrike) return "deep_strike";
         int? targetLimit = ParseNumericLimit(world.MissionLimit);

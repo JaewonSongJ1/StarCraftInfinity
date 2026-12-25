@@ -26,9 +26,6 @@ public static partial class CampaignServer
         string missionId,
         string playerRace,
         MissionSpecBuilder.MissionSpec spec,
-        string enemy1Name,
-        string enemy2Name,
-        string heroName,
         List<string>? customEnglishLines = null)
     {
         try

@@ -128,7 +128,6 @@ public static class ConferenceDirector
         /// <summary>T121: the names of the enemy sides, slot order.</summary>
         public List<string> EnemySides { get; set; } = new();
 
-        public string Medium => Cast.Medium;
         public bool InPerson => Cast.Medium == MediumInPerson;
         public IEnumerable<Member> Everyone => Guests.Prepend(Cast.Adjutant);
         public Member? Find(string? id) => Everyone.FirstOrDefault(m => m.Id.Equals(id ?? "", StringComparison.OrdinalIgnoreCase));
