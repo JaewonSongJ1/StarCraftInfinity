@@ -23,7 +23,9 @@ namespace ScxTool;
 /// </summary>
 public static class LadderMatch
 {
-    public sealed record Strength(int Level, string Script, uint OrePerMinute, uint GasPerMinute, IReadOnlyList<uint> AttackAt, IReadOnlyList<uint> ExpandAt, string Note);
+    /// <param name="SquadFrom">T176: the first attack time that brings a mixed group: the level's first usual attack
+    /// (a rush attack before it brings the computer's own units only), never before <see cref="SquadFirstSeconds"/>.</param>
+    public sealed record Strength(int Level, string Script, uint OrePerMinute, uint GasPerMinute, IReadOnlyList<uint> AttackAt, IReadOnlyList<uint> ExpandAt, string Note, uint SquadFrom = SquadFirstSeconds);
 
     public const int MaxLevel = 8;
 
@@ -68,7 +70,8 @@ public static class LadderMatch
 
     /// <summary>T158: no zerg air wave before this second.</summary>
     public const uint ZergAirFirstSeconds = 720;
-    /// <summary>T158: no ground-map attack group before this second (the all-out attack of that time only).</summary>
+    /// <summary>T158: no ground-map attack group before this second (the all-out attack of that time only). T176: nor
+    /// before the level's first usual attack (<see cref="Strength.SquadFrom"/>).</summary>
     public const uint SquadFirstSeconds = 420;
     /// <summary>T158: no island drop before this second.</summary>
     public const uint DropFirstSeconds = 540;
@@ -107,7 +110,7 @@ public static class LadderMatch
         var (uf, ufi, usu, uhe) = SquadUnits(race);
         if (f + fi + su == 0) return list;
         int i = 0;
-        foreach (uint at in s.AttackAt.Where(t => t >= SquadFirstSeconds))
+        foreach (uint at in s.AttackAt.Where(t => t >= Math.Max(SquadFirstSeconds, s.SquadFrom)))
         {
             double k = SquadGrowth[Math.Min(i++, SquadGrowth.Length - 1)];
             var sq = new MissionSpecBuilder.SquadSpec { AtSeconds = at };
@@ -213,14 +216,19 @@ public static class LadderMatch
             // the final: the first attack no earlier than level 5, but more income, more bases and attacks up to the 30s
             6 => (insane, 350u, 140u, new uint[] { 450, 720, 990, 1260, 1530, 1800 }, new uint[] { 240, 570, 960 },
                   "결승 1: 인세인 AI + 더 많은 분당 자원 + 후반까지 총공격 + 확장 3곳"),
-            7 => (insane, 400u, 160u, new uint[] { 450, 690, 930, 1170, 1410, 1650, 1890 }, new uint[] { 240, 540, 900 },
+            // T176: the user found the mixed groups of sets 2 and 3 too early and strong: every attack 2:30 later
+            // (first group 7:30 -> 10:00, 7:00 -> 9:30); the bases stay
+            7 => (insane, 400u, 160u, new uint[] { 600, 840, 1080, 1320, 1560, 1800, 2040 }, new uint[] { 240, 540, 900 },
                   "결승 2: 인세인 AI + 더 많은 분당 자원 + 후반까지 잦은 총공격 + 확장 3곳"),
             // T156: every 4 minutes rather than 3.5: each attack now brings a mixed group, so fewer and bigger
-            _ => (insane, 450u, 200u, new uint[] { 420, 660, 900, 1140, 1380, 1620, 1860, 2100 }, new uint[] { 210, 510, 840, 1200 },
+            _ => (insane, 450u, 200u, new uint[] { 570, 810, 1050, 1290, 1530, 1770, 2010, 2250 }, new uint[] { 210, 510, 840, 1200 },
                   "결승 3: 인세인 AI + 가장 많은 분당 자원 + 끝까지 잦은 총공격 + 확장 4곳"),
         };
         var ex = expands.ToList();
         var at = attacks.ToList();
+        // T176: the rush attacks added below bring no mixed group (the 7:00 rush attack would bring set 3's first group
+        // back to 7:00)
+        uint squadFrom = Math.Max(SquadFirstSeconds, attacks.Length == 0 ? 0u : attacks[0] + (style == "macro" ? 180u : 0u));
         if (style == "rush")
         {
             // early pressure: attacks at 4:30 and 7:00 before the usual ones; T156: not within 2:30 of another attack,
@@ -237,7 +245,7 @@ public static class LadderMatch
             // the melee AI takes bases itself; a trigger base still comes when it has not (the trigger checks)
             note += ", 확장 위주 성향(밀리 AI)";
         }
-        return new Strength(level, script, ore, gas, at.Distinct().OrderBy(s => s).ToList(), ex, note);
+        return new Strength(level, script, ore, gas, at.Distinct().OrderBy(s => s).ToList(), ex, note, squadFrom);
     }
 
     /// <summary>T156: a rush attack is left out within this many seconds of another attack.</summary>
