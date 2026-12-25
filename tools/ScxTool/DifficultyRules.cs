@@ -96,6 +96,16 @@ public static class DifficultyRules
         public Range SquadSize { get; set; } = new(3, 6);
         public int SquadLargestMax { get; set; } = 14;
         public Range ClusterSize { get; set; } = new(2, 4);
+        /// <summary>
+        /// T180 (enemy.baseDefense): the defense buildings every enemy main base keeps by its town hall (toward its way
+        /// out and behind its mineral line) and at its natural (the base of its own nearest the main), out of the
+        /// "defense" total; terran siege tanks (sieged, by the main's front) and the marines of each bunker there, out of
+        /// the army. Not scaled: a side's total caps them.
+        /// </summary>
+        public Range BaseMain { get; set; } = new(0, 0);
+        public Range BaseNatural { get; set; } = new(0, 0);
+        public Range BaseTanks { get; set; } = new(0, 0);
+        public int BunkerMarines { get; set; }
         public int GuardRadiusTiles { get; set; } = 8;
         public Range DensityTowardTarget { get; set; } = new(1, 1);
     }
@@ -164,6 +174,13 @@ public static class DifficultyRules
         plan.Buildings = R(e["buildings"]) ?? new(8, 12);
         plan.Defense = R(e["defense"]) ?? new(2, 3);
         plan.DefenseClusters = R(e["defenseClusters"]) ?? new(1, 1);
+        if (e["baseDefense"] is JsonObject bd)
+        {
+            plan.BaseMain = R(bd["main"]) ?? new(0, 0);
+            plan.BaseNatural = R(bd["natural"]) ?? new(0, 0);
+            plan.BaseTanks = R(bd["tanks"]) ?? new(0, 0);
+            plan.BunkerMarines = (int)D(bd["bunkerMarines"], 0);
+        }
         plan.Army = R(e["army"]) ?? new(10, 16);
         plan.Squads = R(e["squads"]) ?? new(3, 4);
         plan.GuardedShare = D(e["guardedShare"], 0.3);

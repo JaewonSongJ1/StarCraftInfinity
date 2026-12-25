@@ -35,6 +35,8 @@ public static partial class MissionSpecBuilder
     private const ushort COND_BUILDINGS = 231;
     /// <summary>T142: locations of a computer's trigger-made bases, two each (the town hall's box, the area watched round it).</summary>
     public const uint ExpandFirstLoc = 33;
+    /// <summary>T180: a side's base this near its main (tiles) is its natural, which keeps a defense of its own.</summary>
+    public const int NaturalMaxTiles = 45;
     /// <summary>T142: a base comes only this long after its time; later the moment has passed (the player holds the way, say).</summary>
     public const uint ExpandWindowSeconds = 300;
     /// <summary>T156: drop spots in the player's main a drop may land at (one is chosen when it leaves).</summary>
@@ -162,8 +164,7 @@ public static partial class MissionSpecBuilder
         string? wavDir = null,
         string? deployDir = null,
         bool randomizeCorners = false,
-        Random? cornerRng = null,   // the corners' shuffle (check-pool-missions seeds it so its results repeat)
-        IReadOnlyDictionary<int, string>? avoidCorners = null)   // T182: a retry's last starts, shuffled again when they come out the same
+        Random? cornerRng = null)   // the corners' shuffle (check-pool-missions seeds it so its results repeat)
     {
         var rng = cornerRng ?? Random.Shared;
         HidePositions(spec);
@@ -294,10 +295,6 @@ public static partial class MissionSpecBuilder
         // Resolve player corners (supporting "Random" and randomizeCorners=true)
         var assignedCorners = new Dictionary<int, string>();
         var randomizedSlots = new HashSet<int>();
-        for (int cornerTry = 0; ; cornerTry++)
-        {
-        assignedCorners.Clear();
-        randomizedSlots.Clear();
         var takenCorners = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
         if (!randomizeCorners)
@@ -369,11 +366,6 @@ public static partial class MissionSpecBuilder
             var twoSides = spec.Players.Where(p => p.Deployment is { MainBase: true } && p.Force != humanForCorners.Force).OrderBy(p => p.Slot).ToList();
             if (twoSides.Count == 2 && assignedCorners.TryGetValue(twoSides[0].Slot, out var c0) && assignedCorners.TryGetValue(twoSides[1].Slot, out var c1) && D(c0) < D(c1))
                 (assignedCorners[twoSides[0].Slot], assignedCorners[twoSides[1].Slot]) = (c1, c0);
-        }
-        // T182: a retry gets other starts than the last attempt where the map allows (a few shuffles; the far rule may
-        // still bring the same back on a map with few starts)
-        if (!randomizeCorners || avoidCorners == null || cornerTry >= 15
-            || assignedCorners.Any(kv => !string.Equals(avoidCorners.GetValueOrDefault(kv.Key), kv.Value, StringComparison.OrdinalIgnoreCase))) break;
         }
 
         // Objectives no longer say where each force starts: finding the enemy is part of the game (T027).
@@ -776,6 +768,7 @@ public static partial class MissionSpecBuilder
         foreach (var p in spec.Players.Where(p => p.Deployment != null))
         {
             var dep = p.Deployment!;
+            dep.BunkerBoxes.Clear();
             byte owner = (byte)p.Slot;
             var basePos = corners.GetValueOrDefault(assignedCorners.GetValueOrDefault(p.Slot, "SW"), corners["SW"]);
             int safeTiles = DifficultyRules.SafeTiles(dep.SafeRadiusTiles, shortSide);
@@ -839,6 +832,7 @@ public static partial class MissionSpecBuilder
                 return null;
             }
             int placedBuildings = 0;
+            int seedsDone = 0;   // T180: the cluster pylons placed so far (the rest are still to come out of the plan's buildings)
             bool mainPhase = false;   // while the main base's buildings are placed (the last of the buildings)   // non-defense buildings so far, against the plan's count (dep.BuildingCount)
             void Commit(ushort uid, byte own, (int X, int Y) s, int hw, int hh, bool army)
             {
@@ -919,6 +913,12 @@ public static partial class MissionSpecBuilder
                     try { return Put(EnemyForces.Pylon, own, w.X, w.Y, home); }
                     finally { spotOk = saved; }
                 }
+                // T180 (the T052 test's odd failure): a cannon with no powered spot near gets a pylon of its own, which a
+                // main base pays for with one of its last buildings; a side without one (commando) whose buildings are all
+                // spoken for leaves that cannon out, else it went one building over the plan
+                if (spot == null && power && EnemyForces.IsDefense(uid) && !dep.MainBase
+                    && placedBuildings + dep.DefenseClusters.Count(c => c.Seed != 0) - seedsDone >= dep.BuildingCount)
+                { dep.UnpoweredLeftOut++; return home; }
                 if (spot == null && power) spot = WithOwnPylon(own, w, home, hw, hh);
                 spot ??= Anywhere(home, hw, hh, isB);
                 if (spot == null && power) spot = WithOwnPylon(own, w, home, hw, hh, anywhere: true);
@@ -972,18 +972,32 @@ public static partial class MissionSpecBuilder
             }
             // the target: the assassination target deep in the base farthest from the player; commando target buildings at the enemy's spot
             (int X, int Y) targetPos = bases.Count > 0 ? bases.OrderByDescending(b => Dist(b, humanPos)).First() : basePos;
-            if (dep.TargetBuildings > 0 && dep.TargetPylon) Put(EnemyForces.Pylon, owner, basePos.X - 96, basePos.Y, basePos);
+            (int X, int Y)? targetPower = null;
+            if (dep.TargetBuildings > 0 && dep.TargetPylon) targetPower = Put(EnemyForces.Pylon, owner, basePos.X - 96, basePos.Y, basePos);
             // commando, protoss: the first cannon cluster's pylon stands by the target buildings first, powering both
             var seedAt = new Dictionary<EnemyForces.DefenseCluster, (int X, int Y)>();
             if (dep.TargetBuildings > 0 && !dep.TargetPylon && NeedsPower(dep.TargetUnit) && dep.DefenseClusters.FirstOrDefault(c => c.Seed != 0) is { } shared)
             {
                 safeExtra = DefenseExtraSafeTiles * 32;   // its cannons stand by it
                 var sp = Toward(basePos, humanPos, 2 * 32);
-                seedAt[shared] = Put(shared.Seed, owner, sp.X, sp.Y, basePos);
+                var sharedAt = Put(shared.Seed, owner, sp.X, sp.Y, basePos);
+                seedsDone++;
+                seedAt[shared] = sharedAt;
+                targetPower = sharedAt;
                 safeExtra = 0;
             }
             if (dep.TargetBuildings > 0)
-                for (int k = 0; k < dep.TargetBuildings; k++) Put(dep.TargetUnit, owner, basePos.X + k * 128, basePos.Y, basePos);
+                for (int k = 0; k < dep.TargetBuildings; k++)
+                {
+                    // T180: wanted round the pylon where it really stands (it keeps the defense's extra tiles from the
+                    // player and may stand off its wanted spot), so they have its power. A protoss side without a main base
+                    // cannot pay for a pylon of their own (ExtraPylons): one would take the last target building's place
+                    // (one at least stays). Its cannons: PutWhere.
+                    int seedsLeft = dep.DefenseClusters.Count(c => c.Seed != 0 && !seedAt.ContainsKey(c));
+                    if (k > 0 && placedBuildings + seedsLeft >= dep.BuildingCount) break;
+                    var tw = targetPower is { } tp ? (tp.X + ((k % 2) * 2 - 1) * 96, tp.Y + (k / 2) * 96) : (basePos.X + k * 128, basePos.Y);
+                    Put(dep.TargetUnit, owner, tw.Item1, tw.Item2, basePos);
+                }
             else if (dep.TargetUnit != 0)
             {
                 var deep = Toward(targetPos, humanPos, -3 * 32);
@@ -1031,6 +1045,14 @@ public static partial class MissionSpecBuilder
                 }
                 return null;
             }
+            (int X, int Y) MainFront()
+            {
+                (int X, int Y) way = humanPos;
+                if (wayChokes.FirstOrDefault(w => w.FromB <= 36 * 32) is { Choke: not null } wc) way = (wc.Choke.XPx, wc.Choke.YPx);
+                return Toward(mainHq, way, (int)Math.Min(7 * 32, Dist(mainHq, way) * 0.6));
+            }
+            (int X, int Y)? Natural() => bases.Skip(dep.MainBase ? 1 : 0).Where(b => Dist(b, mainHq) <= NaturalMaxTiles * 32)
+                .OrderBy(b => Dist(b, mainHq)).Select(b => ((int X, int Y)?)b).FirstOrDefault();
             foreach (var cl in dep.DefenseClusters)
             {
                 bool zerg = p.Race == "Zerg";
@@ -1038,6 +1060,13 @@ public static partial class MissionSpecBuilder
                 if (layers != null && cl.Site is "main_entrance" or "choke") { dep.ChokeWanted++; if (atChoke != null) dep.ChokeSites++; }
                 (int X, int Y) site = atChoke ?? cl.Site switch
                 {
+                    // T180: the main's own: by its town hall toward its way out (the nearest choke on the way, else the
+                    // player), behind its mineral line; the natural: the side's own base nearest its main
+                    "main_front" => MainFront(),
+                    "main_mineral" when MineralCentre(mainHq) is { } mc => Toward(mc, mainHq, -2 * 32),
+                    "main_mineral" => Toward(mainHq, humanPos, -5 * 32),
+                    "natural" when Natural() is { } nat => Toward(nat, humanPos, 4 * 32),
+                    "natural" => Toward(mainHq, humanPos, 10 * 32),
                     "mineral_line" when MineralCentre(mainHq) is { } mc => Toward(mc, mainHq, -2 * 32),
                     "choke" when !zerg && Dist(mainHq, humanPos) > Math.Max(far + 160, safeTiles * 32 + 256) + 14 * 32
                         => Toward(humanPos, mainHq, Math.Max(far + 160, safeTiles * 32 + 256)),   // its guards beyond the far radius too
@@ -1049,7 +1078,7 @@ public static partial class MissionSpecBuilder
                 };
                 safeExtra = DefenseExtraSafeTiles * 32;   // the pylon too, so the cannons can stand by it
                 if (seedAt.TryGetValue(cl, out var placedSeed)) site = placedSeed;
-                else if (cl.Seed != 0) site = Put(cl.Seed, owner, site.X, site.Y, site);
+                else if (cl.Seed != 0) { site = Put(cl.Seed, owner, site.X, site.Y, site); seedsDone++; }
                 clusterAt.Add(site);
                 int n = 0;
                 var placedDefense = new List<(int X, int Y)>();
@@ -1057,6 +1086,20 @@ public static partial class MissionSpecBuilder
                     for (int i = 0; i < g.Count; i++, n++)
                         placedDefense.Add(Put(g.UnitId, owner, site.X + ((n % 2) * 2 - 1) * 64, site.Y + (n / 2 - 1) * 64, site));
                 safeExtra = 0;
+                // T180: its tanks a little behind it (toward the town hall), its bunkers' marines beside them; the
+                // marines go in at the start with the stock "Enter Closest Bunker" run over the box round them
+                var placedGuards = new List<(int X, int Y)>();
+                foreach (var g in cl.Guards)
+                {
+                    var gAt = g.UnitId == EnemyForces.Marine && placedDefense.Count > 0 ? placedDefense[0] : Toward(site, mainHq, 3 * 32);
+                    for (int i = 0; i < g.Count; i++)
+                        placedGuards.Add(Put(g.UnitId, owner, gAt.X + (i % 3 - 1) * 32, gAt.Y + (i / 3 + 1) * 48, gAt));
+                }
+                if (cl.Guards.Any(g => g.UnitId == EnemyForces.Marine) && placedDefense.Count > 0)
+                {
+                    var box = placedDefense.Concat(placedGuards).ToList();
+                    dep.BunkerBoxes.Add((box.Min(q => q.X) - 64, box.Min(q => q.Y) - 64, box.Max(q => q.X) + 64, box.Max(q => q.Y) + 64));
+                }
                 // (for the comparison: a cluster whose middle stands within 8 tiles of a choke on the way, however it got there)
                 if (wayChokes.Count > 0 || layers != null)
                 {
@@ -1524,6 +1567,17 @@ public static partial class MissionSpecBuilder
             if (island) Console.WriteLine($"  [섬] P{p.Slot + 1}: 플레이어와 지상으로 이어지지 않음 → AI {aiScript}, 공중 공격 {p.IslandAirWaves.Count}번");
             if (!string.IsNullOrEmpty(aiScript))
                 t.Actions.Add(TriggerAction.RunAiScriptAtLocation(aiScript, CornerToLoc(actualCorner)));
+            // T180: the marines placed by a base's bunkers go in at the start (the stock "Enter Closest Bunker" over the
+            // box round them): nothing is made in the game
+            if (p.Deployment != null)
+                foreach (var (bl, bt, br, bb) in p.Deployment.BunkerBoxes)
+                {
+                    if (expandLoc > 63) break;   // location 64 is Anywhere
+                    uint bloc = expandLoc++;
+                    SetLoc((int)bloc, (uint)Math.Max(0, bl), (uint)Math.Max(0, bt), (uint)Math.Min(mapPxW, br), (uint)Math.Min(mapPxH, bb), $"Bunker_{p.Slot}_{bloc}");
+                    t.Actions.Add(TriggerAction.RunAiScriptAtLocation(AiScriptEnterBunker, bloc));
+                    doc.SetSectionData("MRGN", mrgn);
+                }
             if (p.Type == "Human")
             {
                 t.Actions.Add(TriggerAction.CenterView(CornerToLoc(actualCorner)));
