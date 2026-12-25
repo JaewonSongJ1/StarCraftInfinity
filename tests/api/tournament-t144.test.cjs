@@ -441,10 +441,11 @@ function matchTriggers(file) {
     const mine = [];
     for (let a = 0; a < 64; a++) {
       const o = t + 320 + a * 32, type = trig[o + 26];
-      if (type) mine.push({ type, script: trig.toString("latin1", o + 20, o + 24) });
+      if (type) mine.push({ type, script: trig.toString("latin1", o + 20, o + 24), u: trig.readUInt16LE(o + 24) });
     }
     acts.push(...mine);
-    if (mine.some(a => a.type === 46)) waves.push(mine);
+    // T179: a base's or a defense building's trigger sends the computer's own units (Men) off its spot: not a wave
+    if (mine.some(a => a.type === 46 && a.u !== 230)) waves.push(mine);
   }
   return { base: acts.find(a => a.type === 16 && /^[TZP](MC|SU)x$/.test(a.script))?.script, waves: waves.length };
 }

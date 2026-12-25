@@ -182,6 +182,68 @@ public static class LadderMatch
         return null;
     }
 
+    /// <summary>T179: the first defense building at the computer's main; the next ones come this many seconds apart.</summary>
+    public const uint MainDefenseFirstSeconds = 300, DefenseStepSeconds = 90;
+    /// <summary>T179: the natural's first defense comes this long after its base's time (zerg: its creep has spread).</summary>
+    public const uint NaturalDefenseDelaySeconds = 150;
+    /// <summary>T179: marines made with each bunker and sent in.</summary>
+    public const int BunkerMarines = 4;
+
+    /// <summary>T179: defense counts by level: main front ground, main front air, main mineral air, natural front ground,
+    /// natural front air, natural mineral air, siege tanks at the main, at the natural (terran). The round of 16 (level 2)
+    /// one ground and one air; more each stage up to the final.</summary>
+    public static (int MainGround, int MainAir, int MainMineral, int NatGround, int NatAir, int NatMineral, int MainTanks, int NatTanks) DefenseCounts(int level) => level switch
+    {
+        <= 1 => (0, 0, 0, 0, 0, 0, 0, 0),
+        2 => (1, 0, 1, 0, 0, 0, 0, 0),
+        3 => (2, 0, 1, 0, 0, 0, 0, 0),
+        4 or 5 => (2, 1, 1, 1, 1, 0, 0, 0),
+        6 => (2, 1, 1, 2, 1, 0, 1, 0),
+        7 => (3, 1, 2, 2, 1, 1, 1, 1),
+        _ => (3, 2, 2, 3, 1, 1, 2, 1),
+    };
+
+    /// <summary>
+    /// T179: the computer's defense at its main and natural, as the user asked ("테란은 시즈탱크와 벙커, 터렛, 저그는 성큰과
+    /// 스포어, 프로토스는 캐논"): ground defense on the way out (bunker with marines, sunken colony, photon cannon), air
+    /// defense there and by the mineral line (missile turret, spore colony, photon cannon), terran siege tanks (sieged).
+    /// The main's from 5:00 one every 1:30, ground first; the natural's from 2:30 after its base's time. The insane
+    /// scripts build hardly any of it (TSUx: turrets only after its first expansion; no bunkers).
+    /// </summary>
+    public static List<MissionSpecBuilder.DefenseSpec> Defenses(Strength s, string race)
+    {
+        var list = new List<MissionSpecBuilder.DefenseSpec>();
+        var c = DefenseCounts(s.Level);
+        var (ground, air) = race switch { "Zerg" => ((ushort)146, (ushort)144), "Protoss" => ((ushort)162, (ushort)162), _ => ((ushort)125, (ushort)124) };
+        bool terran = race != "Zerg" && race != "Protoss";
+        void Seq(string bas, uint first, int g, int a, int m)
+        {
+            // ground, mineral air, ground, front air, ... in turn
+            var order = new List<(string Spot, ushort Uid)>();
+            for (int i = 0; i < Math.Max(g, Math.Max(a, m)); i++)
+            {
+                if (i < g) order.Add(("front", ground));
+                if (i < m) order.Add(("mineral", air));
+                if (i < a) order.Add(("front", air));
+            }
+            uint at = first;
+            foreach (var (spot, uid) in order)
+            {
+                list.Add(new() { AtSeconds = at, Base = bas, Spot = spot, UnitId = uid, Fill = uid == 125 ? BunkerMarines : 0, FillUnit = 0 });
+                at += DefenseStepSeconds;
+            }
+        }
+        Seq("main", MainDefenseFirstSeconds, c.MainGround, c.MainAir, c.MainMineral);
+        uint natural = s.ExpandAt.Count > 0 ? s.ExpandAt[0] + NaturalDefenseDelaySeconds : 0;
+        if (natural > 0) Seq("natural", natural, c.NatGround, c.NatAir, c.NatMineral);
+        if (terran)
+        {
+            for (int i = 0; i < c.MainTanks; i++) list.Add(new() { AtSeconds = 600 + (uint)i * 120, Base = "main", Spot = "front", UnitId = 30 });
+            for (int i = 0; i < c.NatTanks && natural > 0; i++) list.Add(new() { AtSeconds = natural + 300 + (uint)i * 120, Base = "natural", Spot = "front", UnitId = 30 });
+        }
+        return list;
+    }
+
     /// <summary>T146: the gg ending of a match, or null without the computer's name.</summary>
     public static MissionSpecBuilder.GgEndingSpec? GgFor(Players? who)
     {
@@ -198,6 +260,8 @@ public static class LadderMatch
     }
 
     public static readonly string[] Styles = { "standard", "rush", "macro" };
+    /// <summary>T179 (가): what the melee script gets more at the start, and how late the trigger bases come after it.</summary>
+    public const uint MeleeStartOre = 400, MeleeStartGas = 100, MeleeExpandLateSeconds = 120;
 
     /// <summary>The computer's settings for a level (1 easiest to 8; 6-8 the final) and a style, for a race.</summary>
     public static Strength For(int level, string race, string? style = null)
@@ -272,7 +336,8 @@ public static class LadderMatch
     /// tournament match names the match and the gg).</remarks>
     public static MissionSpecBuilder.MissionSpec Spec(string baseMap, string outputFile, string title,
         string humanRace, string humanCorner, string aiRace, string aiCorner, int level, string? style, Players? who = null,
-        IReadOnlyList<MissionSpecBuilder.GiftSpec>? gifts = null, IReadOnlyList<string>? objectives = null)
+        IReadOnlyList<MissionSpecBuilder.GiftSpec>? gifts = null, IReadOnlyList<string>? objectives = null,
+        string? expandMode = null, bool meleeAi = false)
     {
         var gg = GgFor(who);
         var s = For(level, aiRace, style);
@@ -288,6 +353,19 @@ public static class LadderMatch
         ai.IslandDrops = Drops(s, aiRace);
         ai.Gifts = (gifts ?? Array.Empty<MissionSpecBuilder.GiftSpec>()).Where(g => g.AtSeconds > 0 && g.Count > 0).ToList();
         ai.OpeningDrop = GiftDrop(ai.Gifts);
+        ai.Defenses = Defenses(s, aiRace);
+        // T179: how the bases come (see PlayerSpec.ExpandMode); the default makes them as before (the safe way until the
+        // user has compared the ways in the game)
+        if (expandMode == "worker") ai.ExpandMode = "worker";
+        if (meleeAi && s.Level >= 2)
+        {
+            // (가) the melee script, which expands and builds its defense itself, with more to start with (the user's
+            // idea); the trigger bases only MeleeExpandLateSeconds after their times, when it has not that many halls
+            ai.AiScript = (aiRace switch { "Zerg" => "Z", "Protoss" => "P", _ => "T" }) + "MCx";
+            ai.StartOre += MeleeStartOre;
+            ai.StartGas += MeleeStartGas;
+            ai.ExpandAtSeconds = ai.ExpandAtSeconds.Select(t => t + MeleeExpandLateSeconds).ToList();
+        }
         return new MissionSpecBuilder.MissionSpec
         {
             MissionId = Path.GetFileNameWithoutExtension(outputFile),
@@ -340,13 +418,13 @@ public static class LadderMatch
         string title = rest.Count > 1 ? rest[1] : Path.GetFileNameWithoutExtension(a[4]);
         var who = new Players(Opt("ai-name"), Opt("ai-id"), Opt("player-name"), opts.Contains("--final"));
         var gifts = ParseGifts(Opt("gifts"));
-        var spec = Spec(a[2], a[4], title, a[5], a[6], a[7], a[8], level, style, who, gifts);
+        var spec = Spec(a[2], a[4], title, a[5], a[6], a[7], a[8], level, style, who, gifts, expandMode: Opt("expand"), meleeAi: Opt("ai") == "melee");
         var saved = Console.Out;
         string path;
         var log = new StringWriter();
         try { Console.SetOut(log); (path, _) = MissionSpecBuilder.BuildFromSpec(spec, a[1], a[3], randomizeCorners: false); }
         finally { Console.SetOut(saved); }
-        foreach (var line in log.ToString().Split('\n').Where(x => x.Contains("[확장]") || x.Contains("[섬]") || x.Contains("[드랍]") || x.Contains("[조합]") || x.Contains("[지원]"))) Console.WriteLine(line.Trim());
+        foreach (var line in log.ToString().Split('\n').Where(x => x.Contains("[확장]") || x.Contains("[섬]") || x.Contains("[드랍]") || x.Contains("[조합]") || x.Contains("[지원]") || x.Contains("[방어]"))) Console.WriteLine(line.Trim());
         var s = For(level, a[7], style);
         static string Times(IReadOnlyList<uint> t) => t.Count == 0 ? "없음" : string.Join(" ", t.Select(x => $"{x / 60}:{x % 60:D2}"));
         Console.WriteLine(path);

@@ -456,6 +456,11 @@ public struct TriggerAction
     /// <summary>Remove Unit: every unit of the type the player owns, without a death (T036: map revealers).</summary>
     public static TriggerAction RemoveUnit(uint player, ushort unitType)
         => new() { FirstGroup = player, UnitType = unitType, ActionType = 24 };
+    /// <summary>T179: Preserve Trigger (3): the trigger runs again while its conditions hold.</summary>
+    public static TriggerAction PreserveTrigger() => new() { ActionType = 3 };
+    /// <summary>T179: Remove Unit At Location (25): count 0 is all of the player's units of the type in the location.</summary>
+    public static TriggerAction RemoveUnitAt(uint player, ushort unitType, uint loc1Based, byte count = 0)
+        => new() { SourceLocation = loc1Based, FirstGroup = player, UnitType = unitType, ActionType = 25, Number = count };
 
     // --- Mission Briefing (MBRF) Actions ---
     public static TriggerAction BriefingWait(uint ms) => new() { Time = ms, ActionType = 1 };

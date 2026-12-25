@@ -63,6 +63,16 @@ public static partial class MissionSpecBuilder
         public List<uint> ExpandAtSeconds { get; set; } = new();
         /// <summary>T142: workers each such base starts with.</summary>
         public int ExpandWorkers { get; set; } = 6;
+        /// <summary>T179: how those bases come. "create" (default): the town hall made at the time (retried while a
+        /// critter or a unit stands in the way), its workers once it stands. "worker": one worker made at the spot and the
+        /// stock "Area Town" script run there, which builds the town hall itself (TARx: build 1 Command Center), with
+        /// the hall's price given; made as "create" <see cref="ExpandFallbackSeconds"/> later when there is still none.</summary>
+        public string ExpandMode { get; set; } = "create";
+        /// <summary>T179: seconds after its time that a base not built by the computer is made after all ("worker" mode).</summary>
+        public uint ExpandFallbackSeconds { get; set; } = 150;
+        /// <summary>T179: defense buildings (and siege tanks) made at the computer's main and natural at set times while
+        /// the player sees nothing there; each made once (a destroyed one does not come back).</summary>
+        public List<DefenseSpec> Defenses { get; set; } = new();
         /// <summary>T149: when this computer's start and the player's are not joined on the ground (an island map), this AI
         /// script runs instead (the melee scripts have an island program: transports and air units), and the air waves come.</summary>
         public string? IslandAiScript { get; set; }
@@ -156,6 +166,20 @@ public static partial class MissionSpecBuilder
     }
 
     /// <summary>T158: so many units of a type given at a game second.</summary>
+    /// <summary>T179: one defense building or unit of a computer's base.</summary>
+    public class DefenseSpec
+    {
+        public uint AtSeconds { get; set; }
+        /// <summary>"main" or "natural" (the first trigger base's spot; only once a town hall stands there).</summary>
+        public string Base { get; set; } = "main";
+        /// <summary>"front" (the way out towards the player) or "mineral" (by the mineral line).</summary>
+        public string Spot { get; set; } = "front";
+        public ushort UnitId { get; set; }
+        /// <summary>Units made with it and sent into it (marines into a bunker); 0 none.</summary>
+        public int Fill { get; set; }
+        public ushort FillUnit { get; set; }
+    }
+
     public class GiftSpec
     {
         public uint AtSeconds { get; set; }
