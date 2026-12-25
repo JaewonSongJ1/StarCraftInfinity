@@ -93,14 +93,17 @@ test("a computer gets its natural and later bases by trigger, only where and whe
     const mine = t.conds.find(c => c.type === 3 && c.grp === 1 && c.cmp === 1);
     assert.ok(none && none.u === ANY_UNIT && none.cmp === 1 && none.amt === 0, JSON.stringify(t.conds));
     assert.ok(mine && mine.u === BUILDINGS && mine.amt === 0 && mine.loc === none.loc, JSON.stringify(t.conds));
-    // T179: the spot cleared of critters and the computer's own units (sent to its main), then a command center at the
-    // town hall's box, again while it is not there (preserved); not once the computer holds k+1 town halls
+    // T179: the spot cleared of critters, then a command center at the town hall's box, again while it is not there
+    // (preserved); the computer's own units sent to its main only at the time and a minute later; the insane computer may
+    // hold more hatcheries in its main, so no count of town halls (only the melee one, test in match-defense-t179)
     const hq = t.acts.find(a => a.type === 44);
     assert.deepEqual([hq.g1, hq.u, hq.n], [1, 106, 1]);
     assert.deepEqual(t.acts.filter(a => a.type === 25).map(a => [a.g1, a.u, a.loc, a.n]), CRITTERS.map(c => [11, c, hq.loc, 0]));
-    assert.ok(t.acts.some(a => a.type === 46 && a.u === 230 && a.loc === hq.loc && a.g2 === main.loc && a.n === 0), "units sent home");
+    assert.ok(!t.acts.some(a => a.type === 46), "no units sent on every try");
+    const nudges = m.trig.filter(x => x.acts.length === 1 && x.acts[0].type === 46 && x.acts[0].u === 230 && x.acts[0].loc === hq.loc && x.acts[0].g2 === main.loc && x.acts[0].n === 0);
+    assert.deepEqual(nudges.map(x => x.conds.find(c => c.type === 12 && c.cmp === 0).amt), [times[k], times[k] + 60], "units sent home twice");
     assert.ok(t.acts.some(a => a.type === 3), "preserved");
-    assert.ok(t.conds.some(c => c.type === 2 && c.grp === 1 && c.u === 106 && c.cmp === 1 && c.amt === k + 1), "town halls held");
+    assert.ok(!t.conds.some(c => c.type === 2 && c.u === 106), "no count of town halls");
     const made = t.conds.find(c => c.type === 11 && c.cmp === 3).sw;
     // once it stands: six SCVs there and Area Town (action 16, as the campaign maps), once
     assert.ok(staff.conds.some(c => c.type === 3 && c.grp === 1 && c.u === 106 && c.amt === 1 && c.cmp === 0 && c.loc === hq.loc));

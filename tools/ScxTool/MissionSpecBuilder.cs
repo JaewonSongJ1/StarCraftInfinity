@@ -55,6 +55,9 @@ public static partial class MissionSpecBuilder
     public const byte BaseSwitchFirst = 100, BaseSwitchLast = 199;
     /// <summary>T179: seconds after its time that a defense building may still come (retried while its spot is taken).</summary>
     public const uint DefenseWindowSeconds = 600;
+    // T179: the computer's own units are sent off a base's or a defense's spot only at its time and a minute later, once
+    // each (not on every retry: they would keep leaving a spot that never takes a building, workers too)
+    private static readonly uint[] NudgeSeconds = { 0, 60 };
     /// <summary>T179: the critters (Rhynadon, Bengalaas, Scantid, Kakaru, Ragnasaur, Ursadon) a trigger building's spot is
     /// cleared of before it is made: one in the way kept the base of the T176 test from coming.</summary>
     public static readonly ushort[] Critters = { 89, 90, 93, 94, 95, 96 };
@@ -1583,9 +1586,9 @@ public static partial class MissionSpecBuilder
             // town hall and its workers at the expansion and runs the stock "Area Town" script there (action 16, as the
             // campaign maps run ZARx). Only while its main still stands, the player has no unit round the spot (nothing
             // appears in front of the player) and it has not built there itself; within a window after the time.
-            // T179: the hall is tried again while it is not there (a critter or a unit in the way: critters are removed and
-            // the computer's own units sent home first), and its workers come only once it stands. A computer that already
-            // has that many town halls (its own expansions) gets none. "worker" mode: a worker and the Area Town script,
+            // T179: the hall is tried again while it is not there (a critter or a unit in the way: critters are removed, the
+            // computer's own units sent home at its time and a minute later), and its workers come only once it stands. A
+            // melee computer that already has that many town halls (its own expansions) gets none. "worker" mode: a worker and the Area Town script,
             // which build the hall themselves, and the made hall only later if there is still none.
             (int X, int Y)? naturalPos = null;
             uint naturalHall = 0, naturalWatch = 0;
@@ -1596,6 +1599,9 @@ public static partial class MissionSpecBuilder
                 var spots = TownHallSpots(units, layers, aiPos, humanPos, times.Count);
                 var (hq, worker) = RaceTownUnits(p.Race);
                 bool byWorker = p.ExpandMode == "worker";
+                // a computer that builds its own bases (the melee script) gets none when it already holds that many town halls;
+                // the others build no hall of their own before the made one, but may make more hatcheries in their main
+                bool selfExpands = (p.AiScript ?? "").EndsWith("MCx", StringComparison.Ordinal);
                 for (int k = 0; k < spots.Count; k++)
                 {
                     if (expandLoc + 1 > 63 || baseSwitch + 1 > BaseSwitchLast) break;   // location 64 is Anywhere
@@ -1615,15 +1621,15 @@ public static partial class MissionSpecBuilder
                         t.Conditions.Add(TriggerCondition.BringAtMost((uint)p.Slot, COND_BUILDINGS, watch, 0));
                         // T146: a crushed computer (hardly a worker left) gets no new base, and none comes after the gg
                         t.Conditions.Add(TriggerCondition.CommandAtLeast((uint)p.Slot, worker, GgMaxWorkers + 1));
-                        // T179: not when it already holds this many town halls (for zerg its hatcheries; a lair main not counted)
-                        t.Conditions.Add(TriggerCondition.CommandAtMost((uint)p.Slot, hq, (uint)(k + 1)));
+                        // T179: (melee) not when it already holds this many town halls (for zerg its hatcheries; a lair main not counted)
+                        if (selfExpands) t.Conditions.Add(TriggerCondition.CommandAtMost((uint)p.Slot, hq, (uint)(k + 1)));
                         if (spec.TypeConfig.GgEnding != null) t.Conditions.Add(TriggerCondition.SwitchIs(GgSwitch, false));
                         t.Players[p.Slot] = 1;
                     }
-                    void Clear(ChkTrigger t)
+                    void Clear(ChkTrigger t, bool send = true)
                     {
                         foreach (ushort c in Critters) t.Actions.Add(TriggerAction.RemoveUnitAt(11, c, hall));
-                        t.Actions.Add(TriggerAction.Order((uint)p.Slot, COND_MEN, hall, CornerToLoc(actualCorner), 0));
+                        if (send) t.Actions.Add(TriggerAction.Order((uint)p.Slot, COND_MEN, hall, CornerToLoc(actualCorner), 0));
                     }
                     if (byWorker)
                     {
@@ -1636,10 +1642,20 @@ public static partial class MissionSpecBuilder
                         tw.Actions.Add(TriggerAction.RunAiScriptAtLocation(AreaTownScript(p.Race), hall));
                         triggers.Add(tw);
                     }
+                    uint makeAt = times[k] + (byWorker ? p.ExpandFallbackSeconds : 0);
+                    foreach (uint n in NudgeSeconds)
+                    {
+                        var tn = new ChkTrigger();
+                        Common(tn, makeAt + n);
+                        tn.Conditions.Add(TriggerCondition.SwitchIs(made, false));
+                        tn.Conditions.Add(TriggerCondition.BringAtMost((uint)p.Slot, hq, hall, 0));
+                        tn.Actions.Add(TriggerAction.Order((uint)p.Slot, COND_MEN, hall, CornerToLoc(actualCorner), 0));
+                        triggers.Add(tn);
+                    }
                     var te = new ChkTrigger();
-                    Common(te, times[k] + (byWorker ? p.ExpandFallbackSeconds : 0));
+                    Common(te, makeAt);
                     te.Conditions.Add(TriggerCondition.SwitchIs(made, false));
-                    Clear(te);
+                    Clear(te, send: false);
                     te.Actions.Add(TriggerAction.CreateUnits((uint)p.Slot, hq, 1, hall));
                     te.Actions.Add(TriggerAction.PreserveTrigger());
                     triggers.Add(te);
@@ -1649,7 +1665,7 @@ public static partial class MissionSpecBuilder
                     ts.Conditions.Add(TriggerCondition.SwitchIs(made, false));
                     ts.Conditions.Add(TriggerCondition.SwitchIs(staffed, false));
                     if (spec.TypeConfig.GgEnding != null) ts.Conditions.Add(TriggerCondition.SwitchIs(GgSwitch, false));
-                    ts.Conditions.Add(TriggerCondition.ElapsedTimeAtLeast(times[k] + (byWorker ? p.ExpandFallbackSeconds : 0)));
+                    ts.Conditions.Add(TriggerCondition.ElapsedTimeAtLeast(makeAt));
                     ts.Players[p.Slot] = 1;
                     ts.Actions.Add(TriggerAction.SetSwitch(made));
                     ts.Actions.Add(TriggerAction.SetSwitch(staffed));
@@ -1664,7 +1680,8 @@ public static partial class MissionSpecBuilder
 
             // T179: defense buildings at the computer's main and natural, at their times, while the player has nothing round
             // that base (nothing appears in front of the player), its main stands and (natural) a town hall stands there.
-            // Each is tried again while its spot is taken (critters removed, the computer's units sent home), and stands
+            // Each is tried again while its spot is taken (critters removed; the computer's units sent home at its time and a
+            // minute later), and stands
             // once: a switch keeps a destroyed one from coming back. Protoss: a pylon first in each place, cannons in its
             // power. Bunkers get their marines, sent in with the stock "Enter Closest Bunker". Siege tanks come once.
             if (p.Type == "Computer" && p.Slot != human.Slot && p.Defenses.Count > 0)
@@ -1697,9 +1714,9 @@ public static partial class MissionSpecBuilder
                         uint loc = expandLoc++;
                         int hw = w * 16 + 64, hh = h * 16 + 64;   // the footprint and 2 tiles round it (made units, critters)
                         SetLoc((int)loc, (uint)Math.Max(0, cx - hw), (uint)Math.Max(0, cy - hh), (uint)Math.Min(mapPxW, cx + hw), (uint)Math.Min(mapPxH, cy + hh), $"Defense_{p.Slot}_{loc}");
-                        void When(ChkTrigger t)
+                        void When(ChkTrigger t, uint after = 0)
                         {
-                            t.Conditions.Add(TriggerCondition.ElapsedTimeAtLeast(d.AtSeconds));
+                            t.Conditions.Add(TriggerCondition.ElapsedTimeAtLeast(d.AtSeconds + after));
                             t.Conditions.Add(TriggerCondition.ElapsedTimeAtMost(d.AtSeconds + DefenseWindowSeconds));
                             t.Conditions.Add(TriggerCondition.BringAtLeast((uint)p.Slot, COND_BUILDINGS, CornerToLoc(actualCorner), 1));
                             if (b.Hall != 0) t.Conditions.Add(TriggerCondition.BringAtLeast((uint)p.Slot, hq, b.Hall, 1));
@@ -1716,12 +1733,20 @@ public static partial class MissionSpecBuilder
                             return true;
                         }
                         byte stood = baseSwitch++;
+                        foreach (uint n in NudgeSeconds)
+                        {
+                            var tn = new ChkTrigger();
+                            When(tn, n);
+                            tn.Conditions.Add(TriggerCondition.SwitchIs(stood, false));
+                            tn.Conditions.Add(TriggerCondition.BringAtMost((uint)p.Slot, d.UnitId, loc, 0));
+                            tn.Actions.Add(TriggerAction.Order((uint)p.Slot, COND_MEN, loc, CornerToLoc(actualCorner), 0));
+                            triggers.Add(tn);
+                        }
                         var tm = new ChkTrigger();
                         When(tm);
                         tm.Conditions.Add(TriggerCondition.SwitchIs(stood, false));
                         tm.Conditions.Add(TriggerCondition.BringAtMost((uint)p.Slot, d.UnitId, loc, 0));
                         foreach (ushort c in Critters) tm.Actions.Add(TriggerAction.RemoveUnitAt(11, c, loc));
-                        tm.Actions.Add(TriggerAction.Order((uint)p.Slot, COND_MEN, loc, CornerToLoc(actualCorner), 0));
                         tm.Actions.Add(TriggerAction.CreateUnits((uint)p.Slot, d.UnitId, 1, loc));
                         tm.Actions.Add(TriggerAction.PreserveTrigger());
                         triggers.Add(tm);

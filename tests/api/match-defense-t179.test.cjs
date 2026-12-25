@@ -88,10 +88,14 @@ test("defense at the computer's main grows each stage: the round of 16 one bunke
     assert.ok(t.conds.some(c => c.type === 3 && c.grp === 0 && c.u === ANY_UNIT && c.amt === 0 && c.cmp === 1));
     assert.ok(t.conds.some(c => c.type === 3 && c.grp === 1 && c.u === BUILDINGS && c.amt === 1 && c.cmp === 0));
     assert.ok(t.conds.some(c => c.type === 12 && c.cmp === 1 && c.amt === at(t) + 600));
-    // tried again while it is not there; critters removed and its own units sent off the spot first
+    // tried again while it is not there; critters removed on each try
     assert.ok(t.conds.some(c => c.type === 3 && c.grp === 1 && c.u === uid && c.amt === 0 && c.cmp === 1 && c.loc === make.loc));
     assert.deepEqual(t.acts.filter(a => a.type === 25).map(a => [a.g1, a.u, a.loc]), CRITTERS.map(c => [11, c, make.loc]));
-    assert.ok(t.acts.some(a => a.type === 46 && a.u === MEN && a.loc === make.loc && a.n === 0));
+    assert.ok(!t.acts.some(a => a.type === 46));
+    // its own units sent off the spot only at its time and a minute later, once each (T179 review)
+    const nudges = eight.trig.filter(x => x.acts.length === 1 && x.acts[0].type === 46 && x.acts[0].u === MEN && x.acts[0].loc === make.loc && x.acts[0].n === 0);
+    assert.deepEqual(nudges.map(x => x.conds.find(c => c.type === 12 && c.cmp === 0).amt), [at(t), at(t) + 60]);
+    for (const x of nudges) assert.ok(x.conds.some(c => c.type === 3 && c.grp === 1 && c.u === uid && c.amt === 0 && c.cmp === 1 && c.loc === make.loc));
     // once it stood, never again: its switch
     const stood = t.conds.find(c => c.type === 11 && c.cmp === 3).sw;
     assert.ok(stood >= 100 && stood < 200, `switch ${stood}`);
@@ -153,4 +157,9 @@ test("a base's hall is made again while it is not there, workers once it stands;
   assert.ok(init.acts.some(a => a.type === 26 && a.g2 === 450 && a.u === 0), "more to start with");
   const first = melee.trig.filter(t => t.acts.some(a => a.type === 44 && a.u === 106) && t.acts.some(a => a.type === 3)).map(at);
   assert.equal(Math.min(...first), 240 + 120, "trigger bases two minutes later");
+  // the melee computer builds its own bases: none made once it holds as many town halls (k+1)
+  const halls = melee.trig.filter(t => t.acts.some(a => a.type === 44 && a.u === 106) && t.acts.some(a => a.type === 3)).sort((a, b) => at(a) - at(b));
+  halls.forEach((t, k) => assert.ok(t.conds.some(c => c.type === 2 && c.grp === 1 && c.u === 106 && c.cmp === 1 && c.amt === k + 1), "town halls held"));
+  // the made way (the starleague's) has no such count: the insane zerg may make more hatcheries in its main
+  assert.ok(!w.trig.some(t => t.conds.some(c => c.type === 2 && c.u === 106 && c.cmp === 1 && c.amt >= 1)));
 });
