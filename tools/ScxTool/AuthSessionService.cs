@@ -32,7 +32,7 @@ public static class AuthSessionService
     /// (null: no grace, the token's expiry is unknown). CheckedUtc orders eviction (T116).</summary>
     private sealed record CachedToken(AuthUser User, DateTime ExpiresUtc, DateTime? GraceUntilUtc, DateTime CheckedUtc);
 
-    private static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(8) };
+    private static readonly HttpClient Http = RequestTiming.Client(RequestTiming.SupabaseHandler, TimeSpan.FromSeconds(8));   // T181: one shared, timed pool
     private static readonly ConcurrentDictionary<string, CachedToken> TokenCache = new(StringComparer.Ordinal);
     private static readonly ConcurrentDictionary<string, AuthUser> DevSessions = new(StringComparer.Ordinal);
     private static readonly ConcurrentDictionary<string, byte> RevokedDevTokens = new(StringComparer.Ordinal);

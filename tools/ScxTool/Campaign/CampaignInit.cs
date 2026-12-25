@@ -102,9 +102,11 @@ public static partial class StrategicMapEngine
             }
         };
 
-        SaveWorldState(workspaceRoot, world, userId);
-        SaveChoices(workspaceRoot, choices, userId);
-        SaveChronicle(workspaceRoot, chronicle, userId);
+        // T181: the three rows are saved at once (one round trip to the database, not three)
+        ParallelIo.All(
+            () => SaveWorldState(workspaceRoot, world, userId),
+            () => SaveChoices(workspaceRoot, choices, userId),
+            () => SaveChronicle(workspaceRoot, chronicle, userId));
         return (world, choices, chronicle);
     }
 
@@ -204,9 +206,11 @@ public static partial class StrategicMapEngine
             CompressChronicleIfNeeded(chronicle);
         }
 
-        SaveWorldState(workspaceRoot, world, userId);
-        SaveChoices(workspaceRoot, choices, userId);
-        SaveChronicle(workspaceRoot, chronicle, userId);
+        // T181: the three rows are saved at once (one round trip to the database, not three)
+        ParallelIo.All(
+            () => SaveWorldState(workspaceRoot, world, userId),
+            () => SaveChoices(workspaceRoot, choices, userId),
+            () => SaveChronicle(workspaceRoot, chronicle, userId));
         return (world, choices, chronicle, contextNote);
     }
 }

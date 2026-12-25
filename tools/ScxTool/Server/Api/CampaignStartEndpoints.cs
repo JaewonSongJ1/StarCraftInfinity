@@ -117,6 +117,7 @@ public static partial class CampaignServer
                 ? ("(debug_mock_map).scx", "디버그 모의 (맵 없음)")
                 : PickBaseMap(baseMapsDir, allBaseMaps, null, startNodeDef, chosenOffer.MissionType, Random.Shared.Next(1 << 20),
                     1, StrategicMapEngine.ParseNumericLimit(world.MissionLimit), chosenOffer.MissionRole);
+            if (!simulateMapBuild) OnlineMapPool.Prefetch(workspaceRoot, baseMapsDir, pickedBaseMap);   // T181: comes down while the AI writes
             string missionId = "EP01_M01";
             string fileName = MissionFileName(1, playerRace, chosenOffer.MissionType);
             string deployFolder = ScenarioDeployFolder(scDef, scenarioId);
@@ -309,6 +310,8 @@ public static partial class CampaignServer
                 return true;
             }
 
+            // T181: the campaign's world, choices and chronicle in one go (three reads at once, not one after another)
+            using var readAhead = StrategicMapEngine.GetStore(workspaceRoot).ReadAhead(userId, scenarioId);
             var existingWorld = StrategicMapEngine.LoadWorldState(workspaceRoot, scenarioId, userId);
             if (existingWorld == null && scDef.InDevelopment)
             {
@@ -365,6 +368,7 @@ public static partial class CampaignServer
                 : PickBaseMap(baseMapsDir, allBaseMaps, world.UsedMaps, switchNodeDef, chosenOffer.MissionType, switchIndex * 7919 + world.UsedMaps.Count,
                     world.CompletedMissions + 1, StrategicMapEngine.ParseNumericLimit(world.MissionLimit), chosenOffer.MissionRole);
             if (!simulateMapBuild) RememberUsedMap(world.UsedMaps, pickedBaseMap);
+            if (!simulateMapBuild) OnlineMapPool.Prefetch(workspaceRoot, baseMapsDir, pickedBaseMap);   // T181: comes down while the AI writes
 
             var compiled = MissionSpecCompiler.Compile(
                 workspaceRoot, effSwSettings, scDef, world, chosenOffer,

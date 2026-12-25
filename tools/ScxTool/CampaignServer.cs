@@ -116,6 +116,9 @@ public static partial class CampaignServer
     private static string? QueryValue(HttpContext ctx, string key) =>
         ctx.Request.Query.TryGetValue(key, out var v) ? v.ToString() : null;
 
+    private static readonly bool TimeRequests =
+        IsOnlineCloudMode || Environment.GetEnvironmentVariable("SCX_REQUEST_TIMING") == "1";
+
     public static void Run(string workspaceRoot, int port = 5050, bool debugMode = false)
     {
         _debugMode = debugMode;
@@ -131,6 +134,7 @@ public static partial class CampaignServer
         {
             StrategicMapEngine.SetCustomStore(
                 new SupabaseCampaignStore(workspaceRoot, AuthSessionService.SupabaseUrl, AuthSessionService.SupabaseServiceRoleKey));
+            RequestTiming.WarmUp(AuthSessionService.SupabaseUrl);   // T181
         }
 
         string bindHost = (Environment.GetEnvironmentVariable("SCX_BIND_HOST") ?? "localhost").Trim();
@@ -169,6 +173,9 @@ public static partial class CampaignServer
             string reqPath = ctx.Request.Path.Value ?? "/";
             bool counted = reqPath is not ("/health" or "/api/shutdown");
             if (counted) System.Threading.Interlocked.Increment(ref _activeRequests);
+            // T181: API requests get one timing line (Supabase and AI calls) online, or locally with SCX_REQUEST_TIMING=1;
+            // static files and /health do not
+            var timing = counted && TimeRequests && reqPath.StartsWith("/api/", StringComparison.Ordinal) ? RequestTiming.Begin() : null;
             try
             {
                 HandleRequest(ctx, workspaceRoot, webRoot, statePath, settingsPath, replaysDir);
@@ -183,6 +190,11 @@ public static partial class CampaignServer
             }
             finally
             {
+                if (timing != null)
+                {
+                    Console.WriteLine(timing.Line(ctx.Request.Method, reqPath, ctx.Response.StatusCode));
+                    RequestTiming.End();
+                }
                 if (counted) System.Threading.Interlocked.Decrement(ref _activeRequests);
             }
             return Task.CompletedTask;

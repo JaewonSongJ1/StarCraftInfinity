@@ -327,8 +327,23 @@ async function fetchServerScenarioState(scenarioId) {
   }
 }
 
-async function syncServerScenariosSummary(refresh = false) {
-  if (location.protocol === "file:") return false;
+// T181: opening the page asked for the list twice at once (the end of syncState and the sign-in check). A call made
+// while one for the same account is still on its way shares that answer instead of asking again. Only while it is
+// on its way: a later call always asks anew.
+let scenariosSummaryInFlight = null;
+
+function syncServerScenariosSummary(refresh = false) {
+  if (location.protocol === "file:") return Promise.resolve(false);
+  const key = JSON.stringify(getAuthRequestHeaders());
+  if (scenariosSummaryInFlight && scenariosSummaryInFlight.key === key) return scenariosSummaryInFlight.promise;
+  const promise = fetchServerScenariosSummary(refresh).finally(() => {
+    if (scenariosSummaryInFlight && scenariosSummaryInFlight.promise === promise) scenariosSummaryInFlight = null;
+  });
+  scenariosSummaryInFlight = { key, promise };
+  return promise;
+}
+
+async function fetchServerScenariosSummary(refresh) {
   try {
     const qs = refresh ? "?full=true&refresh=true" : "?full=true";
     const res = await fetch(`/api/scenarios${qs}`, {

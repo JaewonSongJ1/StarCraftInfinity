@@ -69,6 +69,7 @@ HTTPS 주소 하나로 배포되므로 Chrome/Edge의 **`Maps 폴더 연결`(Fil
 | `SERVER_AI_PREVIEW_PER_MINUTE` | 선택 | `10` | 지역 미리보기 서버 AI의 계정별 1분 한도 (자동 반복 요청 차단) |
 | `SCX_ALLOWED_HOSTS` | 선택 (로컬) | `mypc.local` | 로컬 서버가 `localhost`·`127.0.0.1`·`[::1]` 말고도 응답할 이름(쉼표 목록). DNS rebinding을 막느라 그 밖의 Host는 거절합니다(T113) |
 | `SCX_START_ERROR_FILE` | 자동 (런처) | (런처가 정함) | 서버가 시작하지 못한 이유를 적을 파일. `StarCraftInfinity.exe`가 넣습니다(T155) |
+| `SCX_REQUEST_TIMING` | 선택 | `1` | 로컬 서버에서도 API 요청마다 시간 한 줄(`[시간]`)을 남깁니다(T181). 온라인 서버는 늘 남깁니다 |
 | `SCX_AUTH_CACHE_SECONDS` · `SCX_AUTH_CACHE_MAX` | 시험용 | `300` · `5000` | 확인한 로그인 토큰을 다시 묻지 않고 믿는 시간(초)과 기억하는 토큰 수(T116). 운영에서는 두지 않습니다 |
 | `SCX_TRUSTED_PROXY_HOPS` | 선택 | `1` | 게스트 접속 IP를 `X-Forwarded-For`의 오른쪽에서 몇 번째 값으로 읽을지. Cloud Run만 쓰면 `1`, 앞에 Google 부하 분산기를 두면 `2`. 서버 시작 후 첫 요청 때 로그에 `[접속 IP] X-Forwarded-For 값 N개 ...`가 남으니 배포 후 한 번 확인하세요 |
 | `SUPABASE_URL` | 클라우드 저장 시 | `https://<project-id>.supabase.co` | Supabase Project URL |
@@ -88,3 +89,19 @@ HTTPS 주소 하나로 배포되므로 Chrome/Edge의 **`Maps 폴더 연결`(Fil
    - **`환경 설정 → Maps 폴더 → Maps 폴더 연결`** 클릭 → PC의 `Documents\StarCraft\Maps` 선택.
 3. 시나리오 시작 → `.scx` 파일이 선택한 `Maps` 폴더에 자동 저장되는지 확인.
 4. 브라우저 새로고침 또는 다른 브라우저에서 동일 계정 로그인 → 클라우드 세이브 복원 확인.
+
+---
+
+## 요청 시간 기록 (T181)
+
+온라인 서버는 API 요청마다 로그에 한 줄을 남깁니다. 주소·키·계정·내용은 적지 않고, 요청 종류와 횟수, 밀리초만 적습니다.
+
+```
+[시간] POST /api/start-campaign 200 | 총 10429ms | 외부 20번 기다림 10239ms (합 12197ms, 동시 최대 4) | DB 4번 1150ms | 함수 6번 1728ms | Storage 8번 2291ms | AI 2번 7028ms
+```
+
+- **외부 N번 기다림**: Supabase(DB 표, 함수, Storage, 로그인 확인)나 AI 호출이 하나라도 열려 있던 시간입니다. **합**은 호출마다 걸린 시간을 더한 값이라, 합이 기다림보다 크면 그만큼 호출을 동시에 했다는 뜻입니다. **동시 최대**는 한꺼번에 열려 있던 호출 수입니다.
+- 종류: `인증`(로그인 토큰 확인), `DB`(표 읽기·쓰기), `함수`(AI 사용 횟수), `Storage`(맵 풀, 미션 파일), `AI`.
+- Cloud Logging에서 `textPayload:"[시간]"`로 찾습니다. 로컬 서버는 기본으로 적지 않고, `SCX_REQUEST_TIMING=1`이면 적습니다.
+- 로컬에서 웹과 비슷하게 재려면 가짜 Supabase에 왕복 지연을 넣어 `tests/api/web-speed-t181.test.cjs`만 돌립니다: `SCI_SPEED_LATENCY_MS=280 SCI_SPEED_AI_MS=3500 SCI_SPEED_REPORT=1` (요청별 표를 출력합니다. `SCI_SPEED_TRACE=1`이면 요청마다 가짜 Supabase가 받은 호출을 차례대로 보여 줍니다).
+- Supabase 연결은 모든 Supabase 호출이 하나의 연결 풀을 함께 쓰고, 서버가 켜질 때 미리 엽니다. 쉬던 연결은 5분 동안 살려 둡니다. HTTP/1.1만 씁니다: Supabase 호출은 동기(`HttpClient.Send`)인데 .NET은 동기 호출을 HTTP/2로 보내지 않습니다(연결 전에 `NotSupportedException`). 동시에 보내는 호출은 풀에서 연결을 하나씩 따로 씁니다(최대 32개). `tests/api/supabase-https-t181.test.cjs`가 https 주소로 이 길을 시험합니다.
