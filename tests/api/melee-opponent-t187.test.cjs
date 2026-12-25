@@ -145,6 +145,63 @@ test("a base: the Area Town script with a worker builds the hall itself; no hall
   }
 });
 
+// T187 review: the defenses read back from a built map: each one is a Create of a defense at a location with "nothing
+// there" as its condition; the location is its empty-spot box
+const FOOT = { 124: [2, 2], 125: [3, 2], 144: [2, 2], 146: [2, 2], 156: [2, 2], 162: [2, 2] };
+function defenses(file) {
+  const chk = file + ".chk";
+  assert.equal(tool("dump-chk", file, chk).status, 0);
+  const b = fs.readFileSync(chk), s = {};
+  for (let p = 0; p + 8 <= b.length;) { const n = b.toString("latin1", p, p + 4), z = b.readInt32LE(p + 4); s[n] = b.subarray(p + 8, p + 8 + z); p += 8 + z; }
+  const W = s["DIM "].readUInt16LE(0) * 32, H = s["DIM "].readUInt16LE(2) * 32;
+  const box = n => { const o = (n - 1) * 20; return { l: s.MRGN.readUInt32LE(o), t: s.MRGN.readUInt32LE(o + 4), r: s.MRGN.readUInt32LE(o + 8), b: s.MRGN.readUInt32LE(o + 12) }; };
+  const list = [];
+  for (const t of triggers(file))
+    for (const a of t.acts) {
+      if (a.type !== 44 || !FOOT[a.u] || !t.conds.some(c => c.type === 3 && c.u === 229 && c.cmp === 1 && c.amt === 0 && c.loc === a.loc)) continue;
+      const bx = box(a.loc);
+      list.push({ u: a.u, owner: a.g1, at: at(t), box: bx, x: (bx.l + bx.r) / 2, y: (bx.t + bx.b) / 2, w: FOOT[a.u][0] * 32, h: FOOT[a.u][1] * 32 });
+    }
+  return { list, W, H };
+}
+
+test("defenses stand: footprints apart, no other defense's middle in a box or on its edge, the box centred on the building, cannons powered (T187 review)", { skip: !enabled }, () => {
+  const maps = [];
+  for (const race of ["Terran", "Zerg", "Protoss"]) {
+    for (const [map, hc, ac] of [["neo_jungle_story.scx", "SW", "NE"], ["neo_legacy_of_char.scx", "SE", "NW"], ["neo_legacy_of_char.scx", "NW", "SE"], ["ragnarok.scx", "NW", "SE"]]) {
+      const name = `t187_d_${race}_${map.slice(0, 8)}_${ac}.scx`;
+      build(map, name, [race === "Zerg" ? "Terran" : "Zerg", hc, race, ac, "8"]);
+      maps.push([name, race, 8, 5]);
+    }
+  }
+  // a tournament match whose computer had a pylon by the map's edge with no room for a cannon beside it
+  tournament("Terran", "t2");
+  maps.push(["t187_t2.scx", "Protoss", 5, 3]);
+  for (const [name, race, least, leastCannons] of maps) {
+    const { list, W, H } = defenses(path.join(DIR, name));
+    assert.ok(list.length >= least, `${name}: ${list.length}`);
+    for (const d of list) {
+      // (c) the box's middle is the building's: the building on the tile grid there, the box inside the map
+      assert.equal((d.x - d.w / 2) % 32, 0, `${name}: ${d.u} at ${d.x},${d.y} off the grid`);
+      assert.equal((d.y - d.h / 2) % 32, 0, `${name}: ${d.u} at ${d.x},${d.y} off the grid`);
+      assert.ok(d.box.l >= 0 && d.box.t >= 0 && d.box.r <= W && d.box.b <= H, `${name}: a box out of the map`);
+      assert.ok(d.box.r - d.box.l >= d.w + 32 && d.box.b - d.box.t >= d.h + 32 || d.box.l === 0 || d.box.t === 0 || d.box.r === W || d.box.b === H, `${name}: a small box`);
+    }
+    for (const a of list) for (const b of list) {
+      if (a === b || a.owner !== b.owner) continue;
+      // (a) footprints apart
+      assert.ok(Math.abs(a.x - b.x) >= (a.w + b.w) / 2 || Math.abs(a.y - b.y) >= (a.h + b.h) / 2, `${name}: ${a.u}@${a.x},${a.y} on ${b.u}@${b.x},${b.y}`);
+      // (b) no other defense's middle (pylons too) in the box or on its edge
+      assert.ok(!(b.x >= a.box.l && b.x <= a.box.r && b.y >= a.box.t && b.y <= a.box.b), `${name}: ${b.u}@${b.x},${b.y} in the box of ${a.u}@${a.x},${a.y}`);
+    }
+    // (d) each cannon in the power of a pylon made no later; protoss gets cannons
+    const cannons = list.filter(d => d.u === 162);
+    if (race === "Protoss") assert.ok(cannons.length >= leastCannons, `${name}: ${cannons.length} cannons`);
+    for (const c of cannons)
+      assert.ok(list.some(y => y.u === 156 && y.owner === c.owner && y.at <= c.at && Math.abs(y.x - c.x) <= 6 * 32 && Math.abs(y.y - c.y) <= 4 * 32), `${name}: cannon ${c.x},${c.y} without power`);
+  }
+});
+
 test("the docs give the drop and defense timetables and the melee AI as the starleague's (T187)", () => {
   const doc = fs.readFileSync(path.join(ROOT, "docs", "TOURNAMENT_SCENARIO.md"), "utf8");
   assert.match(doc, /T187/);

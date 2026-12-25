@@ -157,8 +157,8 @@ test("zerg colonies stand within its creep, mostly sunken; protoss cannons by a 
     const power = pylons.filter(y => at(y) <= at(t)).map(y => centre(p, y.acts.find(a => a.type === 44).loc));
     assert.ok(power.some(q => Math.abs(q.x - c.x) <= 6 * 32 && Math.abs(q.y - c.y) <= 4 * 32), `a cannon at ${c.x},${c.y} out of power`);
   }
-  const nexus = p.all.find(u => u.owner === 1 && u.id === 154);
-  assert.ok(cannons.filter(t => { const c = centre(p, t.acts.find(a => a.type === 44).loc); return Math.hypot(c.x - nexus.x, c.y - nexus.y) > 15 * 32; }).length >= 8, "cannons at the bases");
+  // at the bases: made only while a nexus stands in the base's watched box (the natural is 5, the third 3)
+  assert.ok(cannons.filter(t => t.conds.some(x => x.type === 3 && x.u === 154 && x.cmp === 0)).length >= 8, "cannons at the bases");
 });
 
 test("the melee AI on every level from 2 with more to start with; a base by the Area Town script, none made by trigger (T179, T187)", { skip: !enabled }, () => {

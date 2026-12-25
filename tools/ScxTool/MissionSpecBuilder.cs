@@ -44,6 +44,9 @@ public static partial class MissionSpecBuilder
     /// <summary>T187: the most transports the computer may have once a drop of the game's course leaves (its two included):
     /// it leaves only while the computer has at most this many less two.</summary>
     public const int DropshipCap = 6;
+    /// <summary>T187 review: a defense's centre keeps at least this far outside another defense's empty-spot box (an edge
+    /// may count as inside).</summary>
+    public const int BoxMarginPx = 16;
     /// <summary>T156: half the side of the box transports must be in for their load to appear, and of the box the player
     /// must have nothing in when they leave.</summary>
     public const int DropLandPx = 3 * 32, DropWatchPx = 6 * 32;
@@ -1768,12 +1771,27 @@ public static partial class MissionSpecBuilder
                 if (expansionBases.Count > 1) bases.Add(("third", expansionBases[1].Pos, expansionBases[1].Watch, expansionBases[1].Watch));
                 var report = new List<string>();
                 var named = new Dictionary<string, string> { ["main"] = "본진", ["natural"] = "앞마당", ["third"] = "두 번째 멀티" };
+                // T187 review: each defense's empty-spot box (its footprint and 2 tiles round it, kept centred on the building at
+                // the map's edge) holds no centre of another defense of this computer, nor on its edge, either way round: a
+                // pylon in its cannon's box kept the cannon from ever coming
+                var boxes = new List<(int X, int Y, int Hw, int Hh)>();
+                (int Hw, int Hh) BoxOf(int cx, int cy, ushort uid)
+                {
+                    var (w, h) = DefenseFootprint(uid);
+                    return (Math.Min(w * 16 + 64, Math.Min(cx, mapPxW - cx)), Math.Min(h * 16 + 64, Math.Min(cy, mapPxH - cy)));
+                }
+                bool Apart(int cx, int cy, ushort uid)
+                {
+                    var (hw, hh) = BoxOf(cx, cy, uid);
+                    return boxes.All(o => (Math.Abs(cx - o.X) >= hw + BoxMarginPx || Math.Abs(cy - o.Y) >= hh + BoxMarginPx)
+                                       && (Math.Abs(cx - o.X) >= o.Hw + BoxMarginPx || Math.Abs(cy - o.Y) >= o.Hh + BoxMarginPx));
+                }
                 // the bases first: their spots are taken before the main's (the locations run out at the main)
                 foreach (var b in bases.OrderBy(b => b.Name == "main" ? 1 : 0))
                 {
                     var list = p.Defenses.Where(d => d.Base == b.Name && d.UnitId != 0).OrderBy(d => d.AtSeconds).ToList();
                     if (list.Count == 0) continue;
-                    var (front, mineral) = DefenseSpots(units, layers, b.Pos, humanPos, zerg, 10);
+                    var (front, mineral) = DefenseSpots(units, layers, b.Pos, humanPos, zerg, 24);
                     var used = new HashSet<(int, int)>();
                     var taken = new List<(int Tx, int Ty, int W, int H)>();
                     var pylonAt = new Dictionary<string, (int Tx, int Ty)>();
@@ -1784,10 +1802,11 @@ public static partial class MissionSpecBuilder
                     (int X, int Y) Centre((int Tx, int Ty) tl, ushort uid) { var (w, h) = DefenseFootprint(uid); return w == 1 ? (tl.Tx * 32 + 48, tl.Ty * 32 + 32) : (tl.Tx * 32 + w * 16, tl.Ty * 32 + h * 16); }
                     static int Gap(int ax, int ay, int aw, int ah, int bx, int by, int bw, int bh) =>
                         Math.Max(Math.Max(bx - (ax + aw), ax - (bx + bw)), Math.Max(by - (ay + ah), ay - (by + bh))) + 1;
-                    bool Clear((int Tx, int Ty) tl, ushort uid, (int Tx, int Ty)? beside = null)
+                    bool Clear((int Tx, int Ty) tl, ushort uid)
                     {
                         var (w, h) = DefenseFootprint(uid);
-                        return taken.All(t => (beside is { } bs && t.Tx == bs.Tx && t.Ty == bs.Ty) || Gap(tl.Tx, tl.Ty, w, h, t.Tx, t.Ty, t.W, t.H) >= 2);
+                        var (cx, cy) = Centre(tl, uid);
+                        return taken.All(t => Gap(tl.Tx, tl.Ty, w, h, t.Tx, t.Ty, t.W, t.H) >= 2) && Apart(cx, cy, uid);
                     }
                     (int Tx, int Ty)? Take(List<(int Tx, int Ty)> pool, ushort uid)
                     {
@@ -1795,22 +1814,28 @@ public static partial class MissionSpecBuilder
                             if (!used.Contains(tl) && Clear(tl, uid)) return tl;
                         return null;
                     }
-                    // T187: a cannon touching its pylon's side or corner (2x2 beside a 2x2), on buildable ground, off the way
-                    // out, 3 tiles off the town hall and a tile off the other buildings; nearest the pylon's place first
+                    // T187: a cannon in its pylon's power (its middle within 6 tiles across and 4 up and down of the pylon's),
+                    // its box clear of the pylon and the others (Apart), on buildable ground of the pylon's region, off the way out, 3 tiles off the
+                    // town hall; nearest the pylon first
                     (int Tx, int Ty)? ByPylon((int Tx, int Ty) py)
                     {
                         if (layers == null) return null;
+                        var pc = Centre(py, 156);
+                        int pr = layers.RegionAt(pc.X, pc.Y);
                         var c = new List<((int Tx, int Ty) Tl, int Score)>();
-                        for (int ty = py.Ty - 3; ty <= py.Ty + 3; ty++)
-                            for (int tx = py.Tx - 3; tx <= py.Tx + 3; tx++)
+                        for (int ty = py.Ty - 6; ty <= py.Ty + 6; ty++)
+                            for (int tx = py.Tx - 8; tx <= py.Tx + 8; tx++)
                             {
-                                if (Gap(tx, ty, 2, 2, py.Tx, py.Ty, 2, 2) > 1) continue;
-                                if (!layers.TerrainFits(tx, ty, 2, 2, townHall: false)) continue;
+                                var cc = Centre((tx, ty), 162);
+                                if (Math.Abs(cc.X - pc.X) > 6 * 32 || Math.Abs(cc.Y - pc.Y) > 4 * 32) continue;
+                                if (tx < 0 || ty < 0 || !layers.TerrainFits(tx, ty, 2, 2, townHall: false)) continue;
+                                // on the pylon's ground, not on a cliff beside it that nothing walks to
+                                if (pr != 0 && layers.RegionAt(cc.X, cc.Y) != pr) continue;
                                 if (Gap(tx, ty, 2, 2, htx, hty, 4, 3) < 3) continue;
                                 bool onWay = false;
                                 for (int y = ty; y < ty + 2; y++) for (int x = tx; x < tx + 2; x++) onWay |= way.Contains((x, y));
-                                if (onWay || !Clear((tx, ty), 162, py)) continue;
-                                c.Add(((tx, ty), Math.Abs(tx - py.Tx) + Math.Abs(ty - py.Ty)));
+                                if (onWay || !Clear((tx, ty), 162)) continue;
+                                c.Add(((tx, ty), Math.Abs(cc.X - pc.X) + Math.Abs(cc.Y - pc.Y)));
                             }
                         return c.OrderBy(x => x.Score).ThenBy(x => x.Tl.Ty).ThenBy(x => x.Tl.Tx).Select(x => ((int Tx, int Ty)?)x.Tl).FirstOrDefault();
                     }
@@ -1820,10 +1845,13 @@ public static partial class MissionSpecBuilder
                         var (cx, cy) = Centre(tl, d.UnitId);
                         var (w, h) = DefenseFootprint(d.UnitId);
                         uint loc = expandLoc++;
-                        int hw = w * 16 + 64, hh = h * 16 + 64;   // the footprint and 2 tiles round it (made units, critters)
-                        SetLoc((int)loc, (uint)Math.Max(0, cx - hw), (uint)Math.Max(0, cy - hh), (uint)Math.Min(mapPxW, cx + hw), (uint)Math.Min(mapPxH, cy + hh), $"Defense_{p.Slot}_{loc}");
+                        // the footprint and 2 tiles round it (made units, critters), cut on both sides alike at the map's edge so
+                        // its middle stays the building's (the game makes it at the location's middle)
+                        var (hw, hh) = BoxOf(cx, cy, d.UnitId);
+                        SetLoc((int)loc, (uint)(cx - hw), (uint)(cy - hh), (uint)(cx + hw), (uint)(cy + hh), $"Defense_{p.Slot}_{loc}");
                         used.Add(tl);
                         taken.Add((tl.Tx, tl.Ty, w, h));
+                        boxes.Add((cx, cy, hw, hh));
                         void When(ChkTrigger t, uint after = 0, uint span = DefenseWindowSeconds)
                         {
                             t.Conditions.Add(TriggerCondition.ElapsedTimeAtLeast(d.AtSeconds + after));
@@ -1877,15 +1905,31 @@ public static partial class MissionSpecBuilder
                         (int Tx, int Ty)? tl;
                         if (protoss && d.UnitId == 162)
                         {
+                            // by the minerals a spot of the list in its power (off the mining paths), else one near it
+                            (int Tx, int Ty)? CannonBy((int Tx, int Ty) py)
+                            {
+                                var pc = Centre(py, 156);
+                                return (d.Spot == "mineral" ? pool.Where(t => !used.Contains(t) && Clear(t, 162)).Cast<(int Tx, int Ty)?>().FirstOrDefault(t => { var c = Centre(t!.Value, 162); return Math.Abs(c.X - pc.X) <= 6 * 32 && Math.Abs(c.Y - pc.Y) <= 4 * 32; }) : null) ?? ByPylon(py);
+                            }
                             if (!pylonAt.TryGetValue(d.Spot, out var pyl))
                             {
-                                if (Take(pool, 156) is not { } pt) continue;
-                                if (!Emit(new DefenseSpec { AtSeconds = d.AtSeconds, Base = d.Base, Spot = d.Spot, UnitId = 156 }, pt, 0)) { full = true; break; }
-                                pylonAt[d.Spot] = pyl = pt;
+                                // the first spot of the list where a cannon still fits beside the pylon (by the map's edge one may not)
+                                (int Tx, int Ty)? pt = null;
+                                foreach (var cand in pool)
+                                {
+                                    if (used.Contains(cand) || !Clear(cand, 156)) continue;
+                                    var cc = Centre(cand, 156);
+                                    var cb = BoxOf(cc.X, cc.Y, 156);
+                                    used.Add(cand); taken.Add((cand.Tx, cand.Ty, 2, 2)); boxes.Add((cc.X, cc.Y, cb.Hw, cb.Hh));
+                                    bool fits = CannonBy(cand) != null;
+                                    used.Remove(cand); taken.RemoveAt(taken.Count - 1); boxes.RemoveAt(boxes.Count - 1);
+                                    if (fits) { pt = cand; break; }
+                                }
+                                if (pt is not { } ptv) continue;
+                                if (!Emit(new DefenseSpec { AtSeconds = d.AtSeconds, Base = d.Base, Spot = d.Spot, UnitId = 156 }, ptv, 0)) { full = true; break; }
+                                pylonAt[d.Spot] = pyl = ptv;
                             }
-                            // by the minerals a spot of the list in its power (off the mining paths), else one touching it
-                            var pc = Centre(pyl, 156);
-                            tl = (d.Spot == "mineral" ? pool.Where(t => !used.Contains(t) && Clear(t, 162)).Cast<(int Tx, int Ty)?>().FirstOrDefault(t => { var c = Centre(t!.Value, 162); return Math.Abs(c.X - pc.X) <= 6 * 32 && Math.Abs(c.Y - pc.Y) <= 4 * 32; }) : null) ?? ByPylon(pyl);
+                            tl = CannonBy(pyl);
                         }
                         else tl = Take(pool, d.UnitId) ?? (d.Spot == "front" && d.UnitId is 124 or 144 or 146 ? Take(mineral, d.UnitId) : null);
                         if (tl is not { } spot) continue;
