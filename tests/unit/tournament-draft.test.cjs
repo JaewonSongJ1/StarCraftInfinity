@@ -1,5 +1,5 @@
-// T143: the tournament-type draft (scenarios/starleague_2001/scenario.tournament.json, docs/TOURNAMENT_SCENARIO.md)
-// stays out of the game until the server and client know the type, and its data agrees with itself.
+// T143: the tournament scenario (scenarios/starleague_2001/scenario.json, docs/TOURNAMENT_SCENARIO.md): its data agrees
+// with itself. T170: it is a scenario.json now, and the war-campaign readers (the client list, the checker) skip it.
 "use strict";
 
 const test = require("node:test");
@@ -9,7 +9,7 @@ const path = require("node:path");
 
 const ROOT = path.resolve(__dirname, "..", "..");
 const DIR = path.join(ROOT, "scenarios", "starleague_2001");
-const sc = JSON.parse(fs.readFileSync(path.join(DIR, "scenario.tournament.json"), "utf8"));
+const sc = JSON.parse(fs.readFileSync(path.join(DIR, "scenario.json"), "utf8"));
 
 const RACES = ["Terran", "Zerg", "Protoss"];
 const STARTS = ["SW", "NW", "NE", "SE"];
@@ -40,11 +40,26 @@ function resolve(ref) {
   return set ? Object.assign({ a: se.a, b: se.b }, set) : null;
 }
 
-test("the draft is not a scenario.json yet, so the game, the client list and the checker skip it", () => {
-  assert.equal(fs.existsSync(path.join(DIR, "scenario.json")), false);
+test("the tournament is a scenario.json of type tournament; the client list and the checker leave it to the server (T170)", () => {
+  assert.equal(fs.existsSync(path.join(DIR, "scenario.tournament.json")), false, "the old draft file is back");
   assert.equal(sc.type, "tournament");
   assert.equal(sc.id, "starleague_2001");
-  assert.ok(fs.readFileSync(path.join(ROOT, "docs", "TOURNAMENT_SCENARIO.md"), "utf8").includes("scenario.tournament.json"));
+  assert.ok(Number.isInteger(sc.order), "no order");
+  assert.notEqual(sc.status, "in_development");
+  // the screen before the server answers lists war campaigns only, with the ones in development last
+  const { loadScenarios } = require(path.join(ROOT, "scripts", "build-client-scenarios.cjs"));
+  const list = loadScenarios();
+  assert.ok(!list.some(x => x.id === sc.id), "the tournament is in client/data/scenarios.js");
+  assert.equal(list.at(-1).id, "three_kingdoms");
+  const firstDev = list.findIndex(x => x.status === "in_development");
+  assert.ok(firstDev < 0 || list.slice(firstDev).every(x => x.status === "in_development"), "a public scenario after one in development");
+  const { isWarScenarioFile } = require(path.join(ROOT, ".claude", "skills", "scenario-authoring", "check-scenario.cjs"));
+  assert.equal(isWarScenarioFile(path.join(DIR, "scenario.json")), false);
+  assert.equal(isWarScenarioFile(path.join(ROOT, "scenarios", "taros_iv", "scenario.json")), true);
+  // the hiding switch is gone: the server reads no such setting, and the guides say it is public online
+  assert.ok(!fs.readFileSync(path.join(ROOT, "tools", "ScxTool", "Tournament", "TournamentRepository.cs"), "utf8").includes("SCX_TOURNAMENT_PREVIEW"), "the server still reads the switch");
+  assert.ok(!/온라인에서는 늘 숨/.test(fs.readFileSync(path.join(ROOT, "docs", "DEPLOY_GUIDE.md"), "utf8")), "DEPLOY_GUIDE still hides it online");
+  assert.ok(!/온라인 모드에서는 이 값과 상관없이 늘 숨긴다/.test(fs.readFileSync(path.join(ROOT, "docs", "TOURNAMENT_SCENARIO.md"), "utf8")), "the spec still hides it online");
 });
 
 test("entrants, maps and the real bracket agree", () => {

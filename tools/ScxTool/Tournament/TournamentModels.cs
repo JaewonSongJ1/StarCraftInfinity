@@ -16,6 +16,8 @@ public sealed class TournamentDefinition
     public string Subtitle { get; set; } = "";
     public string Description { get; set; } = "";
     public string Status { get; set; } = "";
+    /// <summary>T170: the place in the scenario list, as a war campaign's "order".</summary>
+    public int? Order { get; set; }
     /// <summary>T147: one line for the scenario pick screen (null when none).</summary>
     public string? SelectNote { get; set; }
     public List<string> PlayableRaces { get; set; } = new();

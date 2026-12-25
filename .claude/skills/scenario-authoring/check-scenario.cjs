@@ -243,11 +243,21 @@ function checkStartLayout(sc, { r, facById, playable, nodes, nodeIds }) {
   for (const f of sc.factions || []) if (f && typeof f.status === "string") walk(f.status, `factions(${f.id}).status`);
 }
 
+// scenario.json의 "type"이 없거나 "war"이면 전쟁 시나리오다 (서버 TournamentRepository.TypeOf와 같다)
+function isWarScenarioFile(file) {
+  try {
+    const t = JSON.parse(fs.readFileSync(file, "utf8").replace(/^\uFEFF/, "")).type;
+    return typeof t !== "string" || !t.trim() || t.trim().toLowerCase() === "war";
+  } catch { return true; }
+}
+
 function checkScenario(dir) {
   const r = makeReport();
   const id = path.basename(path.resolve(dir));
   const scFile = path.join(dir, "scenario.json");
   if (!fs.existsSync(scFile)) { r.error("scenario.json", "파일이 없다"); return r; }
+  // 대회 타입(T170: starleague_2001)은 형식이 달라 이 검사의 대상이 아니다. 대회는 tests/unit/tournament-draft.test.cjs가 본다.
+  if (!isWarScenarioFile(scFile)) { r.warn("type", "전쟁 시나리오가 아니어서 검사하지 않는다(docs/TOURNAMENT_SCENARIO.md)"); return r; }
   if (!fs.existsSync(path.join(dir, "SCENARIO.md"))) r.error("SCENARIO.md", "파일이 없다(세계관·서사 지침, AI에 전달된다)");
   const sc = readJson(scFile, r, "scenario.json");
   if (!sc) return r;
@@ -511,7 +521,7 @@ function main() {
   let dirs;
   if (args.includes("--all")) {
     const root = path.join(REPO, "scenarios");
-    dirs = fs.readdirSync(root).map(d => path.join(root, d)).filter(d => fs.existsSync(path.join(d, "scenario.json")));
+    dirs = fs.readdirSync(root).map(d => path.join(root, d)).filter(d => fs.existsSync(path.join(d, "scenario.json")) && isWarScenarioFile(path.join(d, "scenario.json")));
   } else dirs = args.filter(a => !a.startsWith("--"));
   if (!dirs.length) {
     process.stderr.write("쓰는 법: node check-scenario.cjs <시나리오 폴더> [...] | --all\n");
@@ -532,4 +542,4 @@ function main() {
 }
 
 if (require.main === module) main();
-module.exports = { checkScenario, CANON_NAMES };
+module.exports = { checkScenario, isWarScenarioFile, CANON_NAMES };

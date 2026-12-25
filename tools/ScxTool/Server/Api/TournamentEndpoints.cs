@@ -459,13 +459,13 @@ public static partial class CampaignServer
         return string.IsNullOrWhiteSpace(id) ? null : id.Trim();
     }
 
-    /// <summary>The tournaments for /api/scenarios (13.1): only those this server reads (the draft only while previewing).</summary>
-    private static IEnumerable<object> TournamentListEntries(string workspaceRoot, string userId) =>
+    /// <summary>The tournaments for /api/scenarios (13.1), with what the list is ordered by (T170).</summary>
+    private static IEnumerable<(object Entry, string Id, int? Order, string? Status)> TournamentListEntries(string workspaceRoot, string userId) =>
         TournamentRepository.List(workspaceRoot).Select(t =>
         {
             var st = TournamentRepository.LoadState(workspaceRoot, t.Id, userId);
             var rt = st == null ? null : t.RouteFor(st.Race);
-            return (object)new
+            return (Entry: (object)new
             {
                 id = t.Id,
                 name = t.Name,
@@ -480,6 +480,6 @@ public static partial class CampaignServer
                 completed = st?.Champion == true,
                 completedMissions = rt == null ? 0 : rt.Matches.Count(m => st!.Won(m.Id)),
                 playerRace = st?.Race ?? ""
-            };
+            }, t.Id, t.Order, (string?)t.Status);
         });
 }

@@ -31,10 +31,10 @@ public static partial class CampaignServer
             bool includeFull = string.Equals(QueryValue(ctx, "full"), "true", StringComparison.OrdinalIgnoreCase);
             bool refresh = string.Equals(QueryValue(ctx, "refresh"), "true", StringComparison.OrdinalIgnoreCase);
             var defs = StrategicMapEngine.ListScenarioDefinitions(workspaceRoot, bypassCache: refresh);
-            var list = defs.Select(sc =>
+            var rows = defs.Select(sc =>
             {
                 var ws = StrategicMapEngine.LoadWorldState(workspaceRoot, sc.Id, userId);
-                return (object)new
+                return (Entry: (object)new
                 {
                     id = sc.Id,
                     name = sc.Name,
@@ -53,10 +53,11 @@ public static partial class CampaignServer
                     playerRace = ws?.PlayerRace ?? "",
                     turnNumber = ws?.TurnNumber ?? 0,
                     definition = includeFull ? StrategicMapEngine.LoadRawScenarioJson(workspaceRoot, sc.Id) : null
-                };
+                }, Id: sc.Id, Order: sc.Order, Status: (string?)sc.Status);
             }).ToList();
-            // T144: tournaments this server reads (the hidden draft only while previewing, never online), after the war campaigns
-            list.AddRange(TournamentListEntries(workspaceRoot, userId));
+            // T144: the tournaments too; T170: one order for both, by the data's "order", those in development last
+            rows.AddRange(TournamentListEntries(workspaceRoot, userId));
+            var list = StrategicMapEngine.OrderScenarios(rows, x => x.Id, x => x.Order, x => x.Status).Select(x => x.Entry).ToList();
 
             WriteJson(ctx.Response, 200, new { ok = true, scenarios = list });
             return true;

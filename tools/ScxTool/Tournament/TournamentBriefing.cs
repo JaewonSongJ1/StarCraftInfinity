@@ -44,12 +44,19 @@ public static class TournamentBriefing
         "상대에게 GG를 받아내고 승리하세요."
     };
 
-    /// <summary>The in-game briefing: the caster's line alone, as a narration (no portrait), read for its length.</summary>
+    /// <summary>
+    /// T170: how long the caster's line stays on the briefing screen: 30 seconds, longer than the 20-second cap
+    /// (BriefingTiming.MaxMs) other briefings keep, since the player leaves it with "시작" anyway. The briefing Wait and
+    /// text time count real milliseconds, not game time.
+    /// </summary>
+    public const uint CasterLineMs = 30000;
+
+    /// <summary>The in-game briefing: the caster's line alone, as a narration (no portrait), shown for CasterLineMs.</summary>
     public static List<MissionSpecBuilder.BriefingStep> ToSteps(TournamentDefinition def, TournamentRoute route, TournamentMatch match)
     {
         string line = CasterLine(def, route, match);
         int colon = line.IndexOf(':');
         string text = $"\x07{line[..(colon + 1)]}\x04{line[(colon + 1)..]}";
-        return new() { new() { Action = "narrate", Subtitle = text, DurationMs = BriefingTiming.ReadingMs(text) } };
+        return new() { new() { Action = "narrate", Subtitle = text, DurationMs = CasterLineMs } };
     }
 }

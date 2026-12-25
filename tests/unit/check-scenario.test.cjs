@@ -9,11 +9,12 @@ const os = require("node:os");
 const path = require("node:path");
 
 const ROOT = path.resolve(__dirname, "..", "..");
-const { checkScenario } = require(path.join(ROOT, ".claude", "skills", "scenario-authoring", "check-scenario.cjs"));
+const { checkScenario, isWarScenarioFile } = require(path.join(ROOT, ".claude", "skills", "scenario-authoring", "check-scenario.cjs"));
 const SCENARIOS = path.join(ROOT, "scenarios");
 const errorsOf = r => r.lines.filter(l => l.level === "오류").map(l => `${l.where} — ${l.msg}`);
 
-for (const id of fs.readdirSync(SCENARIOS).filter(d => fs.existsSync(path.join(SCENARIOS, d, "scenario.json")))) {
+// T170: the tournament (type "tournament") is not a war campaign; tests/unit/tournament-draft.test.cjs checks it
+for (const id of fs.readdirSync(SCENARIOS).filter(d => fs.existsSync(path.join(SCENARIOS, d, "scenario.json")) && isWarScenarioFile(path.join(SCENARIOS, d, "scenario.json")))) {
   test(`${id} passes check-scenario.cjs`, () => {
     assert.deepEqual(errorsOf(checkScenario(path.join(SCENARIOS, id))), []);
   });

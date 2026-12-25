@@ -171,15 +171,24 @@ public static partial class StrategicMapEngine
             var sc = LoadScenario(workspaceRoot, dirName, bypassCache);
             if (sc != null) result.Add(sc);
         }
-        // T067: the order is the data's (scenario.json "order"); without one, the default scenario first, then those
-        // that can be played, drafts, and those in development, each by id.
-        static int StatusRank(ScenarioDefinition s) => s.InDevelopment ? 2 : string.Equals(s.Status, "draft", StringComparison.OrdinalIgnoreCase) ? 1 : 0;
-        return result
-            .OrderBy(s => s.Order ?? int.MaxValue)
-            .ThenBy(s => s.Id.Equals(DefaultScenarioId, StringComparison.OrdinalIgnoreCase) ? 0 : 1)
-            .ThenBy(StatusRank)
-            .ThenBy(s => s.Id, StringComparer.OrdinalIgnoreCase)
-            .ToList();
+        return OrderScenarios(result, s => s.Id, s => s.Order, s => s.Status).ToList();
+    }
+
+    /// <summary>
+    /// The order of the scenario list, war campaigns and tournaments together (T067, T170): those in development
+    /// ("in_development", not yet public) always last; then the data's "order"; without one, the default scenario
+    /// first, then those that can be played, then drafts; then by id. scripts/build-client-scenarios.cjs sorts the same.
+    /// </summary>
+    public static IOrderedEnumerable<T> OrderScenarios<T>(IEnumerable<T> items, Func<T, string> id, Func<T, int?> order, Func<T, string?> status)
+    {
+        static int StatusRank(string? st) =>
+            string.Equals(st, "in_development", StringComparison.OrdinalIgnoreCase) ? 2 : string.Equals(st, "draft", StringComparison.OrdinalIgnoreCase) ? 1 : 0;
+        return items
+            .OrderBy(s => StatusRank(status(s)) == 2 ? 1 : 0)
+            .ThenBy(s => order(s) ?? int.MaxValue)
+            .ThenBy(s => id(s).Equals(DefaultScenarioId, StringComparison.OrdinalIgnoreCase) ? 0 : 1)
+            .ThenBy(s => StatusRank(status(s)))
+            .ThenBy(s => id(s), StringComparer.OrdinalIgnoreCase);
     }
 
     public static JsonNode? LoadRawScenarioJson(string workspaceRoot, string scenarioId)

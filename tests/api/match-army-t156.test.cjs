@@ -222,7 +222,7 @@ test("gifts: two Dropships made at the computer's main at 8:00 while it stands, 
 });
 
 test("the match data gives the dropships at 8:00 to the final's six matches against the Terran champion, by a data field (T156, T158)", () => {
-  const def = JSON.parse(fs.readFileSync(path.join(ROOT, "scenarios", "starleague_2001", "scenario.tournament.json"), "utf8"));
+  const def = JSON.parse(fs.readFileSync(path.join(ROOT, "scenarios", "starleague_2001", "scenario.json"), "utf8"));
   const champion = def.players.Terran.name;
   for (const [race, route] of Object.entries(def.routes))
     for (const m of route.matches) {

@@ -14,14 +14,13 @@ namespace ScxTool;
 /// T144: loading tournament scenarios and their saved progress (docs/TOURNAMENT_SCENARIO.md 13.1, 13.7).
 /// - scenario.json is read by its "type" first: none or "war" is a war campaign (ScenarioDefinition), "tournament" is
 ///   read here, any other value is left out of every list.
-/// - scenario.tournament.json (the draft) is read locally unless SCX_TOURNAMENT_PREVIEW=0 (T157), and never online.
+/// - T170: a tournament is public like a war campaign, online too (the draft file and its switch are gone).
 /// </summary>
 public static class TournamentRepository
 {
     public const string TypeWar = "war";
     public const string TypeTournament = "tournament";
     public const string StateType = "tournament";
-    public const string DraftFileName = "scenario.tournament.json";
 
     private static readonly JsonSerializerOptions ReadJson = new()
     {
@@ -45,32 +44,14 @@ public static class TournamentRepository
         return string.IsNullOrWhiteSpace(t) ? TypeWar : t.Trim().ToLowerInvariant();
     }
 
-    /// <summary>
-    /// The tournament draft may be opened: locally by default, so the game started from StarCraftInfinity.exe (and a
-    /// release built by scripts/build-release.ps1) lists it with no setting (T157); SCX_TOURNAMENT_PREVIEW=0 (or false)
-    /// hides it. Never online, whatever the setting: it names real players, and showing it there is the user's call.
-    /// </summary>
-    public static bool PreviewEnabled
-    {
-        get
-        {
-            if (CampaignServer.IsOnlineCloudMode) return false;
-            string v = (Environment.GetEnvironmentVariable("SCX_TOURNAMENT_PREVIEW") ?? "").Trim();
-            return !(v == "0" || v.Equals("false", StringComparison.OrdinalIgnoreCase));
-        }
-    }
-
     public static bool IsTournamentState(JsonNode? node) =>
         node is JsonObject o && o["stateType"] is JsonValue v && v.TryGetValue<string>(out var s) && s == StateType;
 
-    /// <summary>The tournament with that id, or null (no such tournament, not a tournament, or the draft while hidden).</summary>
+    /// <summary>The tournament with that id, or null (no such scenario, or not a tournament).</summary>
     public static TournamentDefinition? Load(string workspaceRoot, string? scenarioId)
     {
         string id = StrategicMapEngine.SanitizeId(scenarioId);
-        string dir = Path.Combine(workspaceRoot, "scenarios", id);
-        var main = Read(Path.Combine(dir, "scenario.json"));
-        if (main != null) return main;
-        return PreviewEnabled ? Read(Path.Combine(dir, DraftFileName)) : null;
+        return Read(Path.Combine(workspaceRoot, "scenarios", id, "scenario.json"));
     }
 
     public static List<TournamentDefinition> List(string workspaceRoot)
