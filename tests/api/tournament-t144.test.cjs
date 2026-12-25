@@ -736,3 +736,35 @@ test("the Docker image takes the tournament's data and maps (T170)", () => {
   assert.ok(tracked.includes(`scenarios/${SC}/scenario.json`), "scenario.json is not in Git");
   for (const m of DATA.tournament.maps) assert.ok(tracked.some(f => f.startsWith(`scenarios/${SC}/maps/`) && f.endsWith(".scx") && f.includes(m.id)), `${m.id} map is not in Git`);
 });
+
+test("new starts without a result: the match made again with other starts, the record and attempt kept; the server log survives overlapping builds (T182)", { skip: !enabled }, async () => {
+  const before = ai.calls;
+  const who = ["starts1", "starts2", "starts3"];
+  const firsts = [];
+  for (const w of who) firsts.push((await start(S, w, "Terran", NONE)).tournament.progress.currentMatch);
+  // three at once: each builds with the builder's log silenced for its own request only
+  const answers = await Promise.all(who.map(w => call(S.B, "POST", "/api/mission/new-starts", { headers: { ...user(w), ...NONE }, body: { scenarioId: SC } })));
+  answers.forEach((r, k) => {
+    assert.equal(r.status, 200, r.text);
+    assert.equal(r.json.newMission, true, r.json.message);
+    const cur = r.json.tournament.progress.currentMatch;
+    assert.equal(cur.id, firsts[k].id);
+    assert.equal(cur.attempt, 1, "the attempt counts only losses");
+    assert.equal(cur.mission.fileName, firsts[k].mission.fileName);
+    assert.notEqual(cur.mission.generatedAtUtc, firsts[k].mission.generatedAtUtc);
+    assert.ok(startOk(cur.map.id, cur.start));
+    assert.notDeepEqual(cur.start, firsts[k].start);
+    assert.equal(r.json.tournament.progress.results.length, 0, "no result recorded");
+  });
+  assert.equal(ai.calls, before, "the AI was asked");
+  // the log goes on after them (a later request's line is there)
+  await report(S, who[0], "victory", NONE);
+  await new Promise(r => setTimeout(r, 300));
+  const log = fs.readFileSync(S.logFile, "utf8");
+  assert.equal((log.match(/\[자리 바꾸기\] 대회/g) || []).length >= 3, true, "the new-starts lines");
+  assert.match(log.slice(log.lastIndexOf("[자리 바꾸기]")), /\[대회\] t1 승리/, "the server log stopped after the overlapping builds");
+  // no progress: as the other tournament calls
+  const none = await call(S.B, "POST", "/api/mission/new-starts", { headers: { ...user("starts-none"), ...NONE }, body: { scenarioId: SC } });
+  assert.equal(none.status, 404);
+  assert.equal(none.json.code, "no_progress");
+});

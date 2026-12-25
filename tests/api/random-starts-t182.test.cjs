@@ -91,3 +91,32 @@ test("a war mission lost is made again with other starts from its saved spec: sa
     await call(B, "POST", "/api/reset-campaign", { headers: USER, body: { scenarioId: SC } });
   }
 });
+
+test("new starts without a result for a war mission: made again from its saved spec, nothing recorded (T182)", { skip: !enabled }, async () => {
+  const B = baseUrl("SCI_LOCAL_BASE");
+  const USER = { "X-User-Id": "newstarts182", "X-AI-Quality": "none" };
+  const SC = "taros_iv";
+  const state = async () => (await call(B, "GET", `/api/scenario-state?scenarioId=${SC}`, { headers: USER })).json.worldState;
+  await call(B, "POST", "/api/reset-campaign", { headers: USER, body: { scenarioId: SC } });
+  try {
+    const none = await call(B, "POST", "/api/mission/new-starts", { headers: USER, body: { scenarioId: SC } });
+    assert.equal(none.status, 404, none.text);
+    const start = await call(B, "POST", "/api/start-campaign", { headers: USER, body: { scenarioId: SC, race: "Zerg", missionLimit: 10, enableVoice: false } });
+    assert.equal(start.status, 200, start.text);
+    const ws0 = await state();
+    const r = await call(B, "POST", "/api/mission/new-starts", { headers: USER, body: { scenarioId: SC } });
+    assert.equal(r.status, 200, r.text);
+    assert.ok(r.json.worldState && typeof r.json.message === "string");
+    const ws1 = await state();
+    assert.equal(ws1.history.length, ws0.history.length, "a result recorded");
+    assert.equal(ws1.completedMissions, ws0.completedMissions);
+    assert.equal(ws1.currentMission.id, ws0.currentMission.id);
+    assert.equal(ws1.currentMission.fileName, ws0.currentMission.fileName);
+    if (!(ws0.currentMission.scxSizeBytes > 0)) { assert.equal(r.json.newMission, false); return; }
+    assert.equal(r.json.newMission, true, r.json.message);
+    assert.notDeepEqual(ws1.currentMission.assignedCorners, ws0.currentMission.assignedCorners);
+    assert.notEqual(ws1.currentMission.generatedAtUtc, ws0.currentMission.generatedAtUtc);
+  } finally {
+    await call(B, "POST", "/api/reset-campaign", { headers: USER, body: { scenarioId: SC } });
+  }
+});

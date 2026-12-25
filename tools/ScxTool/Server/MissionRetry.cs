@@ -50,16 +50,12 @@ public static partial class CampaignServer
             if (!IsOnlineCloudMode)
                 deployDir = TryEnsureDeployDir(settings, GetDeployDir(settings, ScenarioDeployFolder(scDef, scDef.Id)), out _);
 
-            var saved = Console.Out;
             string builtPath;
             System.Collections.Generic.Dictionary<int, string> corners;
-            Console.SetOut(TextWriter.Null);   // the builder's step log is long; the server log keeps one line
-            try
-            {
+            // the builder's step log is long; the server log keeps one line (this request only: QuietConsole)
+            using (QuietConsole.Begin())
                 (builtPath, corners) = MissionSpecBuilder.BuildFromSpec(spec, mapsDir, buildDir, wavDir: wavDir, deployDir: null,
                     randomizeCorners: true, avoidCorners: cm.AssignedCorners);
-            }
-            finally { Console.SetOut(saved); }
             // the new file under the same name: the player's own store and Maps folder only (another account's are never touched)
             if (deployDir != null) DeployedMissionLog.Deploy(workspaceRoot, userId, scDef.Id, deployDir, builtPath);
             cm.ScxSizeBytes = MirrorMissionToScenarioStore(workspaceRoot, userId, scDef.Id, builtPath, cm.FileName);

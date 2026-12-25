@@ -272,11 +272,9 @@ public static partial class CampaignServer
             string buildDir = Path.Combine(ws, "output", "building", Guid.NewGuid().ToString("N"));
             try
             {
-                var saved = Console.Out;
                 string builtPath;
-                Console.SetOut(TextWriter.Null);   // the builder's step log is long; the server log keeps one line
-                try { (builtPath, _) = MissionSpecBuilder.BuildFromSpec(spec, found.Value.Dir, buildDir, randomizeCorners: false); }
-                finally { Console.SetOut(saved); }
+                // the builder's step log is long; the server log keeps one line (this request only: QuietConsole)
+                using (QuietConsole.Begin()) (builtPath, _) = MissionSpecBuilder.BuildFromSpec(spec, found.Value.Dir, buildDir, randomizeCorners: false);
                 if (deployDir != null) DeployedMissionLog.Deploy(ws, r.UserId, def.Id, deployDir, builtPath);
                 mission.ScxSizeBytes = MirrorMissionToScenarioStore(ws, r.UserId, def.Id, builtPath, fileName);
             }
