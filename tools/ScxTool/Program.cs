@@ -653,6 +653,24 @@ class Program
                 Console.WriteLine(path);
                 return 0;
             }
+            case "rebuild-on-map":
+            {
+                // ScxTool rebuild-on-map <spec.json> <mapsDir> <baseMap> <tier> <outDir> <outFile> [seed] (T177): a saved
+                // mission spec on another base map, its enemy forces and waves made again by the rule table for that tier
+                // and the map's size, as the compiler does; for test maps of a late mission on a big map
+                if (args.Length < 7) { Console.WriteLine("Usage: rebuild-on-map <spec.json> <mapsDir> <baseMap> <tier> <outDir> <outFile> [seed]"); return 1; }
+                var spec = System.Text.Json.JsonSerializer.Deserialize<MissionSpecBuilder.MissionSpec>(File.ReadAllText(args[1]),
+                    new System.Text.Json.JsonSerializerOptions { PropertyNameCaseInsensitive = true }) ?? throw new InvalidDataException(args[1]);
+                spec.BaseMap = args[3];
+                spec.OutputFile = args[6];
+                int tiles = CampaignServer.BaseMapTiles(args[2], args[3]);
+                var plan = EnemyForces.ApplyToSpec(spec, DifficultyRules.Load(), int.Parse(args[4]), spec.TypeConfig.MissionRole, tiles > 0 ? tiles : 16384, 0,
+                    new Random(args.Length >= 8 ? int.Parse(args[7]) : 0));
+                Console.WriteLine($"[다시 만들기] {args[3]} ({tiles}타일), 단계 {plan?.Tier.ToString() ?? "규칙표 없음"}, 공격 {spec.TypeConfig.Waves.Count}번");
+                var (path, _) = MissionSpecBuilder.BuildFromSpec(spec, args[2], args[5], randomizeCorners: true, cornerRng: new Random(args.Length >= 8 ? int.Parse(args[7]) : 0));
+                Console.WriteLine(path);
+                return 0;
+            }
             default:
                 Console.WriteLine($"Unknown command: {args[0]}");
                 return 1;
