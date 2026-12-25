@@ -3667,8 +3667,13 @@ body {
 .mission-cta-buttons {
   display: flex;
   justify-content: center;
+  align-items: center;
   gap: 12px;
   flex-wrap: wrap;
+}
+
+.mission-cta-buttons .sc-btn[hidden] {
+  display: none;
 }
 
 /* Heroes View */
