@@ -206,12 +206,6 @@ public class StrxTable
     /// <summary>The highest string number in the table.</summary>
     public int Count => _strings.Count - 1;
 
-    public void Set(int index, string value)
-    {
-        while (_strings.Count <= index) _strings.Add("");
-        _strings[index] = value;
-    }
-
     public int Add(string value)
     {
         // Reuse existing identical non-empty string if present
@@ -275,7 +269,6 @@ public class ChkUnit
     // 0x20 hangar. StarCraft ignores a resource amount without 0x10 and the field holds 0 minerals (T023).
     // Official maps write resources as 0x12 with valid special properties 0x18; we write the same.
     public const ushort ValidResourceProps = 0x0012;
-    public const ushort ValidResourceSpecialProps = 0x0018;
 
     public uint Serial;
     public ushort X;

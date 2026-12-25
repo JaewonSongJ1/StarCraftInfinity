@@ -69,11 +69,8 @@ class Program
             Console.WriteLine("  ScxTool build-spec <MissionSpec.json> [baseMapsDir] [outputDir] [wavDir] [deployDir]");
             Console.WriteLine("  ScxTool extract-tilesets <StarCraftDir> [outDir] [CascLib.dll]");
             Console.WriteLine("Inspection:");
-            Console.WriteLine("  ScxTool inspect <file.scx>");
             Console.WriteLine("  ScxTool verify <file.scx>");
-            Console.WriteLine("  ScxTool inspect-tiles <file.scx>");
             Console.WriteLine("  ScxTool dump-chk <file.scx> <out.chk>");
-            Console.WriteLine("  ScxTool analyze-rep <file.rep> [out.json]");
             Console.WriteLine("  ScxTool count-forces <mission.scx> [tier missionType [role]]");
             Console.WriteLine("  ScxTool placement-grid <map.scx>");
             Console.WriteLine("  ScxTool layers <map.scx> <outDir>   (terrain layers v2 + PNGs, outDir under work/)");
@@ -109,9 +106,6 @@ class Program
 
         switch (args[0])
         {
-            case "inspect":
-                VerifyMap(args[1], verbose: false);
-                return 0;
             case "verify":
                 VerifyMap(args[1], verbose: true);
                 return 0;
@@ -600,12 +594,6 @@ class Program
             case "dump-chk":
                 File.WriteAllBytes(args[2], MpqArchive.Open(args[1]).ReadFile(@"staredit\scenario.chk"));
                 return 0;
-            case "inspect-tiles":
-                InspectBaseTiles(args[1]);
-                return 0;
-            case "analyze-rep":
-                ReplayAnalyzer.PrintAndSave(args[1], args.Length >= 3 ? args[2] : null);
-                return 0;
             case "build-spec":
                 if (args.Length < 2)
                 {
@@ -793,46 +781,6 @@ class Program
         Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
         PropertyNamingPolicy = System.Text.Json.JsonNamingPolicy.CamelCase
     };
-
-    static void InspectBaseTiles(string path)
-    {
-        var mpq = MpqArchive.Open(path);
-        byte[] chk = mpq.ReadFile(@"staredit\scenario.chk");
-        var doc = ChkDocument.Parse(chk);
-        var units = ChkUnit.ParseAll(doc.GetSectionData("UNIT") ?? Array.Empty<byte>());
-        var mtxm = doc.GetSectionData("MTXM") ?? Array.Empty<byte>();
-        var starts = units.Where(u => u.UnitId == 214).OrderBy(u => u.Y).ThenBy(u => u.X).ToList();
-
-        Console.WriteLine($"=== BASE TILES: {Path.GetFileName(path)} ===");
-        foreach (var s in starts)
-        {
-            int sx = s.X / 32;
-            int sy = s.Y / 32;
-            Console.WriteLine($"\nStartLoc P{s.Owner + 1} at ({s.X},{s.Y}) [tile ({sx},{sy})]");
-            int x0 = Math.Max(0, sx - 10), x1 = Math.Min(127, sx + 10);
-            int y0 = Math.Max(0, sy - 8), y1 = Math.Min(127, sy + 8);
-            int cGrp = BitConverter.ToUInt16(mtxm, (sy * 128 + sx) * 2) >> 4;
-            Console.WriteLine($"  Center tile group: {cGrp}");
-
-            var hdr = new StringBuilder("      ");
-            for (int x = x0; x <= x1; x++) hdr.Append($"{x % 100,3}");
-            Console.WriteLine(hdr);
-            for (int y = y0; y <= y1; y++)
-            {
-                var sb = new StringBuilder($"y={y,3}:");
-                for (int x = x0; x <= x1; x++)
-                {
-                    int g = BitConverter.ToUInt16(mtxm, (y * 128 + x) * 2) >> 4;
-                    var u = units.FirstOrDefault(p => p.X / 32 == x && p.Y / 32 == y);
-                    if (u?.UnitId == 214) sb.Append(" SS");
-                    else if (u?.UnitId == 188) sb.Append(" GG");
-                    else if (u?.UnitId is 176 or 177 or 178) sb.Append(" MM");
-                    else sb.Append($"{g,3}");
-                }
-                Console.WriteLine(sb);
-            }
-        }
-    }
 
     // Short form of one CHK section for comparing map headers: name(length) plus the value for the
     // version/type sections and a short hash for VCOD.

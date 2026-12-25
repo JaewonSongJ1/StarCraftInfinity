@@ -242,9 +242,6 @@ public sealed class MissionLayers
 
     // ------------------------------------------------------------------ chokes and plateaus (T059)
 
-    public IReadOnlyList<TerrainLayers.Choke> Chokes => _chokes;
-    public IReadOnlyList<TerrainLayers.Plateau> Plateaus => _plateaus;
-
     /// <summary>The plateau under a spot (0 none).</summary>
     public int PlateauAt(int px, int py)
     {

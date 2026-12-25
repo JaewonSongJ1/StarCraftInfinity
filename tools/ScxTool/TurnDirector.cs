@@ -144,7 +144,7 @@ public static class TurnDirector
         string? majorEventHint = null)
     {
         var report = MapTopologyAnalyzer.Analyze(sc, world);
-        var fallback = GenerateFallbackPlan(sc, world, choices, chronicle, report, majorEventHint);
+        var fallback = GenerateFallbackPlan(sc, world, chronicle, report, majorEventHint);
 
         // T102: the AI quality tier picks the model ("none" = the built-in plan)
         var route = AiQuality.For(settings, AiQuality.Use.TurnPlan);
@@ -524,7 +524,6 @@ public static class TurnDirector
     public static TurnPlan GenerateFallbackPlan(
         ScenarioDefinition sc,
         CampaignWorldState world,
-        PlayerChoiceLedger choices,
         WarChronicle chronicle,
         MapSituationReport report,
         string? majorEventHint = null)

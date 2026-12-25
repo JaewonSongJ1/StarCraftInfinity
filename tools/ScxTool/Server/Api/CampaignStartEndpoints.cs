@@ -48,7 +48,7 @@ public static partial class CampaignServer
 
             string scenarioId = StrategicMapEngine.SanitizeId(req["scenarioId"]?.GetValue<string>() ?? StrategicMapEngine.DefaultScenarioId);
             string rawRace = req["race"]?.GetValue<string>() ?? "Zerg";
-            string playerRace = NormalizeRace(rawRace);
+            string playerRace = MissionSpecCompiler.NormalizeRace(rawRace);
             string missionLimitRaw = req["missionLimit"]?.ToString() ?? "10";
             int? missionLimit = int.TryParse(missionLimitRaw, out int ml) && ml > 0 ? ml : null;
             bool enableVoice = req["enableVoice"]?.GetValue<bool>() ?? false;
@@ -151,7 +151,7 @@ public static partial class CampaignServer
             if (enableVoice && !simulateMapBuild)
             {
                 swStep.Restart();
-                var (okVoice, vDir, vMsg) = TryGenerateBriefingVoices(workspaceRoot, missionId, playerRace, spec, chosenOffer.EnemyRace1, chosenOffer.EnemyRace2, world.ActiveHero.Name, null);
+                var (okVoice, vDir, vMsg) = TryGenerateBriefingVoices(workspaceRoot, missionId, playerRace, spec, null);
                 voiceMs = swStep.ElapsedMilliseconds;
                 if (okVoice) wavDir = vDir;
                 else voiceNote = $" ({vMsg})";
@@ -287,7 +287,7 @@ public static partial class CampaignServer
                 req["scenarioId"]?.GetValue<string>()
                 ?? legacyState["scenarioId"]?.GetValue<string>()
                 ?? StrategicMapEngine.DefaultScenarioId);
-            string newRace = NormalizeRace(req["race"]?.GetValue<string>() ?? "Terran");
+            string newRace = MissionSpecCompiler.NormalizeRace(req["race"]?.GetValue<string>() ?? "Terran");
             string missionLimitRaw = req["missionLimit"]?.ToString() ?? "10";
             int? missionLimit = int.TryParse(missionLimitRaw, out int ml) && ml > 0 ? ml : null;
             bool enableVoice = req["enableVoice"]?.GetValue<bool>()
@@ -318,7 +318,7 @@ public static partial class CampaignServer
             }
             var aiResSw = AiRuntimePolicy.Resolve(ctx.Request, settings, userId, AiRuntimePolicy.Charge.Mission);
             var effSwSettings = aiResSw.Settings;
-            string oldRace = existingWorld?.PlayerRace ?? NormalizeRace(legacyState["playerRace"]?.GetValue<string>() ?? "Terran");
+            string oldRace = existingWorld?.PlayerRace ?? MissionSpecCompiler.NormalizeRace(legacyState["playerRace"]?.GetValue<string>() ?? "Terran");
             CampaignWorldState world;
             PlayerChoiceLedger choices;
             WarChronicle chronicle;
@@ -391,7 +391,7 @@ public static partial class CampaignServer
             string? wavDir = null;
             if (enableVoice && !simulateMapBuild)
             {
-                var (okVoice, vDir, _) = TryGenerateBriefingVoices(workspaceRoot, missionId, newRace, spec, chosenOffer.EnemyRace1, chosenOffer.EnemyRace2, world.ActiveHero.Name, null);
+                var (okVoice, vDir, _) = TryGenerateBriefingVoices(workspaceRoot, missionId, newRace, spec, null);
                 if (okVoice) wavDir = vDir;
             }
 

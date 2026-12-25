@@ -99,7 +99,7 @@ public static partial class StrategicMapEngine
             world.CampaignPhase = "ending";
             world.SelectedNodeId = null;
             res.Message = "전 지역을 통일했습니다!";
-            AppendChronicleTurn(sc, world, chronicle, fp, durationFormatted, apm, enemyOrders, res);
+            AppendChronicleTurn(sc, world, chronicle, fp, durationFormatted, res);
             // The account's own files (before T048 these went to the default local user's).
             SaveWorldState(workspaceRoot, world, userId);
             SaveChoices(workspaceRoot, choices, userId);
@@ -145,7 +145,7 @@ public static partial class StrategicMapEngine
             res.WorldEvents.Add($"{prevContLabel} 정복 완료 — 다음 원정지 [{nextContLabel}] 상륙 개시!");
             if (nextKind == "varied") res.WorldEvents.Add(StartLayoutSummary(nextSc, world));
             res.Message = $"{prevContLabel}을(를) 완전히 정복했습니다! 이제 다음 대륙 [{nextContLabel}] 정복 원정을 개시합니다.".Replace("을(를)", "을");
-            AppendChronicleTurn(sc, world, chronicle, fp, durationFormatted, apm, enemyOrders, res);
+            AppendChronicleTurn(sc, world, chronicle, fp, durationFormatted, res);
             SaveWorldState(workspaceRoot, world, userId);
             SaveChoices(workspaceRoot, choices, userId);
             SaveChronicle(workspaceRoot, chronicle, userId);
@@ -514,7 +514,7 @@ public static partial class StrategicMapEngine
         world.LastTerritoryEvent = res.TerritoryEventType;
         world.CampaignPhase = "needs_next_mission";
 
-        AppendChronicleTurn(sc, world, chronicle, fp, durationFormatted, apm, enemyOrders, res);
+        AppendChronicleTurn(sc, world, chronicle, fp, durationFormatted, res);
 
         res.Message = res.WorldEvents.Count > 0
             ? $"{string.Join("\n", res.WorldEvents)}\n전장 상황이 업데이트되었습니다. 지도에 표시된 전장 중 다음 전장을 선택한 뒤 '다음 미션 생성' 버튼을 눌러주세요."

@@ -544,16 +544,4 @@ public static class ReplayAnalyzer
             .OrderByDescending(s => s.AttackOrTargetOrders + s.RightClicksOrOrders)
             .ToList();
     }
-
-    public static void PrintAndSave(string repPath, string? outJsonPath = null)
-    {
-        var report = Analyze(repPath);
-        string json = JsonSerializer.Serialize(report, new JsonSerializerOptions { WriteIndented = true });
-        if (!string.IsNullOrEmpty(outJsonPath))
-        {
-            Directory.CreateDirectory(Path.GetDirectoryName(outJsonPath)!);
-            File.WriteAllText(outJsonPath, json, Encoding.UTF8);
-        }
-        Console.WriteLine(json);
-    }
 }

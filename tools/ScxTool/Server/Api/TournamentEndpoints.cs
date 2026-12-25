@@ -16,7 +16,7 @@ public static partial class CampaignServer
 {
     private static bool HandleTournamentRoutes(RequestScope r)
     {
-        var (ctx, workspaceRoot, _, _, _, replaysDir, path, method, userId, _, _, lastReplayPath, _, _) = r;
+        var (ctx, workspaceRoot, _, _, _, _, path, method, userId, _, _, lastReplayPath, _, _) = r;
         if (!path.StartsWith("/api/tournament/", StringComparison.Ordinal)) return false;
 
         if (method == "GET" && path == "/api/tournament/state")
@@ -97,7 +97,7 @@ public static partial class CampaignServer
                 WriteJson(ctx.Response, 403, new { ok = false, error = "디버깅 모드(-debug=True)에서만 사용할 수 있습니다." });
                 return true;
             }
-            var rec = ReadMatchReplay(workspaceRoot, userId, def.Id, body, debugWin, lastReplayPath, replaysDir, state.CurrentMission?.GeneratedAtUtc, match.Id);
+            var rec = ReadMatchReplay(workspaceRoot, userId, def.Id, body, debugWin, lastReplayPath, state.CurrentMission?.GeneratedAtUtc, match.Id);
             if (rec.Error != null) { WriteJson(ctx.Response, rec.Status, rec.Error); return true; }
 
             string now = DateTime.UtcNow.ToString("o");
@@ -290,7 +290,7 @@ public static partial class CampaignServer
 
     /// <summary>The match's record from a replay, as /api/complete-mission reads it (uploaded, the local last replay, or debugWin).</summary>
     private static MatchReplay ReadMatchReplay(string ws, string userId, string scenarioId, JsonObject body, bool debugWin, string lastReplayPath,
-        string replaysDir, string? generatedAtUtc, string matchId)
+        string? generatedAtUtc, string matchId)
     {
         if (debugWin)
             return new($"{Random.Shared.Next(7, 15):D2}:{Random.Shared.Next(0, 60):D2}", Math.Round(115 + Random.Shared.NextDouble() * 55, 1), "debug_simulated");

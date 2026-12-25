@@ -19,15 +19,6 @@ public static partial class StrategicMapEngine
 {
     public const int InfiniteSectorSize = 20;
 
-    private static readonly UTF8Encoding Utf8NoBom = new(false);
-
-    private static readonly JsonSerializerOptions PrettyJson = new()
-    {
-        WriteIndented = true,
-        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
-        TypeInfoResolver = new DefaultJsonTypeInfoResolver()
-    };
-
     private static readonly JsonSerializerOptions ReadJson = new()
     {
         PropertyNameCaseInsensitive = true,

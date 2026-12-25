@@ -94,7 +94,6 @@ public static class EnemyForces
         public int BuildingCount => (MainBase ? 1 : 0) + MainBuildings.Count + Outposts.Sum(o => 1 + o.Buildings.Count)
                                     + DefenseClusters.Count(c => c.Seed != 0) + TargetBuildings + (TargetPylon ? 1 : 0);
         public int DefenseCount => DefenseClusters.Sum(c => c.Units.Sum(u => u.Count));
-        public int ArmyCount => Squads.Sum(s => s.Size);
     }
 
     public sealed class Wave
@@ -508,7 +507,7 @@ public static class EnemyForces
         if (enemies.Count == 0) return null;
 
         if (plan.Player.Start == "base" && spec.MissionType != "commando")
-            AdjustPlayerBase(human.Units, rules, plan, human.Race, heroUid, rng);
+            AdjustPlayerBase(human.Units, rules, plan, human.Race, heroUid);
 
         ushort target = spec.MissionType == "assassination" ? spec.TypeConfig.TargetHeroUnitId : (ushort)0;
         var deployments = Build(rules, plan, enemies.Select(e => e.Race).ToList(), rng, target);
@@ -533,7 +532,7 @@ public static class EnemyForces
     /// The player's start by the rule table: the base the generator always gave (buildings kept), with the plan's
     /// workers, basic army and defense.
     /// </summary>
-    public static void AdjustPlayerBase(List<MissionSpecBuilder.UnitGroupSpec> units, JsonObject? rules, DifficultyRules.Plan plan, string race, ushort heroUid, Random rng)
+    public static void AdjustPlayerBase(List<MissionSpecBuilder.UnitGroupSpec> units, JsonObject? rules, DifficultyRules.Plan plan, string race, ushort heroUid)
     {
         ushort worker = WorkerOf(race);
         var workers = units.FirstOrDefault(u => u.UnitId == worker);

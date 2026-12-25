@@ -12,11 +12,9 @@ namespace ScxTool;
 public sealed class TournamentDefinition
 {
     public string Id { get; set; } = "";
-    public string Type { get; set; } = "tournament";
     public string Name { get; set; } = "";
     public string Subtitle { get; set; } = "";
     public string Description { get; set; } = "";
-    public string Author { get; set; } = "";
     public string Status { get; set; } = "";
     /// <summary>T147: one line for the scenario pick screen (null when none).</summary>
     public string? SelectNote { get; set; }
@@ -46,7 +44,6 @@ public sealed class TournamentInfo
     public string EndingName { get; set; } = "";
     public TournamentPeriod Period { get; set; } = new();
     public string FinalVenue { get; set; } = "";
-    public string RealChampion { get; set; } = "";
     public string LoseRule { get; set; } = "retry";
     public List<TournamentStage> Stages { get; set; } = new();
     public List<TournamentMapInfo> Maps { get; set; } = new();
@@ -94,9 +91,6 @@ public sealed class TournamentEntrant
 {
     public string Name { get; set; } = "";
     public string Race { get; set; } = "";
-    public bool Seed { get; set; }
-    public string? Ro16 { get; set; }
-    public string? Handle { get; set; }
     /// <summary>T146 (planned): see <see cref="TournamentPlayer.GameId"/>.</summary>
     public string? GameId { get; set; }
     /// <summary>T147: a player left out of the scenario: the name is "기록 제외" everywhere.</summary>
@@ -173,15 +167,12 @@ public sealed class TournamentGift
     public int AtSeconds { get; set; }
     public int UnitId { get; set; }
     public int Count { get; set; } = 1;
-    /// <summary>For people reading the data: what the unit is.</summary>
-    public string? Note { get; set; }
 }
 
 public sealed class TournamentMatchHistory
 {
     public string Kind { get; set; } = "real";
     public string Date { get; set; } = "";
-    public string? Result { get; set; }
     public string? RealSeat { get; set; }
     public string? Note { get; set; }
 }
