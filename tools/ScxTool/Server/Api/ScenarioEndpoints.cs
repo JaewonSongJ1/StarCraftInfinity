@@ -18,10 +18,10 @@ using Microsoft.Extensions.Logging;
 
 namespace ScxTool;
 
-// Endpoints: /api/scenarios, continents, scenario-state, generate-turn-plan, state, reset-campaign, scenario-settings (T067: split from HandleRequest).
+// Endpoints: /api/scenarios, continents, scenario-state, state, reset-campaign, scenario-settings (T067: split from HandleRequest).
 public static partial class CampaignServer
 {
-    /// <summary>/api/scenarios, continents, scenario-state, generate-turn-plan, state, reset-campaign, scenario-settings. True when the request was one of them and is answered.</summary>
+    /// <summary>/api/scenarios, continents, scenario-state, state, reset-campaign, scenario-settings. True when the request was one of them and is answered.</summary>
     private static bool HandleScenarioRoutes(RequestScope r)
     {
         var (ctx, workspaceRoot, webRoot, statePath, settingsPath, replaysDir, path, method, userId, isLocalUser, settings, lastReplayPath, mapsDirExists, installDirExists) = r;
@@ -124,43 +124,6 @@ public static partial class CampaignServer
                 chronicle,
                 turnPlan = world?.CurrentTurnPlan,
                 mapReport
-            });
-            return true;
-        }
-
-        if (method == "POST" && path == "/api/generate-turn-plan")
-        {
-            using var reader = new StreamReader(ctx.Request.Body, Encoding.UTF8);
-            string body = reader.ReadToEnd();
-            var req = string.IsNullOrWhiteSpace(body)
-                ? new JsonObject()
-                : (JsonNode.Parse(body)?.AsObject() ?? new JsonObject());
-
-            string scenarioId = StrategicMapEngine.SanitizeId(req["scenarioId"]?.GetValue<string>() ?? StrategicMapEngine.DefaultScenarioId);
-            string? mapImageBase64 = req["mapImageBase64"]?.GetValue<string>();
-            var sc = StrategicMapEngine.LoadScenario(workspaceRoot, scenarioId);
-            var world = StrategicMapEngine.LoadWorldState(workspaceRoot, scenarioId, userId);
-            if (sc == null || world == null)
-            {
-                WriteJson(ctx.Response, 404, new { ok = false, error = "진행 중인 시나리오 상태를 찾을 수 없습니다." });
-                return true;
-            }
-            sc = StrategicMapEngine.ForWorld(workspaceRoot, sc, world); // T048
-            var choices = StrategicMapEngine.LoadChoices(workspaceRoot, scenarioId, userId);
-            var chronicle = StrategicMapEngine.LoadChronicle(workspaceRoot, scenarioId, userId);
-            var aiResTp = AiRuntimePolicy.Resolve(ctx.Request, settings, userId, AiRuntimePolicy.Charge.TurnPlan);
-            var turnPlan = TurnDirector.GenerateTurnPlan(workspaceRoot, aiResTp.Settings, sc, world, choices, chronicle, mapImageBase64);
-            world.CurrentTurnPlan = turnPlan;
-            StrategicMapEngine.SaveWorldState(workspaceRoot, world, userId);
-
-            WriteJson(ctx.Response, 200, new
-            {
-                ok = true,
-                turnPlan,
-                worldState = world,
-                choices,
-                chronicle,
-                mapReport = MapTopologyAnalyzer.Analyze(sc, world)
             });
             return true;
         }

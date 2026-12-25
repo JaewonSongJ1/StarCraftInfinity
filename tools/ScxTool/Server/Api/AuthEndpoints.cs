@@ -80,46 +80,7 @@ public static partial class CampaignServer
             return true;
         }
 
-        if (method == "POST" && path == "/api/auth/sync-guest")
-        {
-            var authUser = AuthSessionService.ResolveRequestUser(ctx.Request);
-            if (!authUser.Authenticated || authUser.UserId == LocalFileCampaignStore.DefaultLocalUserId)
-            {
-                WriteJson(ctx.Response, 401, new { ok = false, error = "로그인 후 게스트 진행 데이터를 동기화할 수 있습니다." });
-                return true;
-            }
-            using var reader = new StreamReader(ctx.Request.Body, Encoding.UTF8);
-            string body = reader.ReadToEnd();
-            var req = string.IsNullOrWhiteSpace(body) ? new JsonObject() : (JsonNode.Parse(body)?.AsObject() ?? new JsonObject());
-            bool overwrite = req["overwrite"]?.GetValue<bool>() ?? false;
-
-            var migrated = new List<string>();
-            var localStore = new LocalFileCampaignStore(workspaceRoot);
-            foreach (var scDef in StrategicMapEngine.ListScenarioDefinitions(workspaceRoot))
-            {
-                var guestWorld = localStore.LoadWorldState(LocalFileCampaignStore.DefaultLocalUserId, scDef.Id);
-                if (guestWorld == null) continue;
-                var existingCloud = StrategicMapEngine.LoadWorldState(workspaceRoot, scDef.Id, authUser.UserId);
-                if (existingCloud != null && !overwrite) continue;
-
-                var guestChoices = localStore.LoadChoices(LocalFileCampaignStore.DefaultLocalUserId, scDef.Id);
-                var guestChronicle = localStore.LoadChronicle(LocalFileCampaignStore.DefaultLocalUserId, scDef.Id);
-                StrategicMapEngine.SaveWorldState(workspaceRoot, guestWorld, authUser.UserId);
-                StrategicMapEngine.SaveChoices(workspaceRoot, guestChoices, authUser.UserId);
-                StrategicMapEngine.SaveChronicle(workspaceRoot, guestChronicle, authUser.UserId);
-                migrated.Add(scDef.Id);
-            }
-            WriteJson(ctx.Response, 200, new
-            {
-                ok = true,
-                userId = authUser.UserId,
-                migratedScenarios = migrated,
-                message = migrated.Count > 0
-                    ? $"게스트 진행 데이터 {migrated.Count}개 시나리오를 계정으로 동기화했습니다."
-                    : "새로 동기화할 게스트 진행 데이터가 없습니다."
-            });
-            return true;
-        }
+        // T167: /api/auth/sync-guest (a guest's local progress copied to the account) is gone with the page's syncGuestProgress (T168).
 
         return false;
     }

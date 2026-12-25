@@ -18,16 +18,16 @@ using Microsoft.Extensions.Logging;
 
 namespace ScxTool;
 
-// Endpoints: /health, shutdown, base-maps, mission downloads, analyze-replay, settings, test-ai, list-ai-models, preview-mission (T067: split from HandleRequest).
+// Endpoints: /health, check-key, shutdown, base-maps, mission downloads, settings, preview-mission (T067: split from HandleRequest; T167: analyze-replay, test-ai, list-ai-models and /healthz gone).
 public static partial class CampaignServer
 {
-    /// <summary>/health, shutdown, base-maps, mission downloads, analyze-replay, settings, test-ai, list-ai-models, preview-mission. True when the request was one of them and is answered.</summary>
+    /// <summary>/health, check-key, shutdown, base-maps, mission downloads, settings, preview-mission. True when the request was one of them and is answered.</summary>
     private static bool HandleMiscRoutes(RequestScope r)
     {
         var (ctx, workspaceRoot, webRoot, statePath, settingsPath, replaysDir, path, method, userId, isLocalUser, settings, lastReplayPath, mapsDirExists, installDirExists) = r;
 
-        // Cloud Run reserves paths ending in "z" (e.g. /healthz), so /health is the public alias.
-        if (method == "GET" && (path == "/health" || path == "/healthz"))
+        // Cloud Run reserves paths ending in "z" (e.g. /healthz), so the health check is /health only (T167).
+        if (method == "GET" && path == "/health")
         {
             WriteJson(ctx.Response, 200, new
             {
@@ -109,20 +109,11 @@ public static partial class CampaignServer
             return true;
         }
 
-        if (method == "GET" && (path == "/api/missions/download" || path.StartsWith("/api/missions/", StringComparison.OrdinalIgnoreCase)))
+        // Only the query form the server hands out (MissionFiles.DownloadUrl); the old path form /api/missions/{scenarioId}/{file} is gone (T167).
+        if (method == "GET" && path == "/api/missions/download")
         {
             string? dlScenarioId = QueryValue(ctx, "scenarioId");
             string? dlFile = QueryValue(ctx, "file");
-            if (string.IsNullOrWhiteSpace(dlFile) && path.StartsWith("/api/missions/", StringComparison.OrdinalIgnoreCase))
-            {
-                var segs = path.Split('/', StringSplitOptions.RemoveEmptyEntries);
-                // /api/missions/{scenarioId}/{fileName}
-                if (segs.Length == 4)
-                {
-                    dlScenarioId = Uri.UnescapeDataString(segs[2]);
-                    dlFile = Uri.UnescapeDataString(segs[3]);
-                }
-            }
 
             string safeFile = Path.GetFileName(dlFile ?? "");
             if (string.IsNullOrWhiteSpace(safeFile) || !safeFile.EndsWith(".scx", StringComparison.OrdinalIgnoreCase))
@@ -155,50 +146,6 @@ public static partial class CampaignServer
             ctx.Response.Headers.Append("Cache-Control", "no-store");
             ctx.Response.ContentLength = scxBytes.Length;
             ctx.Response.Body.Write(scxBytes, 0, scxBytes.Length);
-            return true;
-        }
-
-        if (method == "POST" && path == "/api/analyze-replay")
-        {
-            const int MaxRepBytes = 10 * 1024 * 1024;
-            try
-            {
-                byte[] repBytes;
-                string repName = QueryValue(ctx, "fileName") ?? "uploaded.rep";
-                string ct = (ctx.Request.ContentType ?? "").ToLowerInvariant();
-
-                if (ct.Contains("application/json"))
-                {
-                    using var reader = new StreamReader(ctx.Request.Body, Encoding.UTF8);
-                    string body = reader.ReadToEnd();
-                    var req = JsonNode.Parse(body)?.AsObject();
-                    string? b64 = req?["replayBase64"]?.GetValue<string>();
-                    if (!string.IsNullOrWhiteSpace(req?["fileName"]?.GetValue<string>()))
-                        repName = Path.GetFileName(req!["fileName"]!.GetValue<string>());
-                    if (string.IsNullOrWhiteSpace(b64))
-                    {
-                        WriteJson(ctx.Response, 400, new { ok = false, error = "replayBase64 필드가 비어 있습니다." });
-                        return true;
-                    }
-                    repBytes = Convert.FromBase64String(b64);
-                    if (repBytes.Length > MaxRepBytes)
-                    {
-                        WriteJson(ctx.Response, 413, new { ok = false, error = "리플레이 파일은 최대 10MB까지만 업로드할 수 있습니다." });
-                        return true;
-                    }
-                }
-                else
-                {
-                    repBytes = ReadRequestBytesLimited(ctx.Request.Body, MaxRepBytes);
-                }
-
-                var report = ReplayAnalyzer.AnalyzeBytes(repBytes, repName);
-                WriteJson(ctx.Response, 200, new { ok = true, report });
-            }
-            catch (Exception ex)
-            {
-                WriteJson(ctx.Response, 400, new { ok = false, error = $"리플레이 분석 실패: {ex.Message}" });
-            }
             return true;
         }
 
@@ -240,9 +187,8 @@ public static partial class CampaignServer
             if (string.IsNullOrWhiteSpace(incoming.ReplaysDir)) incoming.ReplaysDir = GetDefaultReplaysDir();
             if (string.IsNullOrWhiteSpace(incoming.DeployFolderName)) incoming.DeployFolderName = "TarosIV_Campaign";
 
-            // T102: the quality tier is stored as none | low | high; the old thinking level is dropped from the file.
+            // T102: the quality tier is stored as none | low | high (an old aiThinkingLevel is not read, so it is not written again).
             incoming.AiQuality = AiQuality.Normalize(incoming.AiQuality);
-            incoming.AiThinkingLevel = null;
 
             incoming.AiProvider = AiMissionDirector.NormalizeProvider(incoming.AiProvider);
             incoming.AiModel = (incoming.AiModel ?? "").Trim();
@@ -261,52 +207,6 @@ public static partial class CampaignServer
                 mapsDirExists = IsOnlineCloudMode ? (bool?)null : Directory.Exists(incoming.MapsPath),
                 installDirExists = IsOnlineCloudMode ? (bool?)null : Directory.Exists(incoming.InstallPath),
                 message = "서버 환경 설정이 저장되었습니다."
-            });
-            return true;
-        }
-
-        if (IsOnlineCloudMode && method == "POST" && (path == "/api/test-ai" || path == "/api/list-ai-models"))
-        {
-            // Developer tools: online they would let anyone spend the server AI key or probe other keys.
-            WriteJson(ctx.Response, 403, new { ok = false, error = "온라인 서버에서는 AI 연결 테스트를 사용할 수 없습니다." });
-            return true;
-        }
-
-        if (method == "POST" && path == "/api/test-ai")
-        {
-            using var reader = new StreamReader(ctx.Request.Body, Encoding.UTF8);
-            string body = reader.ReadToEnd();
-            var probe = string.IsNullOrWhiteSpace(body)
-                ? settings
-                : (JsonSerializer.Deserialize<ServerSettings>(body, ReadJson) ?? settings);
-
-            var testRes = AiMissionDirector.TestConnection(probe);
-            WriteJson(ctx.Response, testRes.Ok ? 200 : 400, new
-            {
-                ok = testRes.Ok,
-                provider = testRes.Provider,
-                model = testRes.Model,
-                latencyMs = testRes.LatencyMs,
-                message = testRes.Message
-            });
-            return true;
-        }
-
-        if (method == "POST" && path == "/api/list-ai-models")
-        {
-            using var reader = new StreamReader(ctx.Request.Body, Encoding.UTF8);
-            string body = reader.ReadToEnd();
-            var probe = string.IsNullOrWhiteSpace(body)
-                ? settings
-                : (JsonSerializer.Deserialize<ServerSettings>(body, ReadJson) ?? settings);
-
-            var listRes = AiMissionDirector.ListModels(probe);
-            WriteJson(ctx.Response, listRes.Ok ? 200 : 400, new
-            {
-                ok = listRes.Ok,
-                provider = listRes.Provider,
-                models = listRes.Models,
-                message = listRes.Message
             });
             return true;
         }

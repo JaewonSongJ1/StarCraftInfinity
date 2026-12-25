@@ -70,8 +70,4 @@ public static class AiCallLog
         RecentQueue.Enqueue(r);
         while (RecentQueue.Count > Keep && RecentQueue.TryDequeue(out _)) { }
     }
-
-    /// <summary>The calls since the given time, oldest first.</summary>
-    public static List<AiCallRecord> Since(DateTime utc) =>
-        RecentQueue.Where(r => DateTime.Parse(r.UtcTime, null, System.Globalization.DateTimeStyles.RoundtripKind) >= utc).ToList();
 }

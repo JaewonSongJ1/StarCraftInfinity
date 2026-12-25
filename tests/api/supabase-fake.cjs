@@ -10,10 +10,15 @@ function startFakeSupabase({ key = "sb_secret_test" } = {}) {
   const tables = new Map();   // table -> array of rows
   const buckets = new Map();  // bucket id -> { public, objects: Map(path -> Buffer) }
   const rpc = new Map();      // function name -> (args) => result
-  const state = { storageDown: false, dbDown: false, calls: [], aiCalls: 0, aiMissions: false, missionCalls: 0, failRpc: new Set(), chatCalls: 0, failSavesAfterScript: false, scripted: false, usageReadBarrier: 0 };
+  const state = { storageDown: false, dbDown: false, calls: [], aiCalls: 0, aiMissions: false, missionCalls: 0, failRpc: new Set(), chatCalls: 0, failSavesAfterScript: false, scripted: false, usageReadBarrier: 0, holdBackReads: 0 };
   // T113: with usageReadBarrier = n, answers to get_ai_usage wait until n of them are asked (or 5 s), so n requests
   // all read the counts before any adds its +1: the overlap a check-then-add cap must survive.
   let waitingReads = [];
+  // T167: with holdBackReads = n, the first n reads of a lone "mission_back:" count wait until a give-back is added
+  // (or 3 s), and are answered with the count of that moment: a read that comes after its own +1 then sees a later
+  // request's give-back, the overlap the order in TryClaimMission must survive.
+  let heldBackReads = [];
+  const releaseBackReads = () => { const all = heldBackReads; heldBackReads = []; all.forEach(f => f()); };
 
   const rows = t => { if (!tables.has(t)) tables.set(t, []); return tables.get(t); };
 
@@ -86,6 +91,19 @@ function startFakeSupabase({ key = "sb_secret_test" } = {}) {
           const fn = rpc.get(name.slice(4));
           if (state.failRpc.has(name.slice(4))) return send(res, 503, { message: "function down" });
           if (!fn) return send(res, 404, { message: "no function" });
+          const args = json() || {};
+          if (name === "rpc/get_ai_usage" && state.holdBackReads > 0 && (args.p_keys || []).length === 1 && args.p_keys[0].startsWith("mission_back:")) {
+            state.holdBackReads -= 1;
+            heldBackReads.push(() => send(res, 200, fn(args)));
+            setTimeout(releaseBackReads, 3000);
+            return;
+          }
+          if (name === "rpc/increment_ai_usage" && (args.p_keys || []).some(k => k.startsWith("mission_back:")) && heldBackReads.length) {
+            const answer = fn(args);
+            send(res, 200, answer);
+            releaseBackReads();
+            return;
+          }
           if (name === "rpc/get_ai_usage" && state.usageReadBarrier > 0) {
             const answer = fn(json() || {});
             waitingReads.push(() => send(res, 200, answer));

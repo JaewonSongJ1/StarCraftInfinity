@@ -62,14 +62,9 @@ public static partial class CampaignServer
         public string AiApiKey { get; set; } = "";
         public string AiBaseUrl { get; set; } = "";
         public bool AiSendMapImage { get; set; } = true;
-        /// <summary>The AI quality tier (T102; T132): none | high; empty, unknown or the old low = high. See AiQuality.</summary>
+        /// <summary>The AI quality tier (T102; T163): none | low | high; empty or unknown = low. See AiQuality.
+        /// The old aiThinkingLevel (T062) of an old settings file is not read and goes when the file is saved (T167).</summary>
         public string AiQuality { get; set; } = "";
-        /// <summary>
-        /// The old thinking level (T062, before T102). Read from an old settings file but never used and never
-        /// written again (null is left out of the file); a file with only this field is quality high.
-        /// </summary>
-        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-        public string? AiThinkingLevel { get; set; }
     }
 
     private static string ResolveRequestUserId(HttpRequest req) =>
@@ -172,7 +167,7 @@ public static partial class CampaignServer
         app.Run(ctx =>
         {
             string reqPath = ctx.Request.Path.Value ?? "/";
-            bool counted = reqPath is not ("/health" or "/healthz" or "/api/shutdown");
+            bool counted = reqPath is not ("/health" or "/api/shutdown");
             if (counted) System.Threading.Interlocked.Increment(ref _activeRequests);
             try
             {
@@ -375,8 +370,8 @@ public static partial class CampaignServer
     ///   or not this server's own host (online). Browsers send Origin on every such request.
     /// - "cross_site": no Origin but Sec-Fetch-Site: cross-site.
     /// - "content_type": a body on such a request to the API that is not application/json, so a plain HTML form
-    ///   or text/plain post never runs even from a browser that sends neither header. /api/analyze-replay keeps
-    ///   its raw upload (it only reads the file).
+    ///   or text/plain post never runs even from a browser that sends neither header (T167: no exception left,
+    ///   since /api/analyze-replay and its raw upload are gone).
     /// </summary>
     internal static string? RefuseForeignRequest(HttpContext ctx, string path, string method)
     {
@@ -410,7 +405,7 @@ public static partial class CampaignServer
             return "cross_site";
 
         bool hasBody = (req.ContentLength ?? 0) > 0 || req.Headers.ContainsKey("Transfer-Encoding");
-        if (hasBody && path.StartsWith("/api/", StringComparison.Ordinal) && path != "/api/analyze-replay")
+        if (hasBody && path.StartsWith("/api/", StringComparison.Ordinal))
         {
             string ct = (req.ContentType ?? "").Split(';')[0].Trim();
             if (!string.Equals(ct, "application/json", StringComparison.OrdinalIgnoreCase)) return "content_type";

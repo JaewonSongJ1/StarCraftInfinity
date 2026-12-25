@@ -184,8 +184,6 @@ public static class AuthSessionService
         };
     }
 
-    public static AuthUser? VerifyBearerToken(string token) => VerifyBearerToken(token, out _);
-
     /// <summary>
     /// The account a token belongs to, or null. unavailable says why null (T114): true when Supabase could not
     /// be asked or did not decide (no answer, 5xx, 429, time-out): then the player is not logged out, only told

@@ -127,9 +127,9 @@ test("the page itself still saves settings: JSON from this PC's origin, same-ori
   assert.equal(saved().aiQuality, "none");
   // T114: a GET to the API from another site is refused too (some GETs save or call the AI)
   assert.equal((await raw(B(), "GET", "/api/state", { headers: { Origin: EVIL, "Sec-Fetch-Site": "cross-site" } })).status, 403);
-  // a raw replay upload keeps its own body type
-  const rep = await raw(B(), "POST", "/api/analyze-replay?fileName=x.rep", { headers: { "Content-Type": "application/octet-stream" }, body: "not a replay" });
-  assert.notEqual(rep.status, 415, rep.text);
+  // T167: no API keeps a raw body type any more (the replay upload /api/analyze-replay is gone)
+  const rep = await raw(B(), "POST", "/api/complete-mission", { headers: { "Content-Type": "application/octet-stream" }, body: "not json" });
+  assert.equal(rep.status, 415, rep.text);
 });
 
 test("the local server answers only when Host is this PC (DNS rebinding)", { skip: !enabled }, async () => {

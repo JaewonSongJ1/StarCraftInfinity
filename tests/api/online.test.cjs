@@ -97,10 +97,12 @@ test("legacy state stays per player online", async () => {
   assert.deepEqual(st.json.state, {}, "guest B sees someone else's legacy state");
 });
 
-test("developer AI endpoints are blocked online", async () => {
-  for (const p of ["/api/test-ai", "/api/list-ai-models"]) {
-    const r = await call(B, "POST", p, { headers: guestA, body: {} });
-    assert.equal(r.status, 403, p);
+// T167: the developer AI endpoints and the old routes are gone (no page calls them).
+test("the removed endpoints answer 404 online", async () => {
+  for (const [m, p] of [["POST", "/api/test-ai"], ["POST", "/api/list-ai-models"], ["POST", "/api/generate-turn-plan"], ["POST", "/api/analyze-replay"],
+    ["POST", "/api/auth/sync-guest"], ["GET", "/healthz"], ["GET", "/api/missions/taros_iv/x.scx"]]) {
+    const r = await call(B, m, p, { headers: guestA, body: m === "POST" ? {} : undefined });
+    assert.equal(r.status, 404, p);
   }
 });
 

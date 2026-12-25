@@ -110,12 +110,15 @@ test("the server's own key never goes out with the heavy model or thinking, even
   assert.equal(r.status, 200, r.text);
   assert.equal(r.json.aiSource === "server" || r.json.aiSource === "builtin_ai_failed", true, r.json.aiSource);
   assertKeyOnlyInHeader(SERVER_KEY);
-  const plan = requests.find(q => q.body.generationConfig.maxOutputTokens === 2600);
-  const mission = requests.find(q => q.body.generationConfig.maxOutputTokens === 8192);
+  const isMission = q => /VIDEO CONFERENCE/.test(JSON.stringify(q.body));
+  const plan = requests.find(q => !isMission(q));
+  const mission = requests.find(isMission);
   assert.ok(plan && mission, JSON.stringify(requests.map(q => [q.path, q.body.generationConfig.maxOutputTokens])));
   for (const q of requests) {
     assert.match(q.path, /gemini-3\.5-flash-lite/, JSON.stringify(requests.map(q => q.path)));
     assert.equal(q.body.generationConfig.thinkingConfig, undefined);
+    // T167: the server's key writes no more than its price counts (2,000 tokens, not the caller's 2,600 / 8,192)
+    assert.equal(q.body.generationConfig.maxOutputTokens, 2000, q.path);
   }
 
   requests.length = 0;
@@ -152,13 +155,12 @@ test("a player's own key (BYOK) with high: turn plan on flash-lite, the mission 
   assert.ok(maxes.includes(2600) && maxes.includes(10240), JSON.stringify(maxes));
 });
 
-test("the model list and the connection test send the key in the header, not the URL", { skip: !enabled }, async () => {
+// T167: the model list and /api/test-ai are gone; the page's key check (/api/ai/check-key) is the one left.
+test("the key check sends the key in the header, not the URL", { skip: !enabled }, async () => {
   requests.length = 0;
-  const list = await call(B, "POST", "/api/list-ai-models", { headers: SAVER, body: { aiProvider: "gemini", aiApiKey: BYOK_KEY } });
-  assert.equal(list.status, 200, list.text);
-  assert.equal(requests[0].method, "GET");
-  const t = await call(B, "POST", "/api/test-ai", { headers: SAVER, body: { aiProvider: "gemini", aiApiKey: BYOK_KEY } });
+  const t = await call(B, "POST", "/api/ai/check-key", { headers: { ...SAVER, "X-AI-Provider": "gemini", "X-AI-Key": BYOK_KEY, "X-AI-Quality": "high" }, body: {} });
   assert.equal(t.status, 200, t.text);
+  assert.equal(t.json.result, "ok", t.text);
   assertKeyOnlyInHeader(BYOK_KEY);
   await new Promise(res => setTimeout(res, 300));
   const log = fs.readFileSync(LOG, "utf8");

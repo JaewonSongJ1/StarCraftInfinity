@@ -100,9 +100,10 @@ test("X-User-Id test accounts keep separate saves in local mode", async () => {
   assert.equal(other.json.hasProgress, false);
 });
 
-test("AI connection test stays available locally", async () => {
-  const r = await call(B, "POST", "/api/test-ai", { body: {} });
-  assert.notEqual(r.status, 403);
+test("the key check stays available locally (T167: it replaces the old /api/test-ai)", async () => {
+  const r = await call(B, "POST", "/api/ai/check-key", { body: {} });
+  assert.equal(r.status, 400, r.text);
+  assert.equal(r.json.result, "missing_key");
 });
 
 test("/api/state never returns an AI key", async () => {
