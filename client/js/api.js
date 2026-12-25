@@ -13,14 +13,18 @@ function getServerScenarioBundle(scId) {
 // quality is the local server's saved AI quality tier (T103); empty online.
 let serverAiInfo = { available: false, provider: "none", sendMapImage: false, quality: "" };
 
-// The player's own key (T108, ai-key.js) as X-AI-Provider / X-AI-Key, with X-AI-Quality: high (T103).
-// Online with the tier "낮음" (T131): X-AI-Quality: none alone, so the server calls no AI, spends no
-// trial, and the key is not sent. Empty with no key, and always with the local build.
+// The AI tier for requests that may make AI calls (T164, server T163): online "높음" with a kept key sends
+// it (ai-key.js) as X-AI-Provider / X-AI-Key with X-AI-Quality: high; "낮음" sends X-AI-Quality: low
+// alone (the server's AI, no key even when one is kept), "없음" X-AI-Quality: none alone. Empty with the
+// local build (its server keeps the tier itself) and while the mode is not known yet.
 function getByokRequestHeaders() {
-  if (isOnlineNoAiQuality()) return { "X-AI-Quality": "none" };
-  const saved = getActiveAiKey();
-  if (!saved) return {};
-  return buildAiKeyHeaders(saved.provider, saved.key);
+  if (!isAiKeyModeAvailable()) return {};
+  const tier = getEffectiveAiQuality();
+  if (tier === "high") {
+    const saved = getActiveAiKey();
+    if (saved) return buildAiKeyHeaders(saved.provider, saved.key);
+  }
+  return { "X-AI-Quality": tier === "none" ? "none" : "low" };
 }
 
 function getAuthRequestHeaders() {
@@ -417,13 +421,13 @@ async function syncState() {
           quality: serverAiInfo.quality
         };
       }
-      // Online, a signed-in account's AI trial (T106): { total, used, remaining }.
+      // Online, a signed-in account's AI missions for today (T163 5): ai.serverAi.
       // A reply without it (a guest, the local build) clears what an earlier account had.
-      serverTrialInfo = parseTrialInfo(data.trial);
+      serverAiQuota = parseServerAiQuota(data.ai && data.ai.serverAi);
       serverLoginRequired = data.loginRequired === true;
-      renderAiTrialStatus();
+      renderAiStatus();
       if (data.settings && serverStateMode === "local") {
-        // A server that only knows the old aiThinkingLevel (or nothing) counts as high.
+        // A server that only knows the old aiThinkingLevel (or nothing) counts as low.
         serverAiInfo.quality = normalizeAiQuality(data.settings.aiQuality);
       }
       if (data.settings) {

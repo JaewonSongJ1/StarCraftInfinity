@@ -1,13 +1,13 @@
 // The AI quality tier in the settings dialog (T103, replaces the T071 thinking level):
-//  - two tiers since T131: high (AI connected, default) and none ("낮음", no AI); the old middle tier low,
-//    anything else, or only an old aiThinkingLevel, is high;
+//  - three tiers since T164 (server T163): none ("없음"), low ("낮음", default), high ("높음"); anything
+//    else, or only an old aiThinkingLevel, is low;
 //  - with a local server, filled from its saved aiQuality (/api/state), with the selected
-//    tier's description under it;
+//    tier's description under it (the local "낮음" uses the player's own key: no "서버가 제공");
 //  - saved to the local server as aiQuality alone, never with the other AI fields (the server keeps
 //    what the request leaves out, T077), not sent at all online, and aiThinkingLevel is no longer written;
-//  - a request with the player's own key (BYOK) carries X-AI-Quality: high; online "낮음" sends only
-//    X-AI-Quality: none (T131); other requests carry nothing;
-//  - online (T108) it is shown to a signed-in account, without model names, and kept in this browser.
+//  - a request with the player's own key (BYOK) carries X-AI-Quality: high;
+//  - online (T108) it is shown to a signed-in account, without model names, and kept in this browser;
+//    "높음" needs a key: picking it without one leads to the key section, and it cannot be saved so.
 // Loads the real client scripts (app code included) into a sandbox with a catch-all fake DOM.
 "use strict";
 
@@ -42,6 +42,7 @@ function element() {
     get(t, k) {
       if (k === "addEventListener") return (type, fn) => { (listeners[type] = listeners[type] || []).push(fn); };
       if (k === "_fire") return async type => { for (const fn of listeners[type] || []) await fn({ preventDefault() {}, target: el }); };
+      if (k === "dataset") return (t.dataset = t.dataset || {});
       if (k in t) return t[k];
       return base[k];
     },
@@ -100,15 +101,16 @@ function loadApp(stateReply, serverEcho = "echo") {
 
 const localState = settings => ({ ok: true, mapsDirExists: true, settings: { aiProvider: "gemini", aiModel: "", ...settings }, ai: { available: true, provider: "gemini" } });
 const LOCAL_STATE = localState({ aiQuality: "none" });
-const ONLINE_STATE = { ok: true, mapsDirExists: null, settings: { aiProvider: "none", aiModel: "" }, ai: { available: true, provider: "gemini" } };
+const ONLINE_STATE = { ok: true, mapsDirExists: null, settings: { aiProvider: "none", aiModel: "" }, ai: { available: true, provider: "gemini", serverAi: { available: true, dailyLimit: 5, usedToday: 0, remaining: 5 } } };
 
-test("tiers outside none/high, the old low, and old thinking levels, fall back to high", () => {
+test("three tiers: none, low and high; anything else and old thinking levels fall back to low (T164)", () => {
   const app = loadApp();
   const norm = v => app.run(`normalizeAiQuality(${JSON.stringify(v)})`);
-  for (const v of ["none", "high"]) assert.equal(norm(v), v);
+  for (const v of ["none", "low", "high"]) assert.equal(norm(v), v);
   assert.equal(norm(" NONE "), "none");
-  for (const v of ["low", " LOW ", "", null, undefined, "medium", "maximum"]) assert.equal(norm(v), "high", String(v));
-  assert.equal(app.run("DEFAULT_AI_QUALITY"), "high");
+  assert.equal(norm(" LOW "), "low");
+  for (const v of ["", null, undefined, "medium", "maximum"]) assert.equal(norm(v), "low", String(v));
+  assert.equal(app.run("DEFAULT_AI_QUALITY"), "low");
 });
 
 test("only a request with the player's own key carries X-AI-Quality", () => {
@@ -122,7 +124,7 @@ test("only a request with the player's own key carries X-AI-Quality", () => {
   app.run(`localStorage.setItem(SETTINGS_KEY, JSON.stringify({ aiThinkingLevel: "low" }))`);
   assert.equal(byok()["X-AI-Quality"], "high", "an old thinking level alone counts as high");
   app.run(`localStorage.setItem(SETTINGS_KEY, JSON.stringify({ aiQuality: "low" }))`);
-  assert.equal(byok()["X-AI-Quality"], "high", "an old saved low is read as high (T131)");
+  assert.equal(byok()["X-AI-Quality"], "high", "a request with the key always asks for high");
   assert.equal(byok()["X-AI-Key"], "k");
   assert.equal("X-AI-Thinking" in byok(), false);
 });
@@ -134,33 +136,38 @@ test("with a local server the dialog shows the saved tier and its description", 
   app.run("openSettingsModal()");
   assert.equal(app.el("fieldAiQuality").hidden, false);
   assert.equal(app.el("cfgAiQuality").value, "none");
-  assert.match(String(app.el("aiQualityDesc").textContent), /AI를 연결하지 않고/);
-  assert.doesNotMatch(String(app.el("aiQualityDesc").textContent), /체험/, "the local build has no trial");
+  assert.match(String(app.el("aiQualityDesc").textContent), /AI 없이/);
   // Picking another tier swaps the description.
   app.el("cfgAiQuality").value = "high";
   await app.el("cfgAiQuality")._fire("change");
   assert.match(String(app.el("aiQualityDesc").textContent), /gemini-4-helium/);
   assert.match(String(app.el("aiQualityDesc").textContent), /gemini-3\.5-flash-lite/);
+  app.el("cfgAiQuality").value = "low";
+  await app.el("cfgAiQuality")._fire("change");
+  const low = String(app.el("aiQualityDesc").textContent);
+  assert.match(low, /gemini-3\.5-flash-lite/);
+  assert.doesNotMatch(low, /helium/);
+  assert.match(low, /본인 키/, "the local 낮음 uses the player's own key");
+  assert.doesNotMatch(low, /서버가 제공/, "nothing is provided by a server here");
   app.el("cfgAiQuality").value = "none";
   await app.el("cfgAiQuality")._fire("change");
   assert.match(String(app.el("aiQualityDesc").textContent), /내장 대본/);
 });
 
-test("a local server that kept the old low shows high (T131)", async () => {
+test("a local server that kept low shows low", async () => {
   const app = loadApp(localState({ aiQuality: "low" }));
   await app.run("syncState()");
   app.run("openSettingsModal()");
-  assert.equal(app.el("cfgAiQuality").value, "high");
-  // A browser that kept low reads high too.
+  assert.equal(app.el("cfgAiQuality").value, "low");
   app.run(`localStorage.setItem(SETTINGS_KEY, JSON.stringify({ aiQuality: "low" }))`);
-  assert.equal(app.run("getSavedAiQuality()"), "high");
+  assert.equal(app.run("getSavedAiQuality()"), "low");
 });
 
-test("a server with only the old aiThinkingLevel shows high", async () => {
+test("a server with only the old aiThinkingLevel shows low", async () => {
   const app = loadApp(localState({ aiThinkingLevel: "medium" }));
   await app.run("syncState()");
   app.run("openSettingsModal()");
-  assert.equal(app.el("cfgAiQuality").value, "high");
+  assert.equal(app.el("cfgAiQuality").value, "low");
 });
 
 test("saving with a local server sends aiQuality and no other AI field (T077 key guard)", async () => {
@@ -210,13 +217,12 @@ test("online the choice is shown to a signed-in account and is not posted to the
   app.run("openSettingsModal()");
   assert.equal(app.el("fieldByok").hidden, false);
   assert.equal(app.el("fieldAiQuality").hidden, false);
+  assert.equal(app.el("cfgAiQuality").value, "low", "the default");
   assert.doesNotMatch(String(app.el("aiQualityDesc").textContent), /gemini/i);
-  assert.match(String(app.el("aiQualityDesc").textContent), /체험 횟수를 한 번씩/, "high without a key spends a trial");
-  assert.equal(app.el("aiQualityHintOnline").hidden, false);
-  assert.equal(app.el("aiQualityHintLocal").hidden, true);
+  assert.equal(String(app.el("aiQualityDesc").textContent), "서버가 제공합니다. 하루 5개까지 AI로 만듭니다.", "the server's own number");
   app.el("cfgAiQuality").value = "none";
   await app.el("cfgAiQuality")._fire("change");
-  assert.match(String(app.el("aiQualityDesc").textContent), /체험 횟수를 쓰지 않고/, "낮음 online says no trial is used");
+  assert.equal(String(app.el("aiQualityDesc").textContent), "AI 없이 내장 대본으로 미션을 만듭니다.");
   await app.el("btnSettingsSave")._fire("click");
   assert.equal(app.posts.length, 1);
   assert.equal("aiQuality" in app.posts[0], false);
@@ -225,36 +231,82 @@ test("online the choice is shown to a signed-in account and is not posted to the
   assert.deepEqual(JSON.parse(app.run("JSON.stringify(getByokRequestHeaders())")), { "X-AI-Quality": "none" }, "and sent with AI requests");
 });
 
-test("with a local server the own-key section stays hidden", async () => {
+test("online 높음 without a key leads to the key section and cannot be saved; with a key it is kept (T164)", async () => {
+  const app = loadApp(ONLINE_STATE);
+  // Start-up (the sign-in check) redraws the key section when it ends: let it end first.
+  await new Promise(r => setTimeout(r, 30));
+  await app.run("syncState()");
+  app.run("openSettingsModal()");
+  app.el("cfgByokKey").value = "";
+  app.el("cfgAiQuality").value = "high";
+  let scrolled = 0;
+  app.el("fieldByok").scrollIntoView = () => { scrolled++; };
+  await app.el("cfgAiQuality")._fire("change");
+  assert.equal(scrolled, 1, "picking 높음 without a key goes to the key section");
+  assert.equal(String(app.el("aiQualityDesc").textContent), "본인 API 키가 필요합니다. 위 '내 API 키'에 키를 넣어 주세요.");
+  assert.equal(app.el("aiQualityDesc").dataset.kind, "warn");
+  await app.el("btnSettingsSave")._fire("click");
+  assert.equal(app.el("modalSettings").hidden, false, "not saved");
+  assert.equal(app.posts.length, 0);
+  assert.equal(String(app.el("byokCheckResult").textContent), "높음은 본인 API 키가 필요합니다. 키를 넣거나 낮음을 골라 주세요.");
+  // With a key typed in, 높음 says what it does and is saved with the key.
+  app.el("cfgByokKey").value = "AIzaSyTESTKEY-0123456789abcdef";
+  app.el("chkByokRemember").checked = true;   // this sandbox has no sessionStorage
+  await app.el("cfgByokKey")._fire("input");
+  assert.equal(String(app.el("aiQualityDesc").textContent), "연결한 내 API 키로 만듭니다. 미션 브리핑은 고급 모델이 씁니다.");
+  assert.equal(app.el("aiQualityDesc").dataset.kind, "");
+  await app.el("btnSettingsSave")._fire("click");
+  assert.equal(app.el("modalSettings").hidden, true);
+  assert.equal(JSON.parse(app.store.get(app.run("SETTINGS_KEY"))).aiQuality, "high");
+  const headers = JSON.parse(app.run("JSON.stringify(getByokRequestHeaders())"));
+  assert.equal(headers["X-AI-Quality"], "high");
+  assert.equal(headers["X-AI-Key"], "AIzaSyTESTKEY-0123456789abcdef");
+  // The key cleared later: the dialog shows what is made now, 낮음.
+  app.run("clearAiKey()");
+  app.run("openSettingsModal()");
+  assert.equal(app.el("cfgAiQuality").value, "low");
+});
+
+test("with a local server the own-key section stays hidden and 높음 needs no key here", async () => {
   const app = loadApp(LOCAL_STATE);
   await app.run("syncState()");
   app.run("openSettingsModal()");
   assert.equal(app.el("fieldByok").hidden, true);
-  assert.equal(app.el("aiQualityHintLocal").hidden, false);
+  app.el("cfgAiQuality").value = "high";
+  await app.el("btnSettingsSave")._fire("click");
+  assert.equal(app.posts.length, 1);
+  assert.equal(app.posts[0].aiQuality, "high");
 });
 
-test("the reset button puts the choice back to high", async () => {
+test("the reset button puts the choice back to low", async () => {
   const app = loadApp(LOCAL_STATE);
   await app.run("syncState()");
   app.run("openSettingsModal()");
   assert.equal(app.el("cfgAiQuality").value, "none");
   await app.el("btnSettingsReset")._fire("click");
-  assert.equal(app.el("cfgAiQuality").value, "high");
+  assert.equal(app.el("cfgAiQuality").value, "low");
 });
 
-test("both languages have the two tiers and their descriptions, and the old tier words are gone", () => {
+test("both languages have the three tiers and their descriptions, and the old words are gone", () => {
   const app = loadApp();
   for (const lang of ["ko", "en"]) {
     const dict = JSON.parse(app.run(`JSON.stringify(I18N[${JSON.stringify(lang)}])`));
-    for (const k of ["settings_ai_quality", "settings_ai_quality_hint", "settings_ai_quality_hint_online", "ai_quality_none", "ai_quality_high",
-      "ai_quality_none_desc", "ai_quality_none_desc_online", "ai_quality_high_desc", "ai_quality_high_desc_byok", "ai_quality_high_desc_trial"]) {
+    for (const k of ["settings_ai_quality", "ai_quality_none", "ai_quality_low", "ai_quality_high",
+      "ai_quality_none_desc", "ai_quality_low_desc", "ai_quality_high_desc",
+      "ai_quality_none_desc_online", "ai_quality_low_desc_online", "ai_quality_high_desc_online", "ai_quality_high_desc_online_nokey",
+      "ai_quality_high_needs_key"]) {
       assert.ok(dict[k], `${lang}: ${k} missing`);
     }
     assert.ok(dict.ai_quality_high_desc.includes("{light}") && dict.ai_quality_high_desc.includes("{advanced}"), `${lang}: model placeholders`);
-    for (const k of Object.keys(dict)) assert.ok(!/^ai_thinking_|^settings_ai_thinking|^settings_ai_model$|^ai_quality_low/.test(k), `${lang}: leftover ${k}`);
-    assert.equal(dict.ai_quality_none, lang === "ko" ? "낮음" : "Low");
+    assert.ok(dict.ai_quality_low_desc.includes("{light}"), `${lang}: light model placeholder`);
+    assert.ok(dict.ai_quality_low_desc_online.includes("{limit}"), `${lang}: the server's number`);
+    for (const k of Object.keys(dict)) assert.ok(!/^ai_thinking_|^settings_ai_thinking|^settings_ai_model$|_desc_trial$|_desc_byok$|^settings_ai_quality_hint/.test(k), `${lang}: leftover ${k}`);
+    assert.deepEqual([dict.ai_quality_none, dict.ai_quality_low, dict.ai_quality_high],
+      lang === "ko" ? ["없음", "낮음 (기본)", "높음"] : ["None", "Low (default)", "High"]);
   }
   const html = fs.readFileSync(path.join(CLIENT_DIR, "index.html"), "utf8");
-  const options = [...html.matchAll(/<select id="cfgAiQuality"[\s\S]*?<\/select>/g)][0][0].match(/value="(\w+)"/g);
-  assert.deepEqual(options, ['value="high"', 'value="none"']);
+  const select = [...html.matchAll(/<select id="cfgAiQuality"[\s\S]*?<\/select>/g)][0][0];
+  assert.deepEqual(select.match(/value="(\w+)"/g), ['value="none"', 'value="low"', 'value="high"']);
+  assert.match(select, /value="low"[^>]*selected/);
+  assert.doesNotMatch(html, /aiQualityHint(Local|Online)/, "no extra small print under the tiers");
 });

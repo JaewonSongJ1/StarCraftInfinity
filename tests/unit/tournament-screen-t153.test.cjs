@@ -175,7 +175,7 @@ function loadReady(extraRoutes = {}) {
     ...extraRoutes
   };
   const app = loadApp({ routes });
-  // The sign-in, AI trial and Maps folder checks have their own tests: here they let the start go on.
+  // The sign-in, AI limit and Maps folder checks have their own tests: here they let the start go on.
   app.run(`ensureSignedInForOnlinePlay = () => true; confirmAiForNextMission = async () => true; ensureMissionFolderReady = async () => true; tryAutoDeployMissionToLocalFolder = async () => {};`);
   return app;
 }

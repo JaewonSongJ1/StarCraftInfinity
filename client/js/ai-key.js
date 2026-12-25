@@ -1,7 +1,8 @@
-// The player's own AI key (BYOK) and the online AI trial (T108; server T106 trial, T107 providers).
-//  - Online play needs a signed-in account. Each account gets a few AI-made missions for free (the
-//    trial, counted by the server); after that the player connects their own key or goes on with the
-//    built-in scripts.
+// The player's own AI key (BYOK) and today's AI missions (T108, T164; server T107 providers, T163 tiers).
+//  - Online play needs a signed-in account. With the tier "낮음" the server makes a few AI missions a day
+//    for each account (ai.serverAi, counted by the server, refilled at midnight Korea time); after that,
+//    or when the server's own daily AI budget is spent, the player connects their own key or goes on
+//    without AI. "높음" uses the player's own key only.
 //  - The key never goes to our server's storage: it stays in this browser (sessionStorage, or
 //    localStorage when "remember on this device" is on) and is sent only as X-AI-* headers on the
 //    requests that make AI calls. It is never put in a URL, a log line or a message shown on screen.
@@ -15,7 +16,7 @@
 
 const AI_KEY_PROVIDERS = ["gemini", "claude", "openai", "deepseek"];
 const AI_KEY_STORE_KEY = "sc_infinity_ai_key_v1";
-const AI_TRIAL_PROMPT_DISMISSED_KEY = "sc_infinity_trial_used_dismissed";
+const AI_LIMIT_PROMPT_DISMISSED_KEY = "sc_infinity_ai_limit_dismissed";
 // Server T107: POST, the key in X-AI-* headers, answers { ok, result, provider, model, ms }.
 const AI_KEY_CHECK_PATH = "/api/ai/check-key";
 const AI_KEY_CHECK_TIMEOUT_MS = 25000;
@@ -99,9 +100,9 @@ function enforceAiKeyOwner() {
       try { storage.removeItem(AI_KEY_STORE_KEY); } catch {}
     }
   }
-  const dismissed = readOwnerEntry(session, AI_TRIAL_PROMPT_DISMISSED_KEY);
+  const dismissed = readOwnerEntry(session, AI_LIMIT_PROMPT_DISMISSED_KEY);
   if (dismissed && (!account || dismissed.owner !== account)) {
-    try { session.removeItem(AI_TRIAL_PROMPT_DISMISSED_KEY); } catch {}
+    try { session.removeItem(AI_LIMIT_PROMPT_DISMISSED_KEY); } catch {}
   }
 }
 
@@ -172,30 +173,49 @@ function scrubAiKey(text, key) {
   return s;
 }
 
-// --- Account and trial state ---
-// trial: { total, used, remaining } from /api/state and from each mission the server makes (T106).
-let serverTrialInfo = null;
-// What the last mission of each scenario was made with: "trial" | "byok" | "builtin…" (T106/T107).
+// --- Account and today's AI missions ---
+// serverAi: { available, dailyLimit, usedToday, remaining, budgetExhausted, unknown } from /api/state
+// (ai.serverAi) and from each mission the server makes (T163 5). null for a guest and the local build.
+let serverAiQuota = null;
+// What the last mission of each scenario was made with: "server" | "byok" | "builtin…" (T163 5).
 const lastAiSourceByScenario = {};
 
-function parseTrialInfo(raw) {
+function parseServerAiQuota(raw) {
   if (!raw || typeof raw !== "object") return null;
-  const total = Number(raw.total);
-  const used = Number(raw.used);
+  const limit = Number(raw.dailyLimit);
+  if (!Number.isFinite(limit) || limit < 0) return null;
+  const dailyLimit = Math.floor(limit);
+  const used = Number(raw.usedToday);
   let remaining = Number(raw.remaining);
-  if (!Number.isFinite(total) || total < 0) return null;
-  if (!Number.isFinite(remaining)) remaining = Number.isFinite(used) ? total - used : NaN;
+  if (!Number.isFinite(remaining)) remaining = Number.isFinite(used) ? dailyLimit - used : NaN;
   if (!Number.isFinite(remaining)) return null;
-  remaining = Math.max(0, Math.min(total, Math.floor(remaining)));
-  // unknown: the server could not read the count (database down, T106 review); not "used up".
-  return { total: Math.floor(total), used: Number.isFinite(used) ? Math.floor(used) : total - remaining, remaining, unknown: raw.unknown === true };
+  remaining = Math.max(0, Math.min(dailyLimit, Math.floor(remaining)));
+  return {
+    available: raw.available !== false,
+    dailyLimit,
+    usedToday: Number.isFinite(used) ? Math.max(0, Math.floor(used)) : dailyLimit - remaining,
+    remaining,
+    // the server's own AI spending for today is used up, for every account
+    budgetExhausted: raw.budgetExhausted === true,
+    // unknown: the server could not read the count; not "used up"
+    unknown: raw.unknown === true
+  };
 }
 
-function applyTrialInfo(raw) {
-  const info = parseTrialInfo(raw);
+function applyServerAiQuota(raw) {
+  const info = parseServerAiQuota(raw);
   if (!info) return;
-  serverTrialInfo = info;
-  renderAiTrialStatus();
+  serverAiQuota = info;
+  renderAiStatus();
+}
+
+// Why the server will make the next "낮음" mission without AI: "budget" | "daily_limit" | "" (it can
+// still use AI, or the count is not known).
+function getServerAiLimitReason() {
+  const q = serverAiQuota;
+  if (!q || !q.available || q.unknown) return "";
+  if (q.budgetExhausted) return "budget";
+  return q.remaining <= 0 ? "daily_limit" : "";
 }
 
 // /api/state's loginRequired (T106): true online without an account.
@@ -222,36 +242,37 @@ function aiKeyProviderLabel(provider) {
   return AI_KEY_PROVIDER_NAMES[provider] || "";
 }
 
-// The same words in the profile, the settings account and next to "미션이 생성되었습니다" (T131):
-// "유저 AI 연결됨" while the player's key is kept, else "높은 성능 AI 미션 체험 잔여 횟수 2/3", or that
-// the count cannot be read now (trial.unknown is not 0 left). "" when nothing applies (the local build,
-// a guest, a server without its own AI).
-function getAiTrialStatusText() {
+// The same words in the profile, the settings account and next to "미션이 생성되었습니다" (T131, T164):
+// "유저 AI 연결됨" with "높음" and a kept key; with "낮음" "오늘 남은 AI 미션 7/10", that the server's
+// limit for today is reached, or that the count cannot be read now (unknown is not 0 left). "" when
+// nothing applies (the local build, a guest, "없음", a server without its own AI).
+function getAiStatusText() {
   if (!isAiKeyModeAvailable()) return "";
-  if (getActiveAiKey()) return t("ai_trial_using_key");
-  if (!isOnlineSignedIn() || !serverTrialInfo) return "";
-  if (serverTrialInfo.unknown) return t("ai_trial_unknown");
-  return t("ai_trial_remaining", { remaining: serverTrialInfo.remaining, total: serverTrialInfo.total });
+  const tier = getEffectiveAiQuality();
+  if (tier === "high") return getActiveAiKey() ? t("ai_status_using_key") : "";
+  if (tier !== "low" || !isOnlineSignedIn() || !serverAiQuota || !serverAiQuota.available) return "";
+  if (serverAiQuota.unknown) return t("ai_status_unknown");
+  if (serverAiQuota.budgetExhausted) return t("ai_status_budget");
+  return t("ai_status_remaining", { remaining: serverAiQuota.remaining, total: serverAiQuota.dailyLimit });
 }
 
 // "key" | "used-up" | "unknown" | "left" | "" for the status text above, to colour it.
-function getAiTrialStatusKind() {
-  if (!getAiTrialStatusText()) return "";
-  if (getActiveAiKey()) return "key";
-  if (serverTrialInfo.unknown) return "unknown";
-  return serverTrialInfo.remaining <= 0 ? "used-up" : "left";
+function getAiStatusKind() {
+  if (!getAiStatusText()) return "";
+  if (getEffectiveAiQuality() === "high") return "key";
+  if (serverAiQuota.unknown) return "unknown";
+  return getServerAiLimitReason() ? "used-up" : "left";
 }
 
-function renderAiTrialStatus() {
+function renderAiStatus() {
   renderAccountAiStatus();
   renderMissionAiSource();
 }
 
-// The profile dialog and the settings account box: the status line, and while the trial is what makes
-// AI missions, the note that low-performance AI takes over once it is used up.
+// The profile dialog and the settings account box: the status line.
 function renderAccountAiStatus() {
-  const text = getAiTrialStatusText();
-  const kind = getAiTrialStatusKind();
+  const text = getAiStatusText();
+  const kind = getAiStatusKind();
   for (const prefix of ["profile", "settings"]) {
     const box = document.getElementById(`${prefix}AiStatus`);
     if (!box) continue;
@@ -261,21 +282,17 @@ function renderAccountAiStatus() {
       line.textContent = text;
       line.dataset.kind = kind;
     }
-    const note = document.getElementById(`${prefix}AiStatusNote`);
-    if (note) {
-      note.hidden = !text || kind === "key";
-      note.textContent = note.hidden ? "" : t("ai_trial_exhausted_note");
-    }
   }
 }
 
-// What actually made the mission, from the server's aiSource, not from the setting (T131): the trial
-// and the player's key are high-performance AI; every builtin_* (no AI chosen, trial used up, an AI call
-// that failed) is low-performance AI. "high" | "low" | "" (the local build's own AI, names added later).
+// What actually made the mission, from the server's aiSource, not from the setting (T131, T163 5):
+// the player's key is "높음", the server's AI "낮음", every builtin_* (no AI chosen, today's missions or
+// the server's limit used up, an AI call that failed) "없음". "" for the local build's own AI.
 function aiSourceTier(source) {
   const s = String(source || "").toLowerCase();
-  if (s === "trial" || s === "byok") return "high";
-  if (s.startsWith("builtin")) return "low";
+  if (s === "byok") return "high";
+  if (s === "server") return "low";
+  if (s.startsWith("builtin")) return "none";
   return "";
 }
 
@@ -284,7 +301,7 @@ function aiSourceLabel(source) {
   return tier ? t(`ai_source_${tier}`) : "";
 }
 
-// Two chips next to "미션이 생성되었습니다": what made the mission, and the key or trial status.
+// Two chips next to "미션이 생성되었습니다": what made the mission, and the key or today's count.
 function renderMissionAiSource() {
   const el = document.getElementById("missionAiSource");
   if (!el) return;
@@ -298,12 +315,10 @@ function renderMissionAiSource() {
   }
   const chipStatus = document.getElementById("missionAiChipStatus");
   if (chipStatus) {
-    // Online quality "낮음" sends no key (T131), so "유저 AI 연결됨" beside "낮은 성능 AI" would only confuse (T140 기록만 1).
-    const keyUnused = typeof isOnlineNoAiQuality === "function" && isOnlineNoAiQuality() && !!getActiveAiKey();
-    const text = tier && !keyUnused ? getAiTrialStatusText() : "";
+    const text = tier ? getAiStatusText() : "";
     chipStatus.hidden = !text;
     chipStatus.textContent = text;
-    chipStatus.dataset.kind = text ? getAiTrialStatusKind() : "";
+    chipStatus.dataset.kind = text ? getAiStatusKind() : "";
   }
 }
 
@@ -330,17 +345,18 @@ function getKeyFailureReason(data) {
   return "";
 }
 
-// After the server made a mission: keep its trial count and say what made it.
-// Returns what the caller should still tell the player: "trial_used" | "key_failed" | "".
+// After the server made a mission: keep today's count and say what made it.
+// Returns what the caller should still tell the player: "daily_limit" | "budget" | "key_failed" | "".
 function noteMissionAiResult(scId, data) {
   if (!data || typeof data !== "object") return "";
-  if (data.trial) applyTrialInfo(data.trial);
+  if (data.serverAi) applyServerAiQuota(data.serverAi);
   const source = typeof data.aiSource === "string" ? data.aiSource.trim().toLowerCase() : "";
   if (!source) return "";
   if (scId) lastAiSourceByScenario[scId] = source;
   renderMissionAiSource();
   if (!source.startsWith("builtin")) return "";
-  if (source === "builtin_trial_used") return "trial_used";
+  if (source === "builtin_daily_limit") return "daily_limit";
+  if (source === "builtin_budget") return "budget";
   if (getKeyFailureReason(data)) return "key_failed";
   return "";
 }
@@ -351,15 +367,15 @@ function describeKeyFailure(data) {
   return t("ai_key_failed_builtin", { reason: reasonText });
 }
 
-// Tells the player what the server's answer means for the trial and key, once the mission is made.
+// Tells the player what the server's answer means for today's missions and the key, once the mission is made.
 function announceMissionAiResult(scId, data) {
   const outcome = noteMissionAiResult(scId, data);
-  if (outcome === "trial_used") {
-    if (!isTrialPromptDismissed()) openTrialUsedModal("after");
+  if (outcome === "daily_limit" || outcome === "budget") {
+    if (!isAiLimitPromptDismissed(outcome)) openAiLimitModal(outcome, "after");
   } else if (outcome === "key_failed") {
     showInfo(t("info_title"), scrubAiKey(describeKeyFailure(data)));
-  } else if (data && data.aiSource === "trial" && serverTrialInfo && !serverTrialInfo.unknown && serverTrialInfo.remaining <= 0) {
-    toast(t("ai_trial_last_used"));
+  } else if (data && data.aiSource === "server" && getServerAiLimitReason() === "daily_limit") {
+    toast(t("ai_limit_last_used"));
   }
 }
 
@@ -434,7 +450,7 @@ function openLoginRequiredModal() {
 // A sign-in the server could not check yet (authPending, T114) is not a guest: no sign-in note, the
 // player is told to try again and the check is asked once more.
 // Also while a token from another tab is being checked (T117): the account, and so the key to send,
-// is not known yet, and a mission made meanwhile would spend a trial instead of the player's key.
+// is not known yet, and a mission made meanwhile would count against the wrong account or key.
 function ensureSignedInForOnlinePlay() {
   const st = window.AuthClient ? window.AuthClient.getState() : null;
   const online = location.protocol !== "file:" && !!(st && st.onlineMode);
@@ -448,50 +464,70 @@ function ensureSignedInForOnlinePlay() {
   return false;
 }
 
-// --- Trial used up ---
-// "Continue without AI" is remembered for this tab and this account only.
-function isTrialPromptDismissed() {
+// --- Today's AI missions used up, or the server's limit reached (T164) ---
+// "Continue without AI" is remembered for this tab and this account only, for each reason on its own:
+// having gone on past today's count still tells the player when the server's limit is reached.
+function readAiLimitDismissed() {
   enforceAiKeyOwner();
   const account = getAiKeyAccount();
-  if (!account || account === "unknown") return false;
-  const entry = readOwnerEntry(aiKeyStorages().session, AI_TRIAL_PROMPT_DISMISSED_KEY);
-  return !!entry && entry.owner === account;
+  if (!account || account === "unknown") return [];
+  try {
+    const raw = aiKeyStorages().session && aiKeyStorages().session.getItem(AI_LIMIT_PROMPT_DISMISSED_KEY);
+    const parsed = raw ? JSON.parse(raw) : null;
+    if (!parsed || parsed.owner !== account || !Array.isArray(parsed.reasons)) return [];
+    return parsed.reasons.filter(r => typeof r === "string");
+  } catch {
+    return [];
+  }
 }
 
-function dismissTrialPrompt() {
+function isAiLimitPromptDismissed(reason = "daily_limit") {
+  return readAiLimitDismissed().includes(reason);
+}
+
+function dismissAiLimitPrompt(reason = "daily_limit") {
   const owner = getAiKeyAccount();
   if (!owner || owner === "unknown") return;
-  try { window.sessionStorage.setItem(AI_TRIAL_PROMPT_DISMISSED_KEY, JSON.stringify({ owner })); } catch {}
+  const reasons = [...new Set([...readAiLimitDismissed(), reason])];
+  try { window.sessionStorage.setItem(AI_LIMIT_PROMPT_DISMISSED_KEY, JSON.stringify({ owner, reasons })); } catch {}
 }
 
-let trialUsedResolve = null;
+let aiLimitResolve = null;
+let aiLimitReason = "";
 
+// reason "daily_limit": this account's missions for today; "budget": the server's AI spending for today.
 // mode "before": asked before making a mission (resolves "key" | "continue" | "cancel").
-// mode "after": the mission was already made with the built-in script.
-function openTrialUsedModal(mode = "before") {
-  const modal = document.getElementById("modalTrialUsed");
+// mode "after": the mission was already made without AI.
+function openAiLimitModal(reason, mode = "before") {
+  const modal = document.getElementById("modalAiLimit");
   if (!modal) return Promise.resolve("continue");
-  const total = serverTrialInfo ? serverTrialInfo.total : 3;
-  const text = document.getElementById("trialUsedText");
-  if (text) text.textContent = t(mode === "after" ? "ai_trial_used_text_after" : "ai_trial_used_text", { total });
-  const title = document.getElementById("trialUsedTitle");
-  if (title) title.textContent = t("ai_trial_used_title", { total });
-  const cont = document.getElementById("btnTrialUsedContinue");
-  if (cont) cont.textContent = t(mode === "after" ? "btn_ok" : "ai_trial_btn_continue");
-  const cancel = document.getElementById("btnTrialUsedCancel");
+  const budget = reason === "budget";
+  aiLimitReason = budget ? "budget" : "daily_limit";
+  const total = serverAiQuota ? serverAiQuota.dailyLimit : DEFAULT_SERVER_AI_DAILY_LIMIT;
+  const title = document.getElementById("aiLimitTitle");
+  if (title) title.textContent = t(budget ? "ai_limit_budget_title" : "ai_limit_daily_title", { total });
+  const text = document.getElementById("aiLimitText");
+  if (text) {
+    const body = t(budget ? "ai_limit_budget_text" : "ai_limit_daily_text");
+    text.textContent = mode === "after" ? `${t("ai_limit_made_without_ai")} ${body}` : body;
+  }
+  const cont = document.getElementById("btnAiLimitContinue");
+  if (cont) cont.textContent = t(mode === "after" ? "btn_ok" : "ai_limit_btn_continue");
+  const cancel = document.getElementById("btnAiLimitCancel");
   if (cancel) cancel.hidden = mode === "after";
   modal.hidden = false;
-  if (trialUsedResolve) trialUsedResolve("cancel");
-  return new Promise(resolve => { trialUsedResolve = resolve; });
+  if (aiLimitResolve) aiLimitResolve("cancel");
+  return new Promise(resolve => { aiLimitResolve = resolve; });
 }
 
-function closeTrialUsedModal(answer) {
-  const modal = document.getElementById("modalTrialUsed");
+function closeAiLimitModal(answer) {
+  const modal = document.getElementById("modalAiLimit");
   if (modal) modal.hidden = true;
-  if (answer === "continue") dismissTrialPrompt();
-  const resolve = trialUsedResolve;
-  trialUsedResolve = null;
-  if (answer === "key") openAiKeySettings();
+  if (answer === "continue") dismissAiLimitPrompt(aiLimitReason);
+  const resolve = aiLimitResolve;
+  aiLimitResolve = null;
+  // A connected key makes missions only with "높음", so the dialog opens with it picked.
+  if (answer === "key") openAiKeySettings("high");
   if (resolve) resolve(answer);
 }
 
@@ -501,25 +537,40 @@ async function confirmAiForNextMission() {
   if (window.AuthClient && typeof window.AuthClient.ensureFresh === "function") {
     try { await window.AuthClient.ensureFresh(); } catch {}
   }
-  if (!isOnlineSignedIn() || getActiveAiKey()) return true;
-  // "낮음" makes the mission without AI anyway (T131): nothing to ask.
-  if (isOnlineNoAiQuality()) return true;
-  // A count the server could not read is not a used-up trial: nothing to ask.
-  if (!serverTrialInfo || serverTrialInfo.unknown || serverTrialInfo.remaining > 0) return true;
-  if (isTrialPromptDismissed()) return true;
-  const answer = await openTrialUsedModal("before");
+  // Only "낮음" uses the server's AI; "없음" and "높음" with a key have nothing to ask.
+  if (!isOnlineSignedIn() || !isOnlineServerAiQuality()) return true;
+  // A count the server could not read is not used up: nothing to ask.
+  const reason = getServerAiLimitReason();
+  if (!reason || isAiLimitPromptDismissed(reason)) return true;
+  const answer = await openAiLimitModal(reason, "before");
   return answer === "continue";
 }
 
 // --- Settings: own key ---
-function openAiKeySettings() {
+// tier: a tier to pick in the dialog as it opens ("high" after "본인 키 연결").
+function openAiKeySettings(tier = "") {
   openSettingsModal();
+  if (tier) {
+    const sel = document.getElementById("cfgAiQuality");
+    if (sel) sel.value = tier;
+    syncAiQualityField();
+  }
+  focusByokKeyField();
+}
+
+function focusByokKeyField() {
   const field = document.getElementById("fieldByok");
   if (field && !field.hidden) {
     try { field.scrollIntoView({ block: "start", behavior: "smooth" }); } catch {}
     const input = document.getElementById("cfgByokKey");
     if (input) setTimeout(() => { try { input.focus(); } catch {} }, 60);
   }
+}
+
+// Whether the key section holds a key now (typed or kept), for "높음".
+function byokFormHasKey() {
+  const input = document.getElementById("cfgByokKey");
+  return !!String((input && input.value) || "").trim();
 }
 
 function setByokCheckResult(text, kind = "") {
@@ -585,7 +636,7 @@ function syncByokField() {
   setByokCheckResult("");
   syncByokProviderHelp();
   syncByokRememberHint();
-  renderAiTrialStatus();
+  renderAiStatus();
 }
 
 // Rewrites the section's built-in-code texts in the current language, keeping what was typed.
@@ -597,7 +648,7 @@ function syncByokTexts() {
     const input = document.getElementById("cfgByokKey");
     setByokKeyVisible(!!input && input.type === "text");
   }
-  renderAiTrialStatus();
+  renderAiStatus();
 }
 
 // What the key section holds right now: { provider, key } (key "" when empty), or { error }.
@@ -628,7 +679,7 @@ function saveByokFromForm() {
       return false;
     }
   }
-  renderAiTrialStatus();
+  renderAiStatus();
   return true;
 }
 
@@ -643,7 +694,8 @@ function onByokClear() {
   setByokKeyVisible(false);
   syncByokRememberHint();
   setByokCheckResult(t("ai_key_cleared"), "ok");
-  renderAiTrialStatus();
+  renderAiStatus();
+  syncAiQualityField();
 }
 
 // Asks the server to make one tiny call with the key in the form (T107). The key goes only in headers.
@@ -710,7 +762,7 @@ async function onByokCheck() {
 // by refreshMe, a change in another tab): drop what belongs to another account and redraw (T110).
 function onAiKeyAccountChange() {
   enforceAiKeyOwner();
-  renderAiTrialStatus();
+  renderAiStatus();
   const modal = document.getElementById("modalSettings");
   if (modal && !modal.hidden) {
     syncByokField();
@@ -756,14 +808,14 @@ function initAiKeyUi() {
   const clear = document.getElementById("btnByokClear");
   if (clear) clear.addEventListener("click", onByokClear);
   const input = document.getElementById("cfgByokKey");
-  if (input) input.addEventListener("input", () => setByokCheckResult(""));
+  if (input) input.addEventListener("input", () => { setByokCheckResult(""); syncAiQualityField(); });
 
-  const btnKey = document.getElementById("btnTrialUsedKey");
-  if (btnKey) btnKey.addEventListener("click", () => closeTrialUsedModal("key"));
-  const btnCont = document.getElementById("btnTrialUsedContinue");
-  if (btnCont) btnCont.addEventListener("click", () => closeTrialUsedModal("continue"));
-  const btnCancel = document.getElementById("btnTrialUsedCancel");
-  if (btnCancel) btnCancel.addEventListener("click", () => closeTrialUsedModal("cancel"));
+  const btnKey = document.getElementById("btnAiLimitKey");
+  if (btnKey) btnKey.addEventListener("click", () => closeAiLimitModal("key"));
+  const btnCont = document.getElementById("btnAiLimitContinue");
+  if (btnCont) btnCont.addEventListener("click", () => closeAiLimitModal("continue"));
+  const btnCancel = document.getElementById("btnAiLimitCancel");
+  if (btnCancel) btnCancel.addEventListener("click", () => closeAiLimitModal("cancel"));
 
   const btnLogin = document.getElementById("btnLoginRequiredLogin");
   if (btnLogin) btnLogin.addEventListener("click", () => {

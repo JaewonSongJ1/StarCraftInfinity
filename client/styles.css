@@ -4208,16 +4208,15 @@ body {
   }
 }
 
-/* --- High-performance AI mission trial and the player's own API key (T108, words T131) --- */
+/* --- Today's AI missions and the player's own API key (T108, T131, T164) --- */
 .mission-ai-source[hidden],
 .mission-ai-source .ai-chip[hidden],
 .account-ai-status[hidden],
-.account-ai-note[hidden],
 .byok-check-result[hidden] {
   display: none;
 }
 
-/* Two chips next to "미션이 생성되었습니다": what made the mission, then the key or trial status. */
+/* Two chips next to "미션이 생성되었습니다": what made the mission, then the key or today's count. */
 .mission-ai-source {
   display: inline-flex;
   flex-wrap: wrap;
@@ -4236,6 +4235,7 @@ body {
 }
 
 .mission-ai-source .ai-chip[data-tier="high"],
+.mission-ai-source .ai-chip[data-tier="low"],
 .mission-ai-source .ai-chip[data-kind="left"] {
   border-color: rgba(109, 255, 92, 0.4);
   color: var(--sc-green);
@@ -4274,11 +4274,9 @@ body {
   color: var(--muted);
 }
 
-.account-ai-note {
-  margin-top: 2px;
-  font-size: 11px;
-  line-height: 1.4;
-  color: var(--muted);
+/* "높음" picked without a key: the description says it needs one. */
+#aiQualityDesc[data-kind="warn"] {
+  color: var(--sc-gold);
 }
 
 .byok-field {

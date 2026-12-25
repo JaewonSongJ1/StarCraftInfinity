@@ -314,7 +314,7 @@ function closeSwitchRaceView() {
 }
 
 async function applySwitchRaceConfirmed() {
-  // Switching race makes a mission too: the same sign-in and trial checks as the other two (T117).
+  // Switching race makes a mission too: the same sign-in and AI limit checks as the other two (T117).
   if (!ensureSignedInForOnlinePlay()) return;
   if (!(await confirmAiForNextMission())) return;
   // Check the Maps folder before anything changes, so cancelling leaves the campaign as it was.
@@ -412,7 +412,7 @@ async function applySwitchRaceConfirmed() {
       } else if (isLoginRequiredReply(res, data)) {
         openLoginRequiredModal();
       } else {
-        if (data && data.trial) applyTrialInfo(data.trial);
+        if (data && data.serverAi) applyServerAiQuota(data.serverAi);
         showInfo(t("info_title"), `${serverReplyErrorText(res, data, t("toast_server_fail"))}\n(HTTP ${res.status})`);
       }
     } catch {

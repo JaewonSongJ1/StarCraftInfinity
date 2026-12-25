@@ -26,18 +26,21 @@ function loadSettings() {
   return { ...DEFAULT_SETTINGS };
 }
 
-// --- AI QUALITY (T103; two tiers since T131) ---
-// high (default) = an AI model makes the mission: the light model for the world situation and previews,
-// the advanced model for mission briefings. none ("낮음" on screen) = no AI, the built-in scripts.
-// The old middle tier "low" (light model only) is read as high (T131, server T132 does the same).
-// The local server keeps it in its settings (aiQuality). Online it stays in this browser: high sends
-// nothing extra (a kept key goes with X-AI-Quality: high), none sends X-AI-Quality: none alone, so the
-// server calls no AI and spends no high-performance AI mission trial (builtin_quality_none).
-// An old saved aiThinkingLevel alone counts as high.
-const AI_QUALITY_LEVELS = ["none", "high"];
-const DEFAULT_AI_QUALITY = "high";
+// --- AI QUALITY (T103; three tiers since T164, server T163) ---
+// none ("없음") = no AI, the built-in scripts.
+// low ("낮음", default) = the light model only. Online the server provides it: a few AI missions a day
+//   for each account (ai.serverAi); with the local build the player's own key from its settings.
+// high ("높음") = the light model for the world situation and previews, the advanced model for mission
+//   briefings. Online only with the player's own key: without one the server makes it low (T163 1).
+// The local server keeps the tier in its settings (aiQuality). Online it stays in this browser and goes
+// with each AI request as X-AI-Quality; the player's key goes along only with high (getByokRequestHeaders).
+// Anything else, an old saved aiThinkingLevel alone included, is low.
+const AI_QUALITY_LEVELS = ["none", "low", "high"];
+const DEFAULT_AI_QUALITY = "low";
 // Model names shown in the local descriptions only; the server's table decides the real calls.
 const AI_QUALITY_MODELS = { light: "gemini-3.5-flash-lite", advanced: "gemini-4-helium" };
+// What the online "낮음" description says before the server has told its own number.
+const DEFAULT_SERVER_AI_DAILY_LIMIT = 10;
 
 function normalizeAiQuality(raw) {
   const v = String(raw || "").trim().toLowerCase();
@@ -49,21 +52,33 @@ function getSavedAiQuality() {
   return normalizeAiQuality(loadSettings().aiQuality);
 }
 
-// Online, the player picked "낮음": missions are made without AI, and the key is not sent.
+// The tier the next AI request asks for: online a saved "높음" without a kept key is "낮음".
+function getEffectiveAiQuality() {
+  const tier = getSavedAiQuality();
+  if (tier === "high" && isAiKeyModeAvailable() && !getActiveAiKey()) return "low";
+  return tier;
+}
+
+// Online, the player picked "없음": missions are made without AI, and the key is not sent.
 function isOnlineNoAiQuality() {
   return isAiKeyModeAvailable() && getSavedAiQuality() === "none";
 }
 
-// Adds X-AI-Quality to a request that carries the player's own key; any other request is left alone.
-// A request with the key always asks for high: with "낮음" the key is not sent at all (getByokRequestHeaders).
+// Online, the next mission uses the server's AI and so counts against today's missions.
+function isOnlineServerAiQuality() {
+  return isAiKeyModeAvailable() && getEffectiveAiQuality() === "low";
+}
+
+// Adds X-AI-Quality: high to a request that carries the player's own key (only "높음" sends it, and the
+// connection check); any other request is left alone.
 function withByokQualityHeader(headers) {
   if (!headers || !headers["X-AI-Provider"]) return headers;
-  return { ...headers, "X-AI-Quality": DEFAULT_AI_QUALITY };
+  return { ...headers, "X-AI-Quality": "high" };
 }
 
 // Shows the field with a local server, and online to a signed-in account (T108, T131), with the
 // selected tier's description under it. Online the descriptions name no model, since the server and
-// each company pick their own, and say what the choice means for the trial and the player's key.
+// each company pick their own; "높음" without a key says that it needs one.
 function syncAiQualityField() {
   const field = document.getElementById("fieldAiQuality");
   if (!field) return;
@@ -77,14 +92,33 @@ function syncAiQualityField() {
   if (sel && sel.value !== tier) sel.value = tier;
   const descEl = document.getElementById("aiQualityDesc");
   if (descEl) {
+    const needsKey = online && tier === "high" && !byokFormHasKey();
     let key = `ai_quality_${tier}_desc`;
-    if (online) key += tier === "high" ? (getActiveAiKey() ? "_byok" : "_trial") : "_online";
-    descEl.textContent = t(key, AI_QUALITY_MODELS);
+    if (online) key += needsKey ? "_online_nokey" : "_online";
+    const limit = serverAiQuota && serverAiQuota.dailyLimit > 0 ? serverAiQuota.dailyLimit : DEFAULT_SERVER_AI_DAILY_LIMIT;
+    descEl.textContent = t(key, { ...AI_QUALITY_MODELS, limit });
+    descEl.dataset.kind = needsKey ? "warn" : "";
   }
-  const hintLocal = document.getElementById("aiQualityHintLocal");
-  if (hintLocal) hintLocal.hidden = online;
-  const hintOnline = document.getElementById("aiQualityHintOnline");
-  if (hintOnline) hintOnline.hidden = !online;
+}
+
+// The player picked a tier in the dialog: "높음" without a key leads to the key section.
+function onAiQualityPicked() {
+  syncAiQualityField();
+  const sel = document.getElementById("cfgAiQuality");
+  if (sel && normalizeAiQuality(sel.value) === "high" && isAiKeySectionAvailable() && getServerModeNow() !== "local" && !byokFormHasKey()) {
+    focusByokKeyField();
+  }
+}
+
+// "높음" online cannot be saved without a key: false (and a note in the key section) then.
+function checkAiQualityNeedsKey() {
+  const field = document.getElementById("fieldAiQuality");
+  const sel = document.getElementById("cfgAiQuality");
+  if (!field || field.hidden || !sel || getServerModeNow() === "local" || !isAiKeySectionAvailable()) return true;
+  if (normalizeAiQuality(sel.value) !== "high" || byokFormHasKey()) return true;
+  setByokCheckResult(t("ai_quality_high_needs_key"), "error");
+  focusByokKeyField();
+  return false;
 }
 
 let settingsInitialLang = currentLang;
@@ -99,7 +133,8 @@ function openSettingsModal() {
   document.getElementById("cfgReplaysDir").value = cfg.replaysDir;
   syncMapsSettingsExtras();
   const cfgQuality = document.getElementById("cfgAiQuality");
-  if (cfgQuality) cfgQuality.value = normalizeAiQuality(serverAiInfo.quality || cfg.aiQuality);
+  // Online a kept "높음" whose key is gone shows as what it makes now, "낮음".
+  if (cfgQuality) cfgQuality.value = serverAiInfo.quality ? normalizeAiQuality(serverAiInfo.quality) : getEffectiveAiQuality();
   syncByokField();
   syncAiQualityField();
   document.getElementById("modalSettings").hidden = false;

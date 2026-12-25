@@ -15,7 +15,7 @@ const tournamentChampionView = new Map();
 // the outcome picked before the replay file picker opened (online, no LastReplay.rep)
 let pendingTournamentOutcome = null;
 // One start, report or rebuild at a time: a second click before the answer would make a second mission
-// and use a second free trial (T144 검수 기록 2).
+// (T144 검수 기록 2).
 let tournamentRequestBusy = false;
 
 // Runs fn unless another tournament request is still waiting for its answer.
@@ -495,7 +495,7 @@ async function startTournamentNow(sc, btn) {
       return;
     }
     if (!res.ok || !data || !data.ok || !data.tournament) {
-      if (data && data.trial) applyTrialInfo(data.trial);
+      if (data && data.serverAi) applyServerAiQuota(data.serverAi);
       showInfo(t("info_title"), `${serverReplyErrorText(res, data, t("toast_server_fail"))}\n(HTTP ${res.status})`);
       return;
     }
@@ -619,7 +619,7 @@ function renderTournamentRoom(sc) {
 
   renderTournamentInspector(sc, tour, showEnding);
   renderTournamentCta(sc, tour);
-  renderAiTrialStatus();
+  renderAiStatus();
 }
 
 function renderTournamentInspector(sc, tour, showEnding) {
@@ -767,7 +767,7 @@ async function reportTournamentNow(outcome, uploadedReplay) {
       openLoginRequiredModal();
       return;
     }
-    if (data && data.trial) applyTrialInfo(data.trial);
+    if (data && data.serverAi) applyServerAiQuota(data.serverAi);
     if (!res.ok || !data || !data.ok) {
       if (data && data.tournament) rememberTournament(sc.id, data.tournament);
       // Online there is no LastReplay.rep on the server: ask for the file, then send the same outcome.
@@ -818,7 +818,7 @@ async function buildTournamentNow() {
     return;
   }
   const btn = document.getElementById("btnTournamentBuild");
-  // A new mission may use a free trial, as the start does.
+  // The same sign-in and Maps folder checks as the start.
   if (!ensureSignedInForOnlinePlay()) return;
   if (!(await confirmAiForNextMission())) return;
   if (!(await ensureMissionFolderReady(btn))) return;
@@ -837,7 +837,7 @@ async function buildTournamentNow() {
       openLoginRequiredModal();
       return;
     }
-    if (data && data.trial) applyTrialInfo(data.trial);
+    if (data && data.serverAi) applyServerAiQuota(data.serverAi);
     if (data && data.tournament) rememberTournament(sc.id, data.tournament);
     if (!res.ok || !data || !data.ok) {
       showInfo(t("info_title"), `${serverReplyErrorText(res, data, t("toast_server_fail"))}\n(HTTP ${res.status})`);

@@ -200,8 +200,8 @@ document.getElementById("btnSettingsReset").addEventListener("click", () => {
   syncAiQualityField();
 });
 
-// The tier description follows the selection.
-document.getElementById("cfgAiQuality").addEventListener("change", () => syncAiQualityField());
+// The tier description follows the selection; "높음" without a key leads to the key section.
+document.getElementById("cfgAiQuality").addEventListener("change", () => onAiQualityPicked());
 
 document.getElementById("btnSettingsCancel").addEventListener("click", () => {
   if (currentLang !== settingsInitialLang) applyLanguage(settingsInitialLang);
@@ -212,7 +212,9 @@ document.getElementById("btnSettingsCancel").addEventListener("click", () => {
 initAiKeyUi();
 
 document.getElementById("btnSettingsSave").addEventListener("click", async () => {
-  // The player's own key (T108) stays in this browser; a key that cannot be kept keeps the dialog open.
+  // The player's own key (T108) stays in this browser; a key that cannot be kept, or "높음" without
+  // one (T164), keeps the dialog open.
+  if (!checkAiQualityNeedsKey()) return;
   if (!saveByokFromForm()) return;
   if (cfgLangEl) applyLanguage(cfgLangEl.value);
   const cfg = {
@@ -222,7 +224,7 @@ document.getElementById("btnSettingsSave").addEventListener("click", async () =>
   };
   // T103: with the local build the AI quality tier is saved to its server, the one place it takes
   // effect there. The server keeps every AI setting the request leaves out (T077), so the key is not
-  // touched. Online the tier goes with each AI request as X-AI-Quality (T108, T131), so it stays in
+  // touched. Online the tier goes with each AI request as X-AI-Quality (T108, T164), so it stays in
   // this browser and is not posted. The old aiThinkingLevel is no longer written.
   const qualityField = document.getElementById("fieldAiQuality");
   const qualityEl = document.getElementById("cfgAiQuality");
@@ -237,7 +239,7 @@ document.getElementById("btnSettingsSave").addEventListener("click", async () =>
   try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(cfg)); } catch {}
   document.getElementById("modalSettings").hidden = true;
   setByokKeyVisible(false);
-  renderAiTrialStatus();
+  renderAiStatus();
   if (location.protocol !== "file:") {
     try {
       const body = { installDir: cfg.installDir, mapsDir: cfg.mapsDir, replaysDir: cfg.replaysDir };
@@ -398,7 +400,7 @@ document.getElementById("btnIntroStart").addEventListener("click", async () => {
     return;
   }
 
-  // Online play needs an account, and a player whose AI trial is used up is asked first (T108).
+  // Online play needs an account, and a player whose AI missions for today are used up is asked first (T164).
   if (!ensureSignedInForOnlinePlay()) return;
   if (!(await confirmAiForNextMission())) return;
   // Check the Maps folder before saving anything, so cancelling leaves no half-started campaign.
@@ -458,7 +460,7 @@ document.getElementById("btnIntroStart").addEventListener("click", async () => {
         await tryAutoDeployMissionToLocalFolder(data, sc.id);
         startCampaignAiResult = data;
       } else {
-        if (data && data.trial) applyTrialInfo(data.trial);
+        if (data && data.serverAi) applyServerAiQuota(data.serverAi);
         showInfo(
           t("info_title"),
           `${serverReplyErrorText(res, data, t("toast_server_fail"))}\n(HTTP ${res.status})`
@@ -658,7 +660,7 @@ if (btnLoginDevEl) btnLoginDevEl.addEventListener("click", async () => {
 
 if (window.AuthClient) {
   window.AuthClient.onChange(syncAuthUi);
-  // A sign-in change made in another tab: reload this account's campaigns and trial (T110).
+  // A sign-in change made in another tab: reload this account's campaigns and AI missions (T110).
   if (typeof window.AuthClient.onExternalChange === "function") {
     window.AuthClient.onExternalChange(() => refreshAfterAuthChange());
   }

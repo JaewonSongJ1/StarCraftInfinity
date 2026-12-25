@@ -1,12 +1,13 @@
-// The player's own API key and the online AI trial (T108):
+// The player's own API key and today's AI missions (T108, three tiers since T164 / server T163):
 //  - the key is kept in this tab (sessionStorage) by default, on this device (localStorage) only when
 //    asked, in one place at a time, and is cleared by "clear key" and by signing out;
-//  - it is sent only as X-AI-Provider / X-AI-Key / X-AI-Quality (high, never X-AI-BaseUrl), only on
-//    requests that make AI calls, never with the local build, never in a URL or a log line; with the
-//    quality "낮음" (T131) only X-AI-Quality: none goes, and no key;
-//  - the trial count from /api/state and from each mission is shown in the profile and the settings
-//    account ("높은 성능 AI 미션 체험 잔여 횟수 2/3", T131), or "유저 AI 연결됨"; a used-up trial asks
-//    before the next mission ([내 API 키 연결] / [AI 없이 계속]);
+//  - it is sent only as X-AI-Provider / X-AI-Key / X-AI-Quality: high (never X-AI-BaseUrl), only with
+//    the tier "높음", only on requests that make AI calls, never with the local build, never in a URL or
+//    a log line; "낮음" sends X-AI-Quality: low alone and "없음" X-AI-Quality: none alone;
+//  - with "낮음" today's count from /api/state (ai.serverAi) and from each mission is shown in the profile
+//    and the settings account ("오늘 남은 AI 미션 7/10"), with "높음" "유저 AI 연결됨"; today's missions
+//    used up, or the server's AI limit reached, asks before the next mission ([본인 키 연결] /
+//    [AI 없이 계속]) with a sentence for each reason;
 //  - next to "미션이 생성되었습니다" two chips say what made the mission (from aiSource) and the status;
 //  - signing out asks first (T131);
 //  - online, a guest is asked to sign in, also when the server answers 401 login_required;
@@ -135,7 +136,9 @@ async function loadReady(opts) {
   return app;
 }
 
-const STATE_ONLINE = trial => ({ status: 200, body: { ok: true, mapsDirExists: null, ai: { available: true, provider: "gemini" }, ...(trial ? { trial } : {}) } });
+const STATE_ONLINE = serverAi => ({ status: 200, body: { ok: true, mapsDirExists: null, ai: { available: true, provider: "gemini", ...(serverAi ? { serverAi } : {}) } } });
+const QUOTA = (remaining, extra = {}) => ({ available: true, dailyLimit: 10, usedToday: 10 - remaining, remaining, budgetExhausted: false, unknown: false, ...extra });
+const setTier = (app, tier) => app.run(`localStorage.setItem(SETTINGS_KEY, JSON.stringify({ aiQuality: ${JSON.stringify(tier)} }))`);
 
 test("the key is kept in this tab by default, on this device only when asked, never both", async () => {
   const app = await loadReady();
@@ -164,10 +167,12 @@ test("unknown providers, ollama and malformed keys are refused", async () => {
   assert.deepEqual(app.json("AI_KEY_PROVIDERS"), ["gemini", "claude", "openai", "deepseek"]);
 });
 
-test("only AI requests carry the key, with quality high and no base URL", async () => {
+test("only 높음 with a kept key sends the key, with quality high and no base URL (T164)", async () => {
   const app = await loadReady();
-  assert.deepEqual(app.json("getByokRequestHeaders()"), {});
+  assert.deepEqual(app.json("getByokRequestHeaders()"), { "X-AI-Quality": "low" }, "the default 낮음: the server's AI, no key");
   app.run(`saveAiKey("deepseek", "sk-deepseek-0123456789", false)`);
+  assert.deepEqual(app.json("getByokRequestHeaders()"), { "X-AI-Quality": "low" }, "낮음 does not send a kept key");
+  setTier(app, "high");
   const ai = app.json("getAiApiJsonHeaders()");
   assert.equal(ai["X-AI-Provider"], "deepseek");
   assert.equal(ai["X-AI-Key"], "sk-deepseek-0123456789");
@@ -176,28 +181,30 @@ test("only AI requests carry the key, with quality high and no base URL", async 
   assert.equal("X-AI-Model" in ai, false);
   const plain = app.json("getApiJsonHeaders()");
   assert.equal(Object.keys(plain).some(k => k.startsWith("X-AI-")), false, "non-AI JSON requests do not carry the key");
-  app.run(`localStorage.setItem(SETTINGS_KEY, JSON.stringify({ aiQuality: "low" }))`);
-  assert.equal(app.json("getAiApiJsonHeaders()")["X-AI-Quality"], "high", "the old middle tier low is read as high (T131)");
-  app.run(`localStorage.setItem(SETTINGS_KEY, JSON.stringify({ aiQuality: "none" }))`);
-  const low = app.json("getAiApiJsonHeaders()");
-  assert.equal(low["X-AI-Quality"], "none", "낮음 asks the server for no AI (T131)");
-  assert.equal("X-AI-Key" in low || "X-AI-Provider" in low, false, "and the key is not sent then");
-  assert.equal(app.json("getByokRequestHeaders()")["X-AI-Quality"], "none");
+  setTier(app, "none");
+  const none = app.json("getAiApiJsonHeaders()");
+  assert.equal(none["X-AI-Quality"], "none", "없음 asks the server for no AI");
+  assert.equal("X-AI-Key" in none || "X-AI-Provider" in none, false, "and the key is not sent then");
+  // 높음 whose key is gone asks for 낮음, as the server would read it (T163 1).
+  setTier(app, "high");
+  app.run("clearAiKey()");
+  assert.deepEqual(app.json("getByokRequestHeaders()"), { "X-AI-Quality": "low" });
+  assert.equal(app.run("getEffectiveAiQuality()"), "low");
 });
 
-test("낮음 without a key also sends X-AI-Quality: none, and a used-up trial asks nothing then (T131)", async () => {
+test("없음 sends X-AI-Quality: none alone and asks nothing with today's missions used up; the local build sends nothing", async () => {
   const app = await loadReady();
-  assert.deepEqual(app.json("getByokRequestHeaders()"), {}, "높음 without a key: the server's own tier");
-  app.run(`localStorage.setItem(SETTINGS_KEY, JSON.stringify({ aiQuality: "none" }))`);
+  setTier(app, "none");
   assert.deepEqual(app.json("getByokRequestHeaders()"), { "X-AI-Quality": "none" });
-  assert.equal(app.json("getAiApiJsonHeaders()")["X-AI-Quality"], "none");
-  app.run(`applyTrialInfo({ total: 3, used: 3, remaining: 0 })`);
+  app.run(`applyServerAiQuota(${JSON.stringify(QUOTA(0))})`);
   assert.equal(await app.run("confirmAiForNextMission()"), true);
-  assert.notEqual(app.el("modalTrialUsed").hidden, false, "no trial question: the mission is made without AI anyway");
-  // The local build sends nothing: its server keeps the tier itself.
+  assert.notEqual(app.el("modalAiLimit").hidden, false, "no question: the mission is made without AI anyway");
+  // The local build sends nothing: its server keeps the tier and the key itself.
   const local = await loadReady({ online: false });
-  local.run(`localStorage.setItem(SETTINGS_KEY, JSON.stringify({ aiQuality: "none" }))`);
-  assert.deepEqual(local.json("getByokRequestHeaders()"), {});
+  for (const tier of ["none", "low", "high"]) {
+    setTier(local, tier);
+    assert.deepEqual(local.json("getByokRequestHeaders()"), {}, tier);
+  }
 });
 
 test("the local build never sends a key, even one left in storage", async () => {
@@ -228,134 +235,211 @@ test("each AI endpoint uses the key headers, and the others do not", async () =>
   assert.match(src, /scenario-state[\s\S]{0,200}getByokRequestHeaders\(\)/);
 });
 
-test("the trial count shows the same in the profile and the settings account, or the key in use (T131)", async () => {
-  const app = await loadReady({ routes: { "/api/state": () => STATE_ONLINE({ total: 3, used: 1, remaining: 2 }), "/api/scenarios": () => ({ status: 500, body: {} }) } });
+test("today's count shows the same in the profile and the settings account with 낮음, the key with 높음 (T164)", async () => {
+  const app = await loadReady({ routes: { "/api/state": () => STATE_ONLINE(QUOTA(7)), "/api/scenarios": () => ({ status: 500, body: {} }) } });
   await app.run("syncState()");
-  const NOTE = "체험 잔여 횟수가 소진되면 낮은 성능 AI로 미션을 생성합니다.";
   for (const p of ["profile", "settings"]) {
     assert.equal(app.el(`${p}AiStatus`).hidden, false, p);
-    assert.equal(app.el(`${p}AiStatusText`).textContent, "높은 성능 AI 미션 체험 잔여 횟수 2/3", p);
-    assert.equal(app.el(`${p}AiStatusNote`).hidden, false, p);
-    assert.equal(app.el(`${p}AiStatusNote`).textContent, NOTE, p);
+    assert.equal(app.el(`${p}AiStatusText`).textContent, "오늘 남은 AI 미션 7/10", p);
+    assert.equal(app.el(`${p}AiStatusText`).dataset.kind, "left", p);
   }
+  // A kept key with 낮음 is not used: still today's count.
   app.run(`saveAiKey("openai", "sk-proj-0123456789", false)`);
-  app.run("renderAiTrialStatus()");
+  app.run("renderAiStatus()");
+  assert.equal(app.el("profileAiStatusText").textContent, "오늘 남은 AI 미션 7/10");
+  setTier(app, "high");
+  app.run("renderAiStatus()");
   for (const p of ["profile", "settings"]) {
     assert.equal(app.el(`${p}AiStatusText`).textContent, "유저 AI 연결됨", p);
     assert.equal(app.el(`${p}AiStatusText`).dataset.kind, "key", p);
-    assert.equal(app.el(`${p}AiStatusNote`).hidden, true, `${p}: no trial note while the key makes the missions`);
   }
+  // 높음 whose key is gone makes 낮음 missions: the count again.
   app.run("clearAiKey()");
-  app.run(`applyTrialInfo({ total: 3, used: 3, remaining: 0 })`);
-  assert.equal(app.el("profileAiStatusText").textContent, "높은 성능 AI 미션 체험 잔여 횟수 0/3");
+  app.run(`applyServerAiQuota(${JSON.stringify(QUOTA(0))})`);
+  assert.equal(app.el("profileAiStatusText").textContent, "오늘 남은 AI 미션 0/10");
   assert.equal(app.el("profileAiStatusText").dataset.kind, "used-up");
+  app.run(`applyServerAiQuota(${JSON.stringify(QUOTA(4, { budgetExhausted: true }))})`);
+  assert.equal(app.el("profileAiStatusText").textContent, "오늘 서버 AI 한도에 닿음");
+  assert.equal(app.el("profileAiStatusText").dataset.kind, "used-up");
+  app.run(`applyServerAiQuota(${JSON.stringify(QUOTA(3))})`);
   app.run(`applyLanguage("en")`);
-  assert.equal(app.el("settingsAiStatusText").textContent, "High-performance AI mission trials left: 0/3");
-  assert.match(app.el("settingsAiStatusNote").textContent, /low-performance AI/);
+  assert.equal(app.el("settingsAiStatusText").textContent, "AI missions left today: 3/10");
+  // 없음: nothing to count.
+  setTier(app, "none");
+  app.run("renderAiStatus()");
+  assert.equal(app.el("profileAiStatus").hidden, true);
+  // The server gives its own number.
+  setTier(app, "low");
+  app.run(`applyServerAiQuota({ available: true, dailyLimit: 5, usedToday: 1, remaining: 4 })`);
+  app.run(`applyLanguage("ko")`);
+  assert.equal(app.el("profileAiStatusText").textContent, "오늘 남은 AI 미션 4/5");
 });
 
-test("the war-room trial badge and the key-section status are gone, and no screen text says AI 체험 (T131)", async () => {
+test("no screen text, i18n entry or page element says 체험 or trial any more (T164)", async () => {
   const html = fs.readFileSync(path.join(CLIENT_DIR, "index.html"), "utf8");
-  assert.doesNotMatch(html, /id="wrAiTrial"|id="byokStatus"/);
-  assert.doesNotMatch(html, /AI 체험/);
-  assert.match(html, /로그인하면 높은 성능 AI 미션 체험 3회를 드립니다\./);
+  assert.doesNotMatch(html, /체험|trial/i);
+  assert.doesNotMatch(html, /성능 AI/);
   const app = await loadReady();
   for (const lang of ["ko", "en"]) {
     const dict = app.json(`I18N[${JSON.stringify(lang)}]`);
     for (const [k, v] of Object.entries(dict)) {
-      assert.doesNotMatch(String(v), /AI 체험|AI trial/, `${lang}: ${k}`);
+      assert.doesNotMatch(k, /trial/, `${lang}: ${k}`);
+      assert.doesNotMatch(String(v), /체험|trial|성능 AI|performance AI/i, `${lang}: ${k}`);
     }
   }
+  const js = fs.readdirSync(path.join(CLIENT_DIR, "js")).map(f => fs.readFileSync(path.join(CLIENT_DIR, "js", f), "utf8")).join("\n");
+  assert.doesNotMatch(js.replace(/industrial/gi, ""), /trial|체험/i);
 });
 
-test("nothing about the trial shows for a guest or with the local build", async () => {
+test("nothing about today's missions shows for a guest or with the local build", async () => {
   const guest = await loadReady({ signedIn: false, routes: { "/api/state": () => STATE_ONLINE(null) } });
   await guest.run("syncState()");
-  guest.run("renderAiTrialStatus()");
+  guest.run("renderAiStatus()");
   assert.equal(guest.el("profileAiStatus").hidden, true);
   assert.equal(guest.el("settingsAiStatus").hidden, true);
-  const local = await loadReady({ online: false, routes: { "/api/state": () => ({ status: 200, body: { ok: true, mapsDirExists: true, settings: {}, trial: { total: 3, used: 0, remaining: 3 } } }) } });
+  const local = await loadReady({ online: false, routes: { "/api/state": () => ({ status: 200, body: { ok: true, mapsDirExists: true, settings: {}, ai: { available: true, serverAi: QUOTA(3) } } }) } });
   await local.run("syncState()");
   assert.equal(local.el("profileAiStatus").hidden, true);
   assert.equal(local.el("settingsAiStatus").hidden, true);
+  // A server without its own AI says nothing about a count either.
+  const noAi = await loadReady({ routes: { "/api/state": () => STATE_ONLINE(QUOTA(10, { available: false })) } });
+  await noAi.run("syncState()");
+  assert.equal(noAi.el("profileAiStatus").hidden, true);
 });
 
-test("a later /api/state without a trial (signed out) clears the count", async () => {
-  let trial = { total: 3, used: 0, remaining: 3 };
-  const app = await loadReady({ routes: { "/api/state": () => STATE_ONLINE(trial) } });
+test("a later /api/state without serverAi (signed out) clears the count", async () => {
+  let quota = QUOTA(10);
+  const app = await loadReady({ routes: { "/api/state": () => STATE_ONLINE(quota) } });
   await app.run("syncState()");
-  assert.equal(app.json("serverTrialInfo").remaining, 3);
-  trial = null;
+  assert.equal(app.json("serverAiQuota").remaining, 10);
+  quota = null;
   await app.run("syncState()");
-  assert.equal(app.run("serverTrialInfo"), null);
+  assert.equal(app.run("serverAiQuota"), null);
 });
 
-test("trial numbers are checked before use", async () => {
+test("serverAi numbers are checked before use", async () => {
   const app = await loadReady();
-  assert.equal(app.run("parseTrialInfo(null)"), null);
-  assert.equal(app.run(`parseTrialInfo({ total: "x" })`), null);
-  assert.deepEqual(app.json(`parseTrialInfo({ total: 3, used: 1 })`), { total: 3, used: 1, remaining: 2, unknown: false });
-  assert.deepEqual(app.json(`parseTrialInfo({ total: 3, used: 9, remaining: -6 })`), { total: 3, used: 9, remaining: 0, unknown: false });
+  assert.equal(app.run("parseServerAiQuota(null)"), null);
+  assert.equal(app.run(`parseServerAiQuota({ dailyLimit: "x" })`), null);
+  assert.equal(app.run(`parseServerAiQuota({ dailyLimit: 10 })`), null, "neither remaining nor usedToday");
+  assert.deepEqual(app.json(`parseServerAiQuota({ dailyLimit: 10, usedToday: 3 })`),
+    { available: true, dailyLimit: 10, usedToday: 3, remaining: 7, budgetExhausted: false, unknown: false });
+  assert.deepEqual(app.json(`parseServerAiQuota({ available: false, dailyLimit: 10, usedToday: 12, remaining: -2, budgetExhausted: true, unknown: true })`),
+    { available: false, dailyLimit: 10, usedToday: 12, remaining: 0, budgetExhausted: true, unknown: true });
 });
 
-test("with the trial used up the next mission asks first; continue goes on and is not asked again this tab", async () => {
+test("with today's missions used up the next 낮음 mission asks first; continue goes on and is not asked again this tab", async () => {
   const app = await loadReady();
-  app.run(`applyTrialInfo({ total: 3, used: 3, remaining: 0 })`);
+  app.run(`applyServerAiQuota(${JSON.stringify(QUOTA(0))})`);
   const pending = app.run("confirmAiForNextMission()");
   await new Promise(r => setImmediate(r));
-  assert.equal(app.el("modalTrialUsed").hidden, false);
-  assert.equal(app.el("trialUsedTitle").textContent, "높은 성능 AI 미션 체험 3회를 모두 썼습니다");
-  await app.el("btnTrialUsedContinue")._fire("click");
+  assert.equal(app.el("modalAiLimit").hidden, false);
+  assert.equal(app.el("aiLimitTitle").textContent, "오늘의 AI 미션 10개를 모두 썼습니다");
+  assert.match(app.el("aiLimitText").textContent, /한국 시간 0시에 다시 채워집니다/);
+  assert.equal(app.el("btnAiLimitContinue").textContent, "AI 없이 계속");
+  assert.equal(app.el("btnAiLimitCancel").hidden, false);
+  await app.el("btnAiLimitContinue")._fire("click");
   assert.equal(await pending, true);
-  assert.equal(app.el("modalTrialUsed").hidden, true);
+  assert.equal(app.el("modalAiLimit").hidden, true);
   assert.equal(await app.run("confirmAiForNextMission()"), true, "not asked twice in one tab");
 });
 
-test("connect-my-key stops the mission and opens the key settings", async () => {
+test("the server's AI limit asks with its own sentence, even with missions left (T164)", async () => {
   const app = await loadReady();
-  app.run(`applyTrialInfo({ total: 3, used: 3, remaining: 0 })`);
+  app.run(`applyServerAiQuota(${JSON.stringify(QUOTA(6, { budgetExhausted: true }))})`);
   const pending = app.run("confirmAiForNextMission()");
   await new Promise(r => setImmediate(r));
-  await app.el("btnTrialUsedKey")._fire("click");
+  assert.equal(app.el("modalAiLimit").hidden, false);
+  assert.equal(app.el("aiLimitTitle").textContent, "오늘은 서버 AI를 더 쓸 수 없습니다");
+  const text = app.el("aiLimitText").textContent;
+  assert.match(text, /비용 한도/);
+  assert.match(text, /한국 시간 0시/);
+  assert.doesNotMatch(text, /채워집니다/, "not the daily-count sentence");
+  await app.el("btnAiLimitCancel")._fire("click");
+  assert.equal(await pending, false);
+  app.run(`applyLanguage("en")`);
+  app.run(`openAiLimitModal("budget", "before")`);
+  assert.equal(app.el("aiLimitTitle").textContent, "No more server AI today");
+  app.run(`openAiLimitModal("daily_limit", "before")`);
+  assert.equal(app.el("aiLimitTitle").textContent, "All 10 AI missions for today used");
+  assert.match(app.el("aiLimitText").textContent, /midnight Korea time/);
+});
+
+test("본인 키 연결 stops the mission and opens the key settings with 높음 picked", async () => {
+  const app = await loadReady();
+  app.run(`applyServerAiQuota(${JSON.stringify(QUOTA(0))})`);
+  const pending = app.run("confirmAiForNextMission()");
+  await new Promise(r => setImmediate(r));
+  await app.el("btnAiLimitKey")._fire("click");
   assert.equal(await pending, false);
   assert.equal(app.el("modalSettings").hidden, false);
   assert.equal(app.el("fieldByok").hidden, false);
+  assert.equal(app.el("cfgAiQuality").value, "high");
   // Cancel also stops it, and asks again next time.
   const again = app.run("confirmAiForNextMission()");
   await new Promise(r => setImmediate(r));
-  await app.el("btnTrialUsedCancel")._fire("click");
+  await app.el("btnAiLimitCancel")._fire("click");
   assert.equal(await again, false);
 });
 
-test("no question while trials remain or with a key", async () => {
+test("no question while missions remain, with 높음 and a key, or with 없음", async () => {
   const app = await loadReady();
-  app.run(`applyTrialInfo({ total: 3, used: 1, remaining: 2 })`);
+  app.run(`applyServerAiQuota(${JSON.stringify(QUOTA(2))})`);
   assert.equal(await app.run("confirmAiForNextMission()"), true);
-  app.run(`applyTrialInfo({ total: 3, used: 3, remaining: 0 })`);
+  app.run(`applyServerAiQuota(${JSON.stringify(QUOTA(0))})`);
   app.run(`saveAiKey("gemini", ${JSON.stringify(KEY)}, false)`);
+  setTier(app, "high");
   assert.equal(await app.run("confirmAiForNextMission()"), true);
-  assert.notEqual(app.el("modalTrialUsed").hidden, false);
+  setTier(app, "none");
+  assert.equal(await app.run("confirmAiForNextMission()"), true);
+  assert.notEqual(app.el("modalAiLimit").hidden, false);
+  // A key kept with 낮음 does not help: the server's AI is used up, so it asks.
+  setTier(app, "low");
+  const pending = app.run("confirmAiForNextMission()");
+  await new Promise(r => setImmediate(r));
+  assert.equal(app.el("modalAiLimit").hidden, false);
+  await app.el("btnAiLimitCancel")._fire("click");
+  assert.equal(await pending, false);
 });
 
-// The two chips next to "미션이 생성되었습니다" (T131): [what made it] [key or trial status].
+// The two chips next to "미션이 생성되었습니다" (T131): [what made it] [key or today's count].
 const chips = app => [app.el("missionAiChipSource").textContent, app.el("missionAiChipStatus").hidden ? "" : app.el("missionAiChipStatus").textContent];
 
-test("the mission's aiSource is labelled, and a built-in mission after the trial says so", async () => {
+test("the mission's aiSource is labelled, and a mission made without AI at the limit says so", async () => {
   const app = await loadReady();
   app.run(`activeScenarioId = "s1"`);
-  assert.equal(app.run(`noteMissionAiResult("s1", { aiSource: "trial", trial: { total: 3, used: 2, remaining: 1 } })`), "");
+  assert.equal(app.run(`noteMissionAiResult("s1", { aiSource: "server", serverAi: ${JSON.stringify(QUOTA(6))} })`), "");
   assert.equal(app.el("missionAiSource").hidden, false);
-  assert.deepEqual(chips(app), ["높은 성능 AI 미션 생성", "높은 성능 AI 미션 체험 잔여 횟수 1/3"]);
-  assert.equal(app.json("serverTrialInfo").remaining, 1);
-  assert.equal(app.run(`noteMissionAiResult("s1", { aiSource: "byok" })`), "");
-  assert.equal(chips(app)[0], "높은 성능 AI 미션 생성");
-  assert.equal(app.run(`noteMissionAiResult("s1", { aiSource: "builtin_trial_used" })`), "trial_used");
-  assert.equal(chips(app)[0], "낮은 성능 AI 미션 생성");
+  assert.deepEqual(chips(app), ["AI 낮음으로 생성", "오늘 남은 AI 미션 6/10"]);
+  assert.equal(app.json("serverAiQuota").remaining, 6);
+  assert.equal(app.run(`noteMissionAiResult("s1", { aiSource: "builtin_daily_limit", serverAi: ${JSON.stringify(QUOTA(0))} })`), "daily_limit");
+  assert.deepEqual(chips(app), ["AI 없이 생성", "오늘 남은 AI 미션 0/10"]);
+  assert.equal(app.run(`noteMissionAiResult("s1", { aiSource: "builtin_budget" })`), "budget");
   assert.equal(app.run(`noteMissionAiResult("s1", { aiSource: "builtin_byok_error", aiSourceReason: "quota" })`), "key_failed");
   assert.match(app.run(`describeKeyFailure({ aiSource: "builtin_byok_quota", aiSourceReason: "quota" })`), /크레딧이나 사용 한도/);
-  app.run(`announceMissionAiResult("s1", { aiSource: "builtin_trial_used" })`);
-  assert.equal(app.el("modalTrialUsed").hidden, false);
-  assert.equal(app.el("btnTrialUsedCancel").hidden, true, "after the fact there is nothing to cancel");
+  assert.match(app.run(`describeKeyFailure({ aiSource: "builtin_byok_quota", aiSourceReason: "quota" })`), /AI 없이 만들었습니다/);
+  // After the fact: the reason, "이번 미션은 AI 없이 만들었습니다", and nothing to cancel.
+  app.run(`announceMissionAiResult("s1", { aiSource: "builtin_daily_limit" })`);
+  assert.equal(app.el("modalAiLimit").hidden, false);
+  assert.equal(app.el("btnAiLimitCancel").hidden, true, "after the fact there is nothing to cancel");
+  assert.equal(app.el("btnAiLimitContinue").textContent, "확인");
+  assert.match(app.el("aiLimitText").textContent, /^이번 미션은 AI 없이 만들었습니다\. 한국 시간 0시에 다시 채워집니다/);
+  await app.el("btnAiLimitContinue")._fire("click");
+  // Acknowledged: the same reason is not shown again this tab, the other one still is.
+  app.run(`announceMissionAiResult("s1", { aiSource: "builtin_daily_limit" })`);
+  assert.equal(app.el("modalAiLimit").hidden, true);
+  app.run(`announceMissionAiResult("s1", { aiSource: "builtin_budget" })`);
+  assert.equal(app.el("modalAiLimit").hidden, false);
+  assert.equal(app.el("aiLimitTitle").textContent, "오늘은 서버 AI를 더 쓸 수 없습니다");
+  assert.deepEqual(JSON.parse(app.session.getItem("sc_infinity_ai_limit_dismissed")), { owner: "acct:user-1", reasons: ["daily_limit"] });
+});
+
+test("the last of today's missions says when they come back", async () => {
+  const app = await loadReady();
+  app.run("globalThis.__toasts = []; toast = m => globalThis.__toasts.push(m)");
+  app.run(`announceMissionAiResult("s1", { aiSource: "server", serverAi: ${JSON.stringify(QUOTA(0))} })`);
+  assert.deepEqual(app.json("globalThis.__toasts"), ["오늘의 AI 미션을 모두 썼습니다. 한국 시간 0시에 다시 채워집니다."]);
+  assert.notEqual(app.el("modalAiLimit").hidden, false, "made with AI: no dialog");
 });
 
 test("online a guest is asked to sign in, and a 401 login_required means the same", async () => {
@@ -380,51 +464,52 @@ test("/api/state loginRequired (T106) also asks to sign in, and clears with the 
   assert.equal(app.run("ensureSignedInForOnlinePlay()"), true);
 });
 
-test("the table's four situations: chips follow what the server says made the mission (T131)", async () => {
-  // 1) made with a trial
+test("the four situations: chips follow what the server says made the mission (T164)", async () => {
+  // 1) 낮음, made by the server's AI
   const a = await loadReady();
   a.run(`activeScenarioId = "s1"`);
-  a.run(`noteMissionAiResult("s1", { aiSource: "trial", trial: { total: 3, used: 1, remaining: 2 } })`);
-  assert.deepEqual(chips(a), ["높은 성능 AI 미션 생성", "높은 성능 AI 미션 체험 잔여 횟수 2/3"]);
-  assert.equal(a.el("missionAiChipSource").dataset.tier, "high");
-  // 2) made with the player's key
+  a.run(`noteMissionAiResult("s1", { aiSource: "server", serverAi: ${JSON.stringify(QUOTA(8))} })`);
+  assert.deepEqual(chips(a), ["AI 낮음으로 생성", "오늘 남은 AI 미션 8/10"]);
+  assert.equal(a.el("missionAiChipSource").dataset.tier, "low");
+  // 2) 높음, made with the player's key
   const b = await loadReady();
   b.run(`activeScenarioId = "s1"`);
   b.run(`saveAiKey("gemini", ${JSON.stringify(KEY)}, false)`);
-  b.run(`noteMissionAiResult("s1", { aiSource: "byok", trial: { total: 3, used: 1, remaining: 2 } })`);
-  assert.deepEqual(chips(b), ["높은 성능 AI 미션 생성", "유저 AI 연결됨"]);
-  // 3) the trial is used up
+  setTier(b, "high");
+  b.run(`noteMissionAiResult("s1", { aiSource: "byok", serverAi: ${JSON.stringify(QUOTA(8))} })`);
+  assert.deepEqual(chips(b), ["AI 높음으로 생성", "유저 AI 연결됨"]);
+  assert.equal(b.el("missionAiChipSource").dataset.tier, "high");
+  // 3) 낮음 with today's missions used up
   const c = await loadReady();
   c.run(`activeScenarioId = "s1"`);
-  c.run(`noteMissionAiResult("s1", { aiSource: "builtin_trial_used", trial: { total: 3, used: 3, remaining: 0 } })`);
-  assert.deepEqual(chips(c), ["낮은 성능 AI 미션 생성", "높은 성능 AI 미션 체험 잔여 횟수 0/3"]);
-  assert.equal(c.el("missionAiChipSource").dataset.tier, "low");
-  // 4) a key is kept but the quality is 낮음
+  c.run(`noteMissionAiResult("s1", { aiSource: "builtin_daily_limit", serverAi: ${JSON.stringify(QUOTA(0))} })`);
+  assert.deepEqual(chips(c), ["AI 없이 생성", "오늘 남은 AI 미션 0/10"]);
+  assert.equal(c.el("missionAiChipSource").dataset.tier, "none");
+  // 4) 없음, with a key kept
   const d = await loadReady();
   d.run(`activeScenarioId = "s1"`);
   d.run(`saveAiKey("gemini", ${JSON.stringify(KEY)}, false)`);
-  d.run(`localStorage.setItem(SETTINGS_KEY, JSON.stringify({ aiQuality: "none" }))`);
-  d.run(`noteMissionAiResult("s1", { aiSource: "builtin_quality_none", trial: { total: 3, used: 1, remaining: 2 } })`);
-  // The key is not sent while the quality is 낮음, so no "유저 AI 연결됨" beside it (T140 기록만 1, T153).
-  assert.deepEqual(chips(d), ["낮은 성능 AI 미션 생성", ""]);
+  setTier(d, "none");
+  d.run(`noteMissionAiResult("s1", { aiSource: "builtin_quality_none", serverAi: ${JSON.stringify(QUOTA(8))} })`);
+  assert.deepEqual(chips(d), ["AI 없이 생성", ""]);
   assert.equal(d.el("missionAiChipStatus").hidden, true);
-  // A key whose AI call failed is not shown as high performance.
+  // A key whose AI call failed is not shown as AI made.
   b.run(`noteMissionAiResult("s1", { aiSource: "builtin_ai_failed", aiSourceReason: "quota" })`);
-  assert.deepEqual(chips(b), ["낮은 성능 AI 미션 생성", "유저 AI 연결됨"]);
+  assert.deepEqual(chips(b), ["AI 없이 생성", "유저 AI 연결됨"]);
   // English
   c.run(`applyLanguage("en")`);
   c.run("renderMissionAiSource()");
-  assert.deepEqual(chips(c), ["Made with low-performance AI", "High-performance AI mission trials left: 0/3"]);
+  assert.deepEqual(chips(c), ["Made without AI", "AI missions left today: 0/10"]);
 });
 
-test("server aiSource names (T106) map to the two labels", async () => {
+test("server aiSource names (T163 5) map to the three labels", async () => {
   const app = await loadReady();
   const label = s => app.run(`aiSourceLabel(${JSON.stringify(s)})`);
-  assert.equal(label("trial"), "높은 성능 AI 미션 생성");
-  assert.equal(label("byok"), "높은 성능 AI 미션 생성");
+  assert.equal(label("byok"), "AI 높음으로 생성");
+  assert.equal(label("server"), "AI 낮음으로 생성");
   assert.equal(label("local"), "", "the local build's own AI is not labelled");
-  for (const s of ["builtin", "builtin_trial_used", "builtin_login_required", "builtin_daily_limit", "builtin_quality_none", "builtin_unavailable", "builtin_ai_failed"]) {
-    assert.equal(label(s), "낮은 성능 AI 미션 생성", s);
+  for (const s of ["builtin_quality_none", "builtin_login_required", "builtin_daily_limit", "builtin_budget", "builtin_unavailable", "builtin_ai_failed"]) {
+    assert.equal(label(s), "AI 없이 생성", s);
   }
 });
 
@@ -563,9 +648,14 @@ test("page: hidden key field, official key pages, both languages complete", asyn
   const src = fs.readFileSync(path.join(CLIENT_DIR, "js", "ai-key.js"), "utf8") + fs.readFileSync(path.join(CLIENT_DIR, "js", "settings.js"), "utf8");
   const used = new Set([...src.matchAll(/\bt\("([a-z0-9_]+)"/g)].map(m => m[1]));
   for (const p of ["gemini", "claude", "openai", "deepseek"]) used.add(`ai_key_help_${p}`);
-  for (const k of ["ai_quality_high_desc_byok", "ai_quality_high_desc_trial", "ai_quality_none_desc_online", "ai_source_high", "ai_source_low"]) used.add(k);
+  for (const tier of ["none", "low", "high"]) {
+    for (const suffix of ["", "_online"]) used.add(`ai_quality_${tier}_desc${suffix}`);
+    used.add(`ai_source_${tier}`);
+    used.add(`ai_quality_${tier}`);
+  }
+  used.add("ai_quality_high_desc_online_nokey");
   for (const m of Object.values(app.json("AI_KEY_CHECK_MESSAGES"))) used.add(m[0]);
-  for (const k of [...html.matchAll(/data-i18n="((?:ai_key|ai_trial|login_required|settings_ai_quality|logout_confirm)[a-z0-9_]*)"/g)].map(m => m[1])) used.add(k);
+  for (const k of [...html.matchAll(/data-i18n="((?:ai_key|ai_limit|ai_quality|login_required|settings_ai_quality|logout_confirm)[a-z0-9_]*)"/g)].map(m => m[1])) used.add(k);
   for (const lang of ["ko", "en"]) {
     const dict = app.json(`I18N[${JSON.stringify(lang)}]`);
     for (const k of used) assert.ok(dict[k], `${lang}: ${k} missing`);
@@ -590,10 +680,12 @@ test("T107 failure codes: builtin_byok_* and builtin_ai_failed with aiSourceReas
     assert.equal(outcome(d), "key_failed", JSON.stringify(d));
     assert.match(text(d), re, JSON.stringify(d));
   }
-  // Not an own-key failure: no reason (server AI failed, trial used, a success with a stray reason).
+  // Not an own-key failure: no reason (server AI failed, a limit, a success with a stray reason).
   assert.equal(outcome({ aiSource: "builtin_ai_failed", aiSourceReason: null }), "");
-  assert.equal(outcome({ aiSource: "builtin_daily_limit" }), "");
+  assert.equal(outcome({ aiSource: "builtin_daily_limit" }), "daily_limit");
+  assert.equal(outcome({ aiSource: "builtin_budget" }), "budget");
   assert.equal(outcome({ aiSource: "byok", aiSourceReason: "quota" }), "");
+  assert.equal(outcome({ aiSource: "server", aiSourceReason: "quota" }), "");
 });
 
 test("connection check: T107's error, missing_key (400) and too_many (429) are named", async () => {
@@ -621,8 +713,9 @@ test("while the mode is unknown, no key is shown or sent", async () => {
   app.run("openSettingsModal()");
   assert.equal(app.el("fieldByok").hidden, true);
   assert.equal(app.el("fieldAiQuality").hidden, true);
-  // The key is not deleted for that; once online is known it is used again.
+  // The key is not deleted for that; once online is known it is used again (with 높음).
   app.authState.modeSource = "config";
+  setTier(app, "high");
   assert.equal(app.json("getByokRequestHeaders()")["X-AI-Key"], KEY);
 });
 
@@ -652,25 +745,26 @@ test("the key belongs to the account that saved it: another account or none dele
 test("signed out elsewhere or expired (the auth state says no account): key and continue-answer go", async () => {
   const app = await loadReady();
   app.run(`saveAiKey("openai", "sk-proj-0123456789", false)`);
-  app.run("dismissTrialPrompt()");
-  assert.equal(app.run("isTrialPromptDismissed()"), true);
+  app.run("dismissAiLimitPrompt()");
+  assert.equal(app.run("isAiLimitPromptDismissed()"), true);
+  assert.equal(app.run(`isAiLimitPromptDismissed("budget")`), false, "each reason on its own");
   app.authState.authenticated = false;
   app.authState.user = null;
   // refreshMe() notifies every listener, as it does after an expired sign-in.
   await app.run("AuthClient.refreshMe()");
   assert.equal(app.session.getItem("sc_infinity_ai_key_v1"), null);
-  assert.equal(app.session.getItem("sc_infinity_trial_used_dismissed"), null);
+  assert.equal(app.session.getItem("sc_infinity_ai_limit_dismissed"), null);
   app.authState.authenticated = true;
   app.authState.user = { authenticated: true, userId: "user-1" };
-  assert.equal(app.run("isTrialPromptDismissed()"), false);
+  assert.equal(app.run("isAiLimitPromptDismissed()"), false);
 });
 
 test("the continue-answer is per account too", async () => {
   const app = await loadReady();
-  app.run("dismissTrialPrompt()");
+  app.run("dismissAiLimitPrompt()");
   app.authState.user = { authenticated: true, userId: "user-2" };
-  assert.equal(app.run("isTrialPromptDismissed()"), false);
-  assert.equal(app.session.getItem("sc_infinity_trial_used_dismissed"), null);
+  assert.equal(app.run("isAiLimitPromptDismissed()"), false);
+  assert.equal(app.session.getItem("sc_infinity_ai_limit_dismissed"), null);
 });
 
 test("a key kept before T110 (no owner) is dropped", async () => {
@@ -732,17 +826,17 @@ test("page CSP: only this site's scripts and connections, set before anything lo
   assert.doesNotMatch(js, /\beval\(|new Function\(|javascript:/);
 });
 
-test("trial.unknown (count unreadable, T106 review) shows as unavailable, not used up, and asks nothing", async () => {
-  const app = await loadReady({ routes: { "/api/state": () => STATE_ONLINE({ total: 3, used: 0, remaining: 0, unknown: true }), "/api/scenarios": () => ({ status: 500, body: {} }) } });
+test("serverAi.unknown (count unreadable) shows as unavailable, not used up, and asks nothing", async () => {
+  const app = await loadReady({ routes: { "/api/state": () => STATE_ONLINE(QUOTA(0, { unknown: true })), "/api/scenarios": () => ({ status: 500, body: {} }) } });
   await app.run("syncState()");
-  assert.equal(app.el("profileAiStatusText").textContent, "높은 성능 AI 미션 체험 잔여 횟수: 지금 확인할 수 없음");
+  assert.equal(app.el("profileAiStatusText").textContent, "오늘 남은 AI 미션: 지금 확인할 수 없음");
   assert.equal(app.el("profileAiStatusText").dataset.kind, "unknown");
   assert.equal(app.el("settingsAiStatus").hidden, false);
   assert.equal(await app.run("confirmAiForNextMission()"), true);
-  assert.notEqual(app.el("modalTrialUsed").hidden, false);
-  assert.equal(app.run(`aiSourceLabel("builtin_unavailable")`), "낮은 성능 AI 미션 생성");
+  assert.notEqual(app.el("modalAiLimit").hidden, false);
+  assert.equal(app.run(`aiSourceLabel("builtin_unavailable")`), "AI 없이 생성");
   app.run(`applyLanguage("en")`);
-  assert.equal(app.el("profileAiStatusText").textContent, "High-performance AI mission trials left: can't check right now");
+  assert.equal(app.el("profileAiStatusText").textContent, "AI missions left today: can't check right now");
 });
 
 test("a token renewed in another tab for the same account is taken quietly (no reload)", async () => {

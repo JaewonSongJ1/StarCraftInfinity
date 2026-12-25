@@ -187,22 +187,22 @@ async function refreshAfterAuthChange() {
   saveRaceMap(raceMap);
   saveCampaignCfgMap(campaignCfgMap);
   await syncServerScenariosSummary(true);
-  await refreshAiTrialFromServer();
+  await refreshAiQuotaFromServer();
   if (activeScreen === "select") renderScenarioSelect();
 }
 
-// The signed-in account's AI trial count (T106), after a sign-in change.
-async function refreshAiTrialFromServer() {
-  serverTrialInfo = null;
-  if (location.protocol === "file:") { renderAiTrialStatus(); return; }
+// The signed-in account's AI missions for today (T163 5), after a sign-in change.
+async function refreshAiQuotaFromServer() {
+  serverAiQuota = null;
+  if (location.protocol === "file:") { renderAiStatus(); return; }
   try {
     const res = await fetch("/api/state", { headers: getAuthRequestHeaders() });
     const data = res.ok ? await res.json() : null;
     if (!res.ok) await noteIfAuthUnavailable(res);
     if (data && data.ok) {
-      serverTrialInfo = parseTrialInfo(data.trial);
+      serverAiQuota = parseServerAiQuota(data.ai && data.ai.serverAi);
       serverLoginRequired = data.loginRequired === true;
     }
   } catch {}
-  renderAiTrialStatus();
+  renderAiStatus();
 }
