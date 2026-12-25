@@ -4273,12 +4273,9 @@ body {
   color: var(--muted);
 }
 
-/* "높음" picked without a key: the description says it needs one. */
-#aiQualityDesc[data-kind="warn"] {
-  color: var(--sc-gold);
-}
-
+/* T171: opens right under "AI 품질" when "높음" is picked. */
 .byok-field {
+  margin-top: -4px;
   padding: 10px 12px;
   border: 1px solid var(--border);
   border-radius: 6px;
@@ -4360,8 +4357,16 @@ body {
   color: var(--sc-gold);
 }
 
+/* T171: that the key is not stored on the server is the first thing in the key section. */
 .byok-privacy {
-  color: #cbd5e1;
+  padding: 6px 8px;
+  border-left: 3px solid var(--sc-gold);
+  background: rgba(212, 175, 55, 0.08);
+  color: #e2e8f0;
+}
+
+.byok-local-note {
+  color: #86efac;
 }
 /* ---- T153: tournament scenarios (docs/DESIGN_GUIDE.md 7) ---- */
 /* The war room keeps its frame; only the map's place, a few words and the buttons change. */

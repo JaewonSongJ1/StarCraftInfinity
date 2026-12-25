@@ -705,11 +705,21 @@
           <span data-i18n="settings_replays">Replays 폴더</span>
           <input type="text" id="cfgReplaysDir" placeholder="Documents\StarCraft\Maps\Replays" />
         </label>
+        <div class="field" id="fieldAiQuality" hidden>
+          <label for="cfgAiQuality" data-i18n="settings_ai_quality">AI 품질</label>
+          <select id="cfgAiQuality" class="sc-select field-select">
+            <option value="none" data-i18n="ai_quality_none">없음</option>
+            <option value="low" data-i18n="ai_quality_low" selected>낮음 (기본)</option>
+            <option value="high" data-i18n="ai_quality_high">높음</option>
+          </select>
+          <div class="settings-hint" id="aiQualityDesc"></div>
+        </div>
         <div class="field byok-field" id="fieldByok" hidden>
           <span class="field-label-row">
             <span data-i18n="ai_key_title">내 API 키</span>
           </span>
-          <div class="settings-hint" data-i18n="ai_key_intro">본인 API 키를 연결하면 AI 높음으로 미션을 만듭니다.</div>
+          <div class="settings-hint byok-privacy" data-i18n="ai_key_privacy">입력한 키는 서버에 저장되지 않습니다. 키는 이 브라우저에만 있고, 미션을 만들 때 서버를 거쳐 해당 AI 회사로만 전달됩니다. 요금은 키 주인 계정에 청구됩니다.</div>
+          <div class="settings-hint byok-local-note" id="byokLocalNote" data-i18n="ai_key_local_settings" hidden>이 컴퓨터의 설정에 있는 AI 키를 씁니다. 여기에 키를 넣으면 그 키를 먼저 씁니다.</div>
           <label class="byok-sub" for="cfgByokProvider" data-i18n="ai_key_provider">AI 회사</label>
           <select id="cfgByokProvider" class="sc-select field-select">
             <option value="gemini" data-i18n="ai_key_provider_gemini">Gemini (Google)</option>
@@ -736,16 +746,6 @@
             <button type="button" class="fb-btn ghost" id="btnByokClear" data-i18n="ai_key_clear">키 지우기</button>
             <span class="byok-check-result" id="byokCheckResult" role="status" aria-live="polite" hidden></span>
           </div>
-          <div class="settings-hint byok-privacy" data-i18n="ai_key_privacy">키는 미션을 만들 때 우리 서버를 거쳐 해당 회사로만 전달되고 저장되지 않습니다. 요금은 키 주인 계정에 청구됩니다.</div>
-        </div>
-        <div class="field" id="fieldAiQuality" hidden>
-          <label for="cfgAiQuality" data-i18n="settings_ai_quality">AI 품질</label>
-          <select id="cfgAiQuality" class="sc-select field-select">
-            <option value="none" data-i18n="ai_quality_none">없음</option>
-            <option value="low" data-i18n="ai_quality_low" selected>낮음 (기본)</option>
-            <option value="high" data-i18n="ai_quality_high">높음</option>
-          </select>
-          <div class="settings-hint" id="aiQualityDesc"></div>
         </div>
       </div>
       <div class="modal-actions">
