@@ -1,6 +1,6 @@
 // T144: the tournament scenario type on the server (docs/TOURNAMENT_SCENARIO.md 13): start, report and retry, the
 // ending, the bracket with results hidden by the match day, saves (local files and Supabase), the pre-match briefing
-// by a fake AI, and the draft (scenario.tournament.json opens locally unless SCX_TOURNAMENT_PREVIEW=0, never online; T157).
+// (T162: the caster's one line and two objectives from the data, no AI: a fake AI counts any call), and the draft (scenario.tournament.json opens locally unless SCX_TOURNAMENT_PREVIEW=0, never online; T157).
 // The match missions are built on the four maps in scenarios/starleague_2001/maps/ (T148).
 "use strict";
 
@@ -23,11 +23,10 @@ const REPO = path.resolve(__dirname, "..", "..");
 const DATA = JSON.parse(fs.readFileSync(path.join(REPO, "scenarios", SC, "scenario.tournament.json"), "utf8").replace(/^\uFEFF/, ""));
 const HAS_MAPS = fs.existsSync(path.join(REPO, "scenarios", SC, "maps", "ragnarok.scx"));
 const RACES = ["Terran", "Zerg", "Protoss"];
-const EXCLUDED = DATA.entrants.filter(e => e.excluded).map(e => e.name);
 
 const servers = [];
 let fake, fakeAi;
-const ai = { mode: "good", calls: 0, prompts: [] };
+const ai = { calls: 0, prompts: [] };
 
 function freePort() {
   return new Promise((resolve, reject) => {
@@ -38,69 +37,28 @@ function freePort() {
   });
 }
 
-// ---- fake AI: answers the pre-match prompt with one line per commentator, built from its materials ----
-function linesFor(prompt) {
-  const opp = (prompt.match(/^Opponent: (\S+)/m) || [])[1] || "상대";
-  const map = (prompt.match(/^Map: (.+)$/m) || [])[1] || "맵";
-  const lines = [
-    { who: "caster", text: `오늘은 ${opp} 선수와의 경기, 맵은 ${map}입니다!` },
-    { who: "analyst", text: `${map}의 특징을 잘 살리는 쪽이 유리합니다.` }
-  ];
-  lines.push(/^- "analyst2":/m.test(prompt)
-    ? { who: "analyst2", text: "두 선수의 스타일이 어떻게 맞붙을지 보시죠." }
-    : { who: "caster", text: "곧 경기 시작합니다!" });
-  return lines;
-}
-// the match's own written script, found from the prompt (player, opponent, stage and set)
-function scriptFor(prompt) {
-  const player = prompt.match(/^Player: (\S+)/m)[1], opp = prompt.match(/^Opponent: (\S+)/m)[1], stage = prompt.match(/^Stage: (.+)$/m)[1];
-  const race = RACES.find(r => DATA.players[r].name === player);
-  const m = DATA.routes[race].matches.find(x => x.opponent.name === opp && `${x.stageName}${x.set ? ` ${x.set}세트` : ""}` === stage);
-  return m.script.map(l => ({ who: l.who, text: l.text }));
-}
-// T159: a talk of six lines, each taking up the one before, a speaker twice but never two lines in a row
-function SIX(prompt) {
-  const opp = (prompt.match(/^Opponent: (\S+)/m) || [])[1] || "상대";
-  const map = (prompt.match(/^Map: (.+)$/m) || [])[1] || "맵";
-  return [
-    { who: "caster", text: `${opp} 선수와의 경기, 맵은 ${map}입니다. 엄재경 해설위원, 이 맵 어떻습니까?` },
-    { who: "analyst", text: "자원 지대가 많아서 확장 싸움이 중요한 맵입니다." },
-    { who: "analyst2", text: "그렇다면 드랍십을 잘 쓰는 쪽이 재미를 볼 수 있겠네요." },
-    { who: "caster", text: "김태형 해설위원, 초반은 어떻게 보십니까?" },
-    { who: "analyst2", text: "초반 견제를 얼마나 잘 막느냐가 관건입니다." },
-    { who: "analyst", text: "네, 지켜보시죠." }
-  ];
-}
+// ---- fake AI: a tournament match calls no AI (T162); any call is counted ----
 function answer(prompt) {
-  if (!/PRE-MATCH INTRODUCTION/.test(prompt)) return "{}";
   ai.calls++;
   ai.prompts.push(prompt);
-  const lines = linesFor(prompt);
-  const json = () => JSON.stringify({ lines });
-  const first = ai.calls % 2 === 1;
-  switch (ai.mode) {
-    case "good": return json();
-    case "three": lines.splice(2, 0, { who: "analyst2", text: "두 선수 모두 준비를 많이 했을 겁니다." }); return json();
-    case "quote-then-good": if (first) lines[1].text = "\"이번에는 꼭 이기겠다\"는 말이 있었죠."; return json();
-    case "quote": lines[1].text = "\"이번에는 꼭 이기겠다\"는 말이 있었죠."; return json();
-    case "speech": lines[1].text = "이번 경기에 대한 각오가 대단하다고 합니다."; return json();
-    case "private": lines[1].text = "가족들이 경기장을 찾았다고 합니다."; return json();
-    case "judgment": lines[1].text = "천재라는 말이 아깝지 않은 선수입니다."; return json();
-    case "catch": lines[1].text = "그 유명한 유행어가 생각나는 경기입니다."; return json();
-    case "speaker": lines[1].who = "player"; return json();
-    case "twice": lines[1].who = "caster"; return json();
-    case "long": lines[1].text = "가".repeat(130); return json();
-    case "future": lines[2].text = "결국 이 대회에서 우승했던 선수죠."; return json();
-    case "stranger": lines[1].text = `${ai.stranger} 선수도 이 경기를 지켜봅니다.`; return json();
-    case "excluded": lines[1].text = `${EXCLUDED[0] || "기록 제외"} 선수와의 경기가 생각납니다.`; return json();
-    case "garbage": return "중계를 준비 중입니다";
-    case "line": lines[1].text = ai.line; return json();
-    case "six": return JSON.stringify({ lines: SIX(prompt) });
-    case "seven": return JSON.stringify({ lines: [...SIX(prompt), { who: "caster", text: "잠시 뒤 경기 시작합니다." }] });
-    case "script": return JSON.stringify({ lines: scriptFor(prompt) });
-    default: throw new Error(ai.mode);
-  }
+  return "{}";
 }
+
+// T162: the match names of the three routes, from the stage and the bracketRef (a group game's number, a semi's group)
+const STAGES = {
+  Terran: ["16강 A조 5경기", "8강 B조 2경기", "4강 B조", "결승 1세트", "결승 2세트", "결승 3세트"],
+  Zerg: ["16강 B조 2경기", "8강 B조 5경기", "4강 A조", "결승 1세트", "결승 2세트", "결승 3세트"],
+  Protoss: ["16강 B조 3경기", "8강 A조 2경기", "4강 A조", "결승 1세트", "결승 2세트", "결승 3세트"]
+};
+const mapName = id => DATA.tournament.maps.find(x => x.id === id).name;
+const casterLine = (race, i) => {
+  const m = DATA.routes[race].matches[i];
+  return `캐스터: 코카콜라 스타리그 ${STAGES[race][i]}, ${DATA.routes[race].player} 선수와 ${m.opponent.name} 선수의 경기를 ${mapName(m.map)}에서 지금부터 시작하겠습니다!`;
+};
+const objectives = (race, i) => [
+  `코카콜라 스타리그 ${STAGES[race][i]} ${DATA.routes[race].player}(당신) vs ${DATA.routes[race].matches[i].opponent.name}`,
+  "상대에게 GG를 받아내고 승리하세요."
+];
 
 async function startServer(name, { online = false, preview = null, supabase = false, keep = false } = {}) {
   const ws = path.join(LOCAL_WS, "..", `ws-${name}`);
@@ -289,7 +247,8 @@ for (const race of RACES) {
   test(`${race}: start, six wins and the ending, the bracket hiding what has not happened (T144)`, { skip: !enabled }, async () => {
     const who = `champ-${race.toLowerCase()}`;
     const route = DATA.routes[race];
-    let r = await start(S, who, race, NONE);
+    const calls = ai.calls;
+    let r = await start(S, who, race);
     assert.equal(r.action, "started");
     let t = r.tournament;
     assert.equal(t.progress.race, race);
@@ -312,10 +271,8 @@ for (const race of RACES) {
       assert.equal(cur.matchArgs.opponentGameId, opp?.gameId || m.opponent.name, "the opponent's gameId, else the name");
       assert.equal(cur.matchArgs.playerName, route.player);
       assert.equal(cur.matchArgs.decidesTitle, i === route.matches.length - 1);
-      // without the AI (quality low) the match's script goes in, with the commentators' names
-      assert.equal(cur.briefing.source, "script");
-      assert.deepEqual(cur.briefing.lines.map(l => [l.who, l.text]), m.script.map(l => [l.who, l.text]));
-      for (const l of cur.briefing.lines) assert.equal(l.name, DATA.broadcast[l.who].name);
+      // T162: the caster's one line and the two objectives, from the data
+      assert.deepEqual(cur.briefing, { line: casterLine(race, i), objectives: objectives(race, i) });
       assert.equal(cur.mission.simulated, !HAS_MAPS);
       if (HAS_MAPS) assert.equal(cur.mission.baseMap, `${m.map}.scx`);
       if (HAS_MAPS && (i === 0 || i === route.matches.length - 1)) {
@@ -355,6 +312,7 @@ for (const race of RACES) {
     assert.equal(e.completed, true);
     assert.equal(e.completedMissions, 6);
     assert.equal(e.playerRace, race);
+    assert.equal(ai.calls, calls, "a tournament match called the AI");
   });
 }
 
@@ -409,12 +367,13 @@ test("the bracket follows each route's edits; the seats of a stage not yet reach
 
 test("a defeat replays the same match: same file and briefing, no AI call, the attempt counts up (T144)", { skip: !enabled }, async () => {
   const who = "retry1";
-  ai.mode = "good";
   const before = ai.calls;
   let r = await start(S, who, "Zerg");
   const first = r.tournament.progress.currentMatch;
-  assert.equal(first.briefing.source, "ai", JSON.stringify(first.briefing));
-  assert.equal(ai.calls, before + 1);
+  assert.equal(first.briefing.line, casterLine("Zerg", 0));
+  // T162: no AI field and no trial in the answer
+  for (const k of ["aiUsed", "aiSource", "trial", "aiNote"]) assert.ok(!(k in r), `${k} in the answer`);
+  assert.equal(ai.calls, before);
   r = await report(S, who, "defeat");
   assert.equal(r.action, "retry");
   let cur = r.tournament.progress.currentMatch;
@@ -423,14 +382,14 @@ test("a defeat replays the same match: same file and briefing, no AI call, the a
   assert.equal(cur.mission.fileName, first.mission.fileName);
   assert.equal(cur.mission.generatedAtUtc, first.mission.generatedAtUtc);
   assert.deepEqual(cur.briefing, first.briefing);
-  assert.equal(ai.calls, before + 1, "the AI was asked again for a retry");
+  assert.equal(ai.calls, before, "the AI was asked for a retry");
   r = await report(S, who, "defeat");
   assert.equal(r.tournament.progress.currentMatch.attempt, 3);
   assert.equal(r.tournament.progress.matches[0].losses, 2);
   r = await report(S, who, "victory");
   assert.equal(r.action, "next_match");
   assert.equal(r.tournament.progress.matches[0].wins, 1);
-  assert.equal(ai.calls, before + 2);
+  assert.equal(ai.calls, before);
   assert.equal(r.tournament.progress.results.length, 3);
   // a report without a replay (no debugWin) on this PC: there is none
   const nr = await call(S.B, "POST", "/api/tournament/report", { headers: user(who), body: { scenarioId: SC, outcome: "victory" } });
@@ -442,148 +401,8 @@ test("a defeat replays the same match: same file and briefing, no AI call, the a
   assert.equal(noRace.json.code, "race_not_playable");
 });
 
-test("the AI gets the match's materials: one line per commentator, map traits, the day's map balance, styles; never the story, the real result or an excluded player (T144)", { skip: !enabled }, async () => {
-  const who = "materials";
-  ai.mode = "good";
-  ai.prompts = [];
-  const route = DATA.routes.Zerg;
-  let t = (await start(S, who, "Zerg")).tournament;
-  for (let i = 0; i < route.matches.length; i++) {
-    const m = route.matches[i], prompt = ai.prompts.at(-1);
-    const cur = t.progress.currentMatch;
-    assert.equal(cur.briefing.source, "ai", `${m.id}: ${JSON.stringify(cur.briefing)}`);
-    assert.deepEqual(cur.briefing.lines.map(l => l.who), ["caster", "analyst", "analyst2"]);
-    assert.deepEqual(cur.briefing.lines.map(l => l.name), ["caster", "analyst", "analyst2"].map(k => DATA.broadcast[k].name));
-    for (const rule of DATA.broadcast.rules) assert.ok(prompt.includes(rule), "a rule is missing: " + rule);
-    for (const k of ["caster", "analyst", "analyst2"]) assert.ok(prompt.includes(`"${k}": ${DATA.broadcast[k].name}`), `${k} is missing`);
-    assert.ok(!prompt.includes(route.story), "the story reaches the AI");
-    assert.ok(!prompt.includes(m.history.note), "the real result reaches the AI");
-    for (const x of EXCLUDED) assert.ok(!prompt.includes(x), `the excluded player (${x}) reaches the AI`);
-    const map = DATA.tournament.maps.find(x => x.id === m.map);
-    for (const tr of map.traits || []) assert.ok(prompt.includes(tr.text), `${m.id}: a map trait is missing`);
-    const pair = ["Z", m.opponent.race[0]].sort().join("v");
-    for (const e of map.edges || []) {
-      const usable = e.matchup === pair && e.from <= m.history.date;
-      assert.equal(prompt.includes(e.text), usable, `${m.id}: the edge "${e.text}" (${e.matchup} from ${e.from}) ${usable ? "is missing" : "is given before its day"}`);
-    }
-    const style = DATA.entrants.find(x => x.name === m.opponent.name)?.style;
-    if (style) assert.ok(prompt.includes(style.text), `${m.id}: the opponent's style is missing`);
-    else assert.match(prompt, new RegExp(`${m.opponent.name} style: \\(none given`));
-    if (i < route.matches.length - 1) t = (await report(S, who, "victory")).tournament;
-  }
-});
-
-test("the AI's lines are checked: a broken answer is asked for again, and the script goes in when it still breaks a rule (T144)", { skip: !enabled }, async () => {
-  const who = "aicheck";
-  const m = DATA.routes.Terran.matches[0];
-  const known = [...m.talkingPoints, DATA.routes.Terran.player, m.opponent.name].join("\n");
-  ai.stranger = DATA.entrants.map(e => e.name).find(n => !e_excluded(n) && !known.includes(n));
-  function e_excluded(n) { return EXCLUDED.includes(n); }
-  // a quote first, then a good answer: two calls, the AI's lines go in
-  ai.mode = "quote-then-good";
-  ai.calls = 0;
-  let b = (await start(S, who, "Terran")).tournament.progress.currentMatch.briefing;
-  assert.equal(b.source, "ai");
-  assert.equal(ai.calls, 2);
-  assert.match(ai.prompts.at(-1), /YOUR PREVIOUS ANSWER BROKE THESE RULES/);
-  assert.match(ai.prompts.at(-1), /따옴표/);
-  // every way of breaking a rule ends in the script after two calls
-  for (const mode of ["quote", "speech", "private", "judgment", "catch", "speaker", "twice", "long", "future", "stranger", "excluded", "garbage"]) {
-    ai.mode = mode;
-    ai.calls = 0;
-    b = (await start(S, who, "Terran")).tournament.progress.currentMatch.briefing;
-    assert.equal(b.source, "script", `${mode}: ${JSON.stringify(b)}`);
-    assert.equal(ai.calls, 2, mode);
-    assert.deepEqual(b.lines.map(l => l.text), m.script.map(l => l.text));
-  }
-  assert.match(fs.readFileSync(S.logFile, "utf8"), /\[대회 브리핑\] AI 대본을 쓰지 않고 기본 대본을 씁니다\(검사 탈락\)/);
-  ai.mode = "good";
-});
-
-// T144 review 1: a line put in a player's mouth, by its shape, whoever the name is; and lines that only introduce the
-// match still go in (the first match of the Terran route: 임요환 against 김신덕 on Neo Legacy of Char)
-const BAD_LINES = [
-  // the reviewer's seven
-  "임요환: 오늘 반드시 이기겠습니다.",
-  "김신덕 선수는 컨디션이 좋다고 하는데요.",
-  "꼭 이기겠다며 의지를 보였습니다.",
-  "자신 있다더군요.",
-  "김신덕 선수의 말처럼 쉽지 않은 경기입니다.",
-  "결국 3:2로 이기게 되는 경기죠.",
-  "이윤열 선수도 와 있습니다.",
-  // the same shapes in other words
-  "SinDoki: 준비 많이 했습니다.",
-  "관계자: 오늘 분위기가 좋습니다.",
-  "김신덕 선수가 이번엔 다르다고 전했습니다.",
-  "드랍십을 막을 준비가 됐냐고 묻자 웃었습니다.",
-  "오늘을 기다려 왔다며 기대를 드러냈습니다.",
-  "이번에는 자신 있답니다.",
-  "관계자에 따르면 연습을 많이 했습니다.",
-  "오늘은 임요환 선수가 승리하게 됩니다.",
-  "결국 김신덕 선수가 이깁니다.",
-  "이 경기는 2:1로 끝납니다.",
-  "YellOw 선수와의 연습이 도움이 됐을 겁니다.",
-  "최연성 선수가 객석에 보입니다."
-];
-const GOOD_LINES = [
-  "김신덕 선수는 공격적인 운영으로 알려져 있습니다.",
-  "자원 지대가 많아 확장 싸움이 중요하다고 봅니다.",
-  "드랍십이 언제 어디로 들어올지 지켜보겠습니다.",
-  "공격적인 선수와 수비적인 선수의 대결입니다.",
-  "두 선수 모두 이번 대회 첫 경기입니다.",
-  "이 경기를 이기면 조 1위에 한 걸음 다가갑니다.",
-  "12시와 6시 위치에서 시작하는 경기입니다.",
-  "상대 선수의 초반 견제를 어떻게 막느냐가 관건입니다.",
-  "임요환 선수는 드랍십을 적극적으로 쓰는 선수로 유명합니다.",
-  "많은 응원 바랍니다.",
-  "적은 병력으로 많은 병력을 잡아내는 컨트롤이 강점입니다.",
-  "초반 저글링을 제대로 막아야 합니다."
-];
-
-test("a line put in someone's mouth is caught by its shape (name:, reported speech, a result ahead, a name or id not given); plain introductions pass (T144 review 1)", { skip: !enabled }, async () => {
-  const who = "aishape";
-  for (const line of BAD_LINES) {
-    ai.mode = "line"; ai.line = line; ai.calls = 0;
-    const b = (await start(S, who, "Terran")).tournament.progress.currentMatch.briefing;
-    assert.equal(b.source, "script", `passed: ${line}`);
-    assert.equal(ai.calls, 2, line);
-    // the retry tells the AI what broke
-    assert.match(ai.prompts.at(-1), /YOUR PREVIOUS ANSWER BROKE THESE RULES[\s\S]*2번째 줄/, line);
-  }
-  for (const line of GOOD_LINES) {
-    ai.mode = "line"; ai.line = line; ai.calls = 0;
-    const b = (await start(S, who, "Terran")).tournament.progress.currentMatch.briefing;
-    assert.equal(b.source, "ai", `blocked: ${line} ${JSON.stringify(b.note)}`);
-    assert.equal(ai.calls, 1, line);
-    assert.equal(b.lines[1].text, line);
-  }
-  // the rules in the prompt name the new shapes
-  assert.match(ai.prompts.at(-1), /~다고 하는데/);
-  assert.match(ai.prompts.at(-1), /"이름:"/);
-  ai.mode = "good";
-});
-
-test("every written script passes the check as an AI answer: all 18 matches go in as the AI's (T144 review 1)", { skip: !enabled }, async () => {
-  ai.mode = "script";
-  for (const race of RACES) {
-    const who = `script-${race.toLowerCase()}`;
-    ai.calls = 0;
-    let t = (await start(S, who, race)).tournament;
-    for (let i = 0; i < DATA.routes[race].matches.length; i++) {
-      const m = DATA.routes[race].matches[i];
-      const b = t.progress.currentMatch.briefing;
-      assert.equal(b.source, "ai", `${race} ${m.id}: ${b.note}`);
-      assert.deepEqual(b.lines.map(l => l.text), m.script.map(l => l.text));
-      if (i < DATA.routes[race].matches.length - 1) t = (await report(S, who, "victory")).tournament;
-    }
-    assert.equal(ai.calls, DATA.routes[race].matches.length, `${race}: a script was asked for again`);
-  }
-  ai.mode = "good";
-});
-
 test("when the next match's mission cannot be built the win stays, the match is built again once, and nothing is reported without a mission (T144 review 2)", { skip: !enabled || !HAS_MAPS }, async () => {
   const who = "rebuild";
-  ai.mode = "good";
   const t1 = DATA.routes.Terran.matches[0], t2 = DATA.routes.Terran.matches[1];
   const mapFile = path.join(S.ws, "scenarios", SC, "maps", `${t2.map}.scx`);
   const kept = fs.readFileSync(mapFile);
@@ -644,7 +463,6 @@ function matchTriggers(file) {
 
 test("a tournament match on Neo Hall of Valhalla runs the island AI with air waves; on Ragnarok it does not (T144 review 3, T149)", { skip: !enabled || !HAS_MAPS }, async () => {
   const who = "island";
-  ai.mode = "good";
   const route = DATA.routes.Terran;
   let t = (await start(S, who, "Terran", NONE)).tournament;
   const seen = {};
@@ -681,100 +499,51 @@ function briefingActions(file) {
     .map(m => ({ type: +m[1], time: +m[2], slot: +m[3], unit: +m[4], text: m[5] }));
 }
 
-test("the commentators talk in the match's briefing with portraits: a slot each, a transmission a line, then they leave (T159)", { skip: !enabled || !HAS_MAPS }, async () => {
-  const who = "portraits";
-  ai.mode = "six"; ai.calls = 0;
+test("the match's briefing is the caster's one line with no portrait, and the objectives are the match and the gg (T162)", { skip: !enabled || !HAS_MAPS }, async () => {
+  const who = "one-line";
   const t = (await start(S, who, "Terran")).tournament;
-  const b = t.progress.currentMatch.briefing;
-  assert.equal(b.source, "ai", b.note);
-  assert.equal(b.lines.length, 6);
-  assert.equal(ai.calls, 1);
-  // the prompt asks for a talk of 5~6 lines and lets them call each other
-  assert.match(ai.prompts.at(-1), /5~6줄의 대화/);
-  assert.match(ai.prompts.at(-1), /엄재경 해설위원/);
-  const acts = briefingActions(await download(S, who, t.progress.currentMatch.mission));
-  assert.ok(acts.length <= 64, `${acts.length} actions`);
-  const order = ["caster", "analyst", "analyst2"];
-  const shows = acts.filter(a => a.type === 5);
-  // each speaker in their own slot, three different stock faces (the defaults: Civilian, Science Vessel, Battlecruiser)
-  assert.deepEqual(shows.map(a => [a.slot, a.unit]), [[0, 15], [1, 9], [2, 12]]);
-  const talks = acts.filter(a => a.type === 8);
-  assert.equal(talks.length, 6);
-  b.lines.forEach((l, i) => {
-    const c = DATA.broadcast[l.who];
-    assert.equal(talks[i].slot, order.indexOf(l.who), `line ${i + 1} slot`);
-    assert.ok(talks[i].text.includes(`${c.name}(${c.role}): `), talks[i].text);
-    // a portrait shows before its first line
-    assert.ok(acts.indexOf(shows[order.indexOf(l.who)]) < acts.indexOf(talks[i]), `line ${i + 1} before its portrait`);
-  });
-  const hides = acts.filter(a => a.type === 6);
-  assert.deepEqual(hides.map(a => a.slot).sort(), [0, 1, 2]);
-  assert.ok(acts.indexOf(hides[0]) > acts.indexOf(talks.at(-1)), "they leave after the talk");
-  assert.match(acts.filter(a => a.type === 3).at(-1).text, /곧 경기가 시작됩니다/);
-  // seven lines are too many: asked again, then the script
-  ai.mode = "seven"; ai.calls = 0;
-  const s7 = (await start(S, who, "Terran")).tournament.progress.currentMatch.briefing;
-  assert.equal(s7.source, "script");
-  assert.equal(ai.calls, 2);
-  assert.match(ai.prompts.at(-1), /3~6줄/);
-  ai.mode = "good";
+  const file = await download(S, who, t.progress.currentMatch.mission);
+  const acts = briefingActions(file);
+  // no portrait, no transmission: the objectives (type 4) and one text message (type 3)
+  assert.equal(acts.filter(a => a.type === 5 || a.type === 6 || a.type === 8).length, 0, JSON.stringify(acts));
+  assert.equal(acts.filter(a => a.type === 3).length, 1);
+  assert.equal(acts.filter(a => a.type === 4).length, 1);
+  // the whole texts, as verify lists the briefing (dump-briefing cuts them at 50 characters)
+  const v = spawnSync("dotnet", [SCXTOOL, "verify", file], { encoding: "utf8" });
+  const brief = v.stdout.split(/\r?\n/).map(l => l.replace(/[\x01-\x1f]/g, ""));
+  assert.ok(brief.some(l => /\] Text\(\d+ms\): /.test(l) && l.endsWith(`): ${casterLine("Terran", 0)}`)), "the caster's line");
+  assert.ok(brief.some(l => l.endsWith(`MissionObjectives: ${objectives("Terran", 0).join(" / ")}`)), "the objectives");
+  // the game shows the same objectives string; the defeat line is gone
+  assert.ok(/SetMissionObjectives/.test(v.stdout));
+  assert.doesNotMatch(v.stdout, /건물이 모두 파괴되면/);
 });
 
-test("a portrait unit in the data is used when it is a stock face, else the default; the same unit twice still gives three faces (T159)", { skip: !enabled || !HAS_MAPS }, async () => {
-  const file = path.join(S.ws, "scenarios", SC, "scenario.tournament.json");
-  const kept = fs.readFileSync(file);
-  const d = JSON.parse(kept.toString("utf8").replace(/^\uFEFF/, ""));
-  d.broadcast.caster.portraitUnitId = 34;      // Medic: a stock face
-  d.broadcast.analyst.portraitUnitId = 20;     // a named hero: not used
-  d.broadcast.analyst2.portraitUnitId = 34;    // the caster's again
-  try {
-    fs.writeFileSync(file, JSON.stringify(d));
-    ai.mode = "six";
-    const t = (await start(S, "portraits2", "Terran")).tournament;
-    const shows = briefingActions(await download(S, "portraits2", t.progress.currentMatch.mission)).filter(a => a.type === 5);
-    assert.equal(shows[0].unit, 34);
-    assert.equal(shows[1].unit, 9);
-    assert.equal(new Set(shows.map(a => a.unit)).size, 3, JSON.stringify(shows));
-  } finally { fs.writeFileSync(file, kept); ai.mode = "good"; }
-});
-
-test("the older data reads too: one analyst with a voice, plain-text traits, notices and fine print (T144)", { skip: !enabled }, async () => {
+test("the older data reads too: commentators, scripts and traits are left alone, no short name gives the full name, notices and fine print (T144, T162)", { skip: !enabled }, async () => {
   const id = "starleague_old";
   const d = JSON.parse(JSON.stringify(DATA));
   d.id = id;
   delete d.selectNote;
-  delete d.broadcast.analyst2;
-  d.broadcast.caster = { name: "가상캐스터", role: "캐스터", voice: "빠른 말투" };
-  d.broadcast.analyst = { name: "가상해설", role: "해설", voice: "차분한 말투" };
-  for (const mp of d.tournament.maps) { mp.traits = `${mp.name} 시험용 특징`; delete mp.edges; }
-  for (const e of d.entrants) { delete e.style; delete e.gameId; }
+  delete d.tournament.shortName;
+  d.broadcast = { caster: { name: "가상캐스터", role: "캐스터", voice: "빠른 말투" }, analyst: { name: "가상해설", role: "해설" }, rules: ["시험용 규칙"] };
+  for (const mp of d.tournament.maps) { mp.traits = `${mp.name} 시험용 특징`; }
+  for (const e of d.entrants) { e.style = "시험용 스타일"; delete e.gameId; }
   for (const rt of Object.values(d.routes)) {
     rt.notice = { start: "시험용 안내", ending: "시험용 끝 안내" };
     rt.ending.finePrint = "시험용 작은 글씨";
-    for (const mt of rt.matches) mt.script = mt.script.filter(l => l.who !== "analyst2");
+    for (const mt of rt.matches) { mt.script = [{ who: "caster", text: "시험용 대본" }]; mt.talkingPoints = ["시험용"]; }
   }
   fs.mkdirSync(path.join(S.ws, "scenarios", id), { recursive: true });
   fs.writeFileSync(path.join(S.ws, "scenarios", id, "scenario.tournament.json"), JSON.stringify(d, null, 2));
-  ai.mode = "good";
+  const calls = ai.calls;
   let t = (await start(S, "old1", "Zerg", {}, id)).tournament;
   assert.equal(t.selectNote, null);
-  assert.equal(t.broadcast.analyst2, null);
-  assert.deepEqual(t.broadcast.speakers, ["caster", "analyst"]);
+  assert.ok(!("broadcast" in t), "the commentators are shown");
   assert.equal(t.races.Zerg.notice.start, "시험용 안내");
   const cur = t.progress.currentMatch;
-  assert.equal(cur.briefing.source, "ai", JSON.stringify(cur.briefing));
-  assert.deepEqual(cur.briefing.lines.map(l => l.who), ["caster", "analyst", "caster"]);
-  const prompt = ai.prompts.at(-1);
-  assert.doesNotMatch(prompt, /^- "analyst2":/m, "a second analyst offered while the data has one");
-  assert.ok(prompt.includes(`${d.tournament.maps.find(x => x.id === cur.map.id).name} 시험용 특징`));
+  assert.equal(cur.briefing.line, casterLine("Zerg", 0).replace("코카콜라 스타리그", DATA.tournament.name));
+  assert.ok(!JSON.stringify(t).includes("시험용 대본") && !JSON.stringify(t).includes("가상캐스터"), "the old script or commentator is shown");
   assert.equal(cur.matchArgs.opponentGameId, cur.opponent.name);
-  // a second analyst's line is refused with one analyst
-  ai.mode = "three";
-  ai.calls = 0;
-  t = (await start(S, "old1", "Zerg", {}, id)).tournament;
-  assert.equal(t.progress.currentMatch.briefing.source, "script");
-  assert.equal(ai.calls, 2);
-  ai.mode = "good";
+  assert.equal(ai.calls, calls);
   for (let i = 0; i < 6; i++) t = (await report(S, "old1", "victory", NONE, id)).tournament;
   assert.equal(t.progress.ending.finePrint, "시험용 작은 글씨");
 });

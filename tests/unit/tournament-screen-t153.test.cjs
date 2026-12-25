@@ -136,7 +136,6 @@ function tournament({ attempt = 1, phase = "ready_to_play", stage = "ro16", entr
   return {
     scenarioId: SC_ID, name: "2001 스타리그", subtitle: "부제", description: "설명", status: "draft", selectNote: "안내 한 줄",
     info: { name: "스타리그", endingName: "코카콜라 <스타리그>", stages: [{ id: "ro16", name: "16강" }, { id: "ro8", name: "8강" }, { id: "semi", name: "4강" }, { id: "third", name: "3·4위전" }, { id: "final", name: "결승" }] },
-    broadcast: { caster: { name: "정일훈", role: "캐스터" }, analyst: { name: "엄재경", role: "해설" }, analyst2: { name: "김태형", role: "해설" } },
     races: {
       Terran: { player: { name: "임요환", race: "Terran" }, history: "real", story: "TERRAN-STORY 실제로는 재경기까지", notice: null },
       Zerg: { player: { name: "홍진호", race: "Zerg" }, history: "alternate", story: "ZERG-STORY 이 편에서는", notice: null },
@@ -154,7 +153,7 @@ function tournament({ attempt = 1, phase = "ready_to_play", stage = "ro16", entr
         id: "t1", stageName: "16강 A조", set: null, date: "2001-07-13", opponent: { name: "김신덕", race: "Zerg" }, map: { id: "m", name: "네오 <레가시>" },
         attempt,
         mission: { fileName: "SL01_Terran_Ro16.scx", downloadUrl: "/api/missions/download?x", deployPath: "C:/sc/Maps\\SCInfinity_Starleague2001\\SL01_Terran_Ro16.scx", generatedAtUtc: "2026-12-24T00:00:00Z" },
-        briefing: { source: "script", lines: [{ who: "caster", name: "정일훈", role: "캐스터", text: "<img src=x onerror=alert(1)> 만납니다." }] }
+        briefing: { line: "캐스터: <img src=x onerror=alert(1)> 만납니다.", objectives: ["코카콜라 스타리그 16강 A조 5경기 임요환(당신) vs 김신덕", "상대에게 GG를 받아내고 승리하세요."] }
       },
       ending: champion ? { text: "임요환 선수가 <스타리그>에서 우승하였습니다.", finePrint: null } : null,
       results: []
@@ -265,7 +264,7 @@ test("inspector and mission panel: match words, attempt only from 2, server text
   assert.ok(insp.includes("insp-title") && insp.includes("insp-lore"));
   // T161: no commentary booth lines on the right panel, even when the match has a briefing
   assert.equal(insp.includes("insp-mission-preview"), false);
-  assert.equal(insp.includes("onerror") || insp.includes("정일훈") || insp.includes("만납니다"), false);
+  assert.equal(insp.includes("onerror") || insp.includes("캐스터:") || insp.includes("만납니다"), false);
   assert.ok(insp.includes("네오 &lt;레가시&gt;"));
   // no route story on the progress screen, not even the player's own (T144 기록만 4)
   for (const s of ["TERRAN-STORY", "ZERG-STORY", "PROTOSS-STORY"]) assert.equal(insp.includes(s), false, s);
