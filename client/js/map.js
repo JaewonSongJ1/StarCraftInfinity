@@ -388,6 +388,24 @@ function applyMapZoomCompensation(svg) {
     else el.setAttribute("transform", `scale(${nodeScale.toFixed(4)})`);
   });
 
+  // T174: zoomed in, a "선택 가능" tag is kept at least 10px tall on screen (a narrow phone screen draws the
+  // whole map small). It grows away from its city, from the edge that faces the city; the cities are
+  // spread apart by the zoom, so the bigger tags still have room.
+  const tags = svg.querySelectorAll(".city-choice-badge");
+  if (tags.length) {
+    const rect = typeof svg.getBoundingClientRect === "function" ? svg.getBoundingClientRect() : null;
+    const pxPerUnit = rect && rect.width > 0 && rect.height > 0
+      ? Math.min(rect.width / (MAP_BASE_W / z), rect.height / (MAP_BASE_H / z)) : 0;
+    const onScreen = CITY_BADGE_FONT * nodeScale * pxPerUnit;
+    const boost = z > 1.001 && onScreen > 0 && onScreen < 10 ? Math.min(2, 10 / onScreen) : 1;
+    tags.forEach(el => {
+      const ax = el.dataset.ax;
+      const ay = el.dataset.ay;
+      if (boost === 1 || ax == null || ay == null) el.removeAttribute("transform");
+      else el.setAttribute("transform", `translate(${ax},${ay}) scale(${boost.toFixed(3)}) translate(${-Number(ax)},${-Number(ay)})`);
+    });
+  }
+
   svg.querySelectorAll(".geo-border-path").forEach(el => {
     const baseSw = Number(el.dataset.baseSw || 1.2);
     el.setAttribute("stroke-width", Math.max(0.35, baseSw * borderFactor).toFixed(2));
@@ -631,6 +649,11 @@ function renderMap(sc) {
     `;
   }).join("");
 
+  // T174: while the player picks the next battlefield, a tag over each city that can be picked.
+  const choiceBadges = isCityChoiceOpen(sc)
+    ? layoutCityChoiceBadges(sc.nodes.filter(n => selectableIds.has(n.id)), posMap, selectedNodeId)
+    : null;
+
   const selectableNodesSvg = sc.nodes.filter(n => selectableIds.has(n.id)).map(n => {
     const p = posMap[n.id];
     const selected = n.id === selectedNodeId;
@@ -651,6 +674,7 @@ function renderMap(sc) {
           <circle class="node-core" cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${r}" fill="rgba(10, 7, 10, 0.92)" stroke="${coreColor}" stroke-width="2.2" />
           ${iconHref ? `<image class="node-race-icon" href="${iconHref}" x="${(p.x - iconSize / 2).toFixed(1)}" y="${(p.y - iconSize / 2).toFixed(1)}" width="${iconSize.toFixed(1)}" height="${iconSize.toFixed(1)}" pointer-events="none" />` : ""}
           <text x="${p.x.toFixed(1)}" y="${(p.y + r + 16).toFixed(1)}" fill="${selected ? '#ffffff' : '#f1ede8'}" font-size="${selected ? '13.5' : '12.5'}" font-weight="800" text-anchor="middle" style="paint-order:stroke;stroke:#090b10;stroke-width:3.4px;stroke-linejoin:round;">${n.name}</text>
+          ${choiceBadges && choiceBadges[n.id] ? cityChoiceBadgeSvg(choiceBadges[n.id], selected) : ""}
         </g>
       </g>
     `;
@@ -680,6 +704,90 @@ function renderMap(sc) {
   const fp = sc.nodes.find(n => n.id === selectedNodeId) || sc.nodes.find(n => selectableIds.has(n.id)) || sc.nodes[0];
   // No flashpoint is left once the campaign is won (T034).
   document.getElementById("nextLabel").innerHTML = fp && !isConquestComplete(sc) ? `${t("flashpoint_label")}: <strong>${fp.name}</strong>` : "";
+}
+
+// --- T174: "선택 가능" over the cities the player can pick ---
+// Shown only while the next battlefield is being picked: after a mission's result, before "다음 미션
+// 생성" (the same time the text under the map asks for it). Not while a mission is being played, at the
+// very start (one city, already set), once the campaign is won, or for an online guest who only looks.
+function isCityChoiceOpen(sc) {
+  if (!sc || liveCampaignPhase !== "needs_next_mission") return false;
+  if ((getScenarioCfg(sc).completed || 0) < 1) return false;
+  if (isConquestComplete(sc)) return false;
+  if (typeof isOnlineGuest === "function" && isOnlineGuest()) return false;
+  return true;
+}
+
+const CITY_BADGE_FONT = 10.5;
+const CITY_BADGE_H = 16;
+
+// Rough text width in map units: wide letters (Hangul) about 1em, others about 0.62em.
+function cityBadgeTextWidth(text) {
+  let w = 0;
+  for (const ch of String(text)) w += /[\u1100-\u11ff\u3130-\u318f\uac00-\ud7af]/.test(ch) ? CITY_BADGE_FONT : CITY_BADGE_FONT * 0.62;
+  return w;
+}
+
+function cityNodeRadius(selected) {
+  return selected ? 14.5 : 12.5;
+}
+
+// Places one tag per city so tags do not cover each other, the cities or their names: over the city
+// when there is room, else under its name, to the right, to the left. Worked out at zoom 1; zooming in
+// only spreads the cities apart while the marks shrink, so no new overlap appears.
+// Returns { [nodeId]: { cx, cy, w, h, text } } in map units.
+function layoutCityChoiceBadges(nodes, posMap, selectedId) {
+  const boxes = [];
+  const overlaps = (a, b) => a.x1 < b.x2 && b.x1 < a.x2 && a.y1 < b.y2 && b.y1 < a.y2;
+  const box = (cx, cy, w, h) => ({ x1: cx - w / 2 - 2, x2: cx + w / 2 + 2, y1: cy - h / 2 - 2, y2: cy + h / 2 + 2 });
+  // The cities themselves (with their ring) and their names are in the way.
+  for (const n of nodes) {
+    const p = posMap[n.id];
+    if (!p) continue;
+    const r = cityNodeRadius(n.id === selectedId);
+    boxes.push(box(p.x, p.y, (r + 5.5) * 2, (r + 5.5) * 2));
+    const nameW = Math.max(24, String(n.name || "").length * 11);
+    boxes.push(box(p.x, p.y + r + 11, nameW, 15));
+  }
+  const out = {};
+  // The picked city first, so its tag keeps the usual place.
+  const ordered = [...nodes].sort((a, b) => (b.id === selectedId) - (a.id === selectedId));
+  for (const n of ordered) {
+    const p = posMap[n.id];
+    if (!p) continue;
+    const selected = n.id === selectedId;
+    const r = cityNodeRadius(selected);
+    const text = t(selected ? "map_city_selected" : "map_city_selectable");
+    const w = Math.ceil(cityBadgeTextWidth(text) + 14);
+    const h = CITY_BADGE_H;
+    const ring = r + 5.5;
+    const spots = [
+      [p.x, p.y - ring - 4 - h / 2],
+      [p.x, p.y + r + 22 + h / 2],
+      [p.x + ring + 4 + w / 2, p.y],
+      [p.x - ring - 4 - w / 2, p.y]
+    ];
+    // The edge of each spot that faces the city: a bigger tag grows from there (applyMapZoomCompensation).
+    const edges = [[0, h / 2], [0, -h / 2], [-w / 2, 0], [w / 2, 0]];
+    let at = 0;
+    for (let i = 0; i < spots.length; i++) {
+      const b = box(spots[i][0], spots[i][1], w, h);
+      if (!boxes.some(o => overlaps(o, b))) { at = i; break; }
+    }
+    const pick = spots[at];
+    boxes.push(box(pick[0], pick[1], w, h));
+    out[n.id] = { cx: pick[0], cy: pick[1], w, h, text, ax: pick[0] + edges[at][0], ay: pick[1] + edges[at][1] };
+  }
+  return out;
+}
+
+function cityChoiceBadgeSvg(b, selected) {
+  const x = (b.cx - b.w / 2).toFixed(1);
+  const y = (b.cy - b.h / 2).toFixed(1);
+  return `<g class="city-choice-badge${selected ? " is-selected" : ""}" data-ax="${b.ax.toFixed(1)}" data-ay="${b.ay.toFixed(1)}">
+            <rect x="${x}" y="${y}" width="${b.w}" height="${b.h}" rx="${(b.h / 2).toFixed(1)}" />
+            <text x="${b.cx.toFixed(1)}" y="${(b.cy + CITY_BADGE_FONT * 0.36).toFixed(1)}" font-size="${CITY_BADGE_FONT}" text-anchor="middle">${b.text}</text>
+          </g>`;
 }
 
 function getNodeBattleContext(sc, node) {

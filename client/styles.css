@@ -3017,6 +3017,34 @@ body {
   100% { transform: scale(1.9); opacity: 0; }
 }
 
+/* T174: "선택 가능" over a city the player can pick now, "선택됨" over the picked one. Part of the city
+   (pressing it picks the city), no movement of its own. */
+.city-choice-badge rect {
+  fill: rgba(10, 7, 10, 0.9);
+  stroke: var(--sc-green-dim);
+  stroke-width: 1.3px;
+}
+
+.city-choice-badge text {
+  fill: var(--sc-green);
+  font-weight: 800;
+  letter-spacing: 0.3px;
+}
+
+.city-choice-badge.is-selected rect {
+  fill: var(--sc-green);
+  stroke: #ffffff;
+  stroke-width: 1.5px;
+}
+
+.city-choice-badge.is-selected text {
+  fill: #071006;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .flash-ring { animation: none; }
+}
+
 .map-inspector {
   background: rgba(18, 9, 11, 0.96);
   border-left: 1px solid var(--border-bright);
