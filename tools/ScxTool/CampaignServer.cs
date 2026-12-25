@@ -119,9 +119,27 @@ public static partial class CampaignServer
     private static readonly bool TimeRequests =
         IsOnlineCloudMode || Environment.GetEnvironmentVariable("SCX_REQUEST_TIMING") == "1";
 
+    /// <summary>
+    /// T181 review: thread-pool threads the server may start at once, without .NET's slow injection (about one new
+    /// thread every half second past the minimum). The minimum is the CPU count by default, 1 on Cloud Run's one vCPU;
+    /// every request blocks a thread on its synchronous Supabase calls, and the calls it sends together (Task.Run, then
+    /// wait) each block one more, so with one thread they went out one after another. 64 covers 16 requests that each
+    /// send 3 calls at once. Only raised, never lowered. A thread is made only when work needs it and costs its used
+    /// stack (tens of KB; the 1.5 MB stack is reserved address space, not memory), so 64 idle-able threads stay a few MB
+    /// in the instance's 512 MiB.
+    /// </summary>
+    internal const int MinWorkerThreads = 64;
+
+    private static void RaiseMinThreads()
+    {
+        System.Threading.ThreadPool.GetMinThreads(out int worker, out int io);
+        if (worker < MinWorkerThreads) System.Threading.ThreadPool.SetMinThreads(MinWorkerThreads, io);
+    }
+
     public static void Run(string workspaceRoot, int port = 5050, bool debugMode = false)
     {
         _debugMode = debugMode;
+        RaiseMinThreads();
         string webRoot = Path.Combine(workspaceRoot, "client");
         string statePath = Path.Combine(workspaceRoot, "campaign", "campaign_state.json");
         string settingsPath = Path.Combine(workspaceRoot, "campaign", "settings.json");

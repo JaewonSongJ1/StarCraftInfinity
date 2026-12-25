@@ -14,8 +14,8 @@ function startFakeSupabase({ key = "sb_secret_test", latencyMs = 0, aiLatencyMs 
   const buckets = new Map();  // bucket id -> { public, objects: Map(path -> Buffer) }
   const rpc = new Map();      // function name -> (args) => result
   const state = { storageDown: false, dbDown: false, calls: [], aiCalls: 0, aiMissions: false, missionCalls: 0, failRpc: new Set(), chatCalls: 0, failSavesAfterScript: false, scripted: false, usageReadBarrier: 0, holdBackReads: 0, latencyMs, aiLatencyMs, inFlight: 0, maxInFlight: 0, connections: 0, gather: null };
-  // T181: with gather = { n, match }, the answers to requests matching "METHOD /path" are held until n of them wait at
-  // once (or 3 s), then all go: calls a request sends together are then seen together however busy the computer is.
+  // T181: with gather = { n, match, maxMs }, the answers to requests matching "METHOD /path" are held until n of them
+  // wait at once (or maxMs, 3 s by default), then all go: calls a request sends together are then seen together however busy the computer is.
   // One shot: it goes back to null once released.
   let gathered = [];
   let gatherTimer = null;
@@ -65,7 +65,7 @@ function startFakeSupabase({ key = "sb_secret_test", latencyMs = 0, aiLatencyMs 
     if (!toAi && g && g.match.test(`${res.req.method} ${decodeURIComponent(res.req.url.split("?")[0])}`)) {
       gathered.push(() => sendLater(res, status, body, type, false));
       if (gathered.length >= g.n) releaseGathered();
-      else if (gathered.length === 1) { clearTimeout(gatherTimer); gatherTimer = setTimeout(releaseGathered, 3000); }
+      else if (gathered.length === 1) { clearTimeout(gatherTimer); gatherTimer = setTimeout(releaseGathered, g.maxMs ?? 3000); }
       return;
     }
     sendLater(res, status, body, type, toAi);
