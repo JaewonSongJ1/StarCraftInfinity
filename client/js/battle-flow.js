@@ -191,7 +191,24 @@ async function onUploadReplayFileSelected(e) {
   await handleReplayFileObject(file);
 }
 
-async function onUpdateBattlefield(uploadedReplay = null) {
+// One war request at a time (T195), as the tournament's tournamentRequestBusy: a second press or Enter while the
+// update, the next mission, a new campaign or a race change is on its way (replay reading included) does nothing.
+// It is free again when the request ends, also when it failed or the replay picker was opened (the retry with the
+// picked file starts after that and goes through).
+let warRequestBusy = false;
+
+async function runWarRequest(fn) {
+  if (warRequestBusy) return false;
+  warRequestBusy = true;
+  try { await fn(); } finally { warRequestBusy = false; }
+  return true;
+}
+
+function onUpdateBattlefield(uploadedReplay = null) {
+  return runWarRequest(() => updateBattlefieldNow(uploadedReplay));
+}
+
+async function updateBattlefieldNow(uploadedReplay) {
   const sc = getScenario();
   const cfg = getScenarioCfg(sc);
 
@@ -354,7 +371,11 @@ async function onUpdateBattlefield(uploadedReplay = null) {
   }
 }
 
-async function onNextMission() {
+function onNextMission() {
+  return runWarRequest(() => nextMissionNow());
+}
+
+async function nextMissionNow() {
   const sc = getScenario();
   const cfg = getScenarioCfg(sc);
   if (isConquestComplete(sc)) {

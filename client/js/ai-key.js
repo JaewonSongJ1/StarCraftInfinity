@@ -408,10 +408,25 @@ function isAuthUnavailableReply(res, data) {
   return !!res && res.status === 503 && !!data && data.error === "auth_unavailable";
 }
 
-// The text for a failed reply: the sign-in server note for auth_unavailable, else the server's error.
+// T194/T195: the server is still busy with this player's previous mission or result request (409 request_in_progress).
+// Nothing changed there: one line, no error box, no retry.
+function isRequestInProgressReply(res, data) {
+  return !!res && res.status === 409 && !!data && data.code === "request_in_progress";
+}
+
+// The text for a failed reply: the sign-in server note for auth_unavailable, the busy line for request_in_progress,
+// else the server's error.
 function serverReplyErrorText(res, data, fallback) {
   if (isAuthUnavailableReply(res, data)) return t("auth_unavailable_text");
+  if (isRequestInProgressReply(res, data)) return t("toast_request_in_progress");
   return (data && data.error) || fallback;
+}
+
+// For the calls that show a failure in a box: true (and one line said) when it was request_in_progress.
+function noteRequestInProgress(res, data) {
+  if (!isRequestInProgressReply(res, data)) return false;
+  toast(t("toast_request_in_progress"));
+  return true;
 }
 
 // For calls the page makes on its own (lists, state): one note now and then, not one per call.
