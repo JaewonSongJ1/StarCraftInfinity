@@ -613,6 +613,7 @@ function renderTournamentRoom(sc) {
 
   renderTournamentInspector(sc, tour, showEnding);
   renderTournamentCta(sc, tour);
+  syncVictoryCodeUi();
   renderAiStatus();
 }
 
@@ -700,7 +701,8 @@ function renderTournamentCta(sc, tour) {
   // No "(n번째 도전)" (T185): a lost match is just played again; an attempt count kept in older progress is not shown.
   if (titleEl) titleEl.textContent = t("tn_mission_title", { label: tournamentMatchLabel(tour) });
   const folder = tournamentDeployFolder(sc, mission);
-  if (textEl) textEl.textContent = t("tn_mission_text", { folder, file: mission.fileName });
+  // A match with a victory code says so (T193); the "?" by the box has the longer words.
+  if (textEl) textEl.textContent = t(mission.needsVictoryCode === true ? "tn_mission_text_code" : "tn_mission_text", { folder, file: mission.fileName });
   updateHowToPlayTooltip(folder, mission.fileName);
   if (reportBtn) reportBtn.disabled = false;
 }
@@ -749,6 +751,8 @@ async function reportTournamentNow(uploadedReplay) {
       body.replayBase64 = replay.replayBase64;
       body.replayFileName = replay.replayFileName || "LastReplay.rep";
     }
+    const victoryCode = victoryCodeForSend();
+    if (victoryCode) body.victoryCode = victoryCode;
     const qs = isDebugMode ? "?debugWin=true" : "";
     const res = await fetch(`/api/tournament/report${qs}`, {
       method: "POST",
@@ -763,6 +767,7 @@ async function reportTournamentNow(uploadedReplay) {
     }
     if (!res.ok || !data || !data.ok) {
       if (data && data.tournament) rememberTournament(sc.id, data.tournament);
+      if (handleVictoryCodeReply(data)) return;
       // Online there is no LastReplay.rep on the server: ask for the file, then report again with it.
       if (res.status === 404 && !hasUpload && !isDebugMode && !(data && data.code)) {
         pendingTournamentReport = true;
@@ -776,6 +781,7 @@ async function reportTournamentNow(uploadedReplay) {
       if (activeScreen === "warroom" && activeScenarioId === sc.id) renderTournamentRoom(sc);
       return;
     }
+    clearVictoryCode();
     rememberTournament(sc.id, data.tournament);
     const p = data.tournament.progress;
     if (data.action === "champion") {

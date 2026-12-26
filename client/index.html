@@ -460,6 +460,11 @@
             <div class="mission-cta-buttons">
               <input type="file" id="inputUploadReplay" accept=".rep" hidden />
               <button class="sc-btn debug-win-btn war-only" id="btnDebugWin" data-i18n="btn_debug_win" hidden>해당 게임 승리</button>
+              <!-- Victory code (T193): shown only when the current mission or match asks for one -->
+              <span class="victory-code-wrap" id="victoryCodeWrap" hidden>
+                <input type="text" class="victory-code-input" id="inputVictoryCode" inputmode="numeric" maxlength="4" autocomplete="off" spellcheck="false" placeholder="승리 코드" aria-label="승리 코드 4자리" />
+                <span class="help-tip" id="victoryCodeHelp" tabindex="0" aria-label="승리 코드 안내">?<span class="help-tip-box" data-i18n="vc_help">게임에서 승리하면 게임 화면에 코드가 출력됩니다. 해당 코드를 입력해야 다음 미션이 해금됩니다.</span></span>
+              </span>
               <button class="sc-btn primary war-only" id="btnUpdateBattlefield" data-i18n="btn_update_battlefield">전장 상황 업데이트</button>
               <button class="sc-btn primary war-only" id="btnNextMission" data-i18n="btn_next_mission" disabled>다음 미션 생성</button>
               <button class="sc-btn primary tournament-only" id="btnTournamentReport" data-i18n="tn_btn_report">경기 결과 업데이트</button>

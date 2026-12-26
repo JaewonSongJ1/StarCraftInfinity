@@ -502,6 +502,7 @@ async function onDebugWin() {
       toast(serverReplyErrorText(res, data, t("toast_server_fail")));
       return;
     }
+    debugWinRecorded = true;
     toast(data.message || "승리 결과가 기록되었습니다. '전장 상황 업데이트'를 눌러주세요.");
   } catch {
     toast(t("toast_server_fail"));

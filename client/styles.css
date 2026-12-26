@@ -3671,6 +3671,43 @@ body {
   flex-wrap: wrap;
 }
 
+/* Victory code (T193): a 4-digit box and its "?" next to the result button */
+.victory-code-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.victory-code-wrap[hidden] {
+  display: none;
+}
+
+.victory-code-input {
+  width: 92px;
+  background: rgba(10, 5, 7, 0.9);
+  border: 1px solid var(--border-bright);
+  border-radius: 4px;
+  color: var(--text);
+  padding: 9px 10px;
+  font-size: 13px;
+  font-weight: 700;
+  font-family: Consolas, monospace;
+  letter-spacing: 3px;
+  text-align: center;
+  outline: none;
+}
+
+.victory-code-input::placeholder {
+  color: var(--muted);
+  font-family: "Pretendard", "Malgun Gothic", "Segoe UI", system-ui, sans-serif;
+  font-weight: 500;
+  letter-spacing: 0;
+}
+
+.victory-code-input:focus {
+  border-color: var(--sc-green);
+}
+
 /* Heroes View */
 .wr-head {
   display: flex;

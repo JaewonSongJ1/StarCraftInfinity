@@ -29,13 +29,23 @@ function getScenarioDeployFolder(scOrId) {
   return (sc && sc.deployFolder) || id;
 }
 
+let howToPlayArgs = null;
+
 function updateHowToPlayTooltip(folder, file) {
+  howToPlayArgs = { folder, file };
   const el = document.getElementById("howToPlayTooltip");
   if (!el) return;
-  el.textContent = t("how_to_play_tip", {
+  const text = t("how_to_play_tip", {
     folder: folder || getScenarioDeployFolder(activeScenarioId),
     file: file || "EP01_Terran_Annihilation.scx"
   });
+  // A mission with a victory code says where the code comes from (T193).
+  const withCode = typeof victoryCodeNeeded === "function" && victoryCodeNeeded();
+  el.textContent = withCode ? `${text} ${t("how_to_play_code")}` : text;
+}
+
+function refreshHowToPlayTooltip() {
+  if (howToPlayArgs) updateHowToPlayTooltip(howToPlayArgs.folder, howToPlayArgs.file);
 }
 
 // Tracks campaign mission target & completed count per scenario
