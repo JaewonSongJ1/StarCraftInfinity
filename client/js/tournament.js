@@ -492,6 +492,7 @@ async function startTournamentNow(sc, btn) {
       return;
     }
     if (!res.ok || !data || !data.ok || !data.tournament) {
+      if (noteRequestInProgress(res, data)) return;
       showInfo(t("info_title"), `${serverReplyErrorText(res, data, t("toast_server_fail"))}\n(HTTP ${res.status})`);
       return;
     }
@@ -768,6 +769,7 @@ async function reportTournamentNow(uploadedReplay) {
     if (!res.ok || !data || !data.ok) {
       if (data && data.tournament) rememberTournament(sc.id, data.tournament);
       if (handleVictoryCodeReply(data)) return;
+      if (noteRequestInProgress(res, data)) return;
       // Online there is no LastReplay.rep on the server: ask for the file, then report again with it.
       if (res.status === 404 && !hasUpload && !isDebugMode && !(data && data.code)) {
         pendingTournamentReport = true;
@@ -833,6 +835,7 @@ async function buildTournamentNow() {
     }
     if (data && data.tournament) rememberTournament(sc.id, data.tournament);
     if (!res.ok || !data || !data.ok) {
+      if (noteRequestInProgress(res, data)) return;
       showInfo(t("info_title"), `${serverReplyErrorText(res, data, t("toast_server_fail"))}\n(HTTP ${res.status})`);
       if (!(data && data.tournament)) await fetchTournamentState(sc.id);
       return;

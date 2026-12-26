@@ -337,9 +337,31 @@ public static partial class CampaignServer
 
         var scope = new RequestScope(ctx, workspaceRoot, webRoot, statePath, settingsPath, replaysDir, path, method, userId, isLocalUser,
             settings, lastReplayPath, mapsDirExists, installDirExists);
-        if (HandleMiscRoutes(scope) || HandleAuthRoutes(scope) || HandleScenarioRoutes(scope)
-            || HandleCampaignStartRoutes(scope) || HandleCampaignProgressRoutes(scope) || HandleTournamentRoutes(scope))
+        // T194: a request that makes a mission or moves the progress runs alone for its user, from before it reads the
+        // progress to its end (success, error, exception or a closed connection: the finally gives the turn back). One more
+        // of the same user's meanwhile is answered 409 at once, with nothing read, spent or changed; other users never wait.
+        bool oneAtATime = method == "POST" && OneAtATimePaths.Contains(path);
+        if (oneAtATime && !TryBeginUserRequest(userId))
+        {
+            WriteJson(ctx.Response, 409, RequestInProgressAnswer());
             return;
+        }
+        try
+        {
+            // T194 tests, debug server only: hold the turn a while (?debugHoldMs=, at most 10 s), or fail inside it
+            if (oneAtATime && _debugMode)
+            {
+                if (int.TryParse(QueryValue(ctx, "debugHoldMs"), out int holdMs) && holdMs > 0) System.Threading.Thread.Sleep(Math.Min(holdMs, 10000));
+                if (QueryValue(ctx, "debugFail") == "true") throw new InvalidOperationException("T194 시험: 요청 처리 중 예외");
+            }
+            if (HandleMiscRoutes(scope) || HandleAuthRoutes(scope) || HandleScenarioRoutes(scope)
+                || HandleCampaignStartRoutes(scope) || HandleCampaignProgressRoutes(scope) || HandleTournamentRoutes(scope))
+                return;
+        }
+        finally
+        {
+            if (oneAtATime) EndUserRequest(userId);
+        }
 
         // Static file serving from client/
         string relPath = path == "/" ? "index.html" : path.TrimStart('/').Replace('/', Path.DirectorySeparatorChar);

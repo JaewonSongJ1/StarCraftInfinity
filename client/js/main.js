@@ -347,6 +347,13 @@ document.getElementById("chkScenarioVoice").addEventListener("change", async e =
       const data = await res.json();
       if (res.ok && data.ok) toast(data.message);
       else if (isAuthUnavailableReply(res, data)) noteAuthUnavailable();
+      else if (noteRequestInProgress(res, data)) {
+        // T195: the server kept the old setting (409, T194), so the box goes back to it.
+        e.target.checked = !e.target.checked;
+        cfg.enableVoice = !!e.target.checked;
+        campaignCfgMap[sc.id] = cfg;
+        saveCampaignCfgMap(campaignCfgMap);
+      }
     } catch {}
   }
 });
@@ -375,7 +382,10 @@ if (btnIntroBackEl) {
   });
 }
 
-document.getElementById("btnIntroStart").addEventListener("click", async () => {
+// A new campaign makes a mission: one at a time (T195).
+document.getElementById("btnIntroStart").addEventListener("click", () => runWarRequest(onIntroStartPressed));
+
+async function onIntroStartPressed() {
   const sc = getScenario();
   const btn = document.getElementById("btnIntroStart");
   if (isTournamentScenario(sc)) { await startTournamentFromIntro(sc, btn); return; }
@@ -464,6 +474,7 @@ document.getElementById("btnIntroStart").addEventListener("click", async () => {
         startCampaignAiResult = data;
       } else {
         if (data && data.serverAi) applyServerAiQuota(data.serverAi);
+        if (noteRequestInProgress(res, data)) return;
         showInfo(
           t("info_title"),
           `${serverReplyErrorText(res, data, t("toast_server_fail"))}\n(HTTP ${res.status})`
@@ -482,7 +493,7 @@ document.getElementById("btnIntroStart").addEventListener("click", async () => {
   enterWarRoom();
   // Said once the war room is up, so the note is not lost behind the screen change.
   if (startCampaignAiResult) announceMissionAiResult(sc.id, startCampaignAiResult);
-});
+}
 
 document.getElementById("btnWrBack").addEventListener("click", () => {
   renderScenarioSelect();
@@ -558,7 +569,7 @@ const btnSwitchYesEl = document.getElementById("btnSwitchConfirmYes");
 if (btnSwitchYesEl) {
   btnSwitchYesEl.addEventListener("click", () => {
     document.getElementById("modalSwitchRaceConfirm").hidden = true;
-    applySwitchRaceConfirmed();
+    runWarRequest(applySwitchRaceConfirmed);
   });
 }
 

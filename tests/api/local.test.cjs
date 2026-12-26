@@ -136,10 +136,11 @@ test("debug results are kept per account, and debug wins of many accounts at onc
     assert.equal(r.status, 200, r.text);
   }
   const qs = new URLSearchParams({ scenarioId: SCENARIO, debugWin: "true", missionLimit: "10" });
-  const results = await Promise.all(ids.flatMap(id => [
-    call(B, "POST", `/api/complete-mission?${qs}`, { headers: { "X-User-Id": id }, body: { scenarioId: SCENARIO, outcome: "victory", mode: "analyze", missionLimit: 10 } }),
-    call(B, "POST", "/api/debug-simulate-win", { headers: { "X-User-Id": id }, body: { scenarioId: SCENARIO } })
-  ]));
+  // the accounts at once; each account's two one after the other (T194: one progress request at a time per account)
+  const results = (await Promise.all(ids.map(async id => [
+    await call(B, "POST", `/api/complete-mission?${qs}`, { headers: { "X-User-Id": id }, body: { scenarioId: SCENARIO, outcome: "victory", mode: "analyze", missionLimit: 10 } }),
+    await call(B, "POST", "/api/debug-simulate-win", { headers: { "X-User-Id": id }, body: { scenarioId: SCENARIO } })
+  ]))).flat();
   for (const r of results) assert.equal(r.status, 200, r.text);
   for (const id of ids) {
     const own = path.join(WS, "campaign", "users", id, "live_battlefield.json");
