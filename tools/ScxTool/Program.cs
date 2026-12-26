@@ -676,6 +676,37 @@ class Program
                 Console.WriteLine(path);
                 return 0;
             }
+            case "victory-code":
+            {
+                // ScxTool victory-code <mission.scx> (T192): the victory code the mission shows after the win (0 none), how each
+                // winning trigger shows it, and what breaks the rules, as JSON
+                var vdoc = ChkDocument.Parse(MpqArchive.Open(args[1]).ReadFile(@"staredit\scenario.chk"));
+                var rep = MissionCheck.VictoryCodeOf(vdoc, StrxTable.Effective(vdoc));
+                Console.OutputEncoding = new UTF8Encoding(false);
+                Console.WriteLine(System.Text.Json.JsonSerializer.Serialize(rep, new System.Text.Json.JsonSerializerOptions
+                    { PropertyNamingPolicy = System.Text.Json.JsonNamingPolicy.CamelCase, Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping }));
+                return 0;
+            }
+            case "tournament-spec":
+            {
+                // ScxTool tournament-spec <workspaceRoot> <scenarioId> <race> <matchId> <out.json> (T192 tests and test maps): the
+                // match's spec as the server makes it (the data's starts), with a victory code unless it is the route's last
+                // match; prints the folder of its map, for build-spec
+                if (args.Length < 6) { Console.WriteLine("Usage: tournament-spec <workspaceRoot> <scenarioId> <race> <matchId> <out.json>"); return 1; }
+                var def = TournamentRepository.Load(args[1], args[2]);
+                var route = def?.RouteFor(args[3]);
+                var match = route?.Matches.FirstOrDefault(m => m.Id == args[4]);
+                if (def == null || route == null || match == null) { Console.WriteLine($"대회·종족·경기를 찾지 못함: {args[2]} {args[3]} {args[4]}"); return 1; }
+                var found = TournamentRepository.FindMap(args[1], def, match.Map);
+                if (found == null) { Console.WriteLine($"맵 파일 없음: {match.Map}"); return 1; }
+                string race = def.Players.FirstOrDefault(p => p.Value.Name == route.Player).Key ?? args[3];
+                var spec = CampaignServer.TournamentMatchSpec(def, route, race, match, found.Value.File, Path.GetFileNameWithoutExtension(args[5]) + ".scx");
+                spec.VictoryCode = route.Matches[^1].Id == match.Id ? 0 : CampaignServer.NewVictoryCode();
+                File.WriteAllText(args[5], System.Text.Json.JsonSerializer.Serialize(spec, new System.Text.Json.JsonSerializerOptions
+                    { WriteIndented = true, PropertyNamingPolicy = System.Text.Json.JsonNamingPolicy.CamelCase }), new UTF8Encoding(false));
+                Console.WriteLine(found.Value.Dir);
+                return 0;
+            }
             default:
                 Console.WriteLine($"Unknown command: {args[0]}");
                 return 1;

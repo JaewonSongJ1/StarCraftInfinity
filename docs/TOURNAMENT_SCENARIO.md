@@ -286,7 +286,7 @@ tournament: {
       strength: { tier, style, builtLevel },  // builtLevel = 실제로 만든 단계(빌더는 1~8, T142)
       attempt,                              // 몇 번째 도전인가(1부터)
       matchArgs: { playerName, opponentName, opponentGameId, decidesTitle },   // 13.9
-      mission: { fileName, downloadUrl, scxSizeBytes, baseMap, simulated, deployPath, deployWarning, generatedAtUtc },
+      mission: { fileName, downloadUrl, scxSizeBytes, baseMap, simulated, deployPath, deployWarning, generatedAtUtc, needsVictoryCode },   // T192: 결과 보고에 승리 코드가 필요한가
       briefing: { line, objectives: [2줄] }   // T162: 미션의 캐스터 한 줄과 목표(8절). 미션이 없으면 null
     },
     ending: null | { text, finePrint, art: {note, file} },   // 우승했을 때만. finePrint는 null일 수 있다
@@ -312,7 +312,9 @@ tournament: {
 
 ### 13.5 결과 보고와 엔딩
 
-`POST /api/tournament/report` `{ scenarioId, outcome: "victory", replayBase64?, replayFileName? }`
+`POST /api/tournament/report` `{ scenarioId, outcome: "victory", victoryCode?, replayBase64?, replayFileName? }`
+
+- **승리 코드(T192)**: 경기 파일은 이긴 뒤 Victory 전에 4자리 승리 코드를 5번 띄운다(gg와 캐스터 문구 다음). `mission.needsVictoryCode`가 true이면 보고에 그 코드(`victoryCode`, 문자열 4자리)가 있어야 한다. 없으면 400 `victory_code_required`, 틀리면 400 `bad_victory_code`이고 아무것도 바뀌지 않는다. 로그인 확인 뒤, 리플레이를 읽거나 저장하기 전에 확인한다. 마지막 경기(우승이 걸린 경기)와 T192 전에 만든 경기는 코드가 없고(`needsVictoryCode: false`) 지금처럼 받는다. 디버그 모드의 `?debugWin=true`는 코드 없이 된다. 코드는 진행 저장에만 있고 어떤 응답에도 나가지 않는다.
 
 - 경기 기록(시간, APM)은 전쟁 타입처럼 읽는다: 올린 리플레이, 없으면 로컬의 LastReplay.rep, 디버그 모드의 `?debugWin=true`는 모의 승리. 리플레이가 미션보다 오래되었으면 409 `notPlayed`.
 - **이겼을 때**: 그 경기를 이긴 것으로 적고 다음 경기의 미션과 브리핑을 만든다. 응답 `action: "next_match"`.

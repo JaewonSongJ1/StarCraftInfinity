@@ -472,6 +472,12 @@ public sealed class CurrentMissionRuntime
     public Dictionary<int, string> SlotFactionIds { get; set; } = new();
     public string GeneratedAtUtc { get; set; } = "";
     public string Status { get; set; } = "ReadyToPlay";
+    /// <summary>T192: the code the mission file shows after the win (1000-9999), which the result must bring; null none (the
+    /// campaign's last mission, a simulated build, missions made before). Kept with the progress, never in an answer:
+    /// CampaignServer's answers leave every property of this name out.</summary>
+    public int? VictoryCode { get; set; }
+    /// <summary>T192: whether the result of this mission must bring its victory code (for the screen).</summary>
+    public bool NeedsVictoryCode => MissionSpecBuilder.IsVictoryCode(VictoryCode ?? 0);
 }
 
 public sealed class MissionHistoryEntry

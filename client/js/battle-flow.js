@@ -37,6 +37,130 @@ async function askVictoryThen(send) {
   await send();
 }
 
+// --- victory code (T193, the server side is T192) ---
+// A mission or match with needsVictoryCode shows a 4-digit box by its result button; the code is sent as
+// victoryCode. Without it (the last mission, older missions) the button asks "승리하였습니까?" as before.
+let victoryCodeMissionKey = "";
+// War debug mode: "해당 게임 승리" recorded a win, so the next update is sent with debugWin=true (no code needed).
+let debugWinRecorded = false;
+
+function currentResultMission() {
+  const sc = getScenario();
+  if (!sc) return null;
+  if (isTournamentScenario(sc)) {
+    const cm = getTournament(sc.id)?.progress?.currentMatch;
+    if (!cm || !cm.mission) return null;
+    return { mission: cm.mission, key: `${sc.id}|${cm.id || ""}|${cm.mission.fileName || ""}|${cm.mission.generatedAtUtc || ""}` };
+  }
+  const m = getServerScenarioBundle(sc.id)?.worldState?.currentMission;
+  if (!m) return null;
+  return { mission: m, key: `${sc.id}|${m.id || ""}|${m.fileName || m.file || ""}|${m.generatedAtUtc || ""}` };
+}
+
+function victoryCodeNeeded() {
+  const cur = currentResultMission();
+  return !!(cur && cur.mission.needsVictoryCode === true);
+}
+
+function readVictoryCode() {
+  const el = document.getElementById("inputVictoryCode");
+  return el ? String(el.value || "").replace(/\D/g, "").slice(0, 4) : "";
+}
+
+// What a result request carries: the 4 digits when this mission asks for a code, otherwise nothing.
+function victoryCodeForSend() {
+  if (!victoryCodeNeeded()) return null;
+  const code = readVictoryCode();
+  return code.length === 4 ? code : null;
+}
+
+function clearVictoryCode() {
+  const el = document.getElementById("inputVictoryCode");
+  if (el) el.value = "";
+}
+
+function focusVictoryCode(selectAll = false) {
+  const el = document.getElementById("inputVictoryCode");
+  if (!el) return;
+  try { el.focus(); if (selectAll) el.select(); } catch {}
+}
+
+function syncVictoryCodeUi() {
+  const wrap = document.getElementById("victoryCodeWrap");
+  const input = document.getElementById("inputVictoryCode");
+  if (!wrap || !input) return;
+  const sc = getScenario();
+  const cur = currentResultMission();
+  const key = cur ? cur.key : "";
+  // A new mission or match starts with an empty box.
+  if (key !== victoryCodeMissionKey) {
+    victoryCodeMissionKey = key;
+    clearVictoryCode();
+    debugWinRecorded = false;
+  }
+  const tournament = !!(sc && isTournamentScenario(sc));
+  let show = victoryCodeNeeded();
+  if (show) {
+    show = tournament
+      ? !document.getElementById("btnTournamentReport").hidden
+      : liveCampaignPhase === "ready_to_play" && !isConquestComplete(sc);
+  }
+  wrap.hidden = !show;
+  input.placeholder = t("vc_placeholder");
+  input.setAttribute("aria-label", t("vc_aria"));
+  const help = document.getElementById("victoryCodeHelp");
+  if (help) help.setAttribute("aria-label", t("vc_help_label"));
+  if (!tournament && liveCampaignPhase === "ready_to_play") {
+    const banner = document.getElementById("missionBannerText");
+    if (banner) {
+      const text = String(banner.textContent || "").trim();
+      const plain = [t("mission_banner_created"), t("mission_banner_default")];
+      if (show && plain.includes(text)) banner.textContent = t("mission_banner_code");
+      else if (!show && text === t("mission_banner_code")) banner.textContent = t("mission_banner_created");
+    }
+  }
+  refreshHowToPlayTooltip();
+}
+
+// The result button that is showing now: the tournament's report, or the war's update.
+function pressVisibleResultButton() {
+  const sc = getScenario();
+  const btn = document.getElementById(sc && isTournamentScenario(sc) ? "btnTournamentReport" : "btnUpdateBattlefield");
+  if (btn && !btn.hidden && !btn.disabled) btn.click();
+}
+
+async function onResultPressed(send) {
+  if (!victoryCodeNeeded()) {
+    await askVictoryThen(send);
+    return;
+  }
+  // Debug mode may go without a code where debugWin is sent (T192): a tournament report always, a war update after
+  // "해당 게임 승리". Otherwise all 4 digits come first.
+  const sc = getScenario();
+  const debugNoCode = isDebugMode && (isTournamentScenario(sc) || debugWinRecorded);
+  if (readVictoryCode().length !== 4 && !debugNoCode) {
+    toast(t("vc_need"));
+    focusVictoryCode();
+    return;
+  }
+  await send();
+}
+
+// A refused code (400 bad_victory_code / victory_code_required): one line, the box focused, nothing else changes.
+function handleVictoryCodeReply(data) {
+  const code = data && data.code;
+  if (code !== "bad_victory_code" && code !== "victory_code_required") return false;
+  if (code === "victory_code_required") {
+    // The server knows this mission needs a code even if the state here was older: show the box.
+    const cur = currentResultMission();
+    if (cur) cur.mission.needsVictoryCode = true;
+    syncVictoryCodeUi();
+  }
+  toast(t(code === "bad_victory_code" ? "vc_bad" : "vc_need"));
+  focusVictoryCode(code === "bad_victory_code");
+  return true;
+}
+
 async function handleReplayFileObject(file) {
   if (!file) return;
   if (!file.name.toLowerCase().endsWith(".rep")) {
@@ -118,6 +242,7 @@ async function onUpdateBattlefield(uploadedReplay = null) {
       missionLimit: cfg.limit,
       enableVoice: String(!!cfg.enableVoice)
     });
+    if (isDebugMode && debugWinRecorded) qs.set("debugWin", "true");
     const reqPayload = {
       scenarioId: sc.id,
       outcome: "victory",
@@ -129,6 +254,8 @@ async function onUpdateBattlefield(uploadedReplay = null) {
       reqPayload.replayBase64 = effectiveReplay.replayBase64;
       reqPayload.replayFileName = effectiveReplay.replayFileName || "LastReplay.rep";
     }
+    const victoryCode = victoryCodeForSend();
+    if (victoryCode) reqPayload.victoryCode = victoryCode;
     const res = await fetch(`/api/complete-mission?${qs.toString()}`, {
       method: "POST",
       headers: getAiApiJsonHeaders(),
@@ -142,6 +269,7 @@ async function onUpdateBattlefield(uploadedReplay = null) {
     }
     if (data && data.serverAi) applyServerAiQuota(data.serverAi);
     if (!res.ok || !data.ok) {
+      if (handleVictoryCodeReply(data)) return;
       // Seamless online fallback: if server cannot find local LastReplay.rep (HTTP 404) and no replay was uploaded yet,
       // open the .rep file picker directly from '전장 상황 업데이트' so no separate upload button is needed!
       if (res.status === 404 && !hasUpload && !isDebugMode) {
@@ -153,6 +281,8 @@ async function onUpdateBattlefield(uploadedReplay = null) {
       return;
     }
 
+    clearVictoryCode();
+    debugWinRecorded = false;
     const syncedFromServer = !!data.worldState && applyServerScenarioState(sc, data);
     if (!syncedFromServer) {
       progressMap[activeScenarioId] = true;

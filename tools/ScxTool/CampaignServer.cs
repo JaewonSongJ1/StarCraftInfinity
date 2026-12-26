@@ -42,6 +42,22 @@ public static partial class CampaignServer
         TypeInfoResolver = new DefaultJsonTypeInfoResolver()
     };
 
+    /// <summary>T192: every JSON answer (<see cref="WriteJson"/>): as <see cref="PrettyJson"/>, with no property named
+    /// victoryCode in any object, so the code kept with the progress never leaves the server, wherever a whole state goes.</summary>
+    private static readonly JsonSerializerOptions ResponseJson = new()
+    {
+        WriteIndented = true,
+        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+        TypeInfoResolver = new DefaultJsonTypeInfoResolver { Modifiers = { HideVictoryCode } }
+    };
+
+    private static void HideVictoryCode(JsonTypeInfo info)
+    {
+        if (info.Kind != JsonTypeInfoKind.Object) return;
+        for (int i = info.Properties.Count - 1; i >= 0; i--)
+            if (string.Equals(info.Properties[i].Name, "victoryCode", StringComparison.OrdinalIgnoreCase)) info.Properties.RemoveAt(i);
+    }
+
     public class ServerSettings
     {
         public string InstallDir { get; set; } = GetDefaultInstallDir();
@@ -447,7 +463,7 @@ public static partial class CampaignServer
     {
         res.StatusCode = statusCode;
         res.ContentType = "application/json; charset=utf-8";
-        byte[] bytes = Encoding.UTF8.GetBytes(JsonSerializer.Serialize(payload, PrettyJson));
+        byte[] bytes = Encoding.UTF8.GetBytes(JsonSerializer.Serialize(payload, ResponseJson));
         res.ContentLength = bytes.Length;
         res.Body.Write(bytes, 0, bytes.Length);
     }

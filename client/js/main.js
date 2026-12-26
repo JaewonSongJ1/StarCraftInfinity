@@ -680,12 +680,22 @@ if (window.AuthClient) {
     }
   });
 }
-// Both result buttons ask "승리하였습니까?" once per press (T191); retries after a replay pick are not asked again.
-document.getElementById("btnUpdateBattlefield").addEventListener("click", () => askVictoryThen(() => onUpdateBattlefield()));
+// Both result buttons ask "승리하였습니까?" once per press (T191), or take the victory code when the mission has one
+// (T193); retries after a replay pick are not asked again and carry the same code.
+document.getElementById("btnUpdateBattlefield").addEventListener("click", () => onResultPressed(() => onUpdateBattlefield()));
 document.getElementById("btnDebugWin").addEventListener("click", onDebugWin);
 document.getElementById("btnNextMission").addEventListener("click", onNextMission);
 // Tournament match result (T185): a won match is reported, as a war mission's win; a lost one is played again from the same file.
-document.getElementById("btnTournamentReport").addEventListener("click", () => askVictoryThen(() => onTournamentReport()));
+document.getElementById("btnTournamentReport").addEventListener("click", () => onResultPressed(() => onTournamentReport()));
+document.getElementById("inputVictoryCode").addEventListener("input", e => {
+  const clean = String(e.target.value || "").replace(/\D/g, "").slice(0, 4);
+  if (e.target.value !== clean) e.target.value = clean;
+});
+document.getElementById("inputVictoryCode").addEventListener("keydown", e => {
+  if (e.key !== "Enter") return;
+  e.preventDefault();
+  pressVisibleResultButton();
+});
 document.getElementById("btnTournamentBuild").addEventListener("click", () => { onTournamentBuild(); });
 document.getElementById("btnInfoClose").addEventListener("click", () => {
   document.getElementById("modalInfo").hidden = true;

@@ -69,6 +69,7 @@ public static class MissionCheck
         }
 
         problems.AddRange(BuildingCreateProblems(doc.GetSectionData("TRIG")));
+        problems.AddRange(VictoryCodeProblems(doc, strings));
 
         var brief = ReadTriggers(doc.GetSectionData("MBRF"));
         var briefActions = brief.SelectMany(t => t).ToList();
@@ -281,6 +282,98 @@ public static class MissionCheck
     /// failed Create Unit shows the game's error text each time) and must wait until its spot is empty: a condition "no
     /// unit (Any unit) of that player in that location" for every player the trigger checks there, at least one.
     /// </summary>
+    /// <summary>T192: one trigger that wins: how it shows the victory code before its Victory.</summary>
+    public sealed record WinTrigger(int Index, bool SetsWonFirst, bool GuardedByWon, int CodeLines, int CodeLinesWithBeep, bool CodesBeforeVictory, uint CodeGapMs);
+
+    /// <summary>T192: the victory code a mission shows (0 none), its winning triggers, and what breaks the rules.</summary>
+    public sealed record VictoryCodeReport(int Code, List<WinTrigger> Wins, List<string> Problems);
+
+    private static readonly System.Text.RegularExpressions.Regex CodeLine = new(@"다음 진행을 위한 승리 코드 : (\d{4})");
+
+    /// <summary>
+    /// T192: the victory code as a player meets it: every trigger with Victory sets the won switch first and shows the code
+    /// VictoryCodeTimes times before the Victory, each line right after a sound (or, in a mission with no code, none);
+    /// one code in the map; the code nowhere else (no other trigger, briefing, objectives or map name and description); and
+    /// every Defeat and every other trigger with a text only while the won switch is clear, so nothing comes after a win.
+    /// </summary>
+    public static VictoryCodeReport VictoryCodeOf(ChkDocument doc, StrxTable strings)
+    {
+        var problems = new List<string>();
+        var wins = new List<WinTrigger>();
+        var codes = new HashSet<int>();
+        int CodeIn(uint id)
+        {
+            var m = CodeLine.Match(id == 0 ? "" : strings.Get((int)id) ?? "");
+            return m.Success ? int.Parse(m.Groups[1].Value) : 0;
+        }
+        bool Mentions(uint id) => id != 0 && (strings.Get((int)id) ?? "").Contains("승리 코드", StringComparison.Ordinal);
+        byte[] trig = doc.GetSectionData("TRIG") ?? Array.Empty<byte>();
+        for (int t = 0, n = 0; t + 2400 <= trig.Length; t += 2400, n++)
+        {
+            bool guarded = false, opening = true;
+            for (int c = 0; c < 16; c++)
+            {
+                int o = t + c * 20;
+                if (trig[o + 15] == 11 && trig[o + 16] == MissionSpecBuilder.WonSwitch && trig[o + 14] == 3) guarded = true;
+                if (trig[o + 15] != 0 && trig[o + 15] != 22) opening = false;   // Always only: runs at the start, before any win
+            }
+            var acts = new List<(byte Type, uint Text, uint Wav, uint Time, uint Group2, byte Number)>();
+            for (int i = 0; i < 64; i++)
+            {
+                int o = t + 320 + i * 32;
+                byte type = trig[o + 26];
+                if (type == 0) continue;
+                acts.Add((type, BitConverter.ToUInt32(trig, o + 4), BitConverter.ToUInt32(trig, o + 8), BitConverter.ToUInt32(trig, o + 12),
+                    BitConverter.ToUInt32(trig, o + 20), trig[o + 27]));
+            }
+            int victory = acts.FindIndex(a => a.Type == ActVictory);
+            int lines = 0, beeped = 0, after = 0;
+            uint gap = 0;
+            for (int i = 0; i < acts.Count; i++)
+            {
+                if (acts[i].Type != ActDisplayText || CodeIn(acts[i].Text) == 0) continue;
+                codes.Add(CodeIn(acts[i].Text));
+                lines++;
+                if (i > 0 && acts[i - 1].Type == ActPlayWav) beeped++;
+                if (victory < 0 || i > victory) after++;
+                if (i + 1 < acts.Count && acts[i + 1].Type == 4) gap = gap == 0 ? acts[i + 1].Time : Math.Min(gap, acts[i + 1].Time);
+            }
+            if (victory < 0)
+            {
+                if (lines > 0) problems.Add($"트리거 {n + 1}: 이기지 않는 트리거에 승리 코드");
+                bool risky = acts.Any(a => a.Type == 2) || acts.Any(a => a.Type == ActDisplayText);
+                if (risky && !guarded && !opening) problems.Add($"트리거 {n + 1}: 패배나 글이 이긴 뒤에도 나올 수 있음 (승리 스위치 조건 없음)");
+                continue;
+            }
+            bool setsFirst = acts.Count > 0 && acts[0].Type == 13 && acts[0].Group2 == MissionSpecBuilder.WonSwitch && acts[0].Number == 4;
+            wins.Add(new WinTrigger(n, setsFirst, guarded, lines, beeped, after == 0, gap));
+            if (!setsFirst) problems.Add($"트리거 {n + 1}: 승리 트리거가 승리 스위치를 먼저 켜지 않음");
+        }
+        int code = codes.Count == 1 ? codes.First() : 0;
+        if (codes.Count > 1) problems.Add($"승리 코드가 여러 개: {string.Join(", ", codes)}");
+        foreach (var w in wins)
+        {
+            if (code == 0 ? w.CodeLines != 0 : w.CodeLines != MissionSpecBuilder.VictoryCodeTimes)
+                problems.Add($"트리거 {w.Index + 1}: 승리 코드 {w.CodeLines}번 (맞는 수 {(code == 0 ? 0 : MissionSpecBuilder.VictoryCodeTimes)})");
+            if (w.CodeLinesWithBeep != w.CodeLines) problems.Add($"트리거 {w.Index + 1}: 소리 없이 나오는 승리 코드 {w.CodeLines - w.CodeLinesWithBeep}번");
+            if (!w.CodesBeforeVictory) problems.Add($"트리거 {w.Index + 1}: 승리 코드가 Victory 뒤에 있음");
+        }
+        foreach (var a in ReadTriggers(doc.GetSectionData("MBRF")).SelectMany(x => x))
+            if (Mentions(a.Text)) problems.Add("브리핑에 승리 코드");
+        byte[]? sprp = doc.GetSectionData("SPRP");
+        if (sprp != null && sprp.Length >= 4 && (Mentions(BitConverter.ToUInt16(sprp, 0)) || Mentions(BitConverter.ToUInt16(sprp, 2))))
+            problems.Add("맵 이름이나 설명에 승리 코드");
+        for (int t = 0; t + 2400 <= trig.Length; t += 2400)
+            for (int i = 0; i < 64; i++)
+            {
+                int o = t + 320 + i * 32;
+                if (trig[o + 26] == ActSetObjectives && Mentions(BitConverter.ToUInt32(trig, o + 4))) problems.Add("임무 목표에 승리 코드");
+            }
+        return new VictoryCodeReport(code, wins, problems);
+    }
+
+    public static List<string> VictoryCodeProblems(ChkDocument doc, StrxTable strings) => VictoryCodeOf(doc, strings).Problems;
+
     public static List<string> BuildingCreateProblems(byte[]? trig)
     {
         var problems = new List<string>();
@@ -408,6 +501,7 @@ public static class MissionCheck
                 return c.Type switch
                 {
                     22 => true,                                                    // always
+                    11 => c.Comparison == 3,                                      // switch (all clear at the start; T192)
                     12 => Compare(StartCheckSeconds, c.Comparison, c.Amount),      // elapsed time
                     1 => Compare(timerNow, c.Comparison, c.Amount),               // countdown timer
                     2 => player < 8 && Compare(Count(player, c.Unit), c.Comparison, c.Amount), // command

@@ -104,6 +104,17 @@ public static partial class MissionSpecBuilder
     /// <summary>T158: the game's own short beep played with the gg (sfxdata.tbl #23, 0.18 s at about 1.2 kHz), called by
     /// its path in the game data; nothing is put in the map.</summary>
     public const string GgChatWav = @"sound\Misc\Transmission.wav";
+    /// <summary>T192: set by the trigger that wins, as its first action: from then on no trigger but that one runs (no
+    /// defeat, time-out, wave, drop or warning over the code), and the win is never taken back. 0-based; below the bases'.</summary>
+    public const byte WonSwitch = 99;
+    /// <summary>T192: the victory code is shown this many times, each with the gg's beep, this far apart (real milliseconds,
+    /// time to read and write it down), after this pause from the win's own line.</summary>
+    public const int VictoryCodeTimes = 5;
+    public const uint VictoryCodeGapMs = 2000, VictoryCodeLeadMs = 2000;
+    /// <summary>T192: a victory code is four digits, 1000-9999.</summary>
+    public static bool IsVictoryCode(int code) => code is >= 1000 and <= 9999;
+    /// <summary>T192: the line that shows the code (green), as the map writes it.</summary>
+    public static string VictoryCodeText(int code) => $"\x07다음 진행을 위한 승리 코드 : {code}";
     /// <summary>Text colour codes of the player colours (red, blue, teal, purple, orange, brown, white, yellow).</summary>
     private static readonly byte[] PlayerTextColors = { 0x08, 0x0E, 0x0F, 0x10, 0x11, 0x15, 0x16, 0x17 };
 
@@ -2149,6 +2160,33 @@ public static partial class MissionSpecBuilder
 
         // Victory trigger based on MissionType!
         int sWinMsg = strx.Add($"\x07작전 성공: \x04{spec.Title} 완료!");
+        // T192: every way to win goes through Won: the won switch first (no defeat after it), the timer stopped, the win's
+        // own lines and wait, then the victory code five times with the gg's beep (none in a last mission), then Victory.
+        int victoryCode = IsVictoryCode(spec.VictoryCode) ? spec.VictoryCode : 0;
+        int sCode = victoryCode > 0 ? strx.Add(VictoryCodeText(victoryCode)) : 0;
+        int sWavCode = victoryCode > 0 ? strx.Add(GgChatWav) : 0;
+        var winTriggers = new HashSet<ChkTrigger>();
+        bool countdown = spec.MissionType is "survival" or "timed_raid" or "ally_rescue_defense" && spec.TypeConfig.SurvivalSeconds > 0;
+        void Won(ChkTrigger t, uint waitMs, bool fullWait = false)
+        {
+            if (t.Conditions.Count < 16) t.Conditions.Add(TriggerCondition.SwitchIs(WonSwitch, false));
+            t.Actions.Insert(0, TriggerAction.SetSwitch(WonSwitch));
+            if (countdown) t.Actions.Insert(1, TriggerAction.PauseTimer());   // the mission's countdown stops at the win
+            if (victoryCode > 0)
+            {
+                t.Actions.Add(TriggerAction.Wait(fullWait ? waitMs : Math.Min(waitMs, VictoryCodeLeadMs)));
+                for (int i = 0; i < VictoryCodeTimes; i++)
+                {
+                    t.Actions.Add(TriggerAction.PlayWav((uint)sWavCode));
+                    t.Actions.Add(TriggerAction.DisplayText((uint)sCode));
+                    t.Actions.Add(TriggerAction.Wait(VictoryCodeGapMs));
+                }
+            }
+            else t.Actions.Add(TriggerAction.Wait(waitMs));
+            t.Actions.Add(TriggerAction.Victory());
+            winTriggers.Add(t);
+            triggers.Add(t);
+        }
         switch (spec.MissionType)
         {
             case "resource_quota":
@@ -2161,9 +2199,7 @@ public static partial class MissionSpecBuilder
                 twr.Players[humanSlot] = 1;
                 twr.Actions.Add(TriggerAction.PlayWav((uint)sWavAlert));
                 twr.Actions.Add(TriggerAction.DisplayText((uint)sWinMsg));
-                twr.Actions.Add(TriggerAction.Wait(3000));
-                twr.Actions.Add(TriggerAction.Victory());
-                triggers.Add(twr);
+                Won(twr, 3000);
                 break;
 
             case "survival":
@@ -2207,9 +2243,7 @@ public static partial class MissionSpecBuilder
                 tws.Players[humanSlot] = 1;
                 tws.Actions.Add(TriggerAction.PlayWav((uint)sWavAlert));
                 tws.Actions.Add(TriggerAction.DisplayText((uint)sWinMsg));
-                tws.Actions.Add(TriggerAction.Wait(3000));
-                tws.Actions.Add(TriggerAction.Victory());
-                triggers.Add(tws);
+                Won(tws, 3000);
                 break;
 
             case "ally_rescue_defense":
@@ -2223,9 +2257,7 @@ public static partial class MissionSpecBuilder
                 twAllyDestroy.Players[humanSlot] = 1;
                 twAllyDestroy.Actions.Add(TriggerAction.PlayWav((uint)sWavAlert));
                 twAllyDestroy.Actions.Add(TriggerAction.DisplayText((uint)strx.Add($"\x07구원 성공: \x04{spec.TypeConfig.AllyProtectLabel ?? "동맹 세력"}을 구출하고 적 공세를 격파했습니다!")));
-                twAllyDestroy.Actions.Add(TriggerAction.Wait(3000));
-                twAllyDestroy.Actions.Add(TriggerAction.Victory());
-                triggers.Add(twAllyDestroy);
+                Won(twAllyDestroy, 3000);
 
                 // Victory Option B: Survive countdown timer while ally remains alive
                 if (spec.TypeConfig.SurvivalSeconds > 0)
@@ -2236,9 +2268,7 @@ public static partial class MissionSpecBuilder
                     twAllyHold.Players[humanSlot] = 1;
                     twAllyHold.Actions.Add(TriggerAction.PlayWav((uint)sWavAlert));
                     twAllyHold.Actions.Add(TriggerAction.DisplayText((uint)strx.Add($"\x07구원 성공: \x04{spec.TypeConfig.AllyProtectLabel ?? "동맹 세력"}이 안전하게 방어선을 안정화했습니다!")));
-                    twAllyHold.Actions.Add(TriggerAction.Wait(3000));
-                    twAllyHold.Actions.Add(TriggerAction.Victory());
-                    triggers.Add(twAllyHold);
+                    Won(twAllyHold, 3000);
                 }
 
                 // Defeat if protected ally loses all buildings
@@ -2271,9 +2301,7 @@ public static partial class MissionSpecBuilder
                 twRaid.Players[humanSlot] = 1;
                 twRaid.Actions.Add(TriggerAction.PlayWav((uint)sWavAlert));
                 twRaid.Actions.Add(TriggerAction.DisplayText((uint)sWinMsg));
-                twRaid.Actions.Add(TriggerAction.Wait(3000));
-                twRaid.Actions.Add(TriggerAction.Victory());
-                triggers.Add(twRaid);
+                Won(twRaid, 3000);
 
                 // Defeat if countdown timer expires before raid target falls!
                 if (spec.TypeConfig.SurvivalSeconds > 0)
@@ -2296,9 +2324,7 @@ public static partial class MissionSpecBuilder
                 twa.Players[humanSlot] = 1;
                 twa.Actions.Add(TriggerAction.PlayWav((uint)sWavAlert));
                 twa.Actions.Add(TriggerAction.DisplayText((uint)strx.Add($"\x07표적 제거: \x04{spec.TypeConfig.TargetLabel ?? "적 지휘관"} 처치 완료!")));
-                twa.Actions.Add(TriggerAction.Wait(3500));
-                twa.Actions.Add(TriggerAction.Victory());
-                triggers.Add(twa);
+                Won(twa, 3500);
                 break;
 
             case "three_way_choice":
@@ -2309,9 +2335,7 @@ public static partial class MissionSpecBuilder
                     twc.Players[humanSlot] = 1;
                     twc.Actions.Add(TriggerAction.PlayWav((uint)sWavAlert));
                     twc.Actions.Add(TriggerAction.DisplayText((uint)sWinMsg));
-                    twc.Actions.Add(TriggerAction.Wait(3000));
-                    twc.Actions.Add(TriggerAction.Victory());
-                    triggers.Add(twc);
+                    Won(twc, 3000);
                 }
                 break;
 
@@ -2345,9 +2369,7 @@ public static partial class MissionSpecBuilder
                         t.Actions.Add(TriggerAction.DisplayText((uint)sChat));
                         t.Actions.Add(TriggerAction.Wait(GgChatMs));
                         t.Actions.Add(TriggerAction.DisplayText((uint)sAnnounce));
-                        t.Actions.Add(TriggerAction.Wait(GgAnnounceMs));
-                        t.Actions.Add(TriggerAction.Victory());
-                        triggers.Add(t);
+                        Won(t, GgAnnounceMs, fullWait: true);
                     }
                     var tc = new ChkTrigger();
                     tc.Conditions.Add(TriggerCondition.SwitchIs(GgBuiltSwitch, true));
@@ -2410,9 +2432,7 @@ public static partial class MissionSpecBuilder
                 tw.Players[humanSlot] = 1;
                 tw.Actions.Add(TriggerAction.PlayWav((uint)sWavAlert));
                 tw.Actions.Add(TriggerAction.DisplayText((uint)sWinMsg));
-                tw.Actions.Add(TriggerAction.Wait(3000));
-                tw.Actions.Add(TriggerAction.Victory());
-                triggers.Add(tw);
+                Won(tw, 3000);
                 break;
         }
 
@@ -2425,6 +2445,13 @@ public static partial class MissionSpecBuilder
         td.Actions.Add(TriggerAction.Wait(2000));
         td.Actions.Add(TriggerAction.Defeat());
         triggers.Add(td);
+
+        // T192: once won, nothing else runs: no defeat or time-out, no wave, drop, base or warning over the code (a trigger
+        // already holding 16 conditions only makes a building, and only while its spot is empty). The opening triggers
+        // (Always only) run at the start, before any win, and keep their one condition.
+        foreach (var t in triggers)
+            if (!winTriggers.Contains(t) && t.Conditions.Count < 16 && !t.Conditions.All(c => c.ConditionType == 22))
+                t.Conditions.Add(TriggerCondition.SwitchIs(WonSwitch, false));
 
         // T184: a test map's clock. StarCraft has no count-up timer: the countdown timer (top of the screen, m:ss) is paused
         // (Pause Timer) and set to the game second by a trigger that fires once for every second second (triggers run about

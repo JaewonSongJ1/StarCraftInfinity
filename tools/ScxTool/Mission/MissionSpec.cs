@@ -17,6 +17,10 @@ public static partial class MissionSpecBuilder
         public string OutputFile { get; set; } = "";
         /// <summary>T184, test maps only: the countdown timer at the top shows the game time (minutes) for this long; 0 none.</summary>
         public int TestClockMinutes { get; set; }
+        /// <summary>T192: the four-digit code (1000-9999) shown five times after the win, before the victory, for the web to
+        /// take the result with; 0 none (a scenario's last mission or match, specs saved before). Never in a text the player
+        /// sees before the win (briefing, objectives, map description).</summary>
+        public int VictoryCode { get; set; }
         public string MissionType { get; set; } = "annihilation"; // annihilation | ally_rescue_defense | timed_raid | resource_quota | commando | assassination | survival | three_way_choice
         public string BaseMap { get; set; } = "";
         public bool StripResources { get; set; }

@@ -505,6 +505,7 @@ function updateActionButtonsUi() {
     if (btnDbgWin) btnDbgWin.disabled = false;
     if (ctaHead) ctaHead.style.display = "";
   }
+  syncVictoryCodeUi();
 }
 
 function renderWarRoom(sc) {

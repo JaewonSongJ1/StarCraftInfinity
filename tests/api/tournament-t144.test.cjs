@@ -198,6 +198,19 @@ async function download(s, who, mission) {
   fs.writeFileSync(file, r.bytes);
   return file;
 }
+// T192: the victory code a match file shows after the win (0 none), read from the file as the player reads it on screen
+function codeIn(file) {
+  const r = spawnSync("dotnet", [SCXTOOL, "victory-code", file], { encoding: "utf8" });
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  return JSON.parse(r.stdout.trim().split("\n").pop()).code;
+}
+async function matchCode(s, who, mission, headers) {
+  const r = await call(s.B, "GET", mission.downloadUrl, { headers: headers || user(who), raw: true });
+  assert.equal(r.status, 200);
+  const file = path.join(s.ws, "..", `t192-${who}-${mission.fileName}`);
+  fs.writeFileSync(file, r.bytes);
+  return String(codeIn(file));
+}
 
 test("the tournament is listed locally and online, between Earth Invasion and Three Kingdoms (T144, T170)", { skip: !enabled }, async () => {
   const order = ["taros_iv", "valkarion_sector", "earth_invasion", SC, "three_kingdoms"];
@@ -397,8 +410,17 @@ test("a defeat is not reported: 400 bad_outcome, nothing saved, the same file pl
   assert.equal(r.tournament.progress.matches[0].wins, 1);
   assert.equal(ai.calls, before);
   assert.equal(r.tournament.progress.results.length, 1);
-  // a report without a replay (no debugWin) on this PC: there is none
-  const nr = await call(S.B, "POST", "/api/tournament/report", { headers: user(who), body: { scenarioId: SC, outcome: "victory" } });
+  // a report without a replay (no debugWin) on this PC: there is none (T192: with the match's code; without it, it is
+  // refused before the replay is looked for)
+  const m2 = r.tournament.progress.currentMatch.mission;
+  const victoryCode = HAS_MAPS ? await matchCode(S, who, m2) : undefined;
+  if (HAS_MAPS) {
+    assert.equal(m2.needsVictoryCode, true);
+    const nc = await call(S.B, "POST", "/api/tournament/report", { headers: user(who), body: { scenarioId: SC, outcome: "victory" } });
+    assert.equal(nc.status, 400, nc.text);
+    assert.equal(nc.json.code, "victory_code_required");
+  }
+  const nr = await call(S.B, "POST", "/api/tournament/report", { headers: user(who), body: { scenarioId: SC, outcome: "victory", victoryCode } });
   assert.equal(nr.status, 404, nr.text);
   const bad = await call(S.B, "POST", "/api/tournament/report?debugWin=true", { headers: user(who), body: { scenarioId: SC, outcome: "draw" } });
   assert.equal(bad.status, 400);
@@ -674,8 +696,14 @@ test("online: accounts play the tournament to the end with uploaded replays, eac
   assert.equal((await post(B.headers, "report", { outcome: "victory", ...replay })).status, 404);
   assert.equal((await post(B.headers, "build", {})).status, 404);
 
+  // T192: a win without the match's code is refused (before the replay is looked for)
+  const code1 = await matchCode(on, "t170-a", cur.mission, A.headers);
+  assert.ok(Number(code1) >= 1000, "no code in the first match");
+  r = await post(A.headers, "report", { outcome: "victory", ...replay });
+  assert.equal(r.status, 400, r.text);
+  assert.equal(r.json.code, "victory_code_required");
   // no replay: the server has no LastReplay.rep online, so the page asks for the file (a 404 without a code)
-  r = await post(A.headers, "report", { outcome: "victory" });
+  r = await post(A.headers, "report", { outcome: "victory", victoryCode: code1 });
   assert.equal(r.status, 404, r.text);
   assert.ok(!r.json.code, r.text);
   assert.equal((await call(on.B, "POST", "/api/tournament/report?debugWin=true", { headers: A.headers, body: { scenarioId: SC, outcome: "victory" } })).status, 403);
@@ -686,13 +714,16 @@ test("online: accounts play the tournament to the end with uploaded replays, eac
   cur = (await st(A.headers)).json.tournament.progress.currentMatch;
   assert.equal(cur.attempt, 1);
   assert.equal(cur.mission.fileName, first);
-  // six wins with replays: the title
+  // six wins with replays and the codes the files show (none in the last): the title
+  let m = cur.mission;
   for (let i = 0; i < 6; i++) {
-    r = await post(A.headers, "report", { outcome: "victory", ...replay });
+    const victoryCode = await matchCode(on, "t170-a", m, A.headers);
+    assert.equal(victoryCode === "0", i === 5, `match ${i + 1}: code ${victoryCode}`);
+    r = await post(A.headers, "report", { outcome: "victory", ...replay, ...(i < 5 ? { victoryCode } : {}) });
     assert.equal(r.status, 200, r.text);
     assert.equal(r.json.action, i === 5 ? "champion" : "next_match");
     if (i < 5) {
-      const m = r.json.tournament.progress.currentMatch.mission;
+      m = r.json.tournament.progress.currentMatch.mission;
       assert.equal((await call(on.B, "GET", m.downloadUrl, { headers: A.headers, raw: true })).status, 200, `match ${i + 2} file`);
     }
   }
