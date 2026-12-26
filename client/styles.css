@@ -510,6 +510,19 @@ body {
   margin-bottom: 0;
 }
 
+/* T197: the current match, "조정현(T) vs 홍진호(Z)" */
+.insp-sub.tn-match-pair {
+  font-size: 13px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.tn-match-pair .tn-vs {
+  color: var(--muted);
+  font-weight: 400;
+  margin: 0 4px;
+}
+
 .modal-title.danger-title {
   color: var(--danger);
 }
@@ -4464,7 +4477,7 @@ body {
 #bracketMap .row.out .nm { fill: #7f716d; }
 #bracketMap .row.x .nm { fill: #7d6f6b; font-style: italic; }
 #bracketMap .row.empty .slot { fill: none; stroke: #3d2522; stroke-dasharray: 3 3; }
-#bracketMap .rc text { font-size: 8.5px; font-weight: 900; fill: #fff; }
+#bracketMap .rc { font-size: 11px; font-weight: 800; font-style: normal; }
 #bracketMap .link { fill: none; stroke: #6b2e29; stroke-width: 1.2; opacity: 0.75; }
 #bracketMap .link.me { stroke: var(--pc, #e6c675); stroke-width: 2.6; opacity: 1; }
 #bracketMap .champ-nm { font-size: 15px; font-weight: 900; fill: #fff; }
