@@ -94,6 +94,7 @@ public static class MissionCheck
         // Units the map maker gave players 1-8 are removed when the mission is built (T030).
         // Same serial, type, spot and owner: a unit we place may stand where a removed one stood (a CC on its start).
         var mapOwn = new HashSet<(uint, ushort, ushort, ushort, byte)>();
+        List<(int X, int Y)>? baseStarts = null;
         if (baseMapPath != null)
         {
             var baseDoc = ChkDocument.Parse(MpqArchive.Open(baseMapPath).ReadFile(@"staredit\scenario.chk"));
@@ -102,13 +103,40 @@ public static class MissionCheck
             foreach (var u in baseUnits.Where(MissionSpecBuilder.IsMapMakersPlayerUnit)) mapOwn.Add((u.Serial, u.UnitId, u.X, u.Y, u.Owner));
             int left = ChkUnit.ParseAll(doc.GetSectionData("UNIT") ?? Array.Empty<byte>()).Count(u => mapOwn.Contains((u.Serial, u.UnitId, u.X, u.Y, u.Owner)));
             if (left > 0) problems.Add($"원본 맵의 플레이어 유닛이 {left}개 남음");
+            baseStarts = MissionSpecBuilder.PlayableStarts(baseUnits).Select(u => ((int)u.X, (int)u.Y)).ToList();
         }
+        problems.AddRange(StartMarkProblems(doc, baseStarts));
         // T058: with the base map's terrain layers v2, the placement check on the layers (overlaps, power, creep,
         // ground reached, mining paths, wave paths); without, the tile check as before
         byte[] dimP = doc.GetSectionData("DIM ") ?? new byte[] { 128, 0, 128, 0 };
         var layers = MissionLayers.For(baseMapPath, BitConverter.ToUInt16(dimP, 0), BitConverter.ToUInt16(dimP, 2));
         if (layers != null) problems.AddRange(layers.Problems(doc));
         else if (grid != null) problems.AddRange(PlacementProblems(doc, grid, MissionLayers.FromMission(doc)));
+        return problems;
+    }
+
+    /// <summary>
+    /// T199: the neutral player's start marks: none on a player's start, and with the base map's playable starts, one
+    /// mark on each start no player stands on, exactly on it, and none elsewhere. A mission built before T199 has no marks and no rule.
+    /// </summary>
+    public static List<string> StartMarkProblems(ChkDocument doc, IReadOnlyList<(int X, int Y)>? baseStarts)
+    {
+        var problems = new List<string>();
+        var starts = ChkUnit.ParseAll(doc.GetSectionData("UNIT") ?? Array.Empty<byte>()).Where(u => u.UnitId == MissionSpecBuilder.UNIT_START_LOCATION).ToList();
+        var marks = starts.Where(u => u.Owner == MissionSpecBuilder.NeutralPlayer).ToList();
+        if (marks.Count == 0) return problems;
+        var players = starts.Where(u => u.Owner < 8).ToList();
+        foreach (var m in marks.Where(m => players.Any(p => MissionSpecBuilder.OnStart(p, (m.X, m.Y)))))
+            problems.Add($"중립 시작 위치 표시({m.X},{m.Y})가 플레이어 시작 위치와 겹침");
+        if (baseStarts == null) return problems;
+        foreach (var s in baseStarts)
+        {
+            int n = marks.Count(m => m.X == s.X && m.Y == s.Y);
+            if (n == 0 && !players.Any(p => MissionSpecBuilder.OnStart(p, s))) problems.Add($"원본 맵의 시작 위치({s.X},{s.Y})에 표시가 없음");
+            else if (n > 1) problems.Add($"원본 맵의 시작 위치({s.X},{s.Y})에 중립 표시가 {n}개");
+        }
+        foreach (var m in marks.Where(m => !baseStarts.Any(s => m.X == s.X && m.Y == s.Y)))
+            problems.Add($"중립 시작 위치 표시({m.X},{m.Y})가 원본 맵의 시작 위치에 있지 않음");
         return problems;
     }
 

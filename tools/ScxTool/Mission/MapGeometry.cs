@@ -212,6 +212,36 @@ public static partial class MissionSpecBuilder
         return playable.Count >= 2 ? playable : starts;
     }
 
+    /// <summary>The neutral player (player 12), who owns the start marks of T199.</summary>
+    public const byte NeutralPlayer = 11;
+    /// <summary>How far (px, each axis) a player's start may stand from a base map's start and still take it (a start near the
+    /// map's edge is moved in up to 96px). Starts of one map can stand as close as 128px (iCCup HBR).</summary>
+    public const int StartMarkNearPx = 96;
+
+    public static bool OnStart(ChkUnit u, (int X, int Y) spot) => Math.Abs(u.X - spot.X) <= StartMarkNearPx && Math.Abs(u.Y - spot.Y) <= StartMarkNearPx;
+
+    /// <summary>
+    /// T199: the base map's playable starts no player of the mission stands on, each a start location owned by the
+    /// neutral player, so the game's map list shows every start the map has (as T198_3_Neutral did). The players' slots
+    /// are not used, so maps with more starts than players take them too. Serials follow the highest one.
+    /// </summary>
+    public static List<ChkUnit> StartMarks(IEnumerable<(int X, int Y)> baseStarts, IReadOnlyCollection<ChkUnit> units)
+    {
+        var playerStarts = units.Where(u => u.UnitId == UNIT_START_LOCATION && u.Owner < 8).ToList();
+        uint serial = (units.Count > 0 ? units.Max(u => u.Serial) : 1000u) + 1u;
+        var marks = new List<ChkUnit>();
+        foreach (var spot in baseStarts)
+        {
+            if (playerStarts.Any(s => OnStart(s, spot)) || marks.Any(m => m.X == spot.X && m.Y == spot.Y)) continue;
+            marks.Add(new ChkUnit
+            {
+                Serial = serial++, X = (ushort)spot.X, Y = (ushort)spot.Y, UnitId = UNIT_START_LOCATION, Owner = NeutralPlayer,
+                HpPercent = 100, ShieldPercent = 100, EnergyPercent = 100
+            });
+        }
+        return marks;
+    }
+
     /// <summary>
     /// Where a base could stand at each expansion of a map: mineral fields (more than 64, so not mineral
     /// walls) grouped within 10 tiles, leaving out the groups at a start location's main base. The spot is

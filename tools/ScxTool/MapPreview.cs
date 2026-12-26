@@ -4,8 +4,8 @@ using System.IO;
 namespace ScxTool;
 
 /// <summary>
-/// Text picture of a map or a built mission, one character per 2x2 tiles: S start, m minerals, g geyser, # mineral
-/// wall, . anything else. For checking start spots and resources without StarCraft (`ScxTool preview-base-map file.scx`).
+/// Text picture of a map or a built mission, one character per 2x2 tiles: S start, s the neutral player's start mark
+/// (T199), m minerals, g geyser, # mineral wall, . anything else. For checking start spots and resources without StarCraft (`ScxTool preview-base-map file.scx`).
 /// </summary>
 public static class MapPreview
 {
@@ -17,12 +17,12 @@ public static class MapPreview
         var grid = new char[h / 2, w / 2];
         for (int y = 0; y < h / 2; y++)
             for (int x = 0; x < w / 2; x++) grid[y, x] = '.';
-        int Rank(char c) => c switch { 'S' => 4, 'g' => 3, 'm' => 2, '#' => 1, _ => 0 };
+        int Rank(char c) => c switch { 'S' => 5, 's' => 4, 'g' => 3, 'm' => 2, '#' => 1, _ => 0 };
         foreach (var u in ChkUnit.ParseAll(doc.GetSectionData("UNIT") ?? Array.Empty<byte>()))
         {
             char ch = u.UnitId switch
             {
-                214 => 'S',
+                214 => u.Owner < 8 ? 'S' : 's',
                 188 => 'g',
                 176 or 177 or 178 => u.ResourceAmount <= 64 ? '#' : 'm',
                 _ => '?'

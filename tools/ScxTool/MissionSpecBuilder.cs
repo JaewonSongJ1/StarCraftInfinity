@@ -1475,7 +1475,12 @@ public static partial class MissionSpecBuilder
                 supportLoc = SupportSquadLoc;
             }
         }
-        doc.SetSectionData("UNIT", ChkUnit.SerializeAll(units));
+        // T199: the base map's starts no player stands on keep a start location of the neutral player, so the map list
+        // shows them all. Only written to the file: no placement, roll, location or trigger, here or below, sees them.
+        // SCI_T199=0 leaves them out (the tests compare the two).
+        var startMarks = Environment.GetEnvironmentVariable("SCI_T199") == "0" ? new List<ChkUnit>()
+            : StartMarks(origStarts.Select(u => ((int)u.X, (int)u.Y)), units);
+        doc.SetSectionData("UNIT", ChkUnit.SerializeAll(units.Concat(startMarks).ToList()));
 
         // Optional embedded WAVs + Briefing (MBRF)
         var mpqFiles = new Dictionary<string, byte[]>();
