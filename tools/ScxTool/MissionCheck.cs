@@ -283,12 +283,14 @@ public static class MissionCheck
     /// unit (Any unit) of that player in that location" for every player the trigger checks there, at least one.
     /// </summary>
     /// <summary>T192: one trigger that wins: how it shows the victory code before its Victory.</summary>
-    public sealed record WinTrigger(int Index, bool SetsWonFirst, bool GuardedByWon, int CodeLines, int CodeLinesWithBeep, bool CodesBeforeVictory, uint CodeGapMs);
+    public sealed record WinTrigger(int Index, bool SetsWonFirst, bool GuardedByWon, int CodeLines, int CodeLinesWithBeep, bool CodesBeforeVictory, uint CodeGapMs, bool CountsInOrder = true);
 
     /// <summary>T192: the victory code a mission shows (0 none), its winning triggers, and what breaks the rules.</summary>
     public sealed record VictoryCodeReport(int Code, List<WinTrigger> Wins, List<string> Problems);
 
-    private static readonly System.Text.RegularExpressions.Regex CodeLine = new(@"다음 진행을 위한 승리 코드 : (\d{4})");
+    /// <summary>The code's line: T196 "승리 코드 알림(2/5) : 1234" with its count, or the T192 line of maps made before it
+    /// (still on the web), "다음 진행을 위한 승리 코드 : 1234", without one.</summary>
+    private static readonly System.Text.RegularExpressions.Regex CodeLine = new(@"승리 코드 알림\((\d+)/(\d+)\) : (\d{4})|다음 진행을 위한 승리 코드 : (\d{4})");
 
     /// <summary>
     /// T192: the victory code as a player meets it: every trigger with Victory sets the won switch first and shows the code
@@ -301,10 +303,17 @@ public static class MissionCheck
         var problems = new List<string>();
         var wins = new List<WinTrigger>();
         var codes = new HashSet<int>();
+        System.Text.RegularExpressions.Match Line(uint id) => CodeLine.Match(id == 0 ? "" : strings.Get((int)id) ?? "");
         int CodeIn(uint id)
         {
-            var m = CodeLine.Match(id == 0 ? "" : strings.Get((int)id) ?? "");
-            return m.Success ? int.Parse(m.Groups[1].Value) : 0;
+            var m = Line(id);
+            return !m.Success ? 0 : int.Parse(m.Groups[3].Success ? m.Groups[3].Value : m.Groups[4].Value);
+        }
+        // T196: the n-th line (from 1) says n/VictoryCodeTimes; a T192 line has no count and passes
+        bool CountIs(uint id, int n)
+        {
+            var m = Line(id);
+            return !m.Groups[1].Success || (m.Groups[1].Value == n.ToString() && m.Groups[2].Value == MissionSpecBuilder.VictoryCodeTimes.ToString());
         }
         bool Mentions(uint id) => id != 0 && (strings.Get((int)id) ?? "").Contains("승리 코드", StringComparison.Ordinal);
         byte[] trig = doc.GetSectionData("TRIG") ?? Array.Empty<byte>();
@@ -329,11 +338,13 @@ public static class MissionCheck
             int victory = acts.FindIndex(a => a.Type == ActVictory);
             int lines = 0, beeped = 0, after = 0;
             uint gap = 0;
+            bool inOrder = true;
             for (int i = 0; i < acts.Count; i++)
             {
                 if (acts[i].Type != ActDisplayText || CodeIn(acts[i].Text) == 0) continue;
                 codes.Add(CodeIn(acts[i].Text));
                 lines++;
+                if (!CountIs(acts[i].Text, lines)) inOrder = false;
                 if (i > 0 && acts[i - 1].Type == ActPlayWav) beeped++;
                 if (victory < 0 || i > victory) after++;
                 if (i + 1 < acts.Count && acts[i + 1].Type == 4) gap = gap == 0 ? acts[i + 1].Time : Math.Min(gap, acts[i + 1].Time);
@@ -346,7 +357,7 @@ public static class MissionCheck
                 continue;
             }
             bool setsFirst = acts.Count > 0 && acts[0].Type == 13 && acts[0].Group2 == MissionSpecBuilder.WonSwitch && acts[0].Number == 4;
-            wins.Add(new WinTrigger(n, setsFirst, guarded, lines, beeped, after == 0, gap));
+            wins.Add(new WinTrigger(n, setsFirst, guarded, lines, beeped, after == 0, gap, inOrder));
             if (!setsFirst) problems.Add($"트리거 {n + 1}: 승리 트리거가 승리 스위치를 먼저 켜지 않음");
         }
         int code = codes.Count == 1 ? codes.First() : 0;
@@ -357,6 +368,7 @@ public static class MissionCheck
                 problems.Add($"트리거 {w.Index + 1}: 승리 코드 {w.CodeLines}번 (맞는 수 {(code == 0 ? 0 : MissionSpecBuilder.VictoryCodeTimes)})");
             if (w.CodeLinesWithBeep != w.CodeLines) problems.Add($"트리거 {w.Index + 1}: 소리 없이 나오는 승리 코드 {w.CodeLines - w.CodeLinesWithBeep}번");
             if (!w.CodesBeforeVictory) problems.Add($"트리거 {w.Index + 1}: 승리 코드가 Victory 뒤에 있음");
+            if (!w.CountsInOrder) problems.Add($"트리거 {w.Index + 1}: 승리 코드 알림의 순번이 1/{MissionSpecBuilder.VictoryCodeTimes}부터 차례대로가 아님");
         }
         foreach (var a in ReadTriggers(doc.GetSectionData("MBRF")).SelectMany(x => x))
             if (Mentions(a.Text)) problems.Add("브리핑에 승리 코드");

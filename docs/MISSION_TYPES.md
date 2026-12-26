@@ -99,14 +99,15 @@
 
 - `briefing.openingPattern`은 회의 종류입니다(`superior_order`, `ally_proposal`, `enemy_taunt`, `intercepted`, `three_way`). `script`는 회의 대본(장면 한 줄과 사건들), `steps`는 대본으로 만든 브리핑 동작(show/speak/hide)입니다. 자세한 규칙은 [BRIEFING_GUIDE.md](BRIEFING_GUIDE.md) 1절.
 - 목표에는 위치를 적지 않습니다. 플레이어가 정찰해서 찾습니다.
-- `victoryCode`(T192): 이긴 뒤 화면에 띄우는 4자리 승리 코드(1000~9999), 0이면 없음. 서버가 미션 파일을 만들 때마다 새로 뽑아 진행 상태(`currentMission.victoryCode`)에 함께 저장하고, 결과 보고(`POST /api/complete-mission`의 `victoryCode`)가 그 코드를 가져와야 승리를 받는다. 응답에는 코드 대신 `currentMission.needsVictoryCode`(true/false)만 나간다. 캠페인의 마지막 미션(숫자 미션 수에 이번 승리로 닿는 미션)에는 넣지 않는다. 확인 순서와 오류는 [TOURNAMENT_SCENARIO.md](TOURNAMENT_SCENARIO.md) 13.5와 같다(`victory_code_required`, `bad_victory_code`, 패배 보고와 `debugWin`은 코드 없이).
+- `mapName`, `mapDescription`(T196, 선택): 게임의 맵 고르기 화면에 보이는 맵 이름과 설명(SPRP). 없으면 `title`과 `description`. 전쟁 미션은 거점(도시) 이름과 그 거점의 `brief`(scenario.json의 nodes, 없으면 `description`), 스타리그 경기는 경기 맵 이름과 두 줄 "코카콜라 스타리그 4강 A조" / "조정현(T) vs 홍진호(Z)"(대진표 순서). 위치 표현을 지우는 처리(`HidePositions`)를 하지 않는다: 장소 소개이지 세력의 시작 위치가 아니다. 웹의 미션 제목은 `title` 그대로다.
+- `victoryCode`(T192): 이긴 뒤 화면에 띄우는 4자리 승리 코드(1000~9999), 0이면 없음. 서버가 미션 파일을 만들 때마다 새로 뽑아 진행 상태(`currentMission.victoryCode`)에 함께 저장하고, 결과 보고(`POST /api/complete-mission`의 `victoryCode`)가 그 코드를 가져와야 승리를 받는다. 응답에는 코드 대신 `currentMission.needsVictoryCode`(true/false)와 화면이 먼저 확인할 `currentMission.victoryCodeCheck`(T196, [TOURNAMENT_SCENARIO.md](TOURNAMENT_SCENARIO.md) 13.5)만 나간다. 캠페인의 마지막 미션(숫자 미션 수에 이번 승리로 닿는 미션)에는 넣지 않는다. 확인 순서와 오류는 [TOURNAMENT_SCENARIO.md](TOURNAMENT_SCENARIO.md) 13.5와 같다(`victory_code_required`, `bad_victory_code`, 패배 보고와 `debugWin`은 코드 없이).
 
 ### 승리 코드의 트리거 (T192)
 
-- 모든 승리 방식(섬멸, 시한 버티기, 기습, 자원 확보, 암살, 동맹 구원, 3파전, 유격, 스타리그 gg)의 승리 트리거가 같은 순서로 끝난다: 승리 스위치(99번)를 켜고, 카운트다운이 있는 미션은 타이머를 멈추고, 그 방식의 승리 문구를 띄운 뒤, "다음 진행을 위한 승리 코드 : 9907"을 5번(매번 gg의 '삐빅' 소리, 2초 간격) 띄우고 Victory. 스타리그는 gg와 캐스터 문구가 끝난 뒤에 띄운다.
+- 모든 승리 방식(섬멸, 시한 버티기, 기습, 자원 확보, 암살, 동맹 구원, 3파전, 유격, 스타리그 gg)의 승리 트리거가 같은 순서로 끝난다: 승리 스위치(99번)를 켜고, 카운트다운이 있는 미션은 타이머를 멈추고, 그 방식의 승리 문구를 띄운 뒤, 승리 코드를 5번(매번 gg의 '삐빅' 소리, 2초 간격) 띄우고 Victory. 한 번은 두 줄이고 순번이 1/5부터 5/5까지 바뀐다(T196): "승리 코드 알림(1/5) : 9907" / "승리 코드를 기록해두거나 기억하세요." T196 전에 만든 맵의 한 줄 문구("다음 진행을 위한 승리 코드 : 9907")도 `victory-code`와 `check-mission`이 읽는다. 스타리그는 gg와 캐스터 문구가 끝난 뒤에 띄운다.
 - 승리 스위치가 켜지면 다른 트리거(패배, 시간 초과, 증원, 드랍, 기지, 경고 문구)는 돌지 않는다. 승리 트리거끼리도 하나만 돈다. 조건이 16개 꽉 찬 트리거(빈 자리에 건물을 짓는 것)와 시작 트리거(Always만)는 제외한다.
 - 코드는 브리핑, 임무 목표, 맵 이름·설명에 넣지 않는다. 최종 미션에는 코드 줄이 없다.
-- `check-mission`이 이것을 점검하고, `ScxTool victory-code <미션.scx>`가 코드와 승리 트리거마다의 모양을 JSON으로 보여 준다.
+- `check-mission`이 이것(순번이 차례대로인지도)을 점검하고, `ScxTool victory-code <미션.scx>`가 코드와 승리 트리거마다의 모양을 JSON으로 보여 준다.
 
 ---
 

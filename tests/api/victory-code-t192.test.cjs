@@ -79,8 +79,10 @@ function checkWins(scx, code, label) {
     const v = t.acts.findIndex(a => a.type === 1);
     const lines = t.acts.map((a, i) => ({ a, i })).filter(({ a }) => a.type === 9 && /승리 코드/.test(str(s, a.text)));
     assert.equal(lines.length, code ? TIMES : 0, `${label}: ${lines.length} code lines`);
-    for (const { a, i } of lines) {
-      assert.equal(str(s, a.text).replace(/[\x01-\x1f]/g, ""), `다음 진행을 위한 승리 코드 : ${code}`, label);
+    for (const [k, { a, i }] of lines.entries()) {
+      // T196: two lines, counted 1/5 to 5/5
+      assert.equal(str(s, a.text).replace(/[\x01-\x1f]/g, ""), `승리 코드 알림(${k + 1}/${TIMES}) : ${code}승리 코드를 기록해두거나 기억하세요.`, label);
+      assert.ok(str(s, a.text).includes("\r\n"), `${label}: one showing, two lines`);
       assert.ok(i < v, `${label}: a code line after the Victory`);
       assert.equal(t.acts[i - 1].type, 8, `${label}: no sound before the code`);
       assert.equal(str(s, t.acts[i - 1].wav), BEEP, label);
@@ -116,7 +118,7 @@ async function download(user, url, name) {
 // No answer carries the code: no victoryCode anywhere, and not the code's line.
 function noCode(text, code, label) {
   assert.ok(!/"victoryCode"/i.test(text), `${label}: victoryCode in an answer`);
-  assert.ok(!text.includes(`승리 코드 : ${code}`), `${label}: the code's line in an answer`);
+  assert.ok(!text.includes(`승리 코드 : ${code}`) && !text.includes(`/${TIMES}) : ${code}`), `${label}: the code's line in an answer`);
 }
 
 async function startWar(user, scenarioId, race, limit) {

@@ -221,8 +221,12 @@ public static partial class CampaignServer
         var gifts = match.Strength.Gifts.Where(g => g.AtSeconds > 0 && g.UnitId is >= 0 and < 228 && g.Count > 0)
             .Select(g => new MissionSpecBuilder.GiftSpec { AtSeconds = (uint)g.AtSeconds, UnitId = (ushort)g.UnitId, Count = g.Count }).ToList();
         var spec = LadderMatch.Spec(baseMapFile, fileName, title, race, playerStart, match.Opponent.Race, opponentStart, builtLevel,
-            match.Strength.Style, who, gifts, TournamentBriefing.Objectives(def, route, match), match.Strength.DropEverySeconds);
+            match.Strength.Style, who, gifts, TournamentBriefing.Objectives(def, route, match, races: true), match.Strength.DropEverySeconds);
         spec.Briefing.Steps = TournamentBriefing.ToSteps(def, route, match);
+        // T196: the game's map list shows the match's map and the match with its pairing; the opponent's strength stays in
+        // the spec's description (and the log), out of the map
+        spec.MapName = TournamentBriefing.MapName(def, match);
+        spec.MapDescription = TournamentBriefing.MapDescription(def, route, match);
         return spec;
     }
 
@@ -255,6 +259,7 @@ public static partial class CampaignServer
             // T192: a new file, a new code; none in the route's last match (the title: nothing follows it)
             spec.VictoryCode = route.Matches[^1].Id == match.Id ? 0 : NewVictoryCode();
             mission.VictoryCode = KeptVictoryCode(spec.VictoryCode, fileMade: true);
+            mission.VictoryCodeCheck = VictoryCodeCheck.Of(mission.VictoryCode);   // T196: made once, kept with it
             string? deployDir = null;
             if (!IsOnlineCloudMode)
             {
@@ -397,7 +402,8 @@ public static partial class CampaignServer
                     {
                         state.CurrentMission.FileName, state.CurrentMission.DownloadUrl, state.CurrentMission.ScxSizeBytes, state.CurrentMission.BaseMap,
                         state.CurrentMission.Simulated, state.CurrentMission.DeployPath, state.CurrentMission.DeployWarning, state.CurrentMission.GeneratedAtUtc,
-                        state.CurrentMission.NeedsVictoryCode   // T192: the result must bring the code the match shows after the win
+                        state.CurrentMission.NeedsVictoryCode,   // T192: the result must bring the code the match shows after the win
+                        state.CurrentMission.VictoryCodeCheck    // T196: for the page to check the code before it asks the server
                     },
                     // T162: what the mission's briefing shows, from the data (the same for every attempt)
                     briefing = state.CurrentMission == null ? null : new

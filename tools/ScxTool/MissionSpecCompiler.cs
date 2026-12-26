@@ -512,6 +512,10 @@ public static class MissionSpecCompiler
             MissionId = missionId,
             Title = missionTitle,
             Description = missionDesc,
+            // T196: the game's map list shows the city and its brief (no type, difficulty, hero or effects); the mission's
+            // own description when the scenario has no brief for it
+            MapName = string.IsNullOrWhiteSpace(offer.NodeName) ? null : offer.NodeName.Trim(),
+            MapDescription = string.IsNullOrWhiteSpace(defNode?.Brief) || string.IsNullOrWhiteSpace(offer.NodeName) ? null : defNode.Brief.Trim(),
             OutputFile = outputFileName,
             MissionType = mType,
             BaseMap = baseMap,
