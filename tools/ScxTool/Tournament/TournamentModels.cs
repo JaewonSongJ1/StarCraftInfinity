@@ -248,6 +248,8 @@ public sealed class TournamentMissionRuntime
     /// made before). Never in an answer (see CurrentMissionRuntime.VictoryCode).</summary>
     public int? VictoryCode { get; set; }
     public bool NeedsVictoryCode => MissionSpecBuilder.IsVictoryCode(VictoryCode ?? 0);
+    /// <summary>T196: see CurrentMissionRuntime.VictoryCodeCheck.</summary>
+    public VictoryCodeCheck? VictoryCodeCheck { get; set; }
 }
 
 public sealed class TournamentHistoryEntry

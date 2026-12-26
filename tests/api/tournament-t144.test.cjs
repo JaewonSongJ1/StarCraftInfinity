@@ -52,14 +52,20 @@ const STAGES = {
   Protoss: ["16강 B조 3경기", "8강 A조 2경기", "4강 A조", "결승 1세트", "결승 2세트", "결승 3세트"]
 };
 const mapName = id => DATA.tournament.maps.find(x => x.id === id).name;
-const casterLine = (race, i) => {
-  const m = DATA.routes[race].matches[i];
-  return `캐스터: 코카콜라 스타리그 ${STAGES[race][i]}, ${DATA.routes[race].player} 선수와 ${m.opponent.name} 선수의 경기를 ${mapName(m.map)}에서 지금부터 시작하겠습니다!`;
+// T196: the game's copy puts the races after the names ("임요환(T)"); the web's copy (the tournament view) does not
+const RACE_MARK = { Terran: "(T)", Protoss: "(P)", Zerg: "(Z)" };
+const marks = (race, i, races) => races ? [RACE_MARK[race], RACE_MARK[DATA.routes[race].matches[i].opponent.race]] : ["", ""];
+const casterLine = (race, i, races = false) => {
+  const m = DATA.routes[race].matches[i], [me, them] = marks(race, i, races);
+  return `캐스터: 코카콜라 스타리그 ${STAGES[race][i]}, ${DATA.routes[race].player}${me} 선수와 ${m.opponent.name}${them} 선수의 경기를 ${mapName(m.map)}에서 지금부터 시작하겠습니다!`;
 };
-const objectives = (race, i) => [
-  `코카콜라 스타리그 ${STAGES[race][i]} ${DATA.routes[race].player}(당신) vs ${DATA.routes[race].matches[i].opponent.name}`,
-  "상대에게 GG를 받아내고 승리하세요."
-];
+const objectives = (race, i, races = false) => {
+  const [me, them] = marks(race, i, races);
+  return [
+    `코카콜라 스타리그 ${STAGES[race][i]} ${DATA.routes[race].player}${me}(당신) vs ${DATA.routes[race].matches[i].opponent.name}${them}`,
+    "상대에게 GG를 받아내고 승리하세요."
+  ];
+};
 
 async function startServer(name, { online = false, supabase = false, keep = false, env: extraEnv = {} } = {}) {
   const ws = path.join(LOCAL_WS, "..", `ws-${name}`);
@@ -541,10 +547,10 @@ test("the match's briefing is the caster's one line with no portrait for 30 seco
   // the whole texts, as verify lists the briefing (dump-briefing cuts them at 50 characters)
   const v = spawnSync("dotnet", [SCXTOOL, "verify", file], { encoding: "utf8" });
   const brief = v.stdout.split(/\r?\n/).map(l => l.replace(/[\x01-\x1f]/g, ""));
-  assert.ok(brief.some(l => /\] Text\(30000ms\): /.test(l) && l.endsWith(`): ${casterLine("Terran", 0)}`)), "the caster's line, 30 seconds (T170)");
+  assert.ok(brief.some(l => /\] Text\(30000ms\): /.test(l) && l.endsWith(`): ${casterLine("Terran", 0, true)}`)), "the caster's line, 30 seconds (T170)");
   // T170: the briefing waits as long as the text shows (a briefing Wait counts real milliseconds), past the 20-second cap of other briefings
   assert.ok(brief.some(l => /\] Wait\(30000ms\)$/.test(l)), "no 30-second wait");
-  assert.ok(brief.some(l => l.endsWith(`MissionObjectives: ${objectives("Terran", 0).join(" / ")}`)), "the objectives");
+  assert.ok(brief.some(l => l.endsWith(`MissionObjectives: ${objectives("Terran", 0, true).join(" / ")}`)), "the objectives");
   // the game shows the same objectives string; the defeat line is gone
   assert.ok(/SetMissionObjectives/.test(v.stdout));
   assert.doesNotMatch(v.stdout, /건물이 모두 파괴되면/);

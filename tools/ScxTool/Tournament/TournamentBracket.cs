@@ -211,6 +211,18 @@ public static class TournamentBracket
         return null;
     }
 
+    /// <summary>
+    /// T196: whether the bracket names the match's opponent in the first seat (a) and the player in the second, after the
+    /// route's edits (replace, realSeat): the map list writes the pairing in the bracket's order.
+    /// </summary>
+    public static bool OpponentSeatedFirst(TournamentDefinition def, TournamentRoute route, TournamentMatch match)
+    {
+        var view = View(def, route, _ => false, null, "", champion: true);
+        if (view?["stages"] is not JsonArray stages || SeatCell(stages, match.BracketRef) is not JsonObject seat) return false;
+        string a = Str(seat["a"]), b = Str(seat["b"]);
+        return a == match.Opponent.Name && b != match.Opponent.Name || b == route.Player && a != route.Player;
+    }
+
     /// <summary>The cell whose a/b seats a match: the game itself, or the series of a set.</summary>
     private static JsonObject? SeatCell(JsonArray stages, string cref)
     {

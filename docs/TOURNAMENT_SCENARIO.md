@@ -143,6 +143,8 @@ bracket.stages[]:
 - 미션 목표(브리핑과 게임 안 둘 다) 두 줄. "건물이 모두 파괴되면 패배" 줄은 없다(패배 조건은 그대로).
   - `코카콜라 스타리그 16강 A조 5경기 임요환(당신) vs 김신덕`
   - `상대에게 GG를 받아내고 승리하세요.`
+- 종족 표시(T196): 미션 파일의 게임 안 브리핑과 목표는 선수 이름 뒤에 종족을 붙인다: "임요환(T) 선수와 김신덕(Z) 선수의 경기를", "임요환(T)(당신) vs 김신덕(Z)". 응답의 `currentMatch.briefing`(웹이 보여 주는 것)에는 붙이지 않는다(화면이 스스로 붙인다, T197). gg 채팅의 게임 아이디와 이긴 뒤의 캐스터 문구에는 붙이지 않는다.
+- 맵 고르기 화면(T196): 맵 이름은 경기 맵 이름(`maps[].name`), 설명은 두 줄 "코카콜라 스타리그 16강 A조 5경기" / "임요환(T) vs 김신덕(Z)". 두 이름의 순서는 대진표(경로 수정을 적용한 칸의 a, b)와 같다. 상대 세기는 spec의 `description`에만 남는다.
 - 미션 제목도 경기 이름이다.
 - 캐스터 한 줄은 브리핑 화면에 **30초** 보인다(T170, `TournamentBriefing.CasterLineMs`). 플레이어가 "시작"을 누르면 바로 넘어간다. 다른 브리핑의 글 길이 규칙(최대 20초, `BriefingTiming`)은 그대로다. 브리핑 트리거의 글 시간과 Wait는 게임 속도와 상관없는 실제 밀리초다.
 - 브리핑과 목표는 같은 함수(`TournamentBriefing`)로 만든다. 확인용으로 `ScxTool build-tournament-match <workspace> <scenarioId> <race> <matchId> <outDir> <outFile> [title]`이 서버와 같은 미션을 만든다.
@@ -286,7 +288,7 @@ tournament: {
       strength: { tier, style, builtLevel },  // builtLevel = 실제로 만든 단계(빌더는 1~8, T142)
       attempt,                              // 몇 번째 도전인가(1부터)
       matchArgs: { playerName, opponentName, opponentGameId, decidesTitle },   // 13.9
-      mission: { fileName, downloadUrl, scxSizeBytes, baseMap, simulated, deployPath, deployWarning, generatedAtUtc, needsVictoryCode },   // T192: 결과 보고에 승리 코드가 필요한가
+      mission: { fileName, downloadUrl, scxSizeBytes, baseMap, simulated, deployPath, deployWarning, generatedAtUtc, needsVictoryCode, victoryCodeCheck },   // T192: 결과 보고에 승리 코드가 필요한가, T196: 화면이 먼저 확인할 값
       briefing: { line, objectives: [2줄] }   // T162: 미션의 캐스터 한 줄과 목표(8절). 미션이 없으면 null
     },
     ending: null | { text, finePrint, art: {note, file} },   // 우승했을 때만. finePrint는 null일 수 있다
@@ -315,6 +317,7 @@ tournament: {
 `POST /api/tournament/report` `{ scenarioId, outcome: "victory", victoryCode?, replayBase64?, replayFileName? }`
 
 - **승리 코드(T192)**: 경기 파일은 이긴 뒤 Victory 전에 4자리 승리 코드를 5번 띄운다(gg와 캐스터 문구 다음). `mission.needsVictoryCode`가 true이면 보고에 그 코드(`victoryCode`, 문자열 4자리)가 있어야 한다. 없으면 400 `victory_code_required`, 틀리면 400 `bad_victory_code`이고 아무것도 바뀌지 않는다. 로그인 확인 뒤, 리플레이를 읽거나 저장하기 전에 확인한다. 마지막 경기(우승이 걸린 경기)와 T192 전에 만든 경기는 코드가 없고(`needsVictoryCode: false`) 지금처럼 받는다. 디버그 모드의 `?debugWin=true`는 코드 없이 된다. 코드는 진행 저장에만 있고 어떤 응답에도 나가지 않는다.
+- **빠른 확인 값(T196)**: `needsVictoryCode`가 있는 자리(전쟁 `worldState.currentMission`, 스타리그 `progress.currentMatch.mission`)에 `victoryCodeCheck: { salt, iterations, hash }`가 함께 있다. PBKDF2-HMAC-SHA256, 비밀번호는 코드 4자리 문자열(ASCII), salt는 미션마다 무작위 16바이트(base64), iterations 200000, hash 32바이트(base64). 미션을 만들 때 한 번 계산해 진행과 함께 저장한다. 코드가 없는 미션과 T196 전에 만든 미션은 null이다. 화면은 이것으로 틀린 코드를 서버에 묻기 전에 알려 줄 뿐이고, 서버의 코드 확인은 그대로다.
 
 - 경기 기록(시간, APM)은 전쟁 타입처럼 읽는다: 올린 리플레이, 없으면 로컬의 LastReplay.rep, 디버그 모드의 `?debugWin=true`는 모의 승리. 리플레이가 미션보다 오래되었으면 409 `notPlayed`.
 - **이겼을 때**: 그 경기를 이긴 것으로 적고 다음 경기의 미션과 브리핑을 만든다. 응답 `action: "next_match"`.

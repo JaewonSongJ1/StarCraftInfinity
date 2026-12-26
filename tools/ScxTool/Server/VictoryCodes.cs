@@ -5,6 +5,30 @@ using System.Text.Json.Nodes;
 
 namespace ScxTool;
 
+/// <summary>
+/// T196: what the page checks a typed victory code against before it asks the server (handoff T196 "약속"):
+/// PBKDF2-HMAC-SHA256 of the code's four ASCII digits with a random 16-byte salt, 200000 iterations, 32 bytes. Made once
+/// with the mission and kept with it. The code itself never leaves the server, and the server still checks it.
+/// </summary>
+public sealed class VictoryCodeCheck
+{
+    public const int SaltBytes = 16, HashBytes = 32, DefaultIterations = 200000;
+    public string Salt { get; set; } = "";
+    public int Iterations { get; set; }
+    public string Hash { get; set; } = "";
+
+    /// <summary>The check of a code (1000-9999), with a new salt; null for none.</summary>
+    public static VictoryCodeCheck? Of(int? code)
+    {
+        if (!MissionSpecBuilder.IsVictoryCode(code ?? 0)) return null;
+        byte[] salt = RandomNumberGenerator.GetBytes(SaltBytes);
+        return new VictoryCodeCheck { Salt = Convert.ToBase64String(salt), Iterations = DefaultIterations, Hash = Convert.ToBase64String(Derive(code!.Value.ToString(), salt, DefaultIterations)) };
+    }
+
+    public static byte[] Derive(string code, byte[] salt, int iterations) =>
+        Rfc2898DeriveBytes.Pbkdf2(System.Text.Encoding.ASCII.GetBytes(code), salt, iterations, HashAlgorithmName.SHA256, HashBytes);
+}
+
 // T192: the victory code: four digits the mission file shows after the win, which the result must bring.
 public static partial class CampaignServer
 {
