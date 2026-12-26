@@ -14,6 +14,12 @@ public static partial class MissionSpecBuilder
         public string MissionId { get; set; } = "";
         public string Title { get; set; } = "";
         public string Description { get; set; } = "";
+        /// <summary>T196: the map's name and description in the game's map list (SPRP), when they differ from the mission's
+        /// title and description (which the web shows): a war mission's city and its brief, a tournament match's map and
+        /// the match. Null: the title and description, as before. Kept as written (no HidePositions): they describe the
+        /// place, not where a force starts.</summary>
+        public string? MapName { get; set; }
+        public string? MapDescription { get; set; }
         public string OutputFile { get; set; } = "";
         /// <summary>T184, test maps only: the countdown timer at the top shows the game time (minutes) for this long; 0 none.</summary>
         public int TestClockMinutes { get; set; }

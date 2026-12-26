@@ -120,6 +120,45 @@ function tournamentRaceOf(tour, name) {
   return null;
 }
 
+// "(T)" / "(P)" / "(Z)" after a player's name (T197), the one race mark on the bracket and the match panel. "" when
+// the race is not known.
+function tournamentRaceTag(tour, name) {
+  const r = tournamentRaceOf(tour, name);
+  return r && TOURNAMENT_RACE_LETTER[r] ? `(${TOURNAMENT_RACE_LETTER[r]})` : "";
+}
+
+function tournamentNameWithRace(tour, name) {
+  return name ? `${name}${tournamentRaceTag(tour, name)}` : "";
+}
+
+// A name with its race mark as HTML, the name in its race's colour.
+function tnNameRaceHtml(tour, name) {
+  if (!name) return "";
+  const color = TOURNAMENT_RACE_COLOR[tournamentRaceOf(tour, name)] || "inherit";
+  return `<span class="tn-name" style="color:${color}">${tnEsc(tournamentNameWithRace(tour, name))}</span>`;
+}
+
+// The two players of the current match in the bracket's order (a, b), else the player and the opponent.
+function tournamentCurrentPair(tour) {
+  const p = tour && tour.progress;
+  const cm = p && p.currentMatch;
+  if (!cm) return [];
+  const me = p.player ? p.player.name : "";
+  const opp = cm.opponent ? cm.opponent.name : "";
+  const fits = x => x && x.a && x.b && [x.a, x.b].includes(me) && (!opp || [x.a, x.b].includes(opp));
+  for (const st of ((tour.bracket && tour.bracket.stages) || [])) {
+    for (const g of (st.groups || [])) {
+      const games = [...(g.games || []), ...((g.rematch && g.rematch.games) || [])];
+      const cur = games.find(x => x && x.status === "current" && fits(x));
+      if (cur) return [cur.a, cur.b];
+    }
+    for (const s of (st.series || [])) {
+      if (fits(s) && (s.status === "current" || (s.sets || []).some(x => x && x.status === "current"))) return [s.a, s.b];
+    }
+  }
+  return [me, opp].filter(Boolean);
+}
+
 function tournamentIsExcluded(tour, name) {
   if (!tour || !name || !Array.isArray(tour.entrants)) return false;
   const e = tour.entrants.find(x => x && x.name === name);
@@ -176,16 +215,12 @@ const TN_ROW_H = 21, TN_HD_H = 20;
 const tnBoxH = n => TN_HD_H + n * TN_ROW_H + 5;
 const tnRowMid = (box, k) => box.y + TN_HD_H + k * TN_ROW_H + TN_ROW_H / 2 - 0.5;
 
-function tnRaceChipSvg(tour, x, y, name) {
-  if (!name) return "";
-  if (tournamentIsExcluded(tour, name)) {
-    return `<g class="rc"><rect x="${x}" y="${y}" width="14" height="14" rx="2" fill="none" stroke="#5a4a47" stroke-dasharray="2 2"/></g>`;
-  }
-  const r = tournamentRaceOf(tour, name);
-  if (!r || !TOURNAMENT_RACE_COLOR[r]) {
-    return `<g class="rc"><rect x="${x}" y="${y}" width="14" height="14" rx="2" fill="#3a2a28"/></g>`;
-  }
-  return `<g class="rc"><rect x="${x}" y="${y}" width="14" height="14" rx="2" fill="${TOURNAMENT_RACE_COLOR[r]}"/><text x="${x + 7}" y="${y + 10.5}" text-anchor="middle">${TOURNAMENT_RACE_LETTER[r]}</text></g>`;
+// The race mark after a name in the bracket (T197, in place of the coloured square before it): "(T)" in the race's colour.
+function tnRaceTagSvg(tour, name) {
+  const tag = tournamentRaceTag(tour, name);
+  if (!tag) return "";
+  const color = tournamentIsExcluded(tour, name) ? "#7d6f6b" : TOURNAMENT_RACE_COLOR[tournamentRaceOf(tour, name)];
+  return `<tspan class="rc" fill="${color}">${tag}</tspan>`;
 }
 
 function tnBoxSvg(tour, b) {
@@ -202,8 +237,7 @@ function tnBoxSvg(tour, b) {
       return;
     }
     s += `<g class="row ${b.rowCls(n)}"><rect class="row-bg" x="${b.x + 4}" y="${ry}" width="${b.w - 8}" height="${TN_ROW_H - 1}" rx="2"/>`
-      + tnRaceChipSvg(tour, b.x + 9, ry + 3, n)
-      + `<text class="nm" x="${b.x + 30}" y="${ry + 14.5}">${tnEsc(n)}</text>`
+      + `<text class="nm" x="${b.x + 11}" y="${ry + 14.5}">${tnEsc(n)}${tnRaceTagSvg(tour, n)}</text>`
       + (b.score && b.score[k] != null ? `<text class="nm sc" x="${b.x + b.w - 12}" y="${ry + 14.5}" text-anchor="end">${tnEsc(b.score[k])}</text>` : "")
       + `</g>`;
   });
@@ -307,7 +341,7 @@ function buildTournamentBracketSvg(tour) {
     svg += `<g class="trophy" transform="translate(${cx - 20} ${ty})">${TN_TROPHY(champ ? "#e6c675" : "#4a2f2c")}</g>`;
     svg += `<text class="champ-lb" x="${cx}" y="${ty + 54}" text-anchor="middle">${tnEsc(t("tn_champion_label"))}</text>`;
     svg += champ
-      ? `<text class="champ-nm" x="${cx}" y="${ty + 74}" text-anchor="middle">${tnEsc(champ)}</text>`
+      ? `<text class="champ-nm" x="${cx}" y="${ty + 74}" text-anchor="middle">${tnEsc(champ)}${tnRaceTagSvg(tour, champ)}</text>`
       : `<rect class="champ-slot" x="${cx - 46}" y="${ty + 60}" width="92" height="18" rx="2"/>`;
     if (champ) svg += `<path class="link${champ === P ? " me" : ""}" d="M${cx} ${fb.y} V${ty + 80}"/>`;
   }
@@ -632,8 +666,7 @@ function renderTournamentInspector(sc, tour, showEnding) {
         <div class="insp-complete-kicker">${tnEsc(t("tn_champion_kicker"))}</div>
         <div class="insp-title insp-complete-title">${tnEsc(t("tn_champion_title", { name: info.endingName || info.name || sc.name }))}</div>
         <div class="insp-sub-row">
-          <img class="insp-race-icon" src="${getRaceIcon(race)}" alt="" />
-          <div class="insp-sub"><span class="insp-owner-label">${tnEsc(t("tn_champion_who"))} : </span><span style="color:${TOURNAMENT_RACE_COLOR[race] || "inherit"}">${tnEsc(p.player ? p.player.name : "")}</span></div>
+          <div class="insp-sub"><span class="insp-owner-label">${tnEsc(t("tn_champion_who"))} : </span><span style="color:${TOURNAMENT_RACE_COLOR[race] || "inherit"}">${tnEsc(p.player ? tournamentNameWithRace(tour, p.player.name) : "")}</span></div>
         </div>
         <div class="insp-section insp-complete-result">
           <div class="insp-section-head"><span class="insp-section-label">${tnEsc(t("tn_result_label"))}</span></div>
@@ -661,13 +694,12 @@ function renderTournamentInspector(sc, tour, showEnding) {
     el.innerHTML = `<div class="insp-title">${tnEsc(t("tn_mission_missing_title"))}</div>`;
     return;
   }
-  const opp = cm.opponent || {};
-  const oppColor = TOURNAMENT_RACE_COLOR[opp.race] || "inherit";
+  // The match as the bracket has it (T197): "조정현(T) vs 홍진호(Z)".
+  const pair = tournamentCurrentPair(tour);
   el.innerHTML = `
     <div class="insp-title">${tnEsc(tournamentMatchLabel(tour))}</div>
     <div class="insp-sub-row">
-      ${opp.race ? `<img class="insp-race-icon" src="${getRaceIcon(opp.race)}" alt="" />` : ""}
-      <div class="insp-sub"><span class="insp-owner-label">${tnEsc(t("tn_opponent"))} : </span><span style="color:${oppColor}">${tnEsc(opp.name)}</span></div>
+      <div class="insp-sub tn-match-pair" id="tournamentMatchPair">${pair.map(n => tnNameRaceHtml(tour, n)).join(" <span class=\"tn-vs\">vs</span> ")}</div>
     </div>
     <div class="insp-section insp-lore">
       <div class="insp-section-head"><span class="insp-section-label">${tnEsc(t("tn_match_info"))}</span></div>

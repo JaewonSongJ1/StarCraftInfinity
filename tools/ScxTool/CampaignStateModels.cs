@@ -478,6 +478,9 @@ public sealed class CurrentMissionRuntime
     public int? VictoryCode { get; set; }
     /// <summary>T192: whether the result of this mission must bring its victory code (for the screen).</summary>
     public bool NeedsVictoryCode => MissionSpecBuilder.IsVictoryCode(VictoryCode ?? 0);
+    /// <summary>T196: what the page checks a typed code against before it asks the server (made with the mission, kept with
+    /// it); null with no code or in missions made before. The server still checks the code itself.</summary>
+    public VictoryCodeCheck? VictoryCodeCheck { get; set; }
 }
 
 public sealed class MissionHistoryEntry

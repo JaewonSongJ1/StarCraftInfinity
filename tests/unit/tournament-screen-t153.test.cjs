@@ -214,14 +214,16 @@ test("the bracket before the first match: player row, current match, opponent, e
   // no links before anyone went up; no scores when no set is shown
   assert.equal((svg.match(/class="link/g) || []).length, 0);
   assert.equal(svg.includes('class="nm sc"'), false);
-  // excluded entrant: dim italic row with a dashed chip; a race from entrants colours the chip
+  // excluded entrant: dim italic row, its race mark dim too; a race from entrants colours the "(Z)" after the name (T197)
   assert.ok(/class="row x"/.test(svg));
-  assert.ok(svg.includes('stroke-dasharray="2 2"'));
-  assert.ok(svg.includes('fill="#a855f7"'));
+  assert.ok(svg.includes('>기록 제외<tspan class="rc" fill="#7d6f6b">(Z)</tspan></text>'));
+  assert.ok(svg.includes('<tspan class="rc" fill="#a855f7">(Z)</tspan>'));
+  // one race mark per name: no coloured square before it any more
+  assert.equal(svg.includes('<g class="rc">'), false);
   // a seated series whose sets are not shown yet has no score either (0:0 would read as a result)
   app.run(`T0.bracket.stages[2].series[0].a = "임요환"; T0.bracket.stages[2].series[0].b = "조정현"`);
   const seated = String(app.run("buildTournamentBracketSvg(T0)"));
-  assert.ok(seated.includes(">조정현</text>"));
+  assert.ok(seated.includes('>조정현<tspan class="rc" fill="#3b82f6">(T)</tspan></text>'));
   assert.equal(seated.includes('class="nm sc"'), false);
   // nothing the bracket must not carry: dates, maps
   assert.equal(svg.includes("2001-07-13"), false);
@@ -231,9 +233,9 @@ test("the bracket without entrants keeps known races and greys the rest", () => 
   const app = loadReady();
   app.run(`var T1 = ${JSON.stringify(tournament({ entrants: false }))}`);
   const svg = String(app.run("buildTournamentBracketSvg(T1)"));
-  assert.ok(svg.includes('fill="#3b82f6"'));                  // the player (races.Terran)
-  assert.ok(svg.includes('fill="#a855f7"'));                  // the opponent (currentMatch)
-  assert.ok(svg.includes('fill="#3a2a28"'));                  // unknown: grey chip
+  assert.ok(svg.includes('>임요환<tspan class="rc" fill="#3b82f6">(T)</tspan>'));    // the player (races.Terran)
+  assert.ok(svg.includes('<tspan class="rc" fill="#a855f7">(Z)</tspan>'));          // the opponent (currentMatch)
+  assert.ok(svg.includes(">이창훈</text>"));                                         // unknown: no mark
   assert.equal(app.run(`tournamentRaceOf(T1, "박정석")`), "Protoss");
   assert.equal(app.run(`tournamentRaceOf(T1, "이창훈")`), null);
 });
@@ -244,7 +246,8 @@ test("the champion bracket: the player's path in race colour, scores, the champi
   const svg = String(app.run("buildTournamentBracketSvg(T2)"));
   assert.equal(svg.includes('class="box now"'), false);
   assert.ok(svg.includes('<text class="champ-nm"'));
-  assert.ok(svg.includes(">임요환</text>"));
+  assert.ok(svg.includes('>임요환<tspan class="rc" fill="#3b82f6">(T)</tspan></text>'));
+  assert.ok(/class="champ-nm"[^>]*>임요환<tspan class="rc" fill="#3b82f6">\(T\)<\/tspan><\/text>/.test(svg));
   // ro16 -> ro8 -> semi -> final -> trophy: four links of the player's own
   assert.equal((svg.match(/class="link me"/g) || []).length, 4);
   // the out rows are dim: ro16 A has two that did not go up
@@ -257,8 +260,8 @@ test("inspector and mission panel: match words, no attempt count, server text as
   const app = loadReady();
   app.run(`activeScenarioId = ${JSON.stringify(SC_ID)}; SCENARIOS.push(tournamentScenarioFromListEntry(${JSON.stringify(LIST_ENTRY)}))`);
   app.run(`rememberTournament(${JSON.stringify(SC_ID)}, ${JSON.stringify(tournament())}); renderTournamentRoom(getScenario())`);
-  assert.equal(app.el("missionBannerTitle").textContent, "16강 A조 경기 미션이 생성되었습니다.");
-  assert.equal(app.el("missionBannerText").textContent, "StarCraft에서 SCInfinity_Starleague2001 폴더의 SL01_Terran_Ro16.scx 을(를) 고르세요. 이긴 뒤 '경기 결과 업데이트'를 눌러 주세요. 졌으면 같은 파일로 다시 하면 됩니다.");
+  assert.equal(app.el("missionBannerTitle").textContent, "16강 A조 경기 미션이 생성되었습니다. 플레이 방법을 참고해주세요.");
+  assert.equal(app.el("missionBannerText").textContent, "승리한 뒤 아래 '경기 결과 업데이트'를 눌러 주세요. 패배하면 동일한 파일로 다시 게임을 시작하시면 됩니다.");
   assert.equal(app.el("wrMissionProgress").textContent, "2001.07.13 · 0 / 6 경기 승리");
   const insp = String(app.el("mapInspector").innerHTML);
   assert.ok(insp.includes("insp-title") && insp.includes("insp-lore"));
@@ -272,13 +275,13 @@ test("inspector and mission panel: match words, no attempt count, server text as
 
   // older progress that kept losses (attempt 3) is drawn the same, without "(n번째 도전)" (T185)
   app.run(`var OLD = ${JSON.stringify(tournament({ attempt: 3 }))}; OLD.progress.losses = 2; rememberTournament(${JSON.stringify(SC_ID)}, OLD); renderTournamentRoom(getScenario())`);
-  assert.equal(app.el("missionBannerTitle").textContent, "16강 A조 경기 미션이 생성되었습니다.");
+  assert.equal(app.el("missionBannerTitle").textContent, "16강 A조 경기 미션이 생성되었습니다. 플레이 방법을 참고해주세요.");
   assert.equal(app.el("btnTournamentReport").hidden, false);
   // English
   app.run(`applyLanguage("en")`);
   app.run(`renderTournamentRoom(getScenario())`);
-  assert.equal(app.el("missionBannerTitle").textContent, "The 16강 A조 match mission is ready.");
-  assert.match(app.el("missionBannerText").textContent, /After you win, click 'Update match result'\. If you lose, just play the same file again\./);
+  assert.equal(app.el("missionBannerTitle").textContent, "The 16강 A조 match mission is ready. See How to Play.");
+  assert.match(app.el("missionBannerText").textContent, /^After you win, click 'Update match result' below\. If you lose, start the game again with the same file\.$/);
 });
 
 test("a won tournament: the champion scene first, then the bracket; no mission panel", () => {
@@ -422,7 +425,7 @@ test("needs_mission: the mission panel offers \"경기 다시 만들기\", which
   assert.deepEqual(body, { scenarioId: SC_ID });
   assert.equal(app.el("btnTournamentBuild").hidden, true);
   assert.equal(app.el("btnTournamentReport").hidden, false);
-  assert.equal(app.el("missionBannerTitle").textContent, "16강 A조 경기 미션이 생성되었습니다.");
+  assert.equal(app.el("missionBannerTitle").textContent, "16강 A조 경기 미션이 생성되었습니다. 플레이 방법을 참고해주세요.");
 });
 
 test("start and report are sent once even when clicked twice before the answer", async () => {
@@ -462,7 +465,7 @@ test("T154: a decided series with a set not shown has no score; a full or runnin
   // semi B: 홍진호 won, set 2 has no record -> would read "1 : 0"
   app.run(`T3.bracket.stages[2].series[1].sets.push({ set: 2, winner: null, status: "unknown" })`);
   const svg = String(app.run("buildTournamentBracketSvg(T3)"));
-  const box = name => { const i = svg.indexOf(`>${name}</text>`); return svg.slice(i, i + 200); };
+  const box = name => { const i = svg.indexOf(`>${name}<tspan`); return svg.slice(i, i + 200); };
   // semi A (2 : 0, both sets shown) keeps its score; semi B shows none
   assert.ok(/4강 A[\s\S]*text-anchor="end">2<\/text>/.test(svg));
   const semiB = svg.slice(svg.indexOf(">4강 B<"), svg.indexOf(">결승<", svg.indexOf(">4강 B<")));

@@ -111,6 +111,9 @@ function syncVictoryCodeUi() {
   const help = document.getElementById("victoryCodeHelp");
   if (help) help.setAttribute("aria-label", t("vc_help_label"));
   if (!tournament && liveCampaignPhase === "ready_to_play") {
+    // First line (T197): "{mission} 미션이 생성되었습니다. 플레이 방법을 참고해주세요." The folder and file are only in the "?".
+    const title = document.getElementById("missionBannerTitle");
+    if (title) title.textContent = warMissionBannerTitle(cur && cur.mission);
     const banner = document.getElementById("missionBannerText");
     if (banner) {
       const text = String(banner.textContent || "").trim();
@@ -122,6 +125,11 @@ function syncVictoryCodeUi() {
   refreshHowToPlayTooltip();
 }
 
+function warMissionBannerTitle(mission) {
+  const name = mission ? String(mission.title || mission.nodeName || "").trim() : "";
+  return name ? t("mission_banner_title_named", { name }) : t("mission_banner_title");
+}
+
 // The result button that is showing now: the tournament's report, or the war's update.
 function pressVisibleResultButton() {
   const sc = getScenario();
@@ -129,21 +137,116 @@ function pressVisibleResultButton() {
   if (btn && !btn.hidden && !btn.disabled) btn.click();
 }
 
+// --- quick code check in the browser (T197, the server side is T196) ---
+// victoryCodeCheck = { salt, iterations, hash }: PBKDF2-HMAC-SHA256 of the 4 digits (ASCII), 32 bytes, base64.
+// It only tells a wrong code early; the server still checks every code it gets.
+const VICTORY_CHECK_MAX_ITERATIONS = 5000000;
+
+function base64ToBytes(b64) {
+  if (typeof b64 !== "string" || !b64) return null;
+  try {
+    const bin = atob(b64);
+    const out = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+    return out;
+  } catch {
+    return null;
+  }
+}
+
+// true: the code is right, false: it is wrong, null: there is nothing to check with or this browser cannot check.
+async function victoryCodeMatchesCheck(code, check) {
+  if (!check || typeof check !== "object") return null;
+  const salt = base64ToBytes(check.salt);
+  const hash = base64ToBytes(check.hash);
+  const iterations = Number(check.iterations);
+  if (!salt || !salt.length || !hash || hash.length !== 32) return null;
+  if (!Number.isInteger(iterations) || iterations < 1 || iterations > VICTORY_CHECK_MAX_ITERATIONS) return null;
+  const subtle = typeof crypto !== "undefined" && crypto && crypto.subtle;
+  if (!subtle) return null;
+  try {
+    const key = await subtle.importKey("raw", new TextEncoder().encode(String(code)), "PBKDF2", false, ["deriveBits"]);
+    const bits = new Uint8Array(await subtle.deriveBits({ name: "PBKDF2", hash: "SHA-256", salt, iterations }, key, 256));
+    if (bits.length !== hash.length) return null;
+    let diff = 0;
+    for (let i = 0; i < bits.length; i++) diff |= bits[i] ^ hash[i];
+    return diff === 0;
+  } catch {
+    return null;
+  }
+}
+
+// One result press at a time, the code check included: a second press while it runs does nothing.
+let resultPressBusy = false;
+// The code the check here last called wrong, with its mission. The check may be an older mission's (progress made in
+// another tab, or an answer that never came back): the same code pressed again right after goes to the server, which
+// knows the mission. Another code or another mission starts over.
+let victoryCheckRejected = null;
+// Set while a code the check here called wrong is on its way: a refusal then reads the server's state again.
+let victoryCheckBypassed = false;
+
 async function onResultPressed(send) {
   if (!victoryCodeNeeded()) {
     await askVictoryThen(send);
     return;
   }
+  if (resultPressBusy) return;
   // Debug mode may go without a code where debugWin is sent (T192): a tournament report always, a war update after
   // "해당 게임 승리". Otherwise all 4 digits come first.
   const sc = getScenario();
   const debugNoCode = isDebugMode && (isTournamentScenario(sc) || debugWinRecorded);
-  if (readVictoryCode().length !== 4 && !debugNoCode) {
+  const code = readVictoryCode();
+  if (code.length !== 4 && !debugNoCode) {
     toast(t("vc_need"));
     focusVictoryCode();
     return;
   }
-  await send();
+  resultPressBusy = true;
+  try {
+    // A wrong code is told here at once (T197): nothing is sent and no busy screen shows. Where debugWin is sent
+    // the server does not look at the code, so neither does this.
+    victoryCheckBypassed = false;
+    if (!debugNoCode) {
+      const cur = currentResultMission();
+      const key = cur ? cur.key : "";
+      const again = !!(victoryCheckRejected && victoryCheckRejected.key === key && victoryCheckRejected.code === code);
+      if (again) {
+        // the second press of the same code: the server decides (T197, review of T196)
+        victoryCheckRejected = null;
+        victoryCheckBypassed = true;
+      } else {
+        const ok = await victoryCodeMatchesCheck(code, cur && cur.mission.victoryCodeCheck);
+        if (ok === false) {
+          victoryCheckRejected = { key, code };
+          toast(t("vc_bad"));
+          focusVictoryCode(true);
+          return;
+        }
+        victoryCheckRejected = null;
+      }
+    }
+    await send();
+  } finally {
+    resultPressBusy = false;
+    victoryCheckBypassed = false;
+  }
+}
+
+// After the server refused a code the check here had called wrong too, the page may hold an older mission: read the
+// server's state again and draw it, so the mission, its file and its check are the server's.
+async function refreshResultStateAfterRefusal() {
+  const sc = getScenario();
+  if (!sc) return;
+  if (isTournamentScenario(sc)) {
+    const got = await fetchTournamentState(sc.id);
+    if (!got || activeScenarioId !== sc.id || activeScreen !== "warroom") return;
+  } else {
+    const applied = await fetchServerScenarioState(sc.id);
+    if (!applied || activeScenarioId !== sc.id || activeScreen !== "warroom") return;
+    const m = getServerScenarioBundle(sc.id)?.worldState?.currentMission;
+    if (m && (m.fileName || m.file)) updateHowToPlayTooltip(getScenarioDeployFolder(sc), m.fileName || m.file);
+  }
+  renderWarRoom(sc);
 }
 
 // A refused code (400 bad_victory_code / victory_code_required): one line, the box focused, nothing else changes.
@@ -158,6 +261,10 @@ function handleVictoryCodeReply(data) {
   }
   toast(t(code === "bad_victory_code" ? "vc_bad" : "vc_need"));
   focusVictoryCode(code === "bad_victory_code");
+  if (code === "bad_victory_code" && victoryCheckBypassed) {
+    victoryCheckBypassed = false;
+    refreshResultStateAfterRefusal().catch(() => {});
+  }
   return true;
 }
 

@@ -113,8 +113,10 @@ public static partial class MissionSpecBuilder
     public const uint VictoryCodeGapMs = 2000, VictoryCodeLeadMs = 2000;
     /// <summary>T192: a victory code is four digits, 1000-9999.</summary>
     public static bool IsVictoryCode(int code) => code is >= 1000 and <= 9999;
-    /// <summary>T192: the line that shows the code (green), as the map writes it.</summary>
-    public static string VictoryCodeText(int code) => $"\x07다음 진행을 위한 승리 코드 : {code}";
+    /// <summary>T196: the n-th of the VictoryCodeTimes showings of the code (from 1), as the map writes it: the count and the
+    /// code (green), and under it what to do with it (white), so the player sees it ends.</summary>
+    public static string VictoryCodeText(int code, int n) =>
+        $"\x07승리 코드 알림({n}/{VictoryCodeTimes}) : {code}\r\n\x04승리 코드를 기록해두거나 기억하세요.";
     /// <summary>Text colour codes of the player colours (red, blue, teal, purple, orange, brown, white, yellow).</summary>
     private static readonly byte[] PlayerTextColors = { 0x08, 0x0E, 0x0F, 0x10, 0x11, 0x15, 0x16, 0x17 };
 
@@ -204,8 +206,8 @@ public static partial class MissionSpecBuilder
         var strx = baseStrx != null
             ? StrxTable.Parse(baseStrx)
             : StrxTable.FromLegacyStr(doc.GetSectionData("STR ") ?? Array.Empty<byte>());
-        int sMapName = strx.Add(spec.Title);
-        int sMapDesc = strx.Add(spec.Description);
+        int sMapName = strx.Add(string.IsNullOrWhiteSpace(spec.MapName) ? spec.Title : spec.MapName);
+        int sMapDesc = strx.Add(string.IsNullOrWhiteSpace(spec.MapDescription) ? spec.Description : spec.MapDescription);
         int sWavBeep = strx.Add(@"sound\Misc\UTmWht00.WAV");
         int sWavAlert = strx.Add(@"sound\Misc\TRescue.wav");
 
@@ -2163,7 +2165,7 @@ public static partial class MissionSpecBuilder
         // T192: every way to win goes through Won: the won switch first (no defeat after it), the timer stopped, the win's
         // own lines and wait, then the victory code five times with the gg's beep (none in a last mission), then Victory.
         int victoryCode = IsVictoryCode(spec.VictoryCode) ? spec.VictoryCode : 0;
-        int sCode = victoryCode > 0 ? strx.Add(VictoryCodeText(victoryCode)) : 0;
+        int[] sCodes = victoryCode > 0 ? Enumerable.Range(1, VictoryCodeTimes).Select(n => strx.Add(VictoryCodeText(victoryCode, n))).ToArray() : Array.Empty<int>();
         int sWavCode = victoryCode > 0 ? strx.Add(GgChatWav) : 0;
         var winTriggers = new HashSet<ChkTrigger>();
         bool countdown = spec.MissionType is "survival" or "timed_raid" or "ally_rescue_defense" && spec.TypeConfig.SurvivalSeconds > 0;
@@ -2178,7 +2180,7 @@ public static partial class MissionSpecBuilder
                 for (int i = 0; i < VictoryCodeTimes; i++)
                 {
                     t.Actions.Add(TriggerAction.PlayWav((uint)sWavCode));
-                    t.Actions.Add(TriggerAction.DisplayText((uint)sCode));
+                    t.Actions.Add(TriggerAction.DisplayText((uint)sCodes[i]));
                     t.Actions.Add(TriggerAction.Wait(VictoryCodeGapMs));
                 }
             }

@@ -213,7 +213,8 @@ public static partial class CampaignServer
                 SlotFactionIds = compiled.SlotFactionIds,
                 GeneratedAtUtc = DateTime.UtcNow.ToString("o"),
                 Status = "ReadyToPlay",
-                VictoryCode = KeptVictoryCode(spec.VictoryCode, !simulateMapBuild)
+                VictoryCode = KeptVictoryCode(spec.VictoryCode, !simulateMapBuild),
+                VictoryCodeCheck = VictoryCodeCheck.Of(KeptVictoryCode(spec.VictoryCode, !simulateMapBuild))   // T196: made once, kept with it
             };
             var targetNodeRt = world.Nodes.FirstOrDefault(n => n.Id.Equals(chosenOffer.NodeId, StringComparison.OrdinalIgnoreCase));
             if (targetNodeRt != null) targetNodeRt.File = fileName;
@@ -450,7 +451,8 @@ public static partial class CampaignServer
                 SlotFactionIds = compiled.SlotFactionIds,
                 GeneratedAtUtc = DateTime.UtcNow.ToString("o"),
                 Status = "ReadyToPlay",
-                VictoryCode = KeptVictoryCode(spec.VictoryCode, !simulateMapBuild)
+                VictoryCode = KeptVictoryCode(spec.VictoryCode, !simulateMapBuild),
+                VictoryCodeCheck = VictoryCodeCheck.Of(KeptVictoryCode(spec.VictoryCode, !simulateMapBuild))   // T196: made once, kept with it
             };
             var tn = world.Nodes.FirstOrDefault(n => n.Id.Equals(chosenOffer.NodeId, StringComparison.OrdinalIgnoreCase));
             if (tn != null) tn.File = fileName;
