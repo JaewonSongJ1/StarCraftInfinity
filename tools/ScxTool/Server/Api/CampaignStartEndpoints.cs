@@ -131,6 +131,7 @@ public static partial class CampaignServer
                 mapTiles: BaseMapTiles(baseMapsDir, pickedBaseMap));
             long aiCompileMs = swStep.ElapsedMilliseconds;
             var spec = compiled.Spec;
+            spec.VictoryCode = WarVictoryCode(world);   // T192: none when the first mission is the last
             var aiResult = compiled.AiCreative;
             // T106, T163: one of the day's missions counts only when the AI made the mission (its script, not the built-in one)
             aiResStart.FinishMission(aiResult.UsedAi && aiResult.ScriptOutcome != "fallback", aiResult.ErrorKind);
@@ -211,7 +212,8 @@ public static partial class CampaignServer
                 AssignedCorners = assignedCorners,
                 SlotFactionIds = compiled.SlotFactionIds,
                 GeneratedAtUtc = DateTime.UtcNow.ToString("o"),
-                Status = "ReadyToPlay"
+                Status = "ReadyToPlay",
+                VictoryCode = KeptVictoryCode(spec.VictoryCode, !simulateMapBuild)
             };
             var targetNodeRt = world.Nodes.FirstOrDefault(n => n.Id.Equals(chosenOffer.NodeId, StringComparison.OrdinalIgnoreCase));
             if (targetNodeRt != null) targetNodeRt.File = fileName;
@@ -377,6 +379,7 @@ public static partial class CampaignServer
                 previousBattleSummary: contextNote,
                 mapTiles: BaseMapTiles(baseMapsDir, pickedBaseMap));
             var spec = compiled.Spec;
+            spec.VictoryCode = WarVictoryCode(world);   // T192: a new file, a new code; none in the campaign's last mission
             var aiResult = compiled.AiCreative;
             // T106, T163: one of the day's missions counts only when the AI made the mission (its script, not the built-in one)
             aiResSw.FinishMission(aiResult.UsedAi && aiResult.ScriptOutcome != "fallback", aiResult.ErrorKind);
@@ -446,7 +449,8 @@ public static partial class CampaignServer
                 AssignedCorners = assignedCorners,
                 SlotFactionIds = compiled.SlotFactionIds,
                 GeneratedAtUtc = DateTime.UtcNow.ToString("o"),
-                Status = "ReadyToPlay"
+                Status = "ReadyToPlay",
+                VictoryCode = KeptVictoryCode(spec.VictoryCode, !simulateMapBuild)
             };
             var tn = world.Nodes.FirstOrDefault(n => n.Id.Equals(chosenOffer.NodeId, StringComparison.OrdinalIgnoreCase));
             if (tn != null) tn.File = fileName;

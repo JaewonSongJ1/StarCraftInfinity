@@ -112,6 +112,13 @@ public static partial class CampaignServer
                 string fallbackRace = MissionSpecCompiler.NormalizeRace(legacyState["playerRace"]?.GetValue<string>() ?? "Terran");
                 (world, _, _) = StrategicMapEngine.InitializeCampaign(workspaceRoot, scDef, fallbackRace, missionLimitRaw, legacyState["enableVoice"]?.GetValue<bool>() ?? false, userId);
             }
+            // T192: a win brings the code the mission showed after it, checked before the replay is read or kept (a wrong
+            // or missing code changes nothing)
+            if (outcome != "defeat" && VictoryCodeRefusal(world?.CurrentMission?.VictoryCode, reqBody, debugWin) is { } codeRefusal)
+            {
+                WriteJson(ctx.Response, 400, codeRefusal);
+                return true;
+            }
 
             var scBaseDef = scDef;
             if (scDef != null) scDef = StrategicMapEngine.ForWorld(workspaceRoot, scDef, world); // T048
@@ -536,6 +543,7 @@ public static partial class CampaignServer
                 mapTiles: BaseMapTiles(baseMapsDir, nextBaseMap));
             long nextAiCompileMs = swNextStep.ElapsedMilliseconds;
             var spec = compiled.Spec;
+            spec.VictoryCode = WarVictoryCode(world);   // T192: none in the campaign's last mission
             var aiResult = compiled.AiCreative;
             // T106, T163: one of the day's missions counts only when the AI made the mission (its script, not the built-in one)
             aiResNext.FinishMission(aiResult.UsedAi && aiResult.ScriptOutcome != "fallback", aiResult.ErrorKind);
@@ -614,7 +622,8 @@ public static partial class CampaignServer
                 AssignedCorners = assignedCorners,
                 SlotFactionIds = compiled.SlotFactionIds,
                 GeneratedAtUtc = DateTime.UtcNow.ToString("o"),
-                Status = "ReadyToPlay"
+                Status = "ReadyToPlay",
+                VictoryCode = KeptVictoryCode(spec.VictoryCode, !simulateMapBuild)
             };
             var tn = world.Nodes.FirstOrDefault(n => n.Id.Equals(chosenOffer.NodeId, StringComparison.OrdinalIgnoreCase));
             if (tn != null) tn.File = newFile;

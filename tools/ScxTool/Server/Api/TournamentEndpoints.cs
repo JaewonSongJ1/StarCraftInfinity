@@ -98,6 +98,12 @@ public static partial class CampaignServer
                 WriteJson(ctx.Response, 403, new { ok = false, error = "디버깅 모드(-debug=True)에서만 사용할 수 있습니다." });
                 return true;
             }
+            // T192: the win brings the code the match showed after it, checked before the replay is read or kept
+            if (VictoryCodeRefusal(state.CurrentMission.VictoryCode, body, debugWin) is { } codeRefusal)
+            {
+                WriteJson(ctx.Response, 400, codeRefusal);
+                return true;
+            }
             var rec = ReadMatchReplay(workspaceRoot, userId, def.Id, body, debugWin, lastReplayPath, state.CurrentMission?.GeneratedAtUtc, match.Id);
             if (rec.Error != null) { WriteJson(ctx.Response, rec.Status, rec.Error); return true; }
 
@@ -246,6 +252,9 @@ public static partial class CampaignServer
         if (!simulated)
         {
             var spec = TournamentMatchSpec(def, route, state.Race, match, found!.Value.File, fileName, starts);
+            // T192: a new file, a new code; none in the route's last match (the title: nothing follows it)
+            spec.VictoryCode = route.Matches[^1].Id == match.Id ? 0 : NewVictoryCode();
+            mission.VictoryCode = KeptVictoryCode(spec.VictoryCode, fileMade: true);
             string? deployDir = null;
             if (!IsOnlineCloudMode)
             {
@@ -387,7 +396,8 @@ public static partial class CampaignServer
                     mission = state.CurrentMission == null ? null : new
                     {
                         state.CurrentMission.FileName, state.CurrentMission.DownloadUrl, state.CurrentMission.ScxSizeBytes, state.CurrentMission.BaseMap,
-                        state.CurrentMission.Simulated, state.CurrentMission.DeployPath, state.CurrentMission.DeployWarning, state.CurrentMission.GeneratedAtUtc
+                        state.CurrentMission.Simulated, state.CurrentMission.DeployPath, state.CurrentMission.DeployWarning, state.CurrentMission.GeneratedAtUtc,
+                        state.CurrentMission.NeedsVictoryCode   // T192: the result must bring the code the match shows after the win
                     },
                     // T162: what the mission's briefing shows, from the data (the same for every attempt)
                     briefing = state.CurrentMission == null ? null : new
