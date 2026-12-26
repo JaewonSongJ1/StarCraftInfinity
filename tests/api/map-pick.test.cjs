@@ -209,7 +209,7 @@ function scxTool(...args) {
   return r.stdout;
 }
 
-// Start-location cells ("S") of `ScxTool preview-base-map`, one cell per 2x2 tiles.
+// Start-location cells ("S") of `ScxTool preview-base-map`, one cell per 2x2 tiles; the neutral start marks ("s", T199) are not counted.
 function previewOf(file) {
   const lines = scxTool("preview-base-map", file).trimEnd().split(/\r?\n/);
   const [, w, h] = lines[0].match(/\((\d+)x(\d+),/);
