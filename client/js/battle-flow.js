@@ -178,6 +178,12 @@ async function victoryCodeMatchesCheck(code, check) {
 
 // One result press at a time, the code check included: a second press while it runs does nothing.
 let resultPressBusy = false;
+// The code the check here last called wrong, with its mission. The check may be an older mission's (progress made in
+// another tab, or an answer that never came back): the same code pressed again right after goes to the server, which
+// knows the mission. Another code or another mission starts over.
+let victoryCheckRejected = null;
+// Set while a code the check here called wrong is on its way: a refusal then reads the server's state again.
+let victoryCheckBypassed = false;
 
 async function onResultPressed(send) {
   if (!victoryCodeNeeded()) {
@@ -199,19 +205,48 @@ async function onResultPressed(send) {
   try {
     // A wrong code is told here at once (T197): nothing is sent and no busy screen shows. Where debugWin is sent
     // the server does not look at the code, so neither does this.
+    victoryCheckBypassed = false;
     if (!debugNoCode) {
       const cur = currentResultMission();
-      const ok = await victoryCodeMatchesCheck(code, cur && cur.mission.victoryCodeCheck);
-      if (ok === false) {
-        toast(t("vc_bad"));
-        focusVictoryCode(true);
-        return;
+      const key = cur ? cur.key : "";
+      const again = !!(victoryCheckRejected && victoryCheckRejected.key === key && victoryCheckRejected.code === code);
+      if (again) {
+        // the second press of the same code: the server decides (T197, review of T196)
+        victoryCheckRejected = null;
+        victoryCheckBypassed = true;
+      } else {
+        const ok = await victoryCodeMatchesCheck(code, cur && cur.mission.victoryCodeCheck);
+        if (ok === false) {
+          victoryCheckRejected = { key, code };
+          toast(t("vc_bad"));
+          focusVictoryCode(true);
+          return;
+        }
+        victoryCheckRejected = null;
       }
     }
     await send();
   } finally {
     resultPressBusy = false;
+    victoryCheckBypassed = false;
   }
+}
+
+// After the server refused a code the check here had called wrong too, the page may hold an older mission: read the
+// server's state again and draw it, so the mission, its file and its check are the server's.
+async function refreshResultStateAfterRefusal() {
+  const sc = getScenario();
+  if (!sc) return;
+  if (isTournamentScenario(sc)) {
+    const got = await fetchTournamentState(sc.id);
+    if (!got || activeScenarioId !== sc.id || activeScreen !== "warroom") return;
+  } else {
+    const applied = await fetchServerScenarioState(sc.id);
+    if (!applied || activeScenarioId !== sc.id || activeScreen !== "warroom") return;
+    const m = getServerScenarioBundle(sc.id)?.worldState?.currentMission;
+    if (m && (m.fileName || m.file)) updateHowToPlayTooltip(getScenarioDeployFolder(sc), m.fileName || m.file);
+  }
+  renderWarRoom(sc);
 }
 
 // A refused code (400 bad_victory_code / victory_code_required): one line, the box focused, nothing else changes.
@@ -226,6 +261,10 @@ function handleVictoryCodeReply(data) {
   }
   toast(t(code === "bad_victory_code" ? "vc_bad" : "vc_need"));
   focusVictoryCode(code === "bad_victory_code");
+  if (code === "bad_victory_code" && victoryCheckBypassed) {
+    victoryCheckBypassed = false;
+    refreshResultStateAfterRefusal().catch(() => {});
+  }
   return true;
 }
 

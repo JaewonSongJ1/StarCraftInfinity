@@ -108,7 +108,7 @@ function loadApp(routes = {}, { noCrypto = false } = {}) {
   run(`var toasts = []; toast = m => toasts.push(String(m)); isDebugMode = false; var busyShown = 0; showBusyOverlay = () => { busyShown++; };
     shouldSendMapSnapshot = () => false; deployTournamentMission = async () => {}; renderWarRoom = () => {}; renderTournamentRoom = () => {};
     var picks = 0; document.getElementById("inputUploadReplay").addEventListener("click", () => { picks++; });
-    window.LocalFolderBridge = { bytesToBase64: () => "QUJD", getStatus: () => ({ connected: false }) };`);
+    window.LocalFolderBridge = { bytesToBase64: () => "QUJD", getStatus: () => ({ connected: false }), scenarioDeployFolder: (id, f) => f || id };`);
   for (const id of ["modalMapsGate", "modalResetScenario", "modalOverwriteConfirm", "modalContinue", "modalTournamentConfirm", "modalAskVictory"]) el(id).hidden = true;
   return { run, el, focusLog, posts, toasts: () => JSON.parse(run("JSON.stringify(toasts)")), busy: () => run("busyShown") };
 }
@@ -346,4 +346,110 @@ test("match panel: the match as the bracket orders it, '김신덕(Z) vs 임요�
   const champ = String(app.el("mapInspector").innerHTML);
   assert.ok(champ.includes(">임요환(T)</span>"));
   assert.equal(champ.includes("insp-race-icon"), false);
+});
+
+// --- the same code pressed again goes to the server (review of T196: the check here may be an older mission's) ---
+
+// Stands in for the server's state reads after a refusal: counts them and puts the server's mission in place.
+function stubStateReads(app, nextWarMission) {
+  app.run(`activeScreen = "warroom"; var stateReads = 0; var renders = 0; renderWarRoom = () => { renders++; };
+    fetchServerScenarioState = async () => { stateReads++; ${nextWarMission ? `WARM = ${JSON.stringify(nextWarMission)};` : ""} return true; };
+    fetchTournamentState = async id => { stateReads++; return getTournament(id); };`);
+}
+
+test("a code the check called wrong, pressed again unchanged: the second press goes to the server", async () => {
+  const app = loadApp({ "/api/complete-mission": BAD });
+  war(app, { id: "M2", fileName: "b.scx", needsVictoryCode: true, victoryCodeCheck: checkFor("4821") });
+  stubStateReads(app);
+  typeCode(app, "1234");
+  app.el("btnUpdateBattlefield").click();
+  await settle(app);
+  assert.equal(app.posts.length, 0, "the first press: told here, nothing sent");
+  assert.equal(app.busy(), 0);
+  app.el("btnUpdateBattlefield").click();
+  await settle(app);
+  assert.equal(app.posts.length, 1, "the second press of the same code: the server decides");
+  assert.equal(app.posts[0].body.victoryCode, "1234");
+  assert.equal(app.toasts().filter(x => x === "승리 코드가 맞지 않습니다.").length, 2, "told here, then by the server");
+  // the server refused it too: its state is read again and drawn
+  await tick(20);
+  assert.equal(app.run("stateReads"), 1);
+  assert.equal(app.run("renders"), 1);
+  // a third press counts from the start again: told here first
+  app.el("btnUpdateBattlefield").click();
+  await settle(app);
+  assert.equal(app.posts.length, 1);
+});
+
+test("another code, or another mission, starts the count over", async () => {
+  const app = loadApp({ "/api/complete-mission": BAD });
+  war(app, { id: "M2", fileName: "b.scx", needsVictoryCode: true, victoryCodeCheck: checkFor("4821"), generatedAtUtc: "a" });
+  stubStateReads(app);
+  for (const c of ["1111", "2222", "1111"]) {
+    typeCode(app, c);
+    app.el("btnUpdateBattlefield").click();
+    await settle(app);
+  }
+  assert.equal(app.posts.length, 0, "1111, 2222, 1111: each a first press");
+  // a new mission: the same digits are checked here again
+  typeCode(app, "1111");
+  app.el("btnUpdateBattlefield").click();
+  await settle(app);
+  assert.equal(app.posts.length, 1, "1111 twice in a row goes");
+  typeCode(app, "3333");
+  app.el("btnUpdateBattlefield").click();
+  await settle(app);
+  war(app, { id: "M3", fileName: "c.scx", needsVictoryCode: true, victoryCodeCheck: checkFor("4821"), generatedAtUtc: "b" });
+  typeCode(app, "3333");
+  app.el("btnUpdateBattlefield").click();
+  await settle(app);
+  assert.equal(app.posts.length, 1, "3333 on a new mission is a first press");
+  // a right code is never held back
+  typeCode(app, "4821");
+  app.el("btnUpdateBattlefield").click();
+  await settle(app);
+  assert.equal(app.posts.length, 2);
+});
+
+test("an older mission's check on the page: the new mission's code goes on the second press and is taken", async () => {
+  // the page holds M1's check (code 1111); the server moved on to M2 (code 2222) in another tab
+  const app = loadApp({ "/api/complete-mission": () => ({ status: 200, body: { ok: true } }) });
+  war(app, { id: "M1", fileName: "old.scx", needsVictoryCode: true, victoryCodeCheck: checkFor("1111") });
+  typeCode(app, "2222");
+  app.el("btnUpdateBattlefield").click();
+  await settle(app);
+  assert.equal(app.posts.length, 0);
+  app.el("btnUpdateBattlefield").click();
+  await settle(app);
+  assert.equal(app.posts.length, 1);
+  assert.equal(app.posts[0].body.victoryCode, "2222");
+  assert.equal(app.run("liveCampaignPhase"), "needs_next_mission");
+  assert.equal(app.el("inputVictoryCode").value, "");
+});
+
+test("tournament: the same code twice goes to the server; a refusal reads the state again", async () => {
+  const app = loadApp({ "/api/tournament/report": BAD });
+  tournament(app, { fileName: "t1.scx", needsVictoryCode: true, victoryCodeCheck: checkFor("5150") });
+  stubStateReads(app);
+  typeCode(app, "7777");
+  app.el("btnTournamentReport").click();
+  await settle(app);
+  app.el("btnTournamentReport").click();
+  await settle(app);
+  await tick(20);
+  assert.equal(app.posts.length, 1);
+  assert.equal(app.posts[0].body.victoryCode, "7777");
+  assert.equal(app.run("stateReads"), 1);
+});
+
+test("a refusal of a code the check here let through, or with no check, reads no state again", async () => {
+  const app = loadApp({ "/api/complete-mission": BAD });
+  war(app, { id: "M2", fileName: "b.scx", needsVictoryCode: true, victoryCodeCheck: null });
+  stubStateReads(app);
+  typeCode(app, "1234");
+  app.el("btnUpdateBattlefield").click();
+  await settle(app);
+  await tick(20);
+  assert.equal(app.posts.length, 1);
+  assert.equal(app.run("stateReads"), 0);
 });
