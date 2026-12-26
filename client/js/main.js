@@ -347,6 +347,13 @@ document.getElementById("chkScenarioVoice").addEventListener("change", async e =
       const data = await res.json();
       if (res.ok && data.ok) toast(data.message);
       else if (isAuthUnavailableReply(res, data)) noteAuthUnavailable();
+      else if (noteRequestInProgress(res, data)) {
+        // T195: the server kept the old setting (409, T194), so the box goes back to it.
+        e.target.checked = !e.target.checked;
+        cfg.enableVoice = !!e.target.checked;
+        campaignCfgMap[sc.id] = cfg;
+        saveCampaignCfgMap(campaignCfgMap);
+      }
     } catch {}
   }
 });

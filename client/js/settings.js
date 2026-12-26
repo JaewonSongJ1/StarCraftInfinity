@@ -144,11 +144,16 @@ async function resetScenarioCompletely(sc, openIntroAfter = false) {
   if (!sc) return;
   if (location.protocol !== "file:") {
     try {
-      await fetch("/api/reset-campaign", {
+      const res = await fetch("/api/reset-campaign", {
         method: "POST",
         headers: getApiJsonHeaders(),
         body: JSON.stringify({ scenarioId: sc.id })
       });
+      // T195: the server is still busy with this player's previous request and reset nothing (409, T194):
+      // keep this browser's progress too, say so in one line, and let the player try again.
+      let data = null;
+      if (res && res.status === 409) { try { data = await res.json(); } catch {} }
+      if (noteRequestInProgress(res, data)) return;
     } catch {}
   }
   // Files this browser wrote into the connected Maps folder for this scenario (T019).

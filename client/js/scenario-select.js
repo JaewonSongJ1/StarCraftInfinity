@@ -237,7 +237,10 @@ async function enterWarRoom() {
   showScreen("warroom");
   // Pull authoritative server state (worldState, diplomacy, choices, chronicle, turnPlan)
   fetchServerScenarioState(sc.id).then(applied => {
-    if (applied && activeScreen === "warroom" && activeScenarioId === sc.id) {
+    // T195: the screen change above runs a short animation (showScreen's timer); an answer that comes back before it
+    // ends is drawn too, or the buttons would keep the phase the page had before (e.g. after a reload while the
+    // server was still making the mission).
+    if (applied && (activeScreen === "warroom" || screenAnimTimer) && activeScenarioId === sc.id) {
       updateWrHeaderFactionUi(sc);
       renderWarRoom(sc);
     }
@@ -325,6 +328,14 @@ async function applySwitchRaceConfirmed() {
   const sel = document.getElementById("switchMissionCountSelect");
   const newLimit = sel ? sel.value : "10";
   const cfg = getScenarioCfg(sc);
+  // T195: what this function changes before the server answers, to put back when the server changed nothing (409).
+  const before = {
+    race: raceMap[sc.id],
+    cfg: campaignCfgMap[sc.id],
+    selectedNodeId,
+    nodes: (sc.nodes || []).map(n => ({ n, owner: n.owner, lossReason: n.lossReason, flashpoint: n.flashpoint }))
+  };
+  let revivedFactionId = null;
 
   // Switch active race & reset mission counter while PRESERVING current territory map!
   raceMap[sc.id] = newRace;
@@ -339,6 +350,7 @@ async function applySwitchRaceConfirmed() {
   let comebackNote = "";
   if (ownedNodes.length === 0 && sc.nodes && sc.nodes.length > 0) {
     const lastStand = sc.nodes[sc.nodes.length - 1];
+    revivedFactionId = lastStand.owner;
     lastStand.owner = newFaction.id;
     lastStand.lossReason = null;
     if (window.TerritoryEngine?.StrategicGraph) {
@@ -413,7 +425,22 @@ async function applySwitchRaceConfirmed() {
         openLoginRequiredModal();
       } else {
         if (data && data.serverAi) applyServerAiQuota(data.serverAi);
-        if (!noteRequestInProgress(res, data)) showInfo(t("info_title"), `${serverReplyErrorText(res, data, t("toast_server_fail"))}\n(HTTP ${res.status})`);
+        if (noteRequestInProgress(res, data)) {
+          // The server is busy with an earlier request and changed nothing: the race, the mission count and the map
+          // go back as they were, and the server's state is read again on top.
+          if (before.race) raceMap[sc.id] = before.race; else delete raceMap[sc.id];
+          saveRaceMap(raceMap);
+          if (before.cfg) campaignCfgMap[sc.id] = before.cfg; else delete campaignCfgMap[sc.id];
+          saveCampaignCfgMap(campaignCfgMap);
+          for (const b of before.nodes) { b.n.owner = b.owner; b.n.lossReason = b.lossReason; b.n.flashpoint = b.flashpoint; }
+          selectedNodeId = before.selectedNodeId;
+          if (revivedFactionId && window.TerritoryEngine?.StrategicGraph) {
+            new window.TerritoryEngine.StrategicGraph(sc).rebuildPolygons(revivedFactionId);
+          }
+          await fetchServerScenarioState(sc.id);
+        } else {
+          showInfo(t("info_title"), `${serverReplyErrorText(res, data, t("toast_server_fail"))}\n(HTTP ${res.status})`);
+        }
       }
     } catch {
       showInfo(t("info_title"), t("toast_server_fail"));

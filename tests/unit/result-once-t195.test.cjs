@@ -3,7 +3,8 @@
 //    covered too; after a failure or an opened replay picker the button works again, and the retry with the picked
 //    file goes through;
 //  - "다음 미션 생성", a new campaign and a race change send once in the same way;
-//  - 409 request_in_progress: one line (ko, en), no error box, no retry; the typed code and the progress stay.
+//  - 409 request_in_progress: one line (ko, en), no error box, no retry; the typed code and the progress stay;
+//    starting over and the voice box keep what they had when the server reset or saved nothing.
 // Loads the real client scripts into a sandbox with a catch-all fake DOM.
 "use strict";
 
@@ -250,16 +251,20 @@ test("a new campaign pressed twice sends one start; a 409 is one line, no box", 
   assert.equal(app.run(`infos.length`), 0);
 });
 
-test("a race change confirmed twice sends one switch; a 409 is one line, no box", async () => {
+test("a race change confirmed twice sends one switch; a 409 is one line, no box, and the race, count and map go back", async () => {
   const app = loadApp({ "/api/switch-race": () => later(60, BUSY) });
   keep(app);
-  app.run(`activeScenarioId = "taros_iv"; raceMap["taros_iv"] = "Terran"; pendingSwitchRace = "Zerg"`);
+  app.run(`activeScenarioId = "taros_iv"; raceMap["taros_iv"] = "Terran"; pendingSwitchRace = "Zerg"; campaignCfgMap["taros_iv"] = { limit: "10", completed: 3, enableVoice: false };
+    var ownersBefore = JSON.stringify(getScenario().nodes.map(n => n.owner))`);
   app.el("btnSwitchConfirmYes").click();
   app.el("btnSwitchConfirmYes").click();
   await tick(150);
   assert.equal(count(app, "/api/switch-race"), 1);
   assert.ok(app.toasts().includes(BUSY_KO), JSON.stringify(app.toasts()));
   assert.equal(app.run(`infos.length`), 0);
+  assert.equal(app.run(`raceMap["taros_iv"]`), "Terran");
+  assert.equal(app.run(`getScenarioCfg(getScenario()).completed`), 3);
+  assert.equal(app.run(`JSON.stringify(getScenario().nodes.map(n => n.owner)) === ownersBefore`), true);
 });
 
 test("tournament: two presses send one report; a 409 keeps the code and the match, asks no state again", async () => {
@@ -289,6 +294,45 @@ test("tournament start and build: a 409 is one line, no box", async () => {
   assert.equal(count(app, "/api/tournament/build"), 1);
   assert.equal(app.toasts().filter(x => x === BUSY_KO).length, 2, JSON.stringify(app.toasts()));
   assert.equal(app.run(`infos.length`), 0);
+});
+
+test("starting over while the server is busy (409 on reset-campaign): one line, this browser's progress stays", async () => {
+  const app = loadApp({ "/api/reset-campaign": () => BUSY });
+  keep(app);
+  app.run(`activeScenarioId = "taros_iv"; progressMap["taros_iv"] = true; raceMap["taros_iv"] = "Terran"; var introOpened = 0; openScenarioIntro = () => { introOpened++; }`);
+  await app.run(`resetScenarioCompletely(getScenario(), true)`);
+  assert.equal(count(app, "/api/reset-campaign"), 1);
+  assert.ok(app.toasts().includes(BUSY_KO), JSON.stringify(app.toasts()));
+  assert.equal(app.run(`progressMap["taros_iv"]`), true);
+  assert.equal(app.run(`raceMap["taros_iv"]`), "Terran");
+  assert.equal(app.run(`introOpened`), 0);
+});
+
+test("the voice box while the server is busy (409 on scenario-settings): one line, the box goes back", async () => {
+  const app = loadApp({ "/api/scenario-settings": () => BUSY });
+  keep(app);
+  app.run(`activeScenarioId = "taros_iv"; campaignCfgMap["taros_iv"] = { limit: "10", completed: 0, enableVoice: false }`);
+  const box = app.el("chkScenarioVoice");
+  box.checked = true;
+  await box._fire("change", { target: box, preventDefault() {} });
+  await tick(30);
+  assert.ok(app.toasts().includes(BUSY_KO), JSON.stringify(app.toasts()));
+  assert.equal(box.checked, false);
+  assert.equal(app.run(`getScenarioCfg(getScenario()).enableVoice`), false);
+});
+
+test("entering the war room: a state answer that comes back during the screen animation is drawn too", async () => {
+  const app = loadApp();
+  app.run(`activeScenarioId = "taros_iv"; progressMap["taros_iv"] = true; isStartLayoutKnown = () => true;
+    var renders = []; renderWarRoom = () => renders.push(activeScreen); updateWrHeaderFactionUi = () => {}; updateHowToPlayTooltip = () => {}; window.LocalFolderBridge.scenarioDeployFolder = id => id; updateHowToPlayTooltip = () => {};
+    showScreen = () => { screenAnimTimer = 1; }; fetchServerScenarioState = async () => true; activeScreen = "select";`);
+  await app.run(`enterWarRoom()`);
+  await tick(20);
+  assert.equal(app.run(`renders.length`), 2, "drawn before the switch and again with the server's state");
+  app.run(`renders = []; screenAnimTimer = null; showScreen = () => {}; activeScreen = "menu"`);
+  await app.run(`enterWarRoom()`);
+  await tick(20);
+  assert.equal(app.run(`renders.length`), 1, "not drawn again once the player is on another screen");
 });
 
 test("the busy line in English; other errors keep the server's words", () => {
