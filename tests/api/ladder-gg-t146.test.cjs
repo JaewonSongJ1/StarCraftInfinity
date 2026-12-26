@@ -77,7 +77,9 @@ test("a crushed computer types gg under its id in its colour with the chat sound
   // "a base": 12 SCVs and 5 buildings at once, then the built switch
   const built = m.trig.find(t => t.acts.some(a => a.type === 13 && a.g2 === BUILT && a.n === 4));
   assert.ok(built, "no built switch");
-  assert.deepEqual(built.conds.map(c => [c.type, c.grp, c.u, c.amt, c.cmp]), [[2, 1, 7, 12, 0], [2, 1, BUILDINGS, 5, 0]]);
+  // (T192: and only before a win: the won switch clear)
+  assert.deepEqual(built.conds.map(c => [c.type, c.grp, c.u, c.amt, c.cmp]), [[2, 1, 7, 12, 0], [2, 1, BUILDINGS, 5, 0], [11, 0, 0, 0, 3]]);
+  assert.equal(built.conds[2].sw, 99);
   // the ways to the gg (T146 two, T156 three more after a fallen main), all the player's triggers and only before the gg
   const wins = victory(m);
   assert.equal(wins.length, 5, "the victory comes only through the gg");
@@ -85,8 +87,10 @@ test("a crushed computer types gg under its id in its colour with the chat sound
     assert.equal(t.players[0], 1);
     assert.ok(sw(t, GG, false) && setsGg(t), "the gg shows once: it needs and sets the switch");
     // T158: the chat beep with the gg, three seconds of nothing, the announcer's line, about five to read it, victory
-    const [set, beep, chat, wait1, announce, wait2, win] = t.acts;
-    assert.deepEqual(t.acts.map(a => a.type), [13, 8, 9, 4, 9, 4, 1]);
+    // (T192: first the won switch; a match built with no code shows none)
+    const [won, set, beep, chat, wait1, announce, wait2, win] = t.acts;
+    assert.deepEqual(t.acts.map(a => a.type), [13, 13, 8, 9, 4, 9, 4, 1]);
+    assert.deepEqual([won.g2, won.n], [99, 4], "the won switch first");
     assert.equal(beep.wav, "sound\\Misc\\Transmission.wav", "a game file by its path, nothing embedded");
     // the id in the computer's colour (blue 0x0E), the backtick kept, the text in white
     assert.equal(chat.text, `\x0e${BOXER}\x04: gg`);
@@ -118,8 +122,8 @@ test("a crushed computer types gg under its id in its colour with the chat sound
 test("the title match calls the championship; a zerg is counted by its fighting units, not larvae or overlords (T146)", { skip: !enabled }, () => {
   const fin = build("T146_final.scx", ["Terran", "NW", "Zerg", "SE", "8", "standard", "결승 3세트", "--ai-name=홍진호", "--ai-id=[NC]...YellOw", "--player-name=임요환", "--final"]);
   const [w] = victory(fin);
-  assert.equal(w.acts[2].text, "\x0e[NC]...YellOw\x04: gg", "brackets and dots kept");
-  assert.equal(w.acts[4].text, "\x03gg!!!! 임요환 선수가 감격적인 우승을 차지합니다!!!");
+  assert.equal(w.acts[3].text, "\x0e[NC]...YellOw\x04: gg", "brackets and dots kept");
+  assert.equal(w.acts[5].text, "\x03gg!!!! 임요환 선수가 감격적인 우승을 차지합니다!!!");
   const crushed = victory(fin).find(t => sw(t, BUILT, true));
   const units = crushed.conds.filter(c => c.type === 2 && c.grp === 1 && c.cmp === 1).map(c => c.u);
   assert.ok(units.includes(41), "drones");
@@ -128,7 +132,7 @@ test("the title match calls the championship; a zerg is counted by its fighting 
   assert.ok(crushed.conds.length <= 16);
   // no id: the name types the gg
   const p = build("T146_p.scx", ["Zerg", "SW", "Protoss", "NE", "3", "standard", "8강", "--ai-name=임성춘", "--player-name=홍진호"]);
-  assert.equal(victory(p)[0].acts[2].text, "\x0e임성춘\x04: gg");
+  assert.equal(victory(p)[0].acts[3].text, "\x0e임성춘\x04: gg");
   assert.ok(victory(p).find(t => sw(t, BUILT, true)).conds.some(c => c.u === 64 && c.amt === 2), "probes");
 });
 
@@ -136,7 +140,9 @@ test("without the computer's name a match ends as before, on destroying every bu
   const m = build("T146_old.scx", ["Zerg", "SW", "Terran", "NE", "5"]);
   const wins = victory(m);
   assert.equal(wins.length, 1);
-  assert.deepEqual(wins[0].conds.map(c => [c.type, c.u, c.amt, c.cmp]), [[2, BUILDINGS, 0, 1]]);
+  // (T192: and only once: the won switch clear)
+  assert.deepEqual(wins[0].conds.map(c => [c.type, c.u, c.amt, c.cmp]), [[2, BUILDINGS, 0, 1], [11, 0, 0, 3]]);
+  assert.equal(wins[0].conds[1].sw, 99);
   // T179: the bases and defense buildings have switches of their own (from 100), the drops theirs (from 202); none of the gg's
   const gg = s => s === 200 || s === 201;
   assert.ok(!m.trig.some(t => t.conds.some(c => c.type === 11 && gg(c.sw)) || t.acts.some(a => a.type === 13 && gg(a.g2))), "a gg switch without the gg");

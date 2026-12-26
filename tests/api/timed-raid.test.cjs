@@ -122,10 +122,11 @@ test("a timed raid is won by clearing the enemy base, lost when 15+ minutes run 
     assert.equal(set.length, 1, `${label}: ${JSON.stringify(set)}`);
     assert.ok(set[0].time >= 900 && set[0].time <= 1800, `${label}: limit ${set[0].time}s`);
 
-    // Victory: no building of the enemy left in its base location (and nothing else).
+    // Victory: no building of the enemy left in its base location (and nothing else but T192's won switch clear).
     const victory = trig.filter(t => t.acts.some(a => a.type === 1));
     assert.equal(victory.length, 1, label);
-    const conds = victory[0].conds;
+    assert.equal(victory[0].conds.filter(c => c.type === 11).length, 1, label);
+    const conds = victory[0].conds.filter(c => c.type !== 11);
     assert.ok(conds.length >= 1 && conds.every(c => c.type === 3 && c.cmp === 1 && c.amount === 0 && c.unit === BUILDINGS), `${label}: ${JSON.stringify(conds)}`);
     for (const c of conds) {
       const zone = location(s, c.loc);

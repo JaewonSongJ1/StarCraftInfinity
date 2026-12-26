@@ -244,6 +244,10 @@ public sealed class TournamentMissionRuntime
     /// <summary>T182: the starts this file was made with (drawn each time a file is made); null in progress saved before.</summary>
     public string? PlayerStart { get; set; }
     public string? OpponentStart { get; set; }
+    /// <summary>T192: the code the match file shows after the win; null none (the last match, a simulated build, matches
+    /// made before). Never in an answer (see CurrentMissionRuntime.VictoryCode).</summary>
+    public int? VictoryCode { get; set; }
+    public bool NeedsVictoryCode => MissionSpecBuilder.IsVictoryCode(VictoryCode ?? 0);
 }
 
 public sealed class TournamentHistoryEntry
