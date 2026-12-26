@@ -39,6 +39,9 @@ async function startServer(extraEnv = {}) {
   for (const k of Object.keys(env)) if (/^(SERVER_AI_|SUPABASE_|SCX_|GEMINI|OPENAI|ANTHROPIC)/i.test(k)) delete env[k];
   Object.assign(env, {
     SCX_ONLINE_MODE: "true", SUPABASE_URL: fake.url, SUPABASE_SECRET_KEY: fake.key, DOTNET_CLI_TELEMETRY_OPTOUT: "1",
+    // T194: one user's requests run one at a time per server instance; these tests send one account's missions at once to
+    // check what must hold across instances (the day's AI count), so the server runs as if each landed on its own instance
+    SCX_TEST_NO_REQUEST_GATE: "1",
     // Server-managed AI is "on" so the day's missions, the budget and the daily caps apply. Its address is the fake, which answers
     // region previews (and mission briefings while fake.state.aiMissions is on) and refuses everything else.
     // A player's own Gemini key goes to the fake too (SCI_GEMINI_BASE_URL), never to Google.

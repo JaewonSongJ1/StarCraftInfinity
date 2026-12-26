@@ -113,8 +113,26 @@ public static partial class CampaignServer
                 if (world.CurrentTurnPlan == null && !world.EndingReached)
                 {
                     var aiResSt = AiRuntimePolicy.Resolve(ctx.Request, settings, userId, AiRuntimePolicy.Charge.TurnPlan);
-                    world.CurrentTurnPlan = TurnDirector.GenerateTurnPlan(workspaceRoot, aiResSt.Settings, sc, world, choices, chronicle);
-                    StrategicMapEngine.SaveWorldState(workspaceRoot, world, userId);
+                    var plan = TurnDirector.GenerateTurnPlan(workspaceRoot, aiResSt.Settings, sc, world, choices, chronicle);
+                    world.CurrentTurnPlan = plan;
+                    // T194: a read never waits, but it saves only in the user's turn, on the progress as it is then (read
+                    // again past the read-ahead): a mission made meanwhile is never overwritten by the state read before it.
+                    // With another request of the user's running, the plan is shown and not saved (the next read makes it).
+                    readAhead?.Dispose();
+                    if (TryBeginUserRequest(userId))
+                    {
+                        try
+                        {
+                            var fresh = StrategicMapEngine.LoadWorldState(workspaceRoot, scenarioId, userId);
+                            if (fresh != null && fresh.CurrentTurnPlan == null && !fresh.EndingReached)
+                            {
+                                fresh.CurrentTurnPlan = plan;
+                                StrategicMapEngine.SaveWorldState(workspaceRoot, fresh, userId);
+                            }
+                            if (fresh != null) world = fresh;
+                        }
+                        finally { EndUserRequest(userId); }
+                    }
                 }
             }
             WriteJson(ctx.Response, 200, new
